@@ -5,9 +5,8 @@ Contributed by [Dechen Gao](https://github.com/gaodechen): the task with SuperMi
 
 SuperTrack and SuperMimic, with MLP world models, track human grasp-and-lift clips with a floating right XHand
 ([the task](../../docs/tasks/hand.md)); both also with the Allegro hand and the Inspire hand ([more hands](#more-hands)).
-The README's most accurate rows and the XHand's time rows train with smooth position targets (the target-rate penalty:
-[the XHand](#the-xhand-with-the-target-rate-penalty), [the other two hands](#the-allegro-hand-and-the-inspire-hand-with-the-target-rate-penalty));
-the Allegro hand's and the Inspire hand's time rows train without it.
+The README's rows train with smooth position targets (the target-rate penalty: [the XHand](#the-xhand-with-the-target-rate-penalty),
+[the other two hands](#the-allegro-hand-and-the-inspire-hand-with-the-target-rate-penalty)).
 
 ## Setup
 
@@ -276,8 +275,76 @@ The Inspire hand (training seeds 20 / 21 / 22):
 | `can` | SuperTrack | 11,000 / 9,000 / 7,000 | 99.9 ± 0.2 % | 2.8 ± 0.2 mm | 1.3 ± 0.9 mm | 10.4 ± 0.9 mm | 32.6 ± 0.1 cm |
 |  | SuperMimic | 11,000 / 9,000 / 7,000 | 100.0 ± 0.0 % | 3.6 ± 0.1 mm | 1.7 ± 0.3 mm | 6.7 ± 1.1 mm | 32.7 ± 0.1 cm |
 
-**Time to the target.** The two hands' timed runs train without the penalty: with the speed options on
-[one GPU](#training-time-with-the-speed-options) and on [three](#training-time-on-three-gpus).
+**Time to the target.** As for the XHand: minutes of training wall clock at the first checkpoint (every 200 iterations) from
+which every later one has a success of 0.99 or more with the object within 10 mm, the iteration there in brackets. 6,000
+iterations a run, after an untimed warm-up of each configuration on each clip. One GPU: one run per A100 40GB, four at a time on
+four GPUs of a node. Three GPUs: one run at a time on three A100 40GB of a node. Object: position error at 6,000 iterations.
+
+Each algorithm had two configurations timed on each hand and layout, both with the penalty and the speed options (SuperTrack
+also `--st_no_imag_r`, SuperMimic `--sm_reuse_input`): a fast configuration and its most accurate one above. Each table row is
+the faster of an algorithm's two that passes the motion check at 6,000 iterations; the other is named under the table.
+
+The Allegro hand (SuperTrack `hand-supertrack-fast --st_fail_w 5 --target_rate_w 4 --st_cost_mean`, SuperMimic
+`hand-supermimic-fast --action_noise 0.2 --target_rate_w 4`, each its most accurate configuration, on both layouts):
+
+| GPUs | | `apple`, seeds 32 / 33 / 34 | `oakink_a01002` | `can` | mean of nine | it/s | object |
+|---|---|---|---|---|---|---|---|
+| one | SuperTrack | 1.28 (1,200), 0.71 (600), 0.90 (800) | 1.06 (1,000), 0.87 (800), 1.06 (1,000) | 2.20 (2,200), 4.63 (4,800), 2.78 (2,800) | 1.72 min | 17.8 | 1.96 mm |
+| | SuperMimic | 0.99 (800), 0.96 (800), 0.98 (800) | 0.73 (600), 0.96 (800), 0.95 (800) | 0.97 (800), 1.43 (1,200), 1.20 (1,000) | 1.02 min | 15.2 | 3.32 mm |
+| three | SuperTrack | 0.70 (1,000), 0.53 (600), 0.61 (800) | 0.53 (600), 0.61 (800), 0.61 (800) | 1.21 (2,200), 1.82 (3,600), 1.56 (3,000) | 0.91 min | 39.6 | 2.07 mm |
+| | SuperMimic | 0.69 (800), 0.69 (800), 0.69 (800) | 0.68 (800), 0.79 (1,000), 0.69 (800) | 0.80 (1,000), 0.92 (1,200), 0.91 (1,200) | 0.76 min | 29.6 | 3.24 mm |
+
+- One A100: SuperMimic's mean time is lower by 0.70 min (1.02 against 1.72); SuperTrack has the lower object error (1.96
+  against 3.32 mm).
+- Three A100s (`--layout AWL`): SuperMimic's mean time is lower by 0.15 min (0.76 against 0.91); SuperTrack has the lower
+  object error (2.07 against 3.24 mm).
+- The other configuration: SuperTrack's fast one (`hand-supertrack-fast --st_fail_w 5 --action_noise 0.2 --st_cost_mean`)
+  reached the target in 5 of 9 runs on each layout, none on `apple`, and fails the motion check on the target change (2.256
+  and 2.368 times the reference's). SuperMimic's (`hand-supermimic-fast`): 1.48 min on one A100 and 0.97 on three, 9 of 9
+  runs each.
+- The rows' motion check (share / jerk / change, times the references'): one A100, SuperTrack 1.087 / 0.487 / 1.891 and
+  SuperMimic 0.622 / 0.367 / 1.631; three A100s, 1.045 / 0.498 / 1.931 and 0.598 / 0.394 / 1.759.
+
+The Inspire hand (SuperTrack `hand-supertrack-fast --target_rate_w 12.5 --st_cost_mean --noise_free_frac 0.25`, its fast
+configuration, on both layouts; SuperMimic on one A100 its most accurate configuration, `hand-supermimic-accurate` with HOI's
+optimizer options and `--target_rate_w 12.5 --noise_free_frac 0.25 --iterations 6000`, on three A100s its fast one,
+`hand-supermimic-fast --lr 2e-4 --action_noise 0.2 --target_rate_w 12.5 --noise_free_frac 0.25`):
+
+| GPUs | | `apple`, seeds 0 / 1 / 2 | `oakink_a01002` | `can` | mean of nine | it/s | object |
+|---|---|---|---|---|---|---|---|
+| one | SuperTrack | 0.83 (800), 1.02 (1,000), 0.83 (800) | 0.82 (800), 0.64 (600), 0.82 (800) | 1.17 (1,200), 1.34 (1,400), 1.88 (2,000) | 1.04 min | 18.4 | 2.50 mm |
+| | SuperMimic | 1.16 (1,000), 1.83 (1,600), 1.17 (1,000) | 1.35 (1,200), 1.57 (1,400), 1.56 (1,400) | 1.55 (1,400), 6.15 (5,800), 5.73 (5,400) | 2.45 min | 15.7 | 3.66 mm |
+| three | SuperTrack | 0.56 (800), 0.65 (1,000), 0.82 (1,400) | 0.57 (800), 0.48 (600), 0.56 (800) | 0.82 (1,400), 0.82 (1,400), 0.82 (1,400) | 0.68 min | 39.8 | 2.45 mm |
+| | SuperMimic | 0.88 (1,200), 2.32 (3,800), 0.65 (800) | 0.55 (600), 0.66 (800), 0.66 (800) | 3.53 (6,000), -, 2.98 (5,000) | 1.75 min | 30.5 | 3.99 mm |
+
+- One A100: SuperTrack's mean time is lower by 1.42 min (1.04 against 2.45), and so is its object error (2.50 against 3.66
+  mm).
+- Three A100s: SuperTrack's mean time is lower by 1.07 min (0.68 against 1.75), and so is its object error (2.45 against 3.99
+  mm). SuperMimic's run on `can` with seed 1 did not reach the target (a success of 0.938 at 6,000 iterations) and counts its
+  whole 3.53 min.
+- The other configuration: SuperTrack's most accurate one (`--st_imag_noise 0.1`) 2.47 min on one A100 and 1.29 on three, 8
+  of 9 runs each. SuperMimic's fast one on one A100 (`hand-supermimic-fast --lr 2e-4`) 2.73 min, 7 of 9; its most accurate
+  one on three A100s 1.85 min, 9 of 9.
+- Every timed configuration passes the motion check. The rows': one A100, SuperTrack 0.509 / 0.311 / 1.638 and SuperMimic
+  0.205 / 0.296 / 1.783; three A100s, 0.516 / 0.312 / 1.635 and 0.361 / 0.247 / 1.548.
+
+`hand-supermimic-fast` has `--bptt_decay 0.95` (above): SuperMimic's Allegro rows and its Inspire three-A100 row carry it. The
+other timed configurations have it off.
+
+**Per phase** of the timed paths (as for the XHand: ms per iteration over iterations 1,001-3,000 of a 3,000-iteration run,
+`apple`, training seed 0, on the timed runs' node; every device synchronized at each phase's boundary, so on three GPUs the
+total is not the layout's running speed):
+
+| hand | GPUs | | collection | world model | policy | exchange | total | iterations/s |
+|---|---|---|---|---|---|---|---|---|
+| Allegro | one | SuperTrack | 8.18 | 24.72 | 24.75 |  | 58.28 | 17.2 |
+| | | SuperMimic | 8.78 | 25.18 | 33.47 |  | 68.51 | 14.6 |
+|  | three | SuperTrack | 10.73 | 24.84 | 24.56 | 1.53 | 62.56 | 16.0 |
+| | | SuperMimic | 10.54 | 26.75 | 33.38 | 1.47 | 73.03 | 13.7 |
+| Inspire | one | SuperTrack | 7.17 | 24.73 | 24.16 |  | 56.59 | 17.7 |
+| | | SuperMimic | 7.14 | 25.15 | 32.51 |  | 65.42 | 15.3 |
+|  | three | SuperTrack | 8.91 | 24.79 | 23.92 | 1.54 | 59.78 | 16.7 |
+| | | SuperMimic | 9.91 | 26.73 | 32.34 | 1.41 | 71.12 | 14.1 |
 
 ## More hands
 

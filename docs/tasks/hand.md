@@ -49,9 +49,9 @@ from it.
 
 ```bash
 python tools/download_hand_clips.py --robots allegro inspire      # default: every hand of the task list
-# each algorithm's time configuration on the Allegro hand, without the target-rate penalty
-ROBOT=allegro benchmarks/xhand_tracking/run.sh apple 0 data/spider logs/allegro_st --config hand-supertrack-fast --st_fail_w 5
-ROBOT=allegro benchmarks/xhand_tracking/run.sh apple 0 data/spider logs/allegro_sm --config hand-supermimic-fast
+# each algorithm's time configuration on the Allegro hand, smooth targets
+ROBOT=allegro benchmarks/xhand_tracking/run.sh apple 0 data/spider logs/allegro_st --config hand-supertrack-fast --st_fail_w 5 --target_rate_w 4 --st_cost_mean
+ROBOT=allegro benchmarks/xhand_tracking/run.sh apple 0 data/spider logs/allegro_sm --config hand-supermimic-fast --action_noise 0.2 --target_rate_w 4
 # two Inspire hands making tea, with each algorithm's arguments for the task (settings.json)
 python tools/download_hand_clips.py --tasks benchmarks/xhand_tracking/two_hand_tasks.json --robots inspire
 ALGO=supertrack ROBOT=inspire TASKS=benchmarks/xhand_tracking/two_hand_tasks.json benchmarks/xhand_tracking/run.sh tea 0
@@ -116,8 +116,8 @@ its tracking kernel's width (`keypoint_std` for the palm's translation, `palm_or
 the fingers), squared. A jump costs; following the reference does not. SuperMimic's reward subtracts it. SuperTrack's loss
 adds it, summed over the imagined window, or with `--st_cost_mean` (with `--st_task_weights`) as its mean over the window,
 the scale of the task-weighted tracking terms, so that it weighs against them as in the reward. The README's
-most accurate rows, and the XHand's time rows, use `--target_rate_w 4` on the XHand and the Allegro hand and 12.5 on the
-Inspire hand, SuperTrack's with `--st_cost_mean` (results: [the XHand](../../benchmarks/xhand_tracking/results.md#the-xhand-with-the-target-rate-penalty),
+rows use `--target_rate_w 4` on the XHand and the Allegro hand and 12.5 on the Inspire hand, SuperTrack's with
+`--st_cost_mean` (results: [the XHand](../../benchmarks/xhand_tracking/results.md#the-xhand-with-the-target-rate-penalty),
 [the other two hands](../../benchmarks/xhand_tracking/results.md#the-allegro-hand-and-the-inspire-hand-with-the-target-rate-penalty)).
 
 `tools/hand_motion_check.py` measures an evaluation's unperturbed rollout against its clip's references, on the finger

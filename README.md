@@ -123,12 +123,12 @@ re-verified on an A100. Manipulation: Lift / Square / Transport; the target is t
 |  | 🚀 fastest, three GPUs | `two-g1-supertrack-3gpu` and `two-g1-supermimic-3gpu` (the same with layout AWL: actor, world model and policy on a GPU each) | return 0.88 after **1.63 ± 0.15** and **1.48 ± 0.16 min**, level within the seeds' spread; root-relative MPJPE there **16.1 ± 0.3** and **20.6 ± 0.5 mm**, on three A100 40GB SXM4 (seeds 0-2) |
 |  | 🎯 lowest pose error (root-relative) | `two-g1-supertrack` | root-relative MPJPE **14.1 ± 0.2 mm** (MLP world model, seeds 0-2, 9,396 iterations) |
 |  | 📈 highest return | `two-g1-supermimic` | return **0.9055 ± 0.0011** (MLP world model, seeds 0-2, 9,396 iterations) |
-| **[Hand-object tracking](#hand-object-tracking)**, Inspire hand, three clips | 🚀 fastest, one GPU | `hand-supertrack-fast` with the [speed options](#hand-object-tracking), without the target-rate penalty | **1.0 / 0.8 / 2.0 min**, every run, mean 1.30 min (an A100 40GB, seeds 0-2; `hand-supermimic-fast --lr 2e-4` 2.19 min) |
-|  | 🚀 fastest, three GPUs | `hand-supertrack-fast` with the speed options and `--layout AWL`, without the target-rate penalty | **0.6 / 0.6 / 0.9 min**, every run, mean 0.70 min (three A100 40GB, seeds 0-2; `hand-supermimic-fast --lr 2e-4` 1.46 min) |
-|  | 🎯 most accurate, smooth targets | `hand-supertrack-fast --st_imag_noise 0.1 --target_rate_w 12.5 --st_cost_mean --noise_free_frac 0.25 --iterations 20000` | object position **2.5 / 1.4 / 2.8 mm** at a success of 99.9-100 % (seeds 20-22, A100 40GB); `hand-supermimic-accurate` with [HOI's optimizer options](benchmarks/xhand_tracking/results.md#the-allegro-hand-and-the-inspire-hand-with-the-target-rate-penalty) and `--target_rate_w 12.5 --noise_free_frac 0.25` **4.9 / 2.9 / 3.6 mm** at 100 % |
-| **Hand-object tracking**, Allegro hand, three clips | 🚀 fastest, one GPU | `hand-supertrack-fast --st_fail_w 5` and `hand-supermimic-fast` with the speed options, without the target-rate penalty, level | **1.1 / 0.8 / 3.9** and **1.0 / 3.7 / 1.1 min**, every run, both a mean of 1.96 min (an A100 40GB, seeds 0-2) |
-|  | 🚀 fastest, three GPUs | `hand-supertrack-fast --st_fail_w 5` with the speed options and `--layout AWL`, without the target-rate penalty | **0.7 / 0.7 / 2.7 min**, 8 of 9 runs, mean 1.40 min (three A100 40GB, seeds 0-2; `hand-supermimic-fast` 1.44 min, 7 of 9) |
-|  | 🎯 most accurate, smooth targets | `hand-supertrack-fast --st_fail_w 5 --target_rate_w 4 --st_cost_mean --iterations 20000` | object position **2.6 / 1.5 / 2.6 mm** at a success of 99.6-100 % (seeds 0-2 and 17-19, A100 40GB); `hand-supermimic-fast --action_noise 0.2 --target_rate_w 4 --iterations 20000` **3.7 / 3.3 / 3.7 mm** at 99.7-100 % |
+| **[Hand-object tracking](#hand-object-tracking)**, Inspire hand, three clips, smooth targets (`--target_rate_w 12.5`) | 🚀 fastest, one GPU | `hand-supertrack-fast --st_cost_mean --noise_free_frac 0.25` with the [speed options](#hand-object-tracking) | **0.9 / 0.8 / 1.5 min**, every run, mean 1.04 min, object 2.5 mm (an A100 40GB, seeds 0-2; the faster of two configurations timed per algorithm); `hand-supermimic-accurate` with HOI's optimizer options and `--noise_free_frac 0.25` 2.45 min, 3.7 mm |
+|  | 🚀 fastest, three GPUs | `hand-supertrack-fast --st_cost_mean --noise_free_frac 0.25` with the speed options and `--layout AWL` | **0.7 / 0.5 / 0.8 min**, every run, mean 0.68 min, object 2.5 mm (three A100 40GB, seeds 0-2; the faster of two configurations timed per algorithm); `hand-supermimic-fast --lr 2e-4 --action_noise 0.2 --noise_free_frac 0.25` 1.75 min, 4.0 mm |
+|  | 🎯 most accurate | `hand-supertrack-fast --st_imag_noise 0.1 --st_cost_mean --noise_free_frac 0.25 --iterations 20000` | object position **2.5 / 1.4 / 2.8 mm** at a success of 99.9-100 % (seeds 20-22, A100 40GB); `hand-supermimic-accurate` with [HOI's optimizer options](benchmarks/xhand_tracking/results.md#the-allegro-hand-and-the-inspire-hand-with-the-target-rate-penalty) and `--noise_free_frac 0.25` **4.9 / 2.9 / 3.6 mm** at 100 % |
+| **Hand-object tracking**, Allegro hand, three clips, smooth targets (`--target_rate_w 4`) | 🚀 fastest, one GPU | `hand-supermimic-fast --action_noise 0.2` with the [speed options](#hand-object-tracking) | **1.0 / 0.9 / 1.2 min**, every run, mean 1.02 min, object 3.3 mm (an A100 40GB, seeds 32-34; the faster of two configurations timed per algorithm); `hand-supertrack-fast --st_fail_w 5 --st_cost_mean` mean 1.72 min with the lower object error, 2.0 mm |
+|  | 🚀 fastest, three GPUs | `hand-supermimic-fast --action_noise 0.2` with the speed options and `--layout AWL` | **0.7 / 0.7 / 0.9 min**, every run, mean 0.76 min, object 3.2 mm (three A100 40GB, seeds 32-34; the faster of two configurations timed per algorithm); `hand-supertrack-fast --st_fail_w 5 --st_cost_mean` 0.91 min with the lower object error, 2.1 mm |
+|  | 🎯 most accurate | `hand-supertrack-fast --st_fail_w 5 --st_cost_mean --iterations 20000` | object position **2.6 / 1.5 / 2.6 mm** at a success of 99.6-100 % (seeds 0-2 and 17-19, A100 40GB); `hand-supermimic-fast --action_noise 0.2 --iterations 20000` **3.7 / 3.3 / 3.7 mm** at 99.7-100 % |
 | **Hand-object tracking**, XHand, three clips, smooth targets (`--target_rate_w 4`) | 🚀 fastest, one GPU | `hand-supermimic-fast --wm_batches 2` with the [speed options](#hand-object-tracking) | **0.8 / 0.8 / 1.0 min**, every run, mean 0.86 min, object 3.5 mm (an A100 40GB, seeds 0-2); `hand-supertrack-fast --st_cost_mean` mean 0.93 min with the lower object error, 2.5 mm |
 |  | 🚀 fastest, three GPUs | `hand-supertrack-fast --st_cost_mean` with the speed options and `--layout AWL` | **0.5 / 0.6 / 0.8 min**, every run, mean 0.62 min, object 2.2 mm (three A100 40GB, seeds 0-2); `hand-supermimic-fast --wm_batches 2` 0.69 min, 3.4 mm |
 |  | 🎯 most accurate | `hand-supertrack-fast --st_cost_mean --iterations 20000` | object position **2.9 / 1.6 / 2.3 mm** at a success of 100 % (seeds 0-2, A100 40GB); `hand-supermimic-fast --action_noise 0.2 --iterations 20000` **3.6 / 2.2 / 3.8 mm** |
@@ -182,12 +182,12 @@ both methods are on offer for every task.
 | | fastest, one GPU | `two-g1-supertrack`: return 0.88 in 3.48 ± 0.49 min, root-relative MPJPE there 16.8 mm (seeds 0-3, A100 40GB SXM4) | `two-g1-supermimic`: 2.70 ± 0.27 min, 20.5 mm |
 | | fastest, three GPUs (`--layout AWL`) | `two-g1-supertrack-3gpu`: 1.63 ± 0.15 min, 16.1 mm (seeds 0-2, three A100 40GB SXM4) | `two-g1-supermimic-3gpu`: 1.48 ± 0.16 min, 20.6 mm |
 | **Two G1s**, RigidFormer | | `two-g1-supertrack-rf`: 0.894 ± 0.002, 47.2 / 14.7 mm (0.5 h, 4,373 iterations) | `two-g1-supermimic-rf`: 0.904 ± 0.001, 45.8 / 17.0 mm (0.5 h, 5,718 iterations) |
-| **Inspire hand** (`train_hand`, add `--clip`) | most accurate, smooth targets | `hand-supertrack-fast --st_imag_noise 0.1 --target_rate_w 12.5 --st_cost_mean --noise_free_frac 0.25 --iterations 20000`: object 2.5 / 1.4 / 2.8 mm | `hand-supermimic-accurate --pi_opt muon --wm_opt muon --pi_ema 0.995 --pi_lr_mult 2 --lr_decay_ret 0.95 --lr_decay_by 1400 --lr_decay_len 300 --target_rate_w 12.5 --noise_free_frac 0.25`: 4.9 / 2.9 / 3.6 mm |
-| | fastest, one GPU, with the speed options, without the target-rate penalty | `hand-supertrack-fast`: the target in 1.0 / 0.8 / 2.0 min (9 of 9 runs, mean 1.30) | `hand-supermimic-fast --lr 2e-4`: 1.0 / 0.8 / 4.0 min (8 of 9, mean 2.19) |
-| | fastest, three GPUs (`--layout AWL`), with the speed options, without the target-rate penalty | `hand-supertrack-fast`: the target in 0.6 / 0.6 / 0.9 min (9 of 9 runs, mean 0.70) | `hand-supermimic-fast --lr 2e-4`: 1.0 / 0.6 / 1.0 min (7 of 9, mean 1.46) |
-| **Allegro hand** (`train_hand`, add `--clip`) | most accurate, smooth targets | `hand-supertrack-fast --st_fail_w 5 --target_rate_w 4 --st_cost_mean --iterations 20000`: object 2.6 / 1.5 / 2.6 mm | `hand-supermimic-fast --action_noise 0.2 --target_rate_w 4 --iterations 20000`: 3.7 / 3.3 / 3.7 mm |
-| | fastest, one GPU, with the speed options, without the target-rate penalty | `hand-supertrack-fast --st_fail_w 5`: the target in 1.1 / 0.8 / 3.9 min (9 of 9 runs, mean 1.96) | `hand-supermimic-fast`: 1.0 / 3.7 / 1.1 min (9 of 9, mean 1.96) |
-| | fastest, three GPUs (`--layout AWL`), with the speed options, without the target-rate penalty | `hand-supertrack-fast --st_fail_w 5`: the target in 0.7 / 0.7 / 2.7 min (8 of 9 runs, mean 1.40) | `hand-supermimic-fast`: 0.7 / 0.9 / 0.8 min (7 of 9, mean 1.44) |
+| **Inspire hand**, smooth targets (`train_hand`, add `--clip`) | most accurate | `hand-supertrack-fast --st_imag_noise 0.1 --target_rate_w 12.5 --st_cost_mean --noise_free_frac 0.25 --iterations 20000`: object 2.5 / 1.4 / 2.8 mm | `hand-supermimic-accurate --pi_opt muon --wm_opt muon --pi_ema 0.995 --pi_lr_mult 2 --lr_decay_ret 0.95 --lr_decay_by 1400 --lr_decay_len 300 --target_rate_w 12.5 --noise_free_frac 0.25`: 4.9 / 2.9 / 3.6 mm |
+| | fastest, one GPU, with the speed options | `hand-supertrack-fast --target_rate_w 12.5 --st_cost_mean --noise_free_frac 0.25 --st_no_imag_r`: the target in 0.9 / 0.8 / 1.5 min (mean 1.04, 18.4 it/s), object 2.5 mm | `hand-supermimic-accurate --pi_opt muon --wm_opt muon --pi_ema 0.995 --pi_lr_mult 2 --lr_decay_ret 0.95 --lr_decay_by 1400 --lr_decay_len 300 --target_rate_w 12.5 --noise_free_frac 0.25 --iterations 6000`: 1.4 / 1.5 / 4.5 min (mean 2.45, 15.7 it/s), 3.7 mm |
+| | fastest, three GPUs (`--layout AWL`), with the speed options | `hand-supertrack-fast --target_rate_w 12.5 --st_cost_mean --noise_free_frac 0.25 --st_no_imag_r`: the target in 0.7 / 0.5 / 0.8 min (mean 0.68, 39.8 it/s), object 2.5 mm | `hand-supermimic-fast --lr 2e-4 --action_noise 0.2 --target_rate_w 12.5 --noise_free_frac 0.25`: 1.3 / 0.6 / 3.3 min (8 of 9 runs, mean 1.75, 30.5 it/s), 4.0 mm |
+| **Allegro hand**, smooth targets (`train_hand`, add `--clip`) | most accurate | `hand-supertrack-fast --st_fail_w 5 --target_rate_w 4 --st_cost_mean --iterations 20000`: object 2.6 / 1.5 / 2.6 mm | `hand-supermimic-fast --action_noise 0.2 --target_rate_w 4 --iterations 20000`: 3.7 / 3.3 / 3.7 mm |
+| | fastest, one GPU, with the speed options | `hand-supertrack-fast --st_fail_w 5 --target_rate_w 4 --st_cost_mean --st_no_imag_r`: the target in 1.0 / 1.0 / 3.2 min (mean 1.72, 17.8 it/s), object 2.0 mm | `hand-supermimic-fast --action_noise 0.2 --target_rate_w 4`: 1.0 / 0.9 / 1.2 min (mean 1.02, 15.2 it/s), 3.3 mm |
+| | fastest, three GPUs (`--layout AWL`), with the speed options | `hand-supertrack-fast --st_fail_w 5 --target_rate_w 4 --st_cost_mean --st_no_imag_r`: the target in 0.6 / 0.6 / 1.5 min (mean 0.91, 39.6 it/s), object 2.1 mm | `hand-supermimic-fast --action_noise 0.2 --target_rate_w 4`: 0.7 / 0.7 / 0.9 min (mean 0.76, 29.6 it/s), 3.2 mm |
 | **XHand**, smooth targets (`train_hand`, add `--clip`) | most accurate | `hand-supertrack-fast --target_rate_w 4 --st_cost_mean --iterations 20000`: object 2.9 / 1.6 / 2.3 mm | `hand-supermimic-fast --action_noise 0.2 --target_rate_w 4 --iterations 20000`: 3.6 / 2.2 / 3.8 mm |
 | | fastest, one GPU, with the speed options | `hand-supertrack-fast --target_rate_w 4 --st_cost_mean --st_no_imag_r`: the target in 0.7 / 0.8 / 1.3 min (mean 0.93, 18.4 it/s), object 2.5 mm | `hand-supermimic-fast --wm_batches 2 --target_rate_w 4`: 0.8 / 0.8 / 1.0 min (mean 0.86, 19.5 it/s), 3.5 mm |
 | | fastest, three GPUs (`--layout AWL`), with the speed options | `hand-supertrack-fast --target_rate_w 4 --st_cost_mean --st_no_imag_r`: the target in 0.5 / 0.6 / 0.8 min (mean 0.62, 39.4 it/s), object 2.2 mm | `hand-supermimic-fast --wm_batches 2 --target_rate_w 4`: 0.6 / 0.7 / 0.8 min (mean 0.69, 30.4 it/s), 3.4 mm |
@@ -219,7 +219,7 @@ What the experiments showed (details under [Ablations](#-ablations) and [Trainin
   12), a [muscle-actuated character](#muscle-actuated-character) (MuscleVAE's), [two G1s](#two-g1s-one-two-person-clip)
   on a two-person clip ([three training seeds](benchmarks/g1_boxing/results.md#training-seeds-0-2)),
   [hand-object tracking](#hand-object-tracking) on the XHand, the Allegro hand and the Inspire hand (with smooth position
-  targets, the finger motion checked against the reference; the Allegro hand's and the Inspire hand's time rows without them),
+  targets, the finger motion checked against the reference),
   [quadrotor trajectory tracking](#quadrotor-trajectory-tracking) on Race Against the Machine's flights, autonomous and piloted,
   [Adroit Door tracking](#adroit-door-tracking) and
   [Adroit Pen, Hammer and Relocate tracking](#adroit-pen-hammer-and-relocate-tracking), each from one of DAPG's demonstrations,
@@ -431,9 +431,9 @@ python tools/render_hand.py --clip $CLIP --rollout logs/apple_st/evaluation/roll
 # a task and seed of the benchmark (benchmarks/xhand_tracking/tasks.json): SuperTrack, then SuperMimic's defaults
 benchmarks/xhand_tracking/run.sh apple 0 data/spider logs/xhand_st --algo supertrack --lr 4e-4 --st_fail_w 2 --st_imag_noise 0.2 --st_task_weights
 benchmarks/xhand_tracking/run.sh apple 0 data/spider logs/xhand_sm
-# another hand of the task list (allegro, inspire): each algorithm's time configuration on the Allegro hand, without the target-rate penalty
-ROBOT=allegro benchmarks/xhand_tracking/run.sh apple 0 data/spider logs/allegro_st --config hand-supertrack-fast --st_fail_w 5
-ROBOT=allegro benchmarks/xhand_tracking/run.sh apple 0 data/spider logs/allegro_sm --config hand-supermimic-fast
+# another hand of the task list (allegro, inspire): each algorithm's time configuration on the Allegro hand, smooth targets
+ROBOT=allegro benchmarks/xhand_tracking/run.sh apple 0 data/spider logs/allegro_st --config hand-supertrack-fast --st_fail_w 5 --target_rate_w 4 --st_cost_mean
+ROBOT=allegro benchmarks/xhand_tracking/run.sh apple 0 data/spider logs/allegro_sm --config hand-supermimic-fast --action_noise 0.2 --target_rate_w 4
 ```
 
 </details>
@@ -959,34 +959,37 @@ with SuperMimic, three hands and eight tasks, one of them with two hands.
 
 | hand | goal | configuration (`train_hand`, add `--clip`) | result: apple / spray bottle / can |
 |---|---|---|---|
-| Inspire | most accurate, smooth targets | `--config hand-supertrack-fast --st_imag_noise 0.1 --target_rate_w 12.5 --st_cost_mean --noise_free_frac 0.25 --iterations 20000` | object 2.5 / 1.4 / 2.8 mm at 99.9-100 %; `hand-supermimic-accurate` with [HOI's optimizer options](benchmarks/xhand_tracking/results.md#the-allegro-hand-and-the-inspire-hand-with-the-target-rate-penalty), `--target_rate_w 12.5 --noise_free_frac 0.25`, 4.9 / 2.9 / 3.6 mm at 100 % |
-| | fastest, one GPU, without the target-rate penalty | `--config hand-supertrack-fast` with the speed options | 1.0 / 0.8 / 2.0 min, every run |
-| | fastest, three GPUs, without the target-rate penalty | `--config hand-supertrack-fast` with the speed options and `--layout AWL` | 0.6 / 0.6 / 0.9 min, every run |
-| Allegro | most accurate, smooth targets | `--config hand-supertrack-fast --st_fail_w 5 --target_rate_w 4 --st_cost_mean --iterations 20000` | object 2.6 / 1.5 / 2.6 mm at 99.6-100 %; `hand-supermimic-fast --action_noise 0.2 --target_rate_w 4 --iterations 20000` 3.7 / 3.3 / 3.7 mm at 99.7-100 % |
-| | fastest, one GPU, without the target-rate penalty | `--config hand-supertrack-fast --st_fail_w 5` and `--config hand-supermimic-fast`, each with the speed options, level | 1.1 / 0.8 / 3.9 and 1.0 / 3.7 / 1.1 min, every run, both a mean of 1.96 min |
-| | fastest, three GPUs, without the target-rate penalty | `--config hand-supertrack-fast --st_fail_w 5` with the speed options and `--layout AWL` | 0.7 / 0.7 / 2.7 min, 8 of 9 runs, mean 1.40 min; `hand-supermimic-fast` 0.7 / 0.9 / 0.8 min, 7 of 9, mean 1.44 min |
+| Inspire | most accurate | `--config hand-supertrack-fast --st_imag_noise 0.1 --target_rate_w 12.5 --st_cost_mean --noise_free_frac 0.25 --iterations 20000` | object 2.5 / 1.4 / 2.8 mm at 99.9-100 %; `hand-supermimic-accurate` with [HOI's optimizer options](benchmarks/xhand_tracking/results.md#the-allegro-hand-and-the-inspire-hand-with-the-target-rate-penalty), `--target_rate_w 12.5 --noise_free_frac 0.25`, 4.9 / 2.9 / 3.6 mm at 100 % |
+| | fastest, one GPU | `--config hand-supertrack-fast --target_rate_w 12.5 --st_cost_mean --noise_free_frac 0.25` with the speed options | 0.9 / 0.8 / 1.5 min, every run, mean 1.04 min, object 2.5 mm; `hand-supermimic-accurate` with HOI's optimizer options mean 2.45 min, 3.7 mm |
+| | fastest, three GPUs | `--config hand-supertrack-fast --target_rate_w 12.5 --st_cost_mean --noise_free_frac 0.25` with the speed options and `--layout AWL` | 0.7 / 0.5 / 0.8 min, every run, mean 0.68 min, object 2.5 mm; `hand-supermimic-fast --lr 2e-4 --action_noise 0.2` mean 1.75 min, 4.0 mm |
+| Allegro | most accurate | `--config hand-supertrack-fast --st_fail_w 5 --target_rate_w 4 --st_cost_mean --iterations 20000` | object 2.6 / 1.5 / 2.6 mm at 99.6-100 %; `hand-supermimic-fast --action_noise 0.2 --target_rate_w 4 --iterations 20000` 3.7 / 3.3 / 3.7 mm at 99.7-100 % |
+| | fastest, one GPU | `--config hand-supermimic-fast --action_noise 0.2 --target_rate_w 4` with the speed options | 1.0 / 0.9 / 1.2 min, every run, mean 1.02 min, object 3.3 mm; `hand-supertrack-fast --st_fail_w 5 --target_rate_w 4 --st_cost_mean` mean 1.72 min with the lower object error, 2.0 mm |
+| | fastest, three GPUs | `--config hand-supermimic-fast --action_noise 0.2 --target_rate_w 4` with the speed options and `--layout AWL` | 0.7 / 0.7 / 0.9 min, every run, mean 0.76 min, object 3.2 mm; `hand-supertrack-fast --st_fail_w 5 --target_rate_w 4 --st_cost_mean` mean 0.91 min with the lower object error, 2.1 mm |
 | XHand, smooth targets | most accurate | `--config hand-supertrack-fast --target_rate_w 4 --st_cost_mean --iterations 20000` | object 2.9 / 1.6 / 2.3 mm at 100 %; `hand-supermimic-fast --action_noise 0.2 --target_rate_w 4 --iterations 20000` 3.6 / 2.2 / 3.8 mm |
 | | fastest, one GPU | `--config hand-supermimic-fast --wm_batches 2 --target_rate_w 4` with the speed options | 0.8 / 0.8 / 1.0 min, every run, mean 0.86 min, object 3.5 mm; `hand-supertrack-fast --st_cost_mean --target_rate_w 4` mean 0.93 min with the lower object error, 2.5 mm |
 | | fastest, three GPUs | `--config hand-supertrack-fast --st_cost_mean --target_rate_w 4` with the speed options and `--layout AWL` | 0.5 / 0.6 / 0.8 min, every run, mean 0.62 min, object 2.2 mm; `hand-supermimic-fast --wm_batches 2 --target_rate_w 4` mean 0.69 min, 3.4 mm |
 
-Means over the training seeds (the XHand and every time row 0-2, the Allegro hand's most accurate row 0-2 and 17-19, the Inspire
-hand's 20-22) on A100 40GB GPUs, each timed run alone on its GPU or its three GPUs. Object: position error over 256 perturbed
-starts once converged, at the first checkpoint from 6,000 iterations on (every 1,000) with a success of at least 0.99 and an
-object error less than 3 % better than 2,000 iterations earlier, both read on 64 other starts, at most 20,000 iterations (the
-runs' stops: [results](benchmarks/xhand_tracking/results.md)). Time: minutes to a success of 0.99 with the object within 10 mm,
-with the speed options and a warm compile cache (a configuration's first run on a machine compiles for about 3 minutes more):
-`--compile_updates --elementwise_3x3 --combo_kernels --wm_palm_fk --compile_collect --autotune_gemm`, SuperMimic also
-`--sm_reuse_input`, the XHand's SuperTrack also `--st_no_imag_r`; the XHand's time rows give the object error at 6,000
-iterations. The table's configuration has the lower mean over its runs. The most accurate rows and the XHand's time rows
-train with smooth targets (below); the Allegro hand's and the Inspire hand's time rows train without them. Per phase and every
-run: [results](benchmarks/xhand_tracking/results.md).
+Means over the training seeds (XHand and its time rows 0-2, Allegro 0-2 and 17-19 and its time rows 32-34, Inspire 20-22 and
+its time rows 0-2) on A100 40GB GPUs, each timed run alone on its GPU or its three GPUs. Object: position error over 256
+perturbed starts once converged, at the first checkpoint from 6,000 iterations on (every 1,000) with a success of at least 0.99
+and an object error less than 3 % better than 2,000 iterations earlier, both read on 64 other starts, at most 20,000 iterations
+(the runs' stops: [results](benchmarks/xhand_tracking/results.md)). Time: minutes to a success of 0.99 with the object within
+10 mm, with the speed options and a warm compile cache (a configuration's first run on a machine compiles for about 3 minutes
+more): `--compile_updates --elementwise_3x3 --combo_kernels --wm_palm_fk --compile_collect --autotune_gemm`, SuperMimic also
+`--sm_reuse_input`, SuperTrack also `--st_no_imag_r`; the time rows give the object error at 6,000 iterations. The table's
+configuration has the lower mean over its runs. On the Allegro hand and the Inspire hand each algorithm had two configurations
+timed per layout, a fast one and its most accurate one; its row is the faster of the two that passes the motion check. Every
+row trains with smooth targets (below). Per phase and every run: [results](benchmarks/xhand_tracking/results.md).
 
 **In short:** SuperTrack's configurations have the lower object error on all three hands. The fingertip error is lower
-with SuperTrack on four of the nine pairs of hand and clip and with SuperMimic on five; its mean rises with the penalty for
-both algorithms on every hand (the smooth-targets table below). With the speed options, the lower mean time to the target
-over the nine runs is SuperTrack's on the Inspire hand; on the Allegro hand the two are level (1.96 min each on one GPU, 1.40
-and 1.44 on three), both hands without the penalty; on the XHand, with it, it is SuperMimic's on one GPU (0.86 against 0.93
-min) and SuperTrack's on three (0.62 against 0.69 min).
+with SuperTrack on four of the nine pairs of hand and clip and with SuperMimic on five; its mean rises with the penalty
+for both algorithms on every hand (the smooth-targets table below). With the speed options, the lower mean time to the
+target over the nine runs is:
+
+- XHand: SuperMimic's on one GPU (0.86 against 0.93 min), SuperTrack's on three (0.62 against 0.69 min).
+- Inspire hand: SuperTrack's on one GPU (1.04 against 2.45 min) and on three (0.68 against 1.75 min).
+- Allegro hand: SuperMimic's on one GPU (1.02 against 1.72 min) and on three (0.76 against 0.91 min); SuperTrack's object
+  error is the lower there (2.0 against 3.3 mm and 2.1 against 3.2 mm).
 
 <p align="center"><img src="docs/media/hand/grid.webp" alt="The XHand, the Allegro hand and the Inspire hand tracking the apple, the spray bottle and the can with SuperTrack and SuperMimic; the Inspire hand's can is empty" width="100%"/></p>
 <p align="center"><i>Three hands on the apple, the spray bottle and the can, with SuperTrack and with SuperMimic, trained with smooth targets (half speed, the reference in blue).<br>From the unperturbed start, a tile holding its last frame; the Inspire hand's can has no animation (<a href="benchmarks/xhand_tracking/results.md#the-readmes-animations">which runs, and why</a>).</i></p>
@@ -1130,14 +1133,14 @@ python -m ndm_gym.train_hand --config hand-supertrack-fast --st_fail_w 5 --targe
        --seed 0 --log_dir logs/allegro/apple_st_s0   # seeds 0-2 and 17-19
 python -m ndm_gym.train_hand --config hand-supermimic-fast --action_noise 0.2 --target_rate_w 4 --iterations 20000 --clip $CLIP \
        --seed 0 --log_dir logs/allegro/apple_sm_s0   # seeds 0-2 and 17-19
-# the fastest configurations: a fast configuration with the speed options (SuperMimic also --sm_reuse_input; the XHand's
-# SuperTrack rows also --st_no_imag_r, with smooth targets: hand-supertrack-fast --st_cost_mean --target_rate_w 4 --st_no_imag_r
-# and hand-supermimic-fast --wm_batches 2 --target_rate_w 4 --sm_reuse_input); the Allegro hand's here are without the penalty
+# the fastest configurations: the speed options, SuperMimic also --sm_reuse_input, SuperTrack also --st_no_imag_r (the XHand's:
+# hand-supertrack-fast --st_cost_mean --target_rate_w 4 and hand-supermimic-fast --wm_batches 2 --target_rate_w 4; the Inspire
+# hand's: the table above); the Allegro hand's:
 HAND_SPEED="--compile_updates --elementwise_3x3 --combo_kernels --wm_palm_fk --compile_collect --autotune_gemm"
-python -m ndm_gym.train_hand --config hand-supertrack-fast --st_fail_w 5 $HAND_SPEED --clip $CLIP --seed 0 \
-       --log_dir logs/allegro/apple_st_fast_s0   # seeds 0-2
-python -m ndm_gym.train_hand --config hand-supermimic-fast $HAND_SPEED --sm_reuse_input --clip $CLIP --seed 0 \
-       --log_dir logs/allegro/apple_sm_fast_s0   # seeds 0-2
+python -m ndm_gym.train_hand --config hand-supertrack-fast --st_fail_w 5 --target_rate_w 4 --st_cost_mean $HAND_SPEED --st_no_imag_r \
+       --clip $CLIP --seed 32 --log_dir logs/allegro/apple_st_fast_s32   # seeds 32-34
+python -m ndm_gym.train_hand --config hand-supermimic-fast --action_noise 0.2 --target_rate_w 4 $HAND_SPEED --sm_reuse_input \
+       --clip $CLIP --seed 32 --log_dir logs/allegro/apple_sm_fast_s32   # seeds 32-34
 # three GPUs visible: the same with --layout AWL
 ```
 
