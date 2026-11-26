@@ -250,7 +250,7 @@ What the experiments showed (details under [Ablations](#-ablations) and [Trainin
   ([BlinkMimic's](#blinkmimics-options)), multi-GPU layouts ([XMimic's](docs/algorithms/xmimic.md)) with four-GPU
   configurations of both algorithms; [time to return 0.82](#training-speed) on one and four GPUs, with
   [NablaMimic](docs/algorithms/nablamimic.md)'s own code timed beside; the hands' [speed options](#hand-object-tracking),
-  the target 1.4-2.7x sooner on one GPU and another 1.4-1.9x on three; [two G1s](#two-g1s-one-two-person-clip) with each
+  1.6-1.7x the iterations per second on the Allegro hand's apple on one GPU; [two G1s](#two-g1s-one-two-person-clip) with each
   algorithm's fused kernels and a halved policy batch, return 0.88 in 3.48 and 2.70 min on one GPU and 1.63 and 1.48 min on
   three, at root-relative MPJPE 16.8 and 20.5, 16.1 and 20.6 mm (SuperTrack, SuperMimic); the
   [quadrotor's](#quadrotor-trajectory-tracking) configurations on an A100 40GB SXM4, the target in 0.32-0.38 and 0.67-0.71 min,
@@ -1095,9 +1095,9 @@ iteration on the Allegro hand's apple, without the penalty (one A100 40GB, ms):
 | policy's update (SuperMimic's with the critic's) | 41.2 | 24.8 | 61.8 | 33.9 |
 | iterations/s | 10.6 | 17.2 | 8.6 | 14.7 |
 
-On the three hands, without the penalty, the mean time to the target drops 1.4-2.7x, the iterations/s rise 1.6-1.7x. Times and
-iterations per second of every run: [with the speed options](benchmarks/xhand_tracking/results.md#training-time-with-the-speed-options),
-before them for the [XHand](benchmarks/xhand_tracking/results.md#training-time) and the
+On this clip the iterations/s rise 1.6x (SuperTrack) and 1.7x (SuperMimic). The time rows with smooth targets use the speed
+options ([every run](benchmarks/xhand_tracking/results.md#the-allegro-hand-and-the-inspire-hand-with-the-target-rate-penalty));
+times before them, without the penalty: the [XHand](benchmarks/xhand_tracking/results.md#training-time) and the
 [Allegro and Inspire hand](benchmarks/xhand_tracking/results.md#time-to-the-target-6000-iterations).
 
 **Three GPUs** (`--layout AWL`): the collection with the simulator, the world model's updates and the policy's update
@@ -1113,10 +1113,9 @@ long as its slowest step instead of their sum. Per phase on the Allegro hand's a
 | exchange between the GPUs | 1.5 | 1.4 |
 | iterations/s, the steps at once | 39.6 | 29.6 |
 
-Without the penalty, the iterations/s rise 2.1-2.2x (SuperTrack) and 1.9x (SuperMimic) over one GPU; the mean time to the target
-drops another 1.4-1.9x. Reading the previous iteration's results changes the training: the object error moves by -0.05 to +0.12 mm
-(SuperTrack) and +0.09 to +1.19 mm (SuperMimic); runs at the target, SuperTrack / SuperMimic: Inspire 9 / 7, Allegro 8 / 7,
-XHand 9 / 9 of 9 ([every run](benchmarks/xhand_tracking/results.md#training-time-on-three-gpus)).
+Reading the previous iteration's results changes the training, so a configuration's runs on three GPUs differ from its runs on
+one ([the time rows](benchmarks/xhand_tracking/results.md#the-allegro-hand-and-the-inspire-hand-with-the-target-rate-penalty)
+give each layout's).
 
 ```bash
 HAND_SYSTEMS="--fused_adam --reset_masked --no_sync --compile_eager --collect_graph --update_graphs"
