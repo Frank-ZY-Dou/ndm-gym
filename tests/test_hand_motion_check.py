@@ -66,7 +66,7 @@ def test_share_of_a_one_sided_spectrum():
     q = np.concatenate([[0.0], np.cumsum(v) * DT])[:, None] * np.ones((1, 2))
     m = hmc.joint_measures(q, DT, 5.0, -10 * np.ones(2), 10 * np.ones(2), 0.01)
     assert abs(m["hf_share"] - 2 / 3) < 1e-9 and abs(m["hf_share_power"] - 2 / 3) < 1e-9
-    k = np.arange(220)  # 221 frames (the tool tasks' length): an outside review's two signals, a share of 1/2 and of 1/3 (2/3 and 1/2 before)
+    k = np.arange(220)  # 220 velocity samples, an even number: two signals with a share of 1/2 and of 1/3 (2/3 and 1/2 with equal weights)
     signals = (np.cos(np.pi * k) + np.sqrt(2) * np.sin(2 * np.pi * 4 * k / 220), np.cos(2 * np.pi * k / 220) + 0.5 * np.cos(np.pi * k))
     for v, share in zip(signals, (1 / 2, 1 / 3)):
         q = np.concatenate([[0.0], np.cumsum(v) * DT])[:, None] * np.ones((1, 2))
@@ -109,7 +109,7 @@ def test_target_change_from_the_start_pose(monkeypatch, tmp_path):
     out = hmc.measure(str(tmp_path), 5.0, 0.01, {})
     assert abs(out["policy"]["target_change"] - 0.15) < 1e-12 and abs(out["reference_targets"]["target_change"] - np.sqrt(0.07 / 4)) < 1e-12
     assert abs(out["reference_kinematic"]["target_change"] - 0.1) < 1e-12 and out["frames"] == T
-    (tmp_path / "next").mkdir()  # an outside review's example: the reference's next poses as the targets change as the reference does
+    (tmp_path / "next").mkdir()  # the reference's next poses as the targets: their change is the reference's
     ref = pose([0.0, 0.4, 0.4, 0.4])
     np.savez(tmp_path / "next" / "rollout.npz", qpos=ref, targets=ref[1:], actions=0 * ref[1:], reference_targets_qpos=ref, reference_targets=ref[1:],
              reference_q=ref, control_dt=DT)  # fmt: skip

@@ -141,11 +141,11 @@ passes it on its own rollout, on the Allegro hand and the Inspire hand by both s
 
 ## Noise-free worlds
 
-A step's collection adds exploration noise to the policy's action (`--action_noise`), so the replay and the starts of the
-imagined rollouts hold the states the noisy policy reached; the evaluation runs the policy without it. With
-`--noise_free_frac f` (both algorithms; 0, the default, is off) the first `round(f N)` worlds collect without the noise, so that
-the policy's own states are among them. The other worlds' draws are the default step's. The Inspire hand's most accurate rows in the
-README use `--noise_free_frac 0.25`.
+A step's collection adds exploration noise to the policy's action (`--action_noise`), so the replay and the starts of
+the imagined rollouts hold the states the noisy policy reached; the evaluation runs the policy without it. With
+`--noise_free_frac f` (both algorithms; 0, the default, is off) the first `round(f N)` worlds collect without the noise,
+so that the policy's own states are among them. The other worlds' draws are the default step's. The Inspire hand's rows
+in the README use `--noise_free_frac 0.25`.
 
 ## Systems options
 
@@ -173,22 +173,21 @@ without them. Each applies to both algorithms.
 | `--pi_lr_mult m` | the policy's learning rate is `--lr` times `m`, ramped to 1 over `--lr_decay_len` iterations from the log row where `sim_r` reaches `--lr_decay_ret`, at the latest from `--lr_decay_by` | the policy's schedule |
 
 The speed options of the fastest configurations are `--compile_updates --elementwise_3x3 --combo_kernels --wm_palm_fk
---compile_collect --autotune_gemm`, with SuperMimic also `--sm_reuse_input` and, on the XHand with smooth targets,
-SuperTrack also `--st_no_imag_r` ([why they are fast](../../README.md#hand-object-tracking)); a configuration's first run
-compiles for about 3 minutes.
-The three-GPU times add `--layout AWL`.
-`--phase_times` writes each iteration's phases (collection, world-model updates, policy update, critic update, log rows,
-checkpoints, the host's rest), the device synchronized at every boundary, to `phase_times.csv`.
-`--amp bf16` (the MLPs' products in bf16) combines with all of them. `HAND_PROFILE=1` prints, with every log row, the
-time of the collection step, the world-model updates and the policy update, the device synchronized around each.
+--compile_collect --autotune_gemm`, with SuperMimic also `--sm_reuse_input` and SuperTrack also `--st_no_imag_r` ([why
+they are fast](../../README.md#hand-object-tracking)); a configuration's first run compiles for about 3 minutes. The
+three-GPU times add `--layout AWL`. `--phase_times` writes each iteration's phases (collection, world-model updates,
+policy update, critic update, log rows, checkpoints, the host's rest), the device synchronized at every boundary, to
+`phase_times.csv`. `--amp bf16` (the MLPs' products in bf16) combines with all of them. `HAND_PROFILE=1` prints, with
+every log row, the time of the collection step, the world-model updates and the policy update, the device synchronized
+around each.
 
 ## Evaluation and videos
 
-`ndm_gym.evaluate_hand` rolls the policy out from the first frame to the last without resets: once from the
-unperturbed start (saved for rendering), and from `--num_envs` perturbed starts, each also with the reference pose as
-the position targets in the policy's place, from the same start, for comparison. A rollout succeeds if it never terminates
-and the object ends within 5 cm of its last reference position. `--save_targets` also saves the unperturbed rollouts' position targets and the
-policy's actions at every control step, for `tools/hand_motion_check.py`; the evaluation is the same.
+`ndm_gym.evaluate_hand` rolls the policy out from the first frame to the last without resets: once from the unperturbed
+start (saved for rendering), and from `--num_envs` perturbed starts, each also with the reference pose as the position
+targets in the policy's place, from the same start, for comparison. A rollout succeeds if it never terminates and the
+object ends within 5 cm of its last reference position. `--save_targets` also saves the unperturbed rollouts' position
+targets and the policy's actions at every control step, for `tools/hand_motion_check.py`; the evaluation is the same.
 
 `tools/render_hand.py` renders a saved rollout in the look of `tools/render.py`, at 1920x1080, 60 fps and half speed:
 the simulated hand and object solid, the kinematic reference a translucent ghost, a camera that follows them, the NDM

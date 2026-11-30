@@ -130,8 +130,8 @@ SuperMimic's Transport seeds 11 and 12 have an unperturbed rollout that does not
 end, seed 12 ends at 590 of 724 frames); both are in the rows. The largest jerk ratio is 1.30 (SuperMimic's Transport).
 
 The share weighs a one-sided spectrum's last bin once when the velocity has an even number of samples; an earlier reading
-counted that bin twice. Four shares without the term moved: Lift 8.1 → 6.7 (SuperTrack) and 2.2 → 2.1 (SuperMimic),
-Square 31.0 → 26.4 and 24.6 → 23.5; every row passes or fails as before.
+weighed that bin twice against the others. Four shares without the term moved: Lift 8.1 → 6.7 (SuperTrack) and 2.2 → 2.1
+(SuperMimic), Square 31.0 → 26.4 and 24.6 → 23.5; every row passes or fails as before.
 
 Against the same configurations without the term, on other seeds (3, 4 and 6):
 

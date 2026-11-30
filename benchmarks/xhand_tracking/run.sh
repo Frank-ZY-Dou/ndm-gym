@@ -2,7 +2,8 @@
 # Train, evaluate and render one task and seed of a hand tracking task list (TASKS; default tasks.json), with the hand
 # of ROBOT (one of the task list's robots; default xhand).
 # With ALGO (supertrack or supermimic), the run takes that algorithm's arguments for the hand and the task from SETTINGS
-# (default settings.json): the algorithm's default, then the hand's own for the task where it has them.
+# (default settings.json): the algorithm's default, then the hand's own for the task where it has them; a hand's own that names
+# its --config replaces the default.
 # The run's folder is <log dir>/<task id>/seed_<seed>, the log dir by default logs/xhand_tracking/<robot>_<algorithm> (ALGO's, or
 # default: train_hand's defaults and the extra arguments).
 # Usage: [ROBOT=<robot>] [TASKS=<task list>] [ALGO=<algorithm>] benchmarks/xhand_tracking/run.sh <task id> <seed> [data dir] [log dir] [extra ndm_gym.train_hand arguments]
@@ -27,7 +28,8 @@ algo, robot, task = sys.argv[1:4]
 settings = json.load(open(sys.argv[4]))
 if algo not in settings:
     sys.exit(f"ALGO must be one of {list(settings)}")
-print(settings[algo]["default"], settings[algo].get(robot, {}).get(task, ""))
+own = settings[algo].get(robot, {}).get(task, "")
+print(own if own.split()[:1] == ["--config"] else f"{settings[algo]['default']} {own}")  # a hand's own --config replaces the default
 PYEOF
 )
 fi
