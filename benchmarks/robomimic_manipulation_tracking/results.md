@@ -119,10 +119,10 @@ over the same frames; the slip in mm per step, in brackets the demonstration's:
 
 | task | algorithm | jerk ×, without / with | share above 5 Hz ×, without / with | targets' change ×, with | slip, without / with |
 |---|---|---|---|---|---|
-| Lift | SuperTrack | 2.85 / 0.41 | 8.1 / 0.07 | 1.11 | 0.93 / 0.02 (0.03) |
-| | SuperMimic | 1.78 / 0.38 | 2.2 / 0.04 | 1.11 | 0.27 / 0.20 (0.03) |
-| Square | SuperTrack | 7.20 / 0.86 | 31.0 / 0.38 | 1.19 | 0.80 / 0.30 (0.30) |
-| | SuperMimic | 7.58 / 0.97 | 24.6 / 0.35 | 1.24 | 0.70 / 0.45 (0.30) |
+| Lift | SuperTrack | 2.85 / 0.41 | 6.7 / 0.07 | 1.11 | 0.93 / 0.02 (0.03) |
+| | SuperMimic | 1.78 / 0.38 | 2.1 / 0.04 | 1.11 | 0.27 / 0.20 (0.03) |
+| Square | SuperTrack | 7.20 / 0.86 | 26.4 / 0.38 | 1.19 | 0.80 / 0.30 (0.30) |
+| | SuperMimic | 7.58 / 0.97 | 23.5 / 0.35 | 1.24 | 0.70 / 0.45 (0.30) |
 | Transport | SuperTrack | 9.58 / 0.97 | 83.8 / 0.73 | 1.10 | 0.60 / 0.28 (0.29) |
 | | SuperMimic | 10.86 / 1.30 | 34.1 / 0.98 | 1.25 | 0.67 / 0.45 (0.27) |
 
