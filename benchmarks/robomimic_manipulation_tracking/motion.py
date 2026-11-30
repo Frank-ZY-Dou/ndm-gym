@@ -10,7 +10,8 @@ the order given). Per rollout and for the demonstration:
 - acceleration and jerk: the RMS over the steps of the second and third differences of each arm joint's position, over dt^2
   and dt^3, then the mean over the arms' joints (rad/s^2, rad/s^3);
 - high-frequency share: per arm joint the share of its velocity's spectral power above 5 Hz (its mean removed; samples at
-  20 Hz hold up to 10 Hz), then the mean over the joints; and power over power (``hf_share_power``): the arms' joints' power above
+  20 Hz hold up to 10 Hz; the one-sided spectrum, in which a bin counts twice, for itself and its mirror, but 0 Hz and an even
+  length's last bin, 10 Hz, once), then the mean over the joints; and power over power (``hf_share_power``): the arms' joints' power above
   5 Hz summed over the joints, over their total power, so that a joint that barely moves weighs as little as its power;
 - limit hits: the share of step and joint pairs within 1 % of the joint's range from a limit, for the arms' joints and,
   apart, for the grippers' fingers (an open gripper rests on its limit);
@@ -46,6 +47,7 @@ def joint_measures(q: np.ndarray, dt: float, lo: np.ndarray, hi: np.ndarray) -> 
     v = np.diff(q, axis=0) / dt
     v = v - v.mean(0)
     power = np.abs(np.fft.rfft(v, axis=0)) ** 2
+    power[1 : (v.shape[0] + 1) // 2] *= 2  # the one-sided spectrum: a bin and its mirror; 0 Hz and an even length's last bin have none
     freq = np.fft.rfftfreq(v.shape[0], dt)
     total, above = power[freq > 0].sum(0), power[freq > CUTOFF_HZ].sum(0)
     share = np.where(total > 0, above / np.where(total > 0, total, 1), 0.0)

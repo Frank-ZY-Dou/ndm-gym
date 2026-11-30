@@ -1120,6 +1120,29 @@ def test_motion_check_by_hand():
         m.measure(record, *args)
 
 
+def test_motion_share_one_sided():
+    """motion.py's powers above F_HIGH and in total are the one-sided spectrum's, so their ratio is the share of the velocity's
+    energy (Parseval's): at an even length the last bin, the Nyquist frequency, counts once beside the doubled bins below it.
+    A 10 Hz cosine and a 50 Hz alternation of the same amplitude over 20 steps of 10 ms: the alternation holds 2/3 of the
+    energy (equal weights gave 0.8); random velocities of an even and an odd length against the energy of their part above
+    27 Hz, in time, and the total against the energy."""
+    m = load(os.path.join(BENCH, "motion.py"), "animal_motion")
+    dt, n = 0.01, 20
+    positions = lambda v: np.concatenate((np.zeros((1, v.shape[1])), np.cumsum(v * dt, 0)))  # noqa: E731: their difference over dt is v
+    k = np.arange(n)
+    high, total = m.high_power(positions((np.cos(2 * np.pi * 2 * k / n) + (-1.0) ** k)[:, None]), dt, 27)  # bin 2 (10 Hz), the last (50 Hz)
+    assert high / total == pytest.approx(2 / 3, abs=1e-12)
+    rng = np.random.default_rng(0)
+    for length in (64, 65):
+        v = rng.normal(size=(length, 3))
+        v = v - v.mean(0)
+        above = np.fft.rfftfreq(length, dt) > 27
+        part = np.fft.irfft(np.where(above[:, None], np.fft.rfft(v, axis=0), 0), n=length, axis=0)  # the part above 27 Hz
+        high, total = m.high_power(positions(v), dt, 27)
+        assert high / total == pytest.approx((part**2).sum() / (v**2).sum(), rel=1e-9)
+        assert total == pytest.approx(length * (v**2).sum(), rel=1e-9)  # Parseval: the one-sided spectrum's power is length times the energy
+
+
 def test_summary_tables(tmp_path):
     """summarize.py: every seed and the mean of a body's runs (a run without completed episodes counted apart), SuperTrack's
     rows first, each with the options that change its result (the smoothness term's weight; empty without it); the speed rows

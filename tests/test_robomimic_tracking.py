@@ -1020,6 +1020,33 @@ HAVE_SIM = torch.cuda.is_available() and importlib.util.find_spec("mujoco_warp")
 GPU = pytest.mark.skipif(not HAVE_SIM, reason="needs a GPU and MuJoCo-Warp")
 
 
+def test_motion_share_one_sided():
+    """motion.py's high-frequency shares are shares of the velocity's energy (Parseval's): at an even length the spectrum's last
+    bin, the Nyquist frequency, has no mirror and counts once beside the doubled bins below it. A 2 Hz cosine and a 10 Hz
+    alternation of the same amplitude over 20 steps: the alternation holds 2/3 of the joint's energy (equal weights gave 0.8);
+    random velocities of an even and an odd length against the energy of their part above 5 Hz, in time."""
+    path = os.path.join(REPO, "benchmarks", "robomimic_manipulation_tracking", "motion.py")
+    spec = importlib.util.spec_from_file_location("robomimic_motion", path)
+    motion = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(motion)
+    dt, n = 0.05, 20
+    positions = lambda v: np.concatenate((np.zeros((1, v.shape[1])), np.cumsum(v * dt, 0)))  # noqa: E731: their difference over dt is v
+    k = np.arange(n)
+    v = np.stack((np.cos(2 * np.pi * 2 * k / n) + (-1.0) ** k, np.cos(2 * np.pi * 2 * k / n)), 1)  # bin 2 (2 Hz), the last bin (10 Hz)
+    m = motion.joint_measures(positions(v), dt, np.full(2, -10.0), np.full(2, 10.0))
+    assert m["hf_share"] == pytest.approx((2 / 3 + 0) / 2, abs=1e-12)
+    assert m["hf_share_power"] == pytest.approx(n / (n / 2 + n + n / 2), abs=1e-12)  # the alternation's energy over the two joints'
+    rng = np.random.default_rng(0)
+    for length in (64, 65):
+        v = rng.normal(size=(length, 3))
+        v = v - v.mean(0)
+        above = np.fft.rfftfreq(length, dt) > motion.CUTOFF_HZ
+        high = np.fft.irfft(np.where(above[:, None], np.fft.rfft(v, axis=0), 0), n=length, axis=0)  # the part above 5 Hz
+        m = motion.joint_measures(positions(v), dt, np.full(3, -1e3), np.full(3, 1e3))
+        assert m["hf_share"] == pytest.approx(((high**2).sum(0) / (v**2).sum(0)).mean(), rel=1e-9)
+        assert m["hf_share_power"] == pytest.approx((high**2).sum() / (v**2).sum(), rel=1e-9)
+
+
 @GPU
 def test_simulator_matches_mujoco_and_resets():
     """RobomimicSim's control step is MuJoCo's physics steps of it; episodes start at reference frames with the arms'

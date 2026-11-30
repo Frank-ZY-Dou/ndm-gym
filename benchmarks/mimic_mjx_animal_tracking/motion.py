@@ -40,10 +40,12 @@ def diff_rms(q: np.ndarray, n: int, dt: float) -> float:
 
 
 def high_power(q: np.ndarray, dt: float, fc: float) -> tuple[float, float]:
-    """The velocity power of the columns of q (T, J) above fc and in total (summed over the columns and the frequencies above 0)."""
+    """The velocity power of the columns of q (T, J) above fc and in total (summed over the columns and the frequencies above 0), of
+    the one-sided spectrum: a bin counts twice, for itself and its mirror, but 0 Hz and an even length's last bin once."""
     v = np.diff(q, axis=0) / dt
     v = v - v.mean(0)
     p = np.abs(np.fft.rfft(v, axis=0)) ** 2
+    p[1 : (len(v) + 1) // 2] *= 2  # the bins with a mirror: an even length's last (the Nyquist frequency) has none
     f = np.fft.rfftfreq(len(v), dt)
     return float(p[f > fc].sum()), float(p[f > 0].sum())
 
