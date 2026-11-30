@@ -92,8 +92,8 @@ share above 5 Hz per joint then the mean over the joints):
 
 | | share of joint-velocity power above 5 Hz | jerk (rad/s³) | target change per step (rad) | times the kinematic reference (share / jerk / change) | object error | success |
 |---|---|---|---|---|---|---|
-| SuperTrack | 0.032 (0.350) | 183 (1,687) | 0.0242 (0.184) | 1.336 / 0.426 / 1.817 | 2.27 mm (2.01) | 100.0 % (100.0) |
-| SuperMimic | 0.014 (0.373) | 119 (1,282) | 0.0201 (0.128) | 0.589 / 0.277 / 1.505 | 3.20 mm (3.21) | 100.0 % (100.0) |
+| SuperTrack | 0.032 (0.350) | 183 (1,687) | 0.0265 (0.185) | 1.336 / 0.426 / 1.990 | 2.27 mm (2.01) | 100.0 % (100.0) |
+| SuperMimic | 0.014 (0.373) | 119 (1,282) | 0.0208 (0.130) | 0.589 / 0.277 / 1.560 | 3.20 mm (3.21) | 100.0 % (100.0) |
 
 A row passes the motion check if its finger joints' share of velocity power above 5 Hz, their jerk and the targets' change
 per step are at most 2, 1.5 and 2 times its clips' kinematic references' (the mean over its runs against the mean over their
@@ -215,10 +215,10 @@ worlds): its motion from training seed 0, its error and success from its nine ru
 
 | hand | | share of joint-velocity power above 5 Hz, power-weighted | the same, the mean of the joints' shares | jerk (rad/s³) | target change per step (rad) | times the kinematic reference (power-weighted share / jerk / change) | object error | success |
 |---|---|---|---|---|---|---|---|---|
-| Allegro | SuperTrack | 0.018 | 0.038 (0.305) | 200 (1,385) | 0.0258 (0.147) | 1.010 / 0.490 / 1.906 | 2.24 mm (2.09) | 99.9 % (99.9) |
-| | SuperMimic | 0.011 | 0.036 (0.283) | 156 (1,331) | 0.0232 (0.137) | 0.592 / 0.383 / 1.709 | 3.57 mm (4.68) | 99.9 % (97.1) |
-| Inspire | SuperTrack | 0.016 | 0.024 (0.430) | 98 (1,505) | 0.0137 (0.168) | 0.595 / 0.365 / 1.820 | 2.23 mm (1.91) | 100.0 % (100.0) |
-| | SuperMimic | 0.005 | 0.031 (0.361) | 73 (996) | 0.0127 (0.101) | 0.195 / 0.272 / 1.691 | 3.80 mm (4.13) | 100.0 % (99.7) |
+| Allegro | SuperTrack | 0.018 | 0.038 (0.305) | 200 (1,385) | 0.0259 (0.147) | 1.010 / 0.490 / 1.911 | 2.24 mm (2.09) | 99.9 % (99.9) |
+| | SuperMimic | 0.011 | 0.036 (0.283) | 156 (1,331) | 0.0232 (0.137) | 0.592 / 0.383 / 1.710 | 3.57 mm (4.68) | 99.9 % (97.1) |
+| Inspire | SuperTrack | 0.016 | 0.024 (0.430) | 98 (1,505) | 0.0145 (0.168) | 0.595 / 0.365 / 1.922 | 2.23 mm (1.91) | 100.0 % (100.0) |
+| | SuperMimic | 0.005 | 0.031 (0.361) | 73 (996) | 0.0134 (0.101) | 0.195 / 0.272 / 1.782 | 3.80 mm (4.13) | 100.0 % (99.7) |
 
 The share is read in two ways. The power-weighted one is the finger joints' power above 5 Hz over their total power, so a joint
 weighs as much as it moves; a joint held at a limit, whose little motion is mostly above 5 Hz, weighs little. The mean of the
@@ -241,8 +241,8 @@ SuperMimic on the Allegro hand, 0.751 and 0.980 on the Inspire hand), and so doe
   the lift 24 mm below the reference with both algorithms, every seed; on the Inspire hand 10 mm (SuperTrack) and 12-16 mm
   (SuperMimic).
 - *Single runs.* The check reads a row's means. On its own rollout a run's targets change more than 2 times the reference's in
-  five of SuperTrack's six Allegro can runs (2.03-2.09) and one of SuperMimic's six Allegro spray bottle runs (2.03), in
-  SuperTrack's three Inspire can runs (2.63-2.81) and in three of SuperMimic's nine Inspire runs (`apple` 2.39, can 2.08 and 2.22).
+  five of SuperTrack's six Allegro can runs (2.03-2.09) and one of SuperMimic's six Allegro spray bottle runs (2.02), in
+  SuperTrack's three Inspire can runs (2.76-2.91) and in three of SuperMimic's nine Inspire runs (`apple` 2.52, can 2.11 and 2.29).
   No run's power-weighted share is over 2; by the mean of the joints' shares three of SuperTrack's 18 Allegro runs, five of
   SuperMimic's 18 and one of SuperMimic's nine Inspire runs are.
 
@@ -299,11 +299,11 @@ The Allegro hand (SuperTrack `hand-supertrack-fast --st_fail_w 5 --target_rate_w
 - Three A100s (`--layout AWL`): SuperMimic's mean time is lower by 0.15 min (0.76 against 0.91); SuperTrack has the lower
   object error (2.07 against 3.24 mm).
 - The other configuration: SuperTrack's fast one (`hand-supertrack-fast --st_fail_w 5 --action_noise 0.2 --st_cost_mean`)
-  reached the target in 5 of 9 runs on each layout, none on `apple`, and fails the motion check on the target change (2.256
-  and 2.368 times the reference's). SuperMimic's (`hand-supermimic-fast`): 1.48 min on one A100 and 0.97 on three, 9 of 9
+  reached the target in 5 of 9 runs on each layout, none on `apple`, and fails the motion check on the target change (2.255
+  and 2.364 times the reference's). SuperMimic's (`hand-supermimic-fast`): 1.48 min on one A100 and 0.97 on three, 9 of 9
   runs each.
-- The rows' motion check (share / jerk / change, times the references'): one A100, SuperTrack 1.087 / 0.487 / 1.891 and
-  SuperMimic 0.622 / 0.367 / 1.631; three A100s, 1.045 / 0.498 / 1.931 and 0.598 / 0.394 / 1.759.
+- The rows' motion check (share / jerk / change, times the references'): one A100, SuperTrack 1.087 / 0.487 / 1.898 and
+  SuperMimic 0.622 / 0.367 / 1.627; three A100s, 1.045 / 0.498 / 1.929 and 0.598 / 0.394 / 1.759.
 
 The Inspire hand (SuperTrack `hand-supertrack-fast --target_rate_w 12.5 --st_cost_mean --noise_free_frac 0.25`, its fast
 configuration, on both layouts; SuperMimic on one A100 its most accurate configuration, `hand-supermimic-accurate` with HOI's
@@ -325,8 +325,8 @@ optimizer options and `--target_rate_w 12.5 --noise_free_frac 0.25 --iterations 
 - The other configuration: SuperTrack's most accurate one (`--st_imag_noise 0.1`) 2.47 min on one A100 and 1.29 on three, 8
   of 9 runs each. SuperMimic's fast one on one A100 (`hand-supermimic-fast --lr 2e-4`) 2.73 min, 7 of 9; its most accurate
   one on three A100s 1.85 min, 9 of 9.
-- Every timed configuration passes the motion check. The rows': one A100, SuperTrack 0.509 / 0.311 / 1.638 and SuperMimic
-  0.205 / 0.296 / 1.783; three A100s, 0.516 / 0.312 / 1.635 and 0.361 / 0.247 / 1.548.
+- Every timed configuration passes the motion check. The rows': one A100, SuperTrack 0.509 / 0.311 / 1.765 and SuperMimic
+  0.205 / 0.296 / 1.846; three A100s, 0.516 / 0.312 / 1.756 and 0.361 / 0.247 / 1.597.
 
 `hand-supermimic-fast` has `--bptt_decay 0.95` (above): SuperMimic's Allegro rows and its Inspire three-A100 row carry it. The
 other timed configurations have it off.
@@ -498,12 +498,12 @@ brackets the mean of the joints' shares. Read (share / jerk / change; `apple`, `
 
 - *The XHand* (the mean of the joints' shares): SuperTrack 1.10 / 0.49 / 1.97, 1.68 / 0.38 / 1.74 and 1.25 / 0.38 / 1.63;
   SuperMimic 0.37 / 0.33 / 1.56, 0.44 / 0.18 / 1.25 and 0.82 / 0.34 / 1.61.
-- *The Allegro hand:* SuperTrack 0.53 (0.58) / 0.43 / 1.73, 0.88 (1.66) / 0.44 / 1.84 and 1.03 (1.93) / 0.49 / 1.91; SuperMimic
-  0.34 (0.44) / 0.44 / 1.81, 0.70 (1.88) / 0.36 / 1.71 and 0.61 (0.94) / 0.39 / 1.78.
-- *The Inspire hand:* SuperTrack 0.30 (0.29) / 0.29 / 1.60 and 0.23 (0.33) / 0.24 / 1.37; SuperMimic 0.05 (1.60) / 0.22 / 1.62 and
-  0.12 (1.31) / 0.19 / 1.37. On the can no run of either algorithm is within the bounds with the share read both ways: the targets'
-  change is 2.63-2.81 times the reference's in SuperTrack's runs and 1.91-2.22 in SuperMimic's. By the power-weighted share alone
-  SuperMimic's run at 1.91 (training seed 20: 0.25 / 0.33 / 1.91) is within them, its mean of the joints' shares at 2.13; none of
+- *The Allegro hand:* SuperTrack 0.53 (0.58) / 0.43 / 1.75, 0.88 (1.66) / 0.44 / 1.84 and 1.03 (1.93) / 0.49 / 1.95; SuperMimic
+  0.34 (0.44) / 0.44 / 1.90, 0.70 (1.88) / 0.36 / 1.70 and 0.61 (0.94) / 0.39 / 1.77.
+- *The Inspire hand:* SuperTrack 0.30 (0.29) / 0.29 / 1.69 and 0.23 (0.33) / 0.24 / 1.48; SuperMimic 0.05 (1.60) / 0.22 / 1.66 and
+  0.12 (1.31) / 0.19 / 1.41. On the can no run of either algorithm is within the bounds with the share read both ways: the targets'
+  change is 2.76-2.91 times the reference's in SuperTrack's runs and 1.96-2.29 in SuperMimic's. By the power-weighted share alone
+  SuperMimic's run at 1.96 (training seed 20: 0.25 / 0.33 / 1.96) is within them, its mean of the joints' shares at 2.13; none of
   SuperTrack's is. The can has no animation.
 
 Configuration and training seed:
