@@ -101,8 +101,8 @@ trade the hand's pose against the object as the reward does.
 [SuperMimic](../algorithms/supermimic.md) (the default): the world model predicts the increments of the state; the
 policy maximizes the imagined tracking return with a soft survival weight and a critic beyond the horizon.
 
-Both take `--bptt_decay lam`: the policy's gradient through every imagined state times `lam` (1, the default, is off;
-`hand-supermimic-fast` has 0.95).
+Both take `--bptt_decay lam`: the policy's gradient through every imagined state times `lam`, so a step k steps ahead
+reaches the action with `lam` to the power k of its gradient (1, the default, is off; `hand-supermimic-fast` has 0.95).
 
 ## Smooth targets
 
