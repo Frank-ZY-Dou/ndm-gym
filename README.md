@@ -241,7 +241,8 @@ What the experiments showed (details under [Ablations](#-ablations) and [Trainin
   model of the G1 [against differentiable simulators](benchmarks/ndm_speed/results.md#differentiable-simulators-and-the-g1-world-models),
   its forward step 3.5-116x and its rollout gradient 2.4-183x faster (1,024-16,384 worlds, A100 40GB); the G1's world
   models [against Steel](#ndms-against-steel-the-g1), 16.9x and 16.1x its fastest passing setting at 4,096 worlds on an
-  A100 40GB (SuperTrack's and SuperMimic's MLPs).
+  A100 40GB (SuperTrack's and SuperMimic's MLPs). Whether they [rank policies like the physics](#-do-learned-simulators-rank-policies-like-the-physics):
+  yes without contact, and with contact only for policies close to their own training data.
 - **[2026-11] NDMs in planners:** a world model scores the planner's candidates in place of the physics steps. On an
   A100, three of [RoboKit's](#ndms-in-robokits-planner) examples (G1 box carrying, G1 climbing, Go2 jumping) plan
   1.8-3.0x faster than on MuJoCo Warp, every plan passing, and [mbrl-lib's](#ndms-in-mbrl-libs-planner) cart-pole and
@@ -1848,6 +1849,36 @@ rollout's first 16 to 100 steps, where it is 8.7 / 10.7 mm, 20 / 23 mm and 29 / 
 actions and perturbed starts, the policies end up tighter than their models drift: in the simulator they track the
 quadrotor's ellipse to 3.1 / 5.7 mm and the G1's clips to 10.8 / 16.7 mm, and open 99.3 / 99.5 % of the doors
 ([the measurements and the training side](benchmarks/ndm_drift/results.md)).
+
+## 📊 Do learned simulators rank policies like the physics?
+
+Without contact, yes. With contact, only roughly, and only for policies close to the model's own training data; the
+disagreement starts where contacts change.
+
+We scored the same policies twice, once in the physics and once in each learned simulator (the world models of three
+SuperTrack and three SuperMimic runs), and compared the two orderings with Spearman's rho.
+
+- On the racing quadrotor, which flies without contact, the orderings agree: rho is 0.995-1.000 for 50 policies over
+  the whole 17 s flight.
+- On the Adroit door, which has contact, they agree only for policies close to the model's own training data. A model
+  orders its own algorithm's policies at rho 0.35-0.68 (SuperTrack's models) and 0.34-0.72 (SuperMimic's), and the other
+  algorithm's at -0.00 to 0.15 and 0.03-0.46. Running the physics again, with only the rounding changed, gives 0.997.
+- Each model underrates the other algorithm's policies, so over all 241 door policies the result depends on which
+  algorithm's policies lead on the chosen score. By return, where SuperTrack's lead, rho is 0.66-0.77 for SuperTrack's
+  models and -0.30 to -0.44 for SuperMimic's. By opening rate, where SuperMimic's lead, it is 0.28-0.47 and 0.43-0.50.
+- The models' error starts at contact changes: the 24 % of steps within 20 ms of one hold 38-49 % of the one-step error
+  in the door's angle. The gap to the physics then grows mostly while the hand is off the door (62-67 % of the growth),
+  and the orderings flip after the contacts. Two physics runs with different rounding drift apart in the same places.
+
+<p align="center"><img src="docs/media/ranking/ranking.png" alt="Left: Spearman's rho between each learned simulator's policy scores and the physics', over the policies of the model's own algorithm, of the other algorithm, and over all of them by return and by opening rate, for the Adroit door (241 policies) and the racing quadrotor (50 policies). Right: where the door's error starts and where the gap to the physics grows, per class of step, beside two runs of the physics" width="100%"/></p>
+<p align="center"><i>Each dot one world model, three seeds per algorithm.<br>Right: the door's angle; near a contact change:
+within 20 ms of one.</i></p>
+
+In practice, a learned simulator can stand in for the physics when choosing among policies on a contact-free task. With
+contact, its ranking is a rough guide for policies like its own training data and unreliable for others; compare those
+in the physics.
+
+The tables, the measure and the check are on [the ranking page](docs/ranking.md).
 
 ## 📚 Documentation
 
