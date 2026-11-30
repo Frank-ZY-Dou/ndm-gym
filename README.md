@@ -215,7 +215,7 @@ What the experiments showed (details under [Ablations](#-ablations) and [Trainin
 
 ## 🔥 News
 
-- **[2026-11] Corrections:** two fixes to the motion checks, each with a test ([what
+- **[2026-11] Corrections:** three fixes to the motion checks and the hand evaluation, each with a test ([what
   moved](benchmarks/xhand_tracking/results.md#corrections)). On the XHand, SuperTrack's timed configurations now exceed the
   motion check's bound on the targets' change, so SuperMimic's rows are the fastest that pass on one GPU and on three; four
   shares of the manipulation tracking move ([results](benchmarks/robomimic_manipulation_tracking/results.md#smooth-motion)).
@@ -1046,28 +1046,28 @@ XHand's time rows SuperTrack's do not pass (its targets' change 2.01 and 2.03 ti
 | hand, smooth targets | mean ± SD over the training seeds | apple | spray bottle | can |
 |---|---|---|---|---|
 | **XHand** (seeds 0-2) | success ↑, SuperTrack / SuperMimic | 100.0 / 100.0 % | 100.0 / 100.0 % | 100.0 / 100.0 % |
-| | object position ↓, reference targets | 20.0 mm | 198.3 mm | 113.3 mm |
+| | object position ↓, reference targets | 20.0 mm | 198.5 mm | 105.0 mm |
 | | object position ↓, SuperTrack | 2.9 ± 0.0 mm | 1.6 ± 0.0 mm | 2.3 ± 0.1 mm |
 | | object position ↓, SuperMimic | 3.6 ± 0.2 mm | 2.2 ± 0.1 mm | 3.8 ± 0.2 mm |
-| | fingertips ↓, reference targets | 26.6 mm | 29.7 mm | 32.6 mm |
+| | fingertips ↓, reference targets | 26.6 mm | 29.8 mm | 32.9 mm |
 | | fingertips ↓, SuperTrack | 5.2 ± 0.4 mm | 6.0 ± 0.1 mm | 7.7 ± 1.0 mm |
 | | fingertips ↓, SuperMimic | 6.3 ± 0.6 mm | 5.8 ± 0.1 mm | 7.2 ± 0.4 mm |
 | **Allegro** (seeds 0-2 and 17-19) | success ↑, SuperTrack / SuperMimic | 100.0 / 100.0 % | 100.0 / 99.9 % | 99.6 / 99.7 % |
-| | object position ↓, reference targets | 98.0 mm | 134.5 mm | 175.3 mm |
+| | object position ↓, reference targets | 98.3 mm | 135.7 mm | 173.6 mm |
 | | object position ↓, SuperTrack | 2.6 ± 0.1 mm | 1.5 ± 0.0 mm | 2.6 ± 0.4 mm |
 | | object position ↓, SuperMimic | 3.7 ± 0.2 mm | 3.3 ± 0.3 mm | 3.7 ± 0.6 mm |
-| | fingertips ↓, reference targets | 20.2 mm | 19.6 mm | 21.5 mm |
+| | fingertips ↓, reference targets | 20.1 mm | 19.5 mm | 21.4 mm |
 | | fingertips ↓, SuperTrack | 6.7 ± 0.3 mm | 9.4 ± 0.4 mm | 7.6 ± 0.3 mm |
 | | fingertips ↓, SuperMimic | 9.0 ± 1.7 mm | 7.7 ± 0.2 mm | 8.4 ± 0.3 mm |
 | **Inspire** (seeds 20-22) | success ↑, SuperTrack / SuperMimic | 100.0 / 100.0 % | 100.0 / 100.0 % | 99.9 / 100.0 % |
-| | object position ↓, reference targets | 97.1 mm | 29.9 mm | 161.4 mm |
+| | object position ↓, reference targets | 97.1 mm | 29.9 mm | 160.2 mm |
 | | object position ↓, SuperTrack | 2.5 ± 0.0 mm | 1.4 ± 0.0 mm | 2.8 ± 0.2 mm |
 | | object position ↓, SuperMimic | 4.9 ± 0.5 mm | 2.9 ± 0.4 mm | 3.6 ± 0.1 mm |
-| | fingertips ↓, reference targets | 13.9 mm | 17.2 mm | 18.2 mm |
+| | fingertips ↓, reference targets | 13.9 mm | 17.2 mm | 18.3 mm |
 | | fingertips ↓, SuperTrack | 8.7 ± 0.6 mm | 6.0 ± 0.0 mm | 10.4 ± 0.9 mm |
 | | fingertips ↓, SuperMimic | 10.8 ± 2.1 mm | 5.7 ± 0.4 mm | 6.7 ± 1.1 mm |
 
-- **Reference targets:** the same rollouts with the reference's joint positions as the position targets.
+- **Reference targets:** the reference's joint positions as the position targets, from the policies' perturbed starts.
 - **XHand:** SuperTrack `hand-supertrack-fast --target_rate_w 4 --st_cost_mean --iterations 20000`, SuperMimic
   `hand-supermimic-fast --action_noise 0.2 --target_rate_w 4 --iterations 20000`, each run at its stop checkpoint.
 - **Allegro:** SuperTrack `hand-supertrack-fast --st_fail_w 5 --target_rate_w 4 --st_cost_mean --iterations 20000`, SuperMimic

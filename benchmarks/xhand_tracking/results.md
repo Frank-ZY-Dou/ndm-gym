@@ -10,7 +10,7 @@ other two hands](#the-allegro-hand-and-the-inspire-hand-with-the-target-rate-pen
 
 ## Corrections
 
-Two fixes to the motion check, each with a test that fails without it:
+Three fixes to the evaluation tools, each with a test that fails without it:
 
 - **The targets' change per step** counts the step from the start pose to the first target, as the reference's change counts its
   first step; it left that step out. The target-change ratios move. In the most accurate rows, SuperTrack's go from 1.817 to
@@ -26,6 +26,10 @@ Two fixes to the motion check, each with a test that fails without it:
 - **The high-frequency share** weighs a one-sided spectrum's last bin once when the velocity has an even number of samples; it
   weighed that bin twice against the others. No number of this page moves: its clips have 85, 101 and 105 velocity samples. Four
   shares of the manipulation tracking move ([its motion check](../robomimic_manipulation_tracking/results.md#smooth-motion)).
+- **The rows with the reference pose as the targets** now start from the policy's own perturbed starts; before, they drew new
+  ones. Their object errors on `apple` / `oakink_a01002` / `can` (mm): XHand 20.0 / 198.3 / 113.3 → 20.0 / 198.5 / 105.0;
+  Allegro 98.0 / 134.5 / 175.3 → 98.3 / 135.7 / 173.6; Inspire 97.1 / 29.9 / 161.4 → 97.1 / 29.9 / 160.2. Their success moves on
+  two clips: Allegro's `can` 0 → 1 % and Inspire's `oakink_a01002` 99 → 100 %.
 
 ## Setup
 
@@ -38,8 +42,8 @@ Two fixes to the motion check, each with a test that fails without it:
   (evaluation seed 0 for every run, whatever its training seed), without exploration noise. A rollout succeeds if it never
   terminates (the object or the palm
   15 cm from the reference) and the object ends within 5 cm of the reference. Errors are means over the clip's frames
-  and the rollouts; mean ± SD over three training seeds. Reference targets: the same rollouts with the reference's joint
-  positions as the position targets (the values of SuperTrack's seed-0 evaluation).
+  and the rollouts; mean ± SD over three training seeds. Reference targets: the reference's joint positions as the position
+  targets, from the same perturbed starts as the policy's rollouts (SuperTrack's seed-0 evaluation).
 - **Data:** SPIDER's clips are downloaded by `tools/download_hand_clips.py` and are not in this repository.
 
 | task | clip | frames (50 Hz) | object lift |
@@ -61,17 +65,17 @@ benchmarks/xhand_tracking/run.sh <task> <seed> data/spider logs/xhand_sm $SYSTEM
 
 | task | | seeds | success | object position | object position, last frame | fingertips | object lift |
 |---|---|---|---|---|---|---|---|
-| `apple` | reference targets | | 100 % | 20.0 mm | 15.3 mm | 26.6 mm | 24.8 cm |
+| `apple` | reference targets | | 100 % | 20.0 mm | 15.2 mm | 26.6 mm | 24.8 cm |
 | | SuperTrack | 0, 1, 2 | 100.0 ± 0.0 % | 2.4 ± 0.0 mm | 0.2 ± 0.0 mm | 4.8 ± 0.1 mm | 26.2 ± 0.0 cm |
 | | SuperTrack, object terms at half weight | 0, 1, 2 | 100.0 ± 0.0 % | 2.9 ± 0.1 mm | 0.3 ± 0.1 mm | 3.9 ± 0.1 mm | 26.2 ± 0.0 cm |
 | | SuperMimic, HDMI's settings at γ 0.99 | 0, 1, 2 | 100.0 ± 0.0 % | 3.3 ± 0.1 mm | 0.7 ± 0.2 mm | 6.0 ± 0.1 mm | 26.2 ± 0.0 cm |
 | | SuperMimic, defaults | 0, 1, 2 | 100.0 ± 0.0 % | 3.5 ± 0.1 mm | 1.1 ± 1.0 mm | 6.8 ± 1.7 mm | 26.2 ± 0.1 cm |
-| `oakink_a01002` | reference targets | | 0 % | 198.3 mm | 356.5 mm | 29.7 mm | -8.4 cm |
+| `oakink_a01002` | reference targets | | 0 % | 198.5 mm | 357.3 mm | 29.8 mm | -8.4 cm |
 | | SuperTrack | 0, 1, 2 | 100.0 ± 0.0 % | 1.6 ± 0.1 mm | 0.8 ± 0.0 mm | 5.8 ± 0.1 mm | 24.3 ± 0.0 cm |
 | | SuperTrack, object terms at half weight | 0, 1, 2 | 99.7 ± 0.2 % | 2.9 ± 0.5 mm | 3.2 ± 0.8 mm | 4.6 ± 0.1 mm | 24.2 ± 0.1 cm |
 | | SuperMimic, HDMI's settings at γ 0.99 | 0, 1, 2 | 100.0 ± 0.0 % | 2.7 ± 0.1 mm | 2.1 ± 1.1 mm | 6.1 ± 0.2 mm | 24.3 ± 0.1 cm |
 | | SuperMimic, defaults | 0, 1, 2 | 100.0 ± 0.0 % | 2.9 ± 0.4 mm | 3.1 ± 0.9 mm | 6.6 ± 0.7 mm | 24.1 ± 0.2 cm |
-| `can` | reference targets | | 0 % | 113.3 mm | 335.6 mm | 32.6 mm | -0.5 cm |
+| `can` | reference targets | | 0 % | 105.0 mm | 332.7 mm | 32.9 mm | -0.3 cm |
 | | SuperTrack | 0, 1, 2 | 99.9 ± 0.2 % | 2.3 ± 0.3 mm | 1.0 ± 0.7 mm | 6.4 ± 0.2 mm | 32.7 ± 0.1 cm |
 | | SuperTrack, object terms at half weight | 0, 1, 2 | 100.0 ± 0.0 % | 2.8 ± 0.1 mm | 1.1 ± 0.1 mm | 5.5 ± 0.2 mm | 32.7 ± 0.0 cm |
 | | SuperMimic, HDMI's settings at γ 0.99 | 0, 1, 2 | 99.9 ± 0.2 % | 4.3 ± 0.4 mm | 3.7 ± 1.6 mm | 7.6 ± 0.2 mm | 32.7 ± 0.1 cm |
@@ -450,17 +454,17 @@ lower object error over the three clips is its most accurate configuration: Alle
 
 | task | | seeds | success | object position | object position, last frame | fingertips | object lift |
 |---|---|---|---|---|---|---|---|
-| `apple` | reference targets | | 0 % | 98.0 mm | 268.0 mm | 20.2 mm | 0.0 cm |
+| `apple` | reference targets | | 0 % | 98.3 mm | 268.9 mm | 20.1 mm | 0.0 cm |
 | | SuperTrack, `hand-supertrack-accurate` | 0, 1, 2 | 100.0 ± 0.0 % | 2.4 ± 0.1 mm | 0.3 ± 0.1 mm | 6.2 ± 0.0 mm | 26.2 ± 0.0 cm |
 | | SuperTrack, `hand-supertrack-fast --st_fail_w 5 --iterations 20000` | 0, 1, 2 | 100.0 ± 0.0 % | 2.6 ± 0.1 mm | 0.3 ± 0.1 mm | 6.1 ± 0.2 mm | 26.2 ± 0.0 cm |
 | | SuperMimic, `hand-supermimic-accurate` | 0, 1, 2 | 97.7 ± 4.1 % | 6.0 ± 3.9 mm | 8.3 ± 12.4 mm | 9.8 ± 1.7 mm | 25.7 ± 1.0 cm |
 | | SuperMimic, `hand-supermimic-fast --action_noise 0.2 --iterations 20000` | 0, 1, 2 | 100.0 ± 0.0 % | 3.7 ± 0.2 mm | 2.0 ± 0.6 mm | 7.6 ± 0.3 mm | 26.3 ± 0.1 cm |
-| `oakink_a01002` | reference targets | | 0 % | 134.5 mm | 279.2 mm | 19.6 mm | -2.7 cm |
+| `oakink_a01002` | reference targets | | 0 % | 135.7 mm | 281.4 mm | 19.5 mm | -2.7 cm |
 | | SuperTrack, `hand-supertrack-accurate` | 0, 1, 2 | 100.0 ± 0.0 % | 1.4 ± 0.0 mm | 0.4 ± 0.1 mm | 7.4 ± 0.2 mm | 24.3 ± 0.0 cm |
 | | SuperTrack, `hand-supertrack-fast --st_fail_w 5 --iterations 20000` | 0, 1, 2 | 100.0 ± 0.0 % | 1.3 ± 0.0 mm | 0.3 ± 0.0 mm | 7.2 ± 0.1 mm | 24.3 ± 0.0 cm |
 | | SuperMimic, `hand-supermimic-accurate` | 0, 1, 2 | 84.5 ± 17.4 % | 13.5 ± 12.4 mm | 33.7 ± 35.9 mm | 13.1 ± 6.4 mm | 21.7 ± 3.4 cm |
 | | SuperMimic, `hand-supermimic-fast --action_noise 0.2 --iterations 20000` | 0, 1, 2 | 82.7 ± 16.2 % | 11.7 ± 5.1 mm | 29.6 ± 18.9 mm | 12.0 ± 0.3 mm | 22.2 ± 1.7 cm |
-| `can` | reference targets | | 0 % | 175.3 mm | 341.4 mm | 21.5 mm | -1.0 cm |
+| `can` | reference targets | | 1 % | 173.6 mm | 337.3 mm | 21.4 mm | -0.6 cm |
 | | SuperTrack, `hand-supertrack-accurate` | 0, 1, 2 | 99.5 ± 0.2 % | 2.8 ± 0.6 mm | 2.2 ± 0.8 mm | 7.9 ± 0.6 mm | 32.5 ± 0.1 cm |
 | | SuperTrack, `hand-supertrack-fast --st_fail_w 5 --iterations 20000` | 0, 1, 2 | 99.7 ± 0.2 % | 2.0 ± 0.7 mm | 1.3 ± 0.9 mm | 7.5 ± 0.2 mm | 32.6 ± 0.1 cm |
 | | SuperMimic, `hand-supermimic-accurate` | 0, 1, 2 | 99.6 ± 0.0 % | 4.1 ± 0.2 mm | 4.5 ± 0.5 mm | 7.9 ± 0.1 mm | 32.5 ± 0.0 cm |
@@ -475,12 +479,12 @@ lower object error over the three clips is its most accurate configuration: Alle
 | | SuperTrack, `hand-supertrack-fast --st_imag_noise 0.1 --iterations 20000` | 0, 1, 2 | 99.7 ± 0.2 % | 2.4 ± 0.1 mm | 1.5 ± 0.5 mm | 7.9 ± 0.2 mm | 26.1 ± 0.1 cm |
 | | SuperMimic, `hand-supermimic-accurate` | 0, 1, 2 | 99.9 ± 0.2 % | 5.2 ± 0.7 mm | 5.4 ± 2.4 mm | 10.2 ± 1.7 mm | 25.8 ± 0.2 cm |
 | | SuperMimic, `hand-supermimic-fast --iterations 20000` | 0, 1, 2 | 100.0 ± 0.0 % | 4.5 ± 0.1 mm | 4.7 ± 1.1 mm | 8.0 ± 0.3 mm | 25.8 ± 0.1 cm |
-| `oakink_a01002` | reference targets | | 99 % | 29.9 mm | 31.2 mm | 17.2 mm | 21.5 cm |
+| `oakink_a01002` | reference targets | | 100 % | 29.9 mm | 30.4 mm | 17.2 mm | 21.6 cm |
 | | SuperTrack, `hand-supertrack-accurate` | 0, 1, 2 | 100.0 ± 0.0 % | 1.7 ± 0.0 mm | 1.0 ± 0.1 mm | 5.2 ± 0.1 mm | 24.3 ± 0.0 cm |
 | | SuperTrack, `hand-supertrack-fast --st_imag_noise 0.1 --iterations 20000` | 0, 1, 2 | 100.0 ± 0.0 % | 1.3 ± 0.0 mm | 0.7 ± 0.0 mm | 5.6 ± 0.1 mm | 24.2 ± 0.0 cm |
 | | SuperMimic, `hand-supermimic-accurate` | 0, 1, 2 | 100.0 ± 0.0 % | 2.5 ± 0.1 mm | 1.8 ± 0.5 mm | 5.0 ± 0.1 mm | 24.3 ± 0.0 cm |
 | | SuperMimic, `hand-supermimic-fast --iterations 20000` | 0, 1, 2 | 100.0 ± 0.0 % | 2.5 ± 0.1 mm | 1.8 ± 0.3 mm | 4.8 ± 0.1 mm | 24.3 ± 0.0 cm |
-| `can` | reference targets | | 0 % | 161.4 mm | 334.7 mm | 18.2 mm | -0.7 cm |
+| `can` | reference targets | | 0 % | 160.2 mm | 334.6 mm | 18.3 mm | -0.7 cm |
 | | SuperTrack, `hand-supertrack-accurate` | 0, 1, 2 | 99.7 ± 0.2 % | 3.1 ± 0.6 mm | 2.1 ± 0.9 mm | 5.7 ± 0.7 mm | 32.5 ± 0.1 cm |
 | | SuperTrack, `hand-supertrack-fast --st_imag_noise 0.1 --iterations 20000` | 0, 1, 2 | 99.9 ± 0.2 % | 2.0 ± 0.5 mm | 1.2 ± 0.9 mm | 4.1 ± 0.1 mm | 32.6 ± 0.1 cm |
 | | SuperMimic, `hand-supermimic-accurate` | 0, 1, 2 | 93.8 ± 10.8 % | 11.2 ± 13.7 mm | 25.7 ± 40.9 mm | 6.5 ± 1.4 mm | 30.4 ± 3.9 cm |
