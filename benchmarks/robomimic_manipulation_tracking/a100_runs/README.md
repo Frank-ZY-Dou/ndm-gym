@@ -32,6 +32,11 @@ unperturbed start; Transport at four times real time): [media/grid.webp](media/g
 | Transport | SuperTrack | 70.4 ± 16.8 % | 5.69 ± 0.18 mm | 90.3 ± 37.3 mm | 25.7 ± 12.9 % | 0.0 ± 0.0 % | 8.6 ± 0.0 | 2.90 ± 0.01 |
 |  | SuperMimic | 29.7 ± 31.4 % | 10.56 ± 4.04 mm (2 of 3 seeds) | 247.4 ± 109.6 mm | 69.0 ± 32.5 % | 0.0 ± 0.0 % | 9.4 ± 0.1 | 2.67 ± 0.02 |
 
+The reference-targets column of the contributed A100 runs started from other perturbed starts than the policy's: the
+evaluator reset the simulator before those rollouts, and each reset draws new joint noise. The runs' checkpoints were not
+kept, so the column cannot be measured again from the policy's starts; read it as an unpaired sample of the same
+perturbation.
+
 ## Every seed
 
 | run | success | object position | episodes ended | training (min) | to the target (min) | at iteration | checkpoints at the target (of 15) |
