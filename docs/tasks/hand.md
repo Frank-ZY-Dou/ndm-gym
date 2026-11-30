@@ -191,24 +191,23 @@ policy's actions at every control step, for `tools/hand_motion_check.py`; the ev
 
 `tools/render_hand.py` renders a saved rollout in the look of `tools/render.py`, at 1920x1080, 60 fps and half speed:
 the simulated hand and object solid, the kinematic reference a translucent ghost, a camera that follows them, the NDM
-Gym mark (`--no_mark`: none). `--source reference_targets` renders the rollout with
-the reference pose as the targets, `--source reference` the reference alone; `tools/side_by_side.py` joins two renders.
-`--look noir` renders on a dark stage, `--brightness` scales its sky, floor and lights, and `--ghost_overlay` draws the
-reference over the frame as a blue silhouette. The README's animations use `--look noir --brightness 1.6 --orbit 30
---zoom 0.72 --follow_z --elevation -12 --ghost_overlay` (the Allegro hand's `--zoom 0.9`);
-`benchmarks/xhand_tracking/scripts/hand_grid.py` tiles the renders (three hands, two algorithms, three clips; `--none inspire_supertrack_can
-inspire_supermimic_can` for the cells that have none) into
-the README's grid as one synchronized loop, and the single animations are
-`docs/media/hand/<hand>_<algorithm>_<clip>.webp` (the Inspire hand's can has none). On the dark stage a hand darker than mid grey (the Allegro's, the
-Inspire's) is lifted to graphite.
+Gym mark (`--no_mark`: none). `--source reference_targets` renders the rollout with the reference pose as the targets,
+`--source reference` the reference alone; `tools/side_by_side.py` joins two renders. `--look noir` renders on a dark
+stage, `--brightness` scales its sky, floor and lights, and `--ghost_overlay` draws the reference over the frame as a
+blue silhouette. The README's animations use `--look noir --brightness 1.6 --orbit 30 --zoom 0.72 --follow_z --elevation
+-12 --ghost_overlay` (the Allegro hand's `--zoom 0.9`); `benchmarks/xhand_tracking/scripts/hand_grid.py` tiles the
+renders (three hands, two algorithms, three clips; `--none inspire_supertrack_can inspire_supermimic_can
+xhand_supertrack_apple` for the cells that have none) into the README's grid as one synchronized loop, and the single
+animations are `docs/media/hand/<hand>_<algorithm>_<clip>.webp` (the Inspire hand's can and SuperTrack's XHand apple
+have none). On the dark stage a hand darker than mid grey (the Allegro's, the Inspire's) is lifted to graphite.
 
 The README's animations one by one (per hand, algorithm and clip one policy, a run with smooth targets that passes the motion
-check on its own rollout; which runs, why, and why the Inspire hand's can has none:
+check on its own rollout; which runs, why, and why two cells have none:
 [results](../../benchmarks/xhand_tracking/results.md#the-readmes-animations)):
 
 | | apple | spray bottle | can |
 |---|---|---|---|
-| XHand, SuperTrack | <img src="../media/hand/xhand_supertrack_apple.webp" alt="XHand, SuperTrack, apple" width="320"/> | <img src="../media/hand/xhand_supertrack_oakink_a01002.webp" alt="XHand, SuperTrack, spray bottle" width="320"/> | <img src="../media/hand/xhand_supertrack_can.webp" alt="XHand, SuperTrack, can" width="320"/> |
+| XHand, SuperTrack | | <img src="../media/hand/xhand_supertrack_oakink_a01002.webp" alt="XHand, SuperTrack, spray bottle" width="320"/> | <img src="../media/hand/xhand_supertrack_can.webp" alt="XHand, SuperTrack, can" width="320"/> |
 | XHand, SuperMimic | <img src="../media/hand/xhand_supermimic_apple.webp" alt="XHand, SuperMimic, apple" width="320"/> | <img src="../media/hand/xhand_supermimic_oakink_a01002.webp" alt="XHand, SuperMimic, spray bottle" width="320"/> | <img src="../media/hand/xhand_supermimic_can.webp" alt="XHand, SuperMimic, can" width="320"/> |
 | Allegro, SuperTrack | <img src="../media/hand/allegro_supertrack_apple.webp" alt="Allegro, SuperTrack, apple" width="320"/> | <img src="../media/hand/allegro_supertrack_oakink_a01002.webp" alt="Allegro, SuperTrack, spray bottle" width="320"/> | <img src="../media/hand/allegro_supertrack_can.webp" alt="Allegro, SuperTrack, can" width="320"/> |
 | Allegro, SuperMimic | <img src="../media/hand/allegro_supermimic_apple.webp" alt="Allegro, SuperMimic, apple" width="320"/> | <img src="../media/hand/allegro_supermimic_oakink_a01002.webp" alt="Allegro, SuperMimic, spray bottle" width="320"/> | <img src="../media/hand/allegro_supermimic_can.webp" alt="Allegro, SuperMimic, can" width="320"/> |

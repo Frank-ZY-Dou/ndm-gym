@@ -97,7 +97,7 @@ share above 5 Hz per joint then the mean over the joints):
 
 A row passes the motion check if its finger joints' share of velocity power above 5 Hz, their jerk and the targets' change
 per step are at most 2, 1.5 and 2 times its clips' kinematic references' (the mean over its runs against the mean over their
-references). Every row of this section passes.
+references). Both rows pass; of the time rows below, SuperMimic's pass and SuperTrack's do not.
 
 **What the penalty leaves.**
 
@@ -134,20 +134,21 @@ run per A100 40GB, four at a time on four GPUs of a node, its other GPUs idle. T
 
 | GPUs | | `apple`, seeds 0 / 1 / 2 | `oakink_a01002` | `can` | mean of nine | it/s | object |
 |---|---|---|---|---|---|---|---|
-| one | SuperTrack | 0.68 (600), 0.68 (600), 0.68 (600) | 0.85 (800), 0.85 (800), 0.67 (600) | 1.39 (1,400), 1.22 (1,200), 1.39 (1,400) | 0.93 min | 18.4 | 2.51 mm |
+| one | SuperTrack, outside the motion check | 0.68 (600), 0.68 (600), 0.68 (600) | 0.85 (800), 0.85 (800), 0.67 (600) | 1.39 (1,400), 1.22 (1,200), 1.39 (1,400) | 0.93 min | 18.4 | 2.51 mm |
 | | SuperMimic | 0.81 (800), 0.63 (600), 0.81 (800) | 0.78 (800), 0.94 (1,000), 0.77 (800) | 0.94 (1,000), 1.11 (1,200), 0.94 (1,000) | 0.86 min | 19.5 | 3.46 mm |
-| three | SuperTrack | 0.51 (600), 0.51 (600), 0.51 (600) | 0.51 (600), 0.60 (800), 0.60 (800) | 0.77 (1,200), 0.77 (1,200), 0.77 (1,200) | 0.62 min | 39.4 | 2.23 mm |
+| three | SuperTrack, outside the motion check | 0.51 (600), 0.51 (600), 0.51 (600) | 0.51 (600), 0.60 (800), 0.60 (800) | 0.77 (1,200), 0.77 (1,200), 0.77 (1,200) | 0.62 min | 39.4 | 2.23 mm |
 | | SuperMimic | 0.61 (800), 0.50 (600), 0.73 (1,000) | 0.72 (1,000), 0.61 (800), 0.72 (1,000) | 0.72 (1,000), 0.72 (1,000), 0.84 (1,200) | 0.69 min | 30.4 | 3.37 mm |
 
+- The motion check at 6,000 iterations (share / jerk / change, times the references'): SuperMimic's rows pass, 0.516 / 0.300 /
+  1.649 on one A100 and 0.549 / 0.305 / 1.666 on three. SuperTrack's do not, its targets' change over the bound of 2: 1.241 /
+  0.430 / 2.010 and 1.285 / 0.440 / 2.030.
 - One A100: SuperMimic's mean time is lower by 0.07 min (0.86 against 0.93); SuperTrack has the lower object error (2.51
   against 3.46 mm).
-- Three A100s (`--layout AWL`): SuperTrack's mean time is lower by 0.07 min (0.62 against 0.69), and so is its object error
-  (2.23 against 3.37 mm).
-- Every timed configuration passes the motion check at 6,000 iterations (share / jerk / change, times the references'): one
-  A100, SuperTrack 1.241 / 0.430 / 1.836 and SuperMimic 0.516 / 0.300 / 1.589; three A100s, 1.285 / 0.440 / 1.861 and 0.549
-  / 0.305 / 1.605.
-- On three A100s each algorithm also timed another configuration with the penalty: SuperTrack with `--action_noise 0.2`
-  2.15 min (4 of 9 runs at the target; none on `oakink_a01002`), SuperMimic without `--wm_batches 2` 0.71 min (9 of 9).
+- Three A100s (`--layout AWL`): the fastest row that passes the motion check is SuperMimic's, 0.69 min. SuperTrack's mean time
+  is 0.62 min, its object error 2.23 mm (SuperMimic's 3.37 mm).
+- On three A100s each algorithm also timed another configuration with the penalty: SuperTrack with `--action_noise 0.2` 2.15 min
+  (4 of 9 runs at the target; none on `oakink_a01002`; its targets' change 2.100 times the reference's), SuperMimic without
+  `--wm_batches 2` 0.71 min (9 of 9; 1.616).
 
 **Per phase** of the timed paths (ms per iteration over iterations 1,001-3,000 of a 3,000-iteration run, `apple`, training
 seed 0, on the timed runs' node; every device synchronized at each phase's boundary, so on three GPUs, where the phases
@@ -496,21 +497,22 @@ between 1 and 5 Hz), among the runs within the motion check's bounds on their ow
 and 2 (change) times the reference's; on the Allegro and the Inspire hand the share is read both ways, power-weighted and in
 brackets the mean of the joints' shares. Read (share / jerk / change; `apple`, `oakink_a01002`, `can`):
 
-- *The XHand* (the mean of the joints' shares): SuperTrack 1.10 / 0.49 / 1.97, 1.68 / 0.38 / 1.74 and 1.25 / 0.38 / 1.63;
-  SuperMimic 0.37 / 0.33 / 1.56, 0.44 / 0.18 / 1.25 and 0.82 / 0.34 / 1.61.
+- *The XHand* (the mean of the joints' shares): SuperTrack none on `apple` (its three runs' targets change 2.04-2.25 times the
+  reference's), 1.68 / 0.38 / 1.92 and 1.25 / 0.38 / 1.87; SuperMimic 0.37 / 0.33 / 1.57, 0.44 / 0.18 / 1.32 and 0.82 / 0.34 /
+  1.70.
 - *The Allegro hand:* SuperTrack 0.53 (0.58) / 0.43 / 1.75, 0.88 (1.66) / 0.44 / 1.84 and 1.03 (1.93) / 0.49 / 1.95; SuperMimic
   0.34 (0.44) / 0.44 / 1.90, 0.70 (1.88) / 0.36 / 1.70 and 0.61 (0.94) / 0.39 / 1.77.
 - *The Inspire hand:* SuperTrack 0.30 (0.29) / 0.29 / 1.69 and 0.23 (0.33) / 0.24 / 1.48; SuperMimic 0.05 (1.60) / 0.22 / 1.66 and
   0.12 (1.31) / 0.19 / 1.41. On the can no run of either algorithm is within the bounds with the share read both ways: the targets'
   change is 2.76-2.91 times the reference's in SuperTrack's runs and 1.96-2.29 in SuperMimic's. By the power-weighted share alone
   SuperMimic's run at 1.96 (training seed 20: 0.25 / 0.33 / 1.96) is within them, its mean of the joints' shares at 2.13; none of
-  SuperTrack's is. The can has no animation.
+  SuperTrack's is. The Inspire hand's can has no animation, nor SuperTrack's XHand apple.
 
 Configuration and training seed:
 
 | hand | | `apple` | `oakink_a01002` | `can` |
 |---|---|---|---|---|
-| XHand | SuperTrack | `hand-supertrack-fast --target_rate_w 4 --st_cost_mean --iterations 20000`, 2 | the same, 1 | the same, 2 |
+| XHand | SuperTrack | none | `hand-supertrack-fast --target_rate_w 4 --st_cost_mean --iterations 20000`, 1 | the same, 2 |
 | | SuperMimic | `hand-supermimic-fast --action_noise 0.2 --target_rate_w 4 --iterations 20000`, 2 | the same, 1 | the same, 2 |
 | Allegro | SuperTrack | its [configuration](#the-allegro-hand-and-the-inspire-hand-with-the-target-rate-penalty), 17 | the same, 19 | the same, 19 |
 | | SuperMimic | its [configuration](#the-allegro-hand-and-the-inspire-hand-with-the-target-rate-penalty), 19 | the same, 1 | the same, 17 |
