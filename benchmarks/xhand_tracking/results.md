@@ -8,6 +8,20 @@ SuperTrack and SuperMimic, with MLP world models, track human grasp-and-lift cli
 The README's rows train with smooth position targets (the target-rate penalty: [the XHand](#the-xhand-with-the-target-rate-penalty),
 [the other two hands](#the-allegro-hand-and-the-inspire-hand-with-the-target-rate-penalty)).
 
+## Corrections
+
+Two fixes to the motion check, each with a test that fails without it:
+
+- **The targets' change per step** counts the step from the start pose to the first target, as the reference's change counts its
+  first step; it left that step out. The target-change ratios move. In the most accurate rows, SuperTrack's go from 1.817 to
+  1.990 (XHand), 1.906 to 1.911 (Allegro) and 1.820 to 1.922 (Inspire), SuperMimic's from 1.505 to 1.560, 1.709 to 1.710 and
+  1.691 to 1.782; all of these still pass. On the XHand's time rows SuperTrack's go from 1.836 and 1.861 to 2.010 and 2.030 (one
+  A100, three), over the bound of 2, SuperMimic's from 1.589 and 1.605 to 1.649 and 1.666. So the XHand's fastest rows that pass
+  are SuperMimic's on both layouts, and SuperTrack's apple, whose runs are now at 2.04-2.25, has no animation.
+- **The high-frequency share** weighs a one-sided spectrum's last bin once when the velocity has an even number of samples; it
+  counted that bin twice. No number of this page moves: its clips have 85, 101 and 105 velocity samples. Four shares of the
+  manipulation tracking move ([its motion check](../robomimic_manipulation_tracking/results.md#smooth-motion)).
+
 ## Setup
 
 - **Reference:** the kinematic retarget of the captured human hand and of the object's pose

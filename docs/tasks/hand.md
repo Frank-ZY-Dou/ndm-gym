@@ -121,9 +121,10 @@ rows use `--target_rate_w 4` on the XHand and the Allegro hand and 12.5 on the I
 [the other two hands](../../benchmarks/xhand_tracking/results.md#the-allegro-hand-and-the-inspire-hand-with-the-target-rate-penalty)).
 
 `tools/hand_motion_check.py` measures an evaluation's unperturbed rollout against its clip's references, on the finger
-joints: the acceleration and jerk of their positions, the share of their velocity's spectral power above 5 Hz, the change of
-their position targets per step (from the start pose on), limit hits, and the slips of the fingertips and of the object. It reads what
-`ndm_gym.evaluate_hand --save_targets` writes; several evaluations under one label give their mean:
+joints: the acceleration and jerk of their positions, the share of their velocity's spectral power above 5 Hz, the
+change of their position targets per step (from the start pose on), limit hits, and the slips of the fingertips and of
+the object. It reads what `ndm_gym.evaluate_hand --save_targets` writes; several evaluations under one label give their
+mean:
 
 ```bash
 python -m ndm_gym.evaluate_hand --ckpt logs/apple_st/last.pt --out logs/apple_st/evaluation --save_targets

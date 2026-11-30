@@ -215,6 +215,10 @@ What the experiments showed (details under [Ablations](#-ablations) and [Trainin
 
 ## 🔥 News
 
+- **[2026-11] Corrections:** two fixes to the motion checks, each with a test
+  ([what moved](benchmarks/xhand_tracking/results.md#corrections)). On the XHand, SuperTrack's timed configurations now exceed
+  the motion check's bound on the targets' change, so SuperMimic's rows are the fastest that pass on one GPU and on three;
+  four shares of the manipulation tracking move ([results](benchmarks/robomimic_manipulation_tracking/results.md#smooth-motion)).
 - **[2026-11] Tasks:** [human-object interaction](#human-object-interaction-hdmis-tasks) (HDMI's 13 tasks, policies on
   12), a [muscle-actuated character](#muscle-actuated-character) (MuscleVAE's), [two G1s](#two-g1s-one-two-person-clip)
   on a two-person clip ([three training seeds](benchmarks/g1_boxing/results.md#training-seeds-0-2)),

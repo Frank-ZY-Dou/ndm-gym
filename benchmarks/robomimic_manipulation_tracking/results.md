@@ -129,6 +129,10 @@ over the same frames; the slip in mm per step, in brackets the demonstration's:
 SuperMimic's Transport seeds 11 and 12 have an unperturbed rollout that does not pass the success test (seed 11 plays to the
 end, seed 12 ends at 590 of 724 frames); both are in the rows. The largest jerk ratio is 1.30 (SuperMimic's Transport).
 
+The share weighs a one-sided spectrum's last bin once when the velocity has an even number of samples; an earlier reading
+counted that bin twice. Four shares without the term moved: Lift 8.1 → 6.7 (SuperTrack) and 2.2 → 2.1 (SuperMimic),
+Square 31.0 → 26.4 and 24.6 → 23.5; every row passes or fails as before.
+
 Against the same configurations without the term, on other seeds (3, 4 and 6):
 
 - **Object error.** SuperTrack: from 0.37 to 0.26 mm on Lift, from 1.30 to 1.48 mm on Square, from 2.99 to 4.24 mm on Transport.
