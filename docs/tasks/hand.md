@@ -122,7 +122,7 @@ rows use `--target_rate_w 4` on the XHand and the Allegro hand and 12.5 on the I
 
 `tools/hand_motion_check.py` measures an evaluation's unperturbed rollout against its clip's references, on the finger
 joints: the acceleration and jerk of their positions, the share of their velocity's spectral power above 5 Hz, the change of
-their position targets per step, limit hits, and the slips of the fingertips and of the object. It reads what
+their position targets per step (from the start pose on), limit hits, and the slips of the fingertips and of the object. It reads what
 `ndm_gym.evaluate_hand --save_targets` writes; several evaluations under one label give their mean:
 
 ```bash
@@ -185,8 +185,8 @@ time of the collection step, the world-model updates and the policy update, the 
 
 `ndm_gym.evaluate_hand` rolls the policy out from the first frame to the last without resets: once from the
 unperturbed start (saved for rendering), and from `--num_envs` perturbed starts, each also with the reference pose as
-the position targets in the policy's place, for comparison. A rollout succeeds if it never terminates and the object ends
-within 5 cm of its last reference position. `--save_targets` also saves the unperturbed rollouts' position targets and the
+the position targets in the policy's place, from the same start, for comparison. A rollout succeeds if it never terminates
+and the object ends within 5 cm of its last reference position. `--save_targets` also saves the unperturbed rollouts' position targets and the
 policy's actions at every control step, for `tools/hand_motion_check.py`; the evaluation is the same.
 
 `tools/render_hand.py` renders a saved rollout in the look of `tools/render.py`, at 1920x1080, 60 fps and half speed:

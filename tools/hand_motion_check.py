@@ -11,9 +11,12 @@ share a label (a configuration's clips and seeds): the label's line is the mean 
   over dt^2 and dt^3, then the mean over the finger joints (rad/s^2, rad/s^3); the palm's three hinges the same way, apart;
 - the high-frequency share of joint velocity: per finger joint the share of the spectral power of its velocity (its mean removed)
   above ``--cutoff_hz``, then the mean over the finger joints; and power-weighted (``hf_share_power``): the finger joints' power above
-  the cutoff summed over the joints, over their total power, so that a joint that barely moves weighs as little as its power;
-- action change per step: the RMS of the step-to-step change of each finger joint's position target, then the mean (rad); for the
-  policy also of its raw action (in the action's own units);
+  the cutoff summed over the joints, over their total power, so that a joint that barely moves weighs as little as its power. The
+  power is the one-sided spectrum's: a bin between zero and the highest frequency counts twice (its negative frequency's power is
+  its own), the highest bin of an even number of samples once (it has no other);
+- action change per step: the RMS of the step-to-step change of each finger joint's position target, from the start pose on (the
+  actuators' target at the start, HandSim.reset), so over as many steps as the kinematic reference's frames give, then the mean
+  (rad); for the policy also of its raw action, from its first action on (in the action's own units);
 - joint-limit hits: the share of (step, finger joint) pairs within ``--limit_frac`` of the joint's range from a limit;
 - fingertip slip: for each fingertip in contact with the object at two consecutive steps, the displacement of its site in the
   object's frame between them; the mean over those (mm per step);
@@ -48,6 +51,7 @@ def joint_measures(q: np.ndarray, dt: float, cutoff_hz: float, lo: np.ndarray, h
     v = np.diff(q, axis=0) / dt
     v = v - v.mean(0)
     power = np.abs(np.fft.rfft(v, axis=0)) ** 2
+    power[1 : (v.shape[0] + 1) // 2] *= 2  # one-sided: a bin below the highest frequency twice (its negative twin's); an even length's last once
     freq = np.fft.rfftfreq(v.shape[0], dt)
     total, above = power[freq > 0].sum(0), power[freq > cutoff_hz].sum(0)
     share = np.where(total > 0, above / np.where(total > 0, total, 1), 0.0)
@@ -143,7 +147,8 @@ def measure(path: str, cutoff_hz: float, frac: float, scenes: dict, clip_root: s
         q = qp[:, sc.qadr]
         m = joint_measures(q[:, fi], dt, cutoff_hz, fl, fh, frac)
         palm = joint_measures(q[:, ph], dt, cutoff_hz, sc.lo[ph], sc.hi[ph], frac)
-        m.update({"palm_acc": palm["acc"], "palm_jerk": palm["jerk"], "target_change": change(tg[:, fi])})
+        start_on = np.concatenate([q[:1], tg])  # the actuators' targets from the start pose on: T rows, as the reference's frames
+        m.update({"palm_acc": palm["acc"], "palm_jerk": palm["jerk"], "target_change": change(start_on[:, fi])})
         m.update(slips(*sc.contacts_and_frames(qp), sc.tip_hand))
         out[name] = m
     out["policy"]["action_change"] = change(r["actions"][:, fi])

@@ -54,6 +54,71 @@ def test_power_weighted_share():
     assert at["hf_share"] < 1e-9 and at["hf_share_power"] < 1e-9 and over["hf_share"] > 1 - 1e-9 and over["hf_share_power"] > 1 - 1e-9
 
 
+def test_share_of_a_one_sided_spectrum():
+    """The share above the cutoff from a one-sided spectrum, worked by hand: 100 velocity samples (101 frames, an even number) of a
+    1 Hz sine of amplitude b beside an alternation of size a, the highest frequency (25 Hz at 50 Hz). The sine's mean power is
+    b**2 / 2, the alternation's a**2: the share above 5 Hz is a**2 / (a**2 + b**2 / 2), 2/3 with a = b (weighing the highest bin as
+    the others, its negative twin's power not its own, would read a**2 / (a**2 + b**2 / 4), 0.8). With an odd number of samples
+    there is no such bin: the share is the plain ratio of the bins' powers above the cutoff and above zero."""
+    n, a, b = 100, 1.0, 1.0
+    k = np.arange(n)
+    v = a * np.cos(np.pi * k) + b * np.sin(2 * np.pi * 1.0 * k * DT)
+    q = np.concatenate([[0.0], np.cumsum(v) * DT])[:, None] * np.ones((1, 2))
+    m = hmc.joint_measures(q, DT, 5.0, -10 * np.ones(2), 10 * np.ones(2), 0.01)
+    assert abs(m["hf_share"] - 2 / 3) < 1e-9 and abs(m["hf_share_power"] - 2 / 3) < 1e-9
+    k = np.arange(220)  # 221 frames (the tool tasks' length): an outside review's two signals, a share of 1/2 and of 1/3 (2/3 and 1/2 before)
+    signals = (np.cos(np.pi * k) + np.sqrt(2) * np.sin(2 * np.pi * 4 * k / 220), np.cos(2 * np.pi * k / 220) + 0.5 * np.cos(np.pi * k))
+    for v, share in zip(signals, (1 / 2, 1 / 3)):
+        q = np.concatenate([[0.0], np.cumsum(v) * DT])[:, None] * np.ones((1, 2))
+        m = hmc.joint_measures(q, DT, 5.0, -10 * np.ones(2), 10 * np.ones(2), 0.01)
+        assert abs(m["hf_share"] - share) < 1e-9 and abs(m["hf_share_power"] - share) < 1e-9
+    q = np.random.default_rng(0).standard_normal((102, 3)).cumsum(0) * 0.01  # 101 velocity samples
+    m = hmc.joint_measures(q, DT, 5.0, -10 * np.ones(3), 10 * np.ones(3), 0.01)
+    v = np.diff(q, axis=0) / DT
+    p = np.abs(np.fft.rfft(v - v.mean(0), axis=0)) ** 2
+    f = np.fft.rfftfreq(v.shape[0], DT)
+    plain = p[f > 5.0].sum(0) / p[f > 0].sum(0)
+    assert abs(m["hf_share"] - plain.mean()) < 1e-12 and abs(m["hf_share_power"] - p[f > 5.0].sum() / p[f > 0].sum()) < 1e-12
+
+
+def test_target_change_from_the_start_pose(monkeypatch, tmp_path):
+    """The targets' change per step counts the first step, from the start pose (the actuators' target at the start) to the first
+    target, so that a rollout's T - 1 targets give T - 1 steps, as the kinematic reference's T frames do. Worked by hand on a
+    stand-in scene, one finger joint after the palm's, T = 5: the policy's targets 0.3 four times from a start at 0 change once by
+    0.3, an RMS of 0.15 over the four steps (the targets alone would give 0); the reference pose's targets 0.2, 0.3, 0.4, 0.5 from
+    the same start change by 0.2, 0.1, 0.1 and 0.1, an RMS of sqrt(0.07 / 4) (alone, 0.1); the kinematic reference 0, 0.1, ...,
+    0.4 changes by 0.1 a step."""
+    from ndm_gym.robots.hands import NUM_PALM
+
+    T, J = 5, NUM_PALM + 1
+
+    class Scene:
+        def __init__(self, clip):
+            self.qadr, self.lo, self.hi = np.arange(J), -np.ones(J), np.ones(J)
+            self.fingers, self.palm_hinges, self.tip_hand = np.array([NUM_PALM]), np.arange(3, NUM_PALM), np.zeros(1, int)
+
+        def contacts_and_frames(self, qpos):
+            return np.zeros((len(qpos), 1), bool), np.zeros((len(qpos), 1, 3)), np.zeros((len(qpos), 1, 3))
+
+    monkeypatch.setattr(hmc, "Scene", Scene)
+    pose = lambda finger: np.concatenate([np.zeros((len(finger), NUM_PALM)), np.asarray(finger, float)[:, None]], 1)  # noqa: E731
+    np.savez(tmp_path / "rollout.npz", qpos=pose([0.0, 0.3, 0.3, 0.3, 0.3]), targets=pose([0.3] * 4), actions=pose([0.0] * 4),
+             reference_targets_qpos=pose([0.0, 0.2, 0.3, 0.4, 0.5]), reference_targets=pose([0.2, 0.3, 0.4, 0.5]),
+             reference_q=pose([0.0, 0.1, 0.2, 0.3, 0.4]), control_dt=DT)  # fmt: skip
+    json.dump({"clip": "stand-in", "iteration": 6000}, open(tmp_path / "metrics.json", "w"))
+    out = hmc.measure(str(tmp_path), 5.0, 0.01, {})
+    assert abs(out["policy"]["target_change"] - 0.15) < 1e-12 and abs(out["reference_targets"]["target_change"] - np.sqrt(0.07 / 4)) < 1e-12
+    assert abs(out["reference_kinematic"]["target_change"] - 0.1) < 1e-12 and out["frames"] == T
+    (tmp_path / "next").mkdir()  # an outside review's example: the reference's next poses as the targets change as the reference does
+    ref = pose([0.0, 0.4, 0.4, 0.4])
+    np.savez(tmp_path / "next" / "rollout.npz", qpos=ref, targets=ref[1:], actions=0 * ref[1:], reference_targets_qpos=ref, reference_targets=ref[1:],
+             reference_q=ref, control_dt=DT)  # fmt: skip
+    json.dump({"clip": "stand-in", "iteration": 6000}, open(tmp_path / "next" / "metrics.json", "w"))
+    out = hmc.measure(str(tmp_path / "next"), 5.0, 0.01, {})
+    assert abs(out["policy"]["target_change"] - 0.4 / np.sqrt(3)) < 1e-12
+    assert abs(out["reference_kinematic"]["target_change"] - 0.4 / np.sqrt(3)) < 1e-12
+
+
 def test_main_prints_every_measure(monkeypatch, capsys, tmp_path):
     """The table and the JSON lines hold every measure, hf_share_power beside hf_share, as the mean over a label's dirs."""
     part = lambda k: {x: k + i for i, x in enumerate(hmc.KEYS)} | {"action_change": 9.0, "palm_acc": 1.0, "palm_jerk": 2.0}  # noqa: E731

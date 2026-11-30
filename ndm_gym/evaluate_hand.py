@@ -2,14 +2,13 @@
 
     python -m ndm_gym.evaluate_hand --ckpt logs/<name>/last.pt --out logs/<name>/evaluation
 
-One rollout from the unperturbed first frame to the last, without resets, is saved as ``rollout.npz`` (the scene's
-qpos at every control step, for tools/render_hand.py) with its errors in ``metrics.json``, beside the same rollout
-with the reference pose as the position targets in the policy's place (``reference_targets_qpos``); with
-``--save_targets`` also both rollouts' position targets and the policy's actions (for tools/hand_motion_check.py). ``--num_envs``
-rollouts from perturbed starts (training's reset noise) give the success rate and the errors, and as many with the
-reference pose as the targets those to compare with. A rollout succeeds if it never terminates (the object and the
-palm stay within the task's distances of the reference) and the object ends within ``--success_pos`` of its last
-reference position.
+One rollout from the unperturbed first frame to the last, without resets, is saved as ``rollout.npz`` (the scene's qpos at every
+control step, for tools/render_hand.py) with its errors in ``metrics.json``, beside the same rollout with the reference pose as
+the position targets in the policy's place (``reference_targets_qpos``); with ``--save_targets`` also both rollouts' position
+targets and the policy's actions (for tools/hand_motion_check.py). ``--num_envs`` rollouts from perturbed starts (training's
+reset noise) give the success rate and the errors, and as many with the reference pose as the targets, from the same starts (the
+same draws, ``random_state``), those to compare with. A rollout succeeds if it never terminates (the object and the palm stay
+within the task's distances of the reference) and the object ends within ``--success_pos`` of its last reference position.
 """
 
 from __future__ import annotations
@@ -17,6 +16,35 @@ from __future__ import annotations
 import argparse
 import json
 import os
+
+
+def random_state(dev: str):
+    """The random state the simulator's reset draws its perturbed starts from on ``dev``: its CUDA generator's, or the CPU's."""
+    import torch
+
+    return torch.cuda.get_rng_state(dev) if torch.device(dev).type == "cuda" else torch.get_rng_state()
+
+
+def set_random_state(dev: str, state) -> None:
+    """``random_state``'s state put back, so that a reset draws what an earlier one drew."""
+    import torch
+
+    if torch.device(dev).type == "cuda":
+        torch.cuda.set_rng_state(state, dev)
+    else:
+        torch.set_rng_state(state)
+
+
+def restart(sim, dev: str, state, qpos) -> None:
+    """Every world of ``sim`` back at the perturbed starts it began from: its reset draws them again from ``state``
+    (``random_state`` before its first reset, which HandSim makes before drawing anything else), checked against their ``qpos``."""
+    import torch
+
+    set_random_state(dev, state)
+    sim.reset(torch.ones(sim.N, dtype=torch.bool, device=sim.device))
+    if not torch.equal(sim.qpos, qpos):
+        raise RuntimeError("the rows with the reference pose as the targets would start elsewhere than the policy's: the simulator's "
+                           "reset did not draw the starts of its first")  # fmt: skip
 
 
 def rollout(sim, algo, task, policy: bool = True, record: dict | None = None):
@@ -52,6 +80,7 @@ def main() -> None:
     parser.add_argument("--num_envs", type=int, default=256, help="rollouts from perturbed starts")
     parser.add_argument("--success_pos", type=float, default=0.05, help="the object's largest final distance from its reference (m)")
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--device", type=str, default="cuda:0", help="the device of the policy and the simulator")
     parser.add_argument("--save_targets", action="store_true",
                         help="rollout.npz also holds the unperturbed rollouts' actions and position targets at every control step "
                         "(actions, targets; reference_targets), for tools/hand_motion_check.py; the evaluation is the same")  # fmt: skip
@@ -67,7 +96,7 @@ def main() -> None:
     from ndm_gym.train_hand import build
 
     torch.manual_seed(args.seed)
-    dev = "cuda:0"
+    dev = args.device
     ck = torch.load(args.ckpt, map_location=dev, weights_only=False)
     targs = argparse.Namespace(**ck["args"])
     model, kin, task = build(targs.clip, dev)
@@ -104,10 +133,12 @@ def main() -> None:
     np.savez(os.path.join(args.out, "rollout.npz"), qpos=qpos[:, 0].cpu().numpy(), reference_targets_qpos=reference_targets_qpos[:, 0].cpu().numpy(),
              reference_q=ref.q.cpu().numpy(), reference_p=ref.p.cpu().numpy(), reference_R=ref.R.cpu().numpy(), control_dt=CONTROL_DT,
              **extra)  # fmt: skip
+    starts = random_state(dev)  # before HandSim's first reset: the rows with the reference pose as the targets draw its starts again
     sim = HandSim(model, task, args.num_envs, dev)
+    start_qpos = sim.qpos.clone()
     states, _, failed = rollout(sim, algo, task)
     metrics["perturbed"] = {"num_envs": args.num_envs, **summarize(states, failed)}
-    sim.reset(torch.ones(args.num_envs, dtype=torch.bool, device=dev))
+    restart(sim, dev, starts, start_qpos)
     metrics["reference_targets"] = {"num_envs": args.num_envs, **summarize(*rollout(sim, algo, task, policy=False)[::2])}
     with open(os.path.join(args.out, "metrics.json"), "w") as f:
         json.dump(metrics, f, indent=2)

@@ -1682,6 +1682,66 @@ class RecordingSim(KinematicSim):
         super().set_targets(u)
 
 
+class _DrawingSim(RecordingSim):
+    """RecordingSim with HandSim's qpos and reset for evaluate_hand's rollouts, and HandSim's perturbed starts: the joints' noise drawn
+    from the global stream at every reset, the first in its construction, before which it draws nothing (HandSim without stagger; the
+    stand-in's staggered ends are not drawn)."""
+
+    def __init__(self, task, n: int, noise: float):
+        rng = torch.get_rng_state()
+        super().__init__(task, n, [])
+        torch.set_rng_state(rng)
+        self.noise = noise
+        self.reset(torch.ones(n, dtype=torch.bool))
+
+    @property
+    def qpos(self):
+        return unflatten_state(self.s)[0].clone()
+
+    def reset(self, mask):
+        self.f[mask], self.last[mask] = 0, self.ref.frames - 1
+        S = unflatten_state(flatten_state(self.ref.state(self.f[mask])))
+        self.s[mask] = flatten_state((S[0] + self.noise * torch.randn_like(S[0]), *S[1:]))
+
+
+def test_evaluate_reference_rows_from_the_policys_starts(setup, monkeypatch, tmp_path):
+    """evaluate_hand's rows with the reference pose as the targets start from the perturbed starts its policy's rows start from
+    (the same draws), end to end on the CPU with a stand-in simulator that draws its starts at construction and at every reset
+    from the global stream, as HandSim does. Every rollout's first state is recorded: the two from perturbed starts (the policy's,
+    then the reference pose's) are the same, and apart from the unperturbed start. A simulator that draws before its first reset
+    cannot give the reference rows the policy's starts: refused."""
+    import ndm_gym.evaluate_hand as evaluate_hand
+    import ndm_gym.train_hand as train_hand
+
+    monkeypatch.setattr(torch, "compile", lambda f, **_: f)
+    model, kin, task = setup
+    monkeypatch.setattr(train_hand, "build", lambda clip, device, reward_std_scale=1.0, smooth=None: (model, kin, task))
+    hand_sim = types.ModuleType("ndm_gym.sim.rigid.hand_sim")  # HandSim's module, which needs the simulator and a GPU
+    hand_sim.HandSim = lambda model, task, num_envs, device, joint_noise=0.02, **_: _DrawingSim(task, num_envs, joint_noise)
+    monkeypatch.setitem(sys.modules, "ndm_gym.sim.rigid.hand_sim", hand_sim)
+    starts, plain_rollout = [], evaluate_hand.rollout
+    monkeypatch.setattr(evaluate_hand, "rollout", lambda sim, *a, **k: (starts.append((sim.N, sim.state())), plain_rollout(sim, *a, **k))[1])
+    args = parse_args(small([]))
+    torch.manual_seed(0)
+    algo = HAND_ALGOS[args.algo](args, kin, task, "cpu")
+    ck = str(tmp_path / "ck.pt")
+    torch.save({**algo.state_dict(), "args": vars(args), "iteration": 1000, "wall_time": 36.0}, ck)
+    monkeypatch.setattr(sys, "argv", ["evaluate_hand", "--ckpt", ck, "--out", str(tmp_path / "e"), "--device", "cpu", "--num_envs", "4"])
+    evaluate_hand.main()
+    perturbed, unperturbed = [x for n, x in starts if n == 4], [x for n, x in starts if n == 1]
+    assert len(perturbed) == 2 and len(unperturbed) == 2 and torch.equal(perturbed[0], perturbed[1])
+    assert not torch.allclose(perturbed[0], unperturbed[0].expand_as(perturbed[0]))
+
+    class FirstDrawSim(_DrawingSim):  # a draw before its first reset: a later reset from the state before it draws other starts
+        def __init__(self, task, n, noise):
+            torch.rand(1)
+            super().__init__(task, n, noise)
+
+    hand_sim.HandSim = lambda model, task, num_envs, device, joint_noise=0.02, **_: FirstDrawSim(task, num_envs, joint_noise)
+    with pytest.raises(RuntimeError, match="would start elsewhere"):
+        evaluate_hand.main()
+
+
 @pytest.mark.parametrize("path", [[], SYSTEMS, [*SYSTEMS, "--compile_collect"]], ids=["collect", "collector", "collector_compiled"])
 def test_noise_free_in_training(setup, monkeypatch, tmp_path, path):
     """train_hand on the CPU, a simulator without physics in HandSim's place, on each collection path: with --noise_free_frac the first
