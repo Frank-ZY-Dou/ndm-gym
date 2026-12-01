@@ -1852,8 +1852,8 @@ quadrotor's ellipse to 3.1 / 5.7 mm and the G1's clips to 10.8 / 16.7 mm, and op
 
 ## 📊 Do learned simulators rank policies like the physics?
 
-Without contact, yes. With contact, only roughly, and only for policies close to the model's own training data; the
-disagreement starts where contacts change.
+On a task without contact, the racing quadrotor, yes. On a task with contact, the Adroit door, only roughly, and only
+for policies close to the model's own training data; the disagreement starts where contacts change.
 
 We scored the same policies twice, once in the physics and once in each learned simulator (the world models of three
 SuperTrack and three SuperMimic runs), and compared the two orderings with Spearman's rho.
@@ -1874,9 +1874,9 @@ SuperTrack and three SuperMimic runs), and compared the two orderings with Spear
 <p align="center"><i>Each dot one world model, three seeds per algorithm.<br>Right: the door's angle; near a contact change:
 within 20 ms of one.</i></p>
 
-In practice, a learned simulator can stand in for the physics when choosing among policies on a contact-free task. With
-contact, its ranking is a rough guide for policies like its own training data and unreliable for others; compare those
-in the physics.
+In practice, on a contact-free task like the quadrotor, a learned simulator can stand in for the physics when choosing
+among policies. With contact, as on the door, its ranking is a rough guide for policies like its own training data and
+unreliable for others; compare those in the physics.
 
 The tables, the measure and the check are on [the ranking page](docs/ranking.md).
 

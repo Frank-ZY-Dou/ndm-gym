@@ -11,8 +11,8 @@ one.*
 
 ## What we found
 
-Without contact, yes. With contact, only roughly, and only for policies close to the model's own training data; the
-disagreement starts where contacts change.
+On a task without contact, the racing quadrotor, yes. On a task with contact, the Adroit door, only roughly, and only
+for policies close to the model's own training data; the disagreement starts where contacts change.
 
 - On the racing quadrotor, which flies without contact, the orderings agree. Spearman's rho is 0.995-1.000 for 50
   policies over the whole 17.3 s flight, and at least 0.992 at every shorter length from 0.25 s. All six models pick the
@@ -39,9 +39,9 @@ disagreement starts where contacts change.
   (SuperTrack's models) and 0.08-1.31 mm (SuperMimic's) of the physics (medians over 17 s). Run open loop, the same
   models drift 8.7 and 10.7 mm in 1 s ([drift over long rollouts](../benchmarks/ndm_drift/results.md)).
 
-In practice, a learned simulator can stand in for the physics when choosing among policies on a contact-free task. With
-contact, its ranking is a rough guide for policies like its own training data and unreliable for others; compare those
-in the physics.
+In practice, on a contact-free task like the quadrotor, a learned simulator can stand in for the physics when choosing
+among policies. With contact, as on the door, its ranking is a rough guide for policies like its own training data and
+unreliable for others; compare those in the physics.
 
 ## How we measured
 
