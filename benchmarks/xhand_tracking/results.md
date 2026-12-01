@@ -1,12 +1,15 @@
 # Hand-object tracking: results
 
-Contributed by [Dechen Gao](https://github.com/gaodechen): the task with SuperMimic on it
-([#2](https://github.com/Frank-ZY-Dou/ndm-gym/pull/2)), the Allegro and the Inspire hand ([#6](https://github.com/Frank-ZY-Dou/ndm-gym/pull/6)).
+Contributed by [Dechen Gao](https://github.com/gaodechen) ([#2](https://github.com/Frank-ZY-Dou/ndm-gym/pull/2),
+[#6](https://github.com/Frank-ZY-Dou/ndm-gym/pull/6), [#15](https://github.com/Frank-ZY-Dou/ndm-gym/pull/15)): the task
+with SuperMimic on it, three hands (the XHand, the Allegro hand and the Inspire hand) and eight tasks, one of them with
+two hands at once.
 
 SuperTrack and SuperMimic, with MLP world models, track human grasp-and-lift clips with a floating right XHand ([the
-task](../../docs/tasks/hand.md)); both also with the Allegro hand and the Inspire hand ([more hands](#more-hands)). The README's
-rows train with smooth position targets (the target-rate penalty: [the XHand](#the-xhand-with-the-target-rate-penalty), [the
-other two hands](#the-allegro-hand-and-the-inspire-hand-with-the-target-rate-penalty)).
+task](../../docs/tasks/hand.md)); both also with the Allegro hand and the Inspire hand ([more hands](#more-hands)), and five more
+tasks, one of them with two hands ([more tasks](#more-tasks)). The README's rows train with smooth position targets (the
+target-rate penalty: [the XHand](#the-xhand-with-the-target-rate-penalty), [the other two
+hands](#the-allegro-hand-and-the-inspire-hand-with-the-target-rate-penalty)).
 
 ## Corrections
 
@@ -31,6 +34,8 @@ Three fixes to the evaluation tools, each with a test that fails without it:
   Allegro 98.0 / 134.5 / 175.3 → 98.3 / 135.7 / 173.6; Inspire 97.1 / 29.9 / 161.4 → 97.1 / 29.9 / 160.2. Their success moves on
   two clips: Allegro's `can` 0 → 1 % and Inspire's `oakink_a01002` 99 → 100 %.
 
+The more tasks ([below](#more-tasks)) are measured with the fixed tools.
+
 ## Setup
 
 - **Reference:** the kinematic retarget of the captured human hand and of the object's pose
@@ -51,6 +56,8 @@ Three fixes to the evaluation tools, each with a test that fails without it:
 | `apple` | HRDexDB `apple-0` | 102 | 26.2 cm |
 | `oakink_a01002` | OakInk `oakink_0000_right_A01002_00` (a spray bottle) | 86 | 24.3 cm |
 | `can` | DexYCB `dexycb_01_right_002_master_chef_can_20200709_141754_00` | 106 | 32.7 cm |
+| `mustard_bottle` | DexYCB `dexycb_01_right_006_mustard_bottle_20200709_143211_00` | 106 | 24.1 cm |
+| `mug` | DexYCB `dexycb_01_right_025_mug_20200709_150949_00` | 106 | 30.9 cm |
 
 ```bash
 python tools/download_hand_clips.py                    # the clips of tasks.json into data/spider
@@ -645,6 +652,145 @@ lowest object error at 6,000, trained for 20,000 iterations.
 The three hands' earlier time rows, without the target-rate penalty, on one A100 40GB and on three with `--layout AWL`, are
 superseded by their time rows with smooth targets ([the XHand](#the-xhand-with-the-target-rate-penalty), [the Allegro hand and
 the Inspire hand](#the-allegro-hand-and-the-inspire-hand-with-the-target-rate-penalty)).
+
+## More tasks
+
+| goal | configuration (`train_hand`, add `--clip`) | result |
+|---|---|---|
+| every seed at a success of 0.99, a run within the motion check's bounds | SuperTrack: each hand's configuration with the target-rate penalty and one tuned change ([`settings.json`](settings.json)'s `supertrack`) | every seed at 0.99 or more on 6 of the 11 hand-task pairs; a run within the bounds on 7 |
+| | SuperMimic: likewise ([`settings.json`](settings.json)'s `supermimic`) | every seed at 0.99 or more on 8 of the 11; a run within the bounds on 8 |
+
+**In short:** with the same tuning for both, every reported seed is at a success of 0.99 or more on 6 of SuperTrack's 11
+pairs and 8 of SuperMimic's, and a run within the motion check's bounds exists on 7 and 8 (training seeds 0-2, L40S GPUs).
+
+Five more demonstrations with the code above: the mustard bottle and the mug of DexYCB on the three hands, two of OakInk2
+on the XHand, the hand SPIDER's example dataset retargets them to (stir beaker and pour tube: one hand moves one object,
+in a stir and in OakInk2's `hold` of a tube), and GigaHands' making tea, a right and a left hand handling one teapot with one
+state, one policy and one world model ([the task](../../docs/tasks/hand.md#hands)).
+
+| task | task list | clip | frames (50 Hz) | hands |
+|---|---|---|---|---|
+| `mustard_bottle`, `mug` | `tasks.json` | DexYCB, as [above](#setup) | 106 | right |
+| `stir_beaker`, `pour_tube` | `tool_tasks.json` | OakInk2 `stir_beaker`, `pour_tube` (SPIDER's names; the latter OakInk2's `hold`) | 221 | right |
+| `tea` | `two_hand_tasks.json` | GigaHands `p36-tea`: the teapot lifted 15.2 cm, tilted and set down | 338 | right and left |
+
+- **Configurations:** each hand's with the target-rate penalty, as this page's
+  ([the XHand](#the-xhand-with-the-target-rate-penalty), [the other two hands](#the-allegro-hand-and-the-inspire-hand-with-the-target-rate-penalty)),
+  with the kept single change. SuperTrack: XHand `--target_rate_w 4 --st_cost_mean`, Allegro `--st_fail_w 5 --target_rate_w 4
+  --st_cost_mean`, Inspire `--st_imag_noise 0.1 --target_rate_w 12.5 --st_cost_mean --noise_free_frac 0.25`; SuperMimic: XHand
+  and Allegro `--action_noise 0.2 --target_rate_w 4`, Inspire `hand-supermimic-accurate` with HOI's optimizer options and
+  `--target_rate_w 12.5 --noise_free_frac 0.25`. [`settings.json`](settings.json) holds each pair's arguments for `run.sh`.
+- **Tuning:** the same single changes for both (`--lr 2e-4`, `--action_noise 0.5`, `--reward_std_scale 2`,
+  `--reward_std_scale 3`) on every pair where either algorithm had a tuning seed below a success of 0.99, on training seeds
+  3-5 and evaluation seed 1, which the reported runs do not use; each pair keeps the change with the highest mean success,
+  then the lowest mean object error ([the tuning](#tuning)).
+- **Training:** 2,048 worlds, a fixed budget for both: 6,000 iterations, making tea 12,000; training seeds 0-2, on L40S
+  GPUs, four runs to a GPU, so no times are given.
+- **Evaluation:** the last checkpoint, 256 rollouts of the whole clip from perturbed starts, evaluation seed 0, as
+  [above](#setup); with two hands a rollout also terminates when either palm is 15 cm from its reference. Every seed is
+  listed (0 / 1 / 2).
+- **Motion check and the runs shown:** `tools/hand_motion_check.py` on each run's unperturbed rollout against the kinematic
+  reference, with the bounds of [the README's animations](#the-readmes-animations): the finger joints' share of velocity
+  power above 5 Hz at most 2 times (on the Allegro and the Inspire hand read both ways, the mean of the joints' shares and
+  power-weighted), their jerk at most 1.5 times and the targets' change per step at most 2 times the reference's. Per pair
+  the run shown is, among the seeds whose unperturbed rollout succeeds and is within the bounds, the one with the lowest
+  object error on it; where no seed is within the bounds, the lowest object error among those whose rollout succeeds,
+  marked as outside the bounds.
+
+```bash
+python tools/download_hand_clips.py                                                      # the mustard bottle and the mug
+python tools/download_hand_clips.py --tasks benchmarks/xhand_tracking/tool_tasks.json        # the two tool-use tasks
+python tools/download_hand_clips.py --tasks benchmarks/xhand_tracking/two_hand_tasks.json    # making tea with two hands
+ALGO=supertrack ROBOT=allegro benchmarks/xhand_tracking/run.sh mustard_bottle <seed>
+ALGO=supermimic ROBOT=inspire TASKS=benchmarks/xhand_tracking/two_hand_tasks.json benchmarks/xhand_tracking/run.sh tea <seed>
+```
+
+| hand | task | | configuration | success | object position | object position, last frame | fingertips | object lift | motion check | shown |
+|---|---|---|---|---|---|---|---|---|---|---|
+| XHand | `mustard_bottle` | reference targets | | 1 % | 157.6 mm | 308.1 mm | 29.1 mm | -4.3 cm | | |
+| | | SuperTrack | `--target_rate_w 4 --st_cost_mean` | 100.0 / 100.0 / 100.0 % | 1.6 / 1.6 / 1.6 mm | 0.4 / 0.4 / 0.4 mm | 7.0 / 7.0 / 7.0 mm | 24.1 / 24.1 / 24.1 cm | pass / pass / pass | seed 1 |
+| | | SuperMimic | `--action_noise 0.2 --target_rate_w 4` | 100.0 / 100.0 / 100.0 % | 2.5 / 2.6 / 2.4 mm | 1.4 / 1.4 / 1.2 mm | 7.4 / 7.0 / 6.8 mm | 24.2 / 24.2 / 24.1 cm | pass / pass / pass | seed 2 |
+|  | `mug` | reference targets | | 0 % | 137.1 mm | 313.0 mm | 30.3 mm | -0.2 cm | | |
+| | | SuperTrack | `--target_rate_w 4 --st_cost_mean` | 99.6 / 100.0 / 100.0 % | 1.8 / 1.8 / 1.8 mm | 4.1 / 3.4 / 1.8 mm | 11.1 / 11.2 / 9.0 mm | 31.1 / 31.1 / 30.9 cm | pass / pass / pass | seed 0 |
+| | | SuperMimic | `--action_noise 0.2 --target_rate_w 4` | 100.0 / 100.0 / 100.0 % | 2.6 / 2.4 / 2.9 mm | 1.4 / 1.9 / 2.0 mm | 6.8 / 7.5 / 7.5 mm | 31.1 / 31.1 / 31.0 cm | pass / pass / pass | seed 1 |
+|  | `stir_beaker` | reference targets | | 0 % | 278.9 mm | 455.7 mm | 19.9 mm | -5.2 cm | | |
+| | | SuperTrack | `--target_rate_w 4 --st_cost_mean` | 99.2 / 99.2 / 98.8 % | 4.3 / 3.6 / 5.6 mm | 7.3 / 5.9 / 8.9 mm | 5.9 / 5.9 / 6.2 mm | 3.8 / 3.8 / 3.8 cm | fail / fail / fail | seed 2, outside the bounds |
+| | | SuperMimic | `--action_noise 0.2 --target_rate_w 4 --lr 2e-4` | 100.0 / 100.0 / 99.6 % | 4.6 / 4.0 / 8.5 mm | 6.2 / 6.8 / 11.1 mm | 7.5 / 7.3 / 11.7 mm | 4.0 / 4.1 / 4.0 cm | fail / fail / fail | seed 1, outside the bounds |
+|  | `pour_tube` | reference targets | | 0 % | 113.6 mm | 313.7 mm | 18.0 mm | -0.9 cm | | |
+| | | SuperTrack | `--target_rate_w 4 --st_cost_mean` | 100.0 / 100.0 / 100.0 % | 2.0 / 2.1 / 2.2 mm | 1.2 / 1.6 / 1.4 mm | 5.9 / 7.0 / 6.9 mm | 3.5 / 3.5 / 3.5 cm | fail / fail / pass | seed 2 |
+| | | SuperMimic | `--action_noise 0.2 --target_rate_w 4` | 100.0 / 100.0 / 96.1 % | 3.4 / 3.2 / 7.3 mm | 3.7 / 3.3 / 14.3 mm | 5.8 / 5.7 / 7.3 mm | 3.3 / 3.7 / 3.4 cm | pass / fail / fail | seed 0 |
+|  | `tea` | reference targets | | 58 % | 39.7 mm | 53.5 mm | 42.7 mm | 1.3 cm | | |
+| | | SuperTrack | `--target_rate_w 4 --st_cost_mean --reward_std_scale 2 --iterations 12000` | 100.0 / 100.0 / 99.6 % | 2.5 / 2.6 / 2.6 mm | 6.5 / 6.6 / 6.9 mm | 17.0 / 16.8 / 14.4 mm | -0.1 / -0.1 / -0.1 cm | pass / pass / fail | seed 0 |
+| | | SuperMimic | `--target_rate_w 4 --action_noise 0.5 --iterations 12000` | 100.0 / 100.0 / 100.0 % | 5.6 / 5.4 / 5.9 mm | 6.6 / 7.6 / 7.1 mm | 14.0 / 13.3 / 14.9 mm | -0.1 / -0.1 / -0.1 cm | pass / pass / pass | seed 0 |
+| Allegro | `mustard_bottle` | reference targets | | 100 % | 22.9 mm | 22.2 mm | 22.7 mm | 23.0 cm | | |
+| | | SuperTrack | `--st_fail_w 5 --target_rate_w 4 --st_cost_mean` | 100.0 / 100.0 / 100.0 % | 1.5 / 1.3 / 1.3 mm | 0.4 / 0.3 / 0.3 mm | 4.9 / 5.8 / 5.8 mm | 24.1 / 24.1 / 24.1 cm | pass / pass / pass | seed 2 |
+| | | SuperMimic | `--action_noise 0.2 --target_rate_w 4` | 100.0 / 100.0 / 100.0 % | 2.2 / 2.1 / 2.0 mm | 0.7 / 0.7 / 0.8 mm | 5.2 / 5.2 / 5.2 mm | 24.1 / 24.1 / 24.1 cm | pass / pass / pass | seed 2 |
+|  | `mug` | reference targets | | 88 % | 50.9 mm | 66.7 mm | 22.5 mm | 24.7 cm | | |
+| | | SuperTrack | `--st_fail_w 5 --reward_std_scale 3 --target_rate_w 4 --st_cost_mean` | 99.6 / 99.6 / 99.6 % | 2.2 / 2.3 / 1.9 mm | 1.8 / 1.8 / 2.0 mm | 6.8 / 6.6 / 6.6 mm | 30.9 / 30.9 / 30.9 cm | fail / fail / fail | seed 0, outside the bounds |
+| | | SuperMimic | `--action_noise 0.2 --reward_std_scale 3 --target_rate_w 4` | 99.2 / 99.2 / 99.6 % | 8.1 / 6.7 / 5.1 mm | 7.7 / 7.3 / 5.2 mm | 23.0 / 23.9 / 18.3 mm | 30.9 / 30.3 / 30.8 cm | fail / fail / fail | seed 2, outside the bounds |
+|  | `tea` | reference targets | | 0 % | 150.7 mm | 103.7 mm | 11.6 mm | -0.0 cm | | |
+| | | SuperTrack | `--st_fail_w 5 --iterations 12000 --target_rate_w 4 --st_cost_mean` | 99.6 / 0.0 / 100.0 % | 3.5 / 100.9 / 2.5 mm | 7.2 / 161.1 / 6.6 mm | 12.9 / 38.4 / 13.9 mm | -0.1 / -0.4 / -0.1 cm | pass / fail / pass | seed 2 |
+| | | SuperMimic | `--action_noise 0.2 --lr 2e-4 --iterations 12000 --target_rate_w 4` | 100.0 / 0.0 / 100.0 % | 4.5 / 106.6 / 4.7 mm | 6.9 / 163.9 / 6.9 mm | 15.8 / 30.0 / 15.3 mm | -0.1 / -0.2 / -0.1 cm | pass / fail / pass | seed 0 |
+| Inspire | `mustard_bottle` | reference targets | | 0 % | 135.0 mm | 303.4 mm | 17.7 mm | -4.2 cm | | |
+| | | SuperTrack | `--st_imag_noise 0.1 --target_rate_w 12.5 --st_cost_mean --noise_free_frac 0.25 --lr 2e-4 --iterations 6000` | 1.2 / 95.3 / 75.0 % | 6.4 / 3.5 / 3.5 mm | 117.8 / 14.0 / 35.1 mm | 15.3 / 15.9 / 16.9 mm | 12.6 / 23.1 / 21.3 cm | fail / fail / fail | seed 1, outside the bounds |
+| | | SuperMimic | `--config hand-supermimic-accurate --pi_opt muon --wm_opt muon --pi_ema 0.995 --pi_lr_mult 2 --lr_decay_ret 0.95 --lr_decay_by 1400 --lr_decay_len 300 --target_rate_w 12.5 --noise_free_frac 0.25 --iterations 6000` | 100.0 / 100.0 / 100.0 % | 5.7 / 5.5 / 5.5 mm | 7.3 / 5.7 / 6.3 mm | 11.5 / 10.7 / 11.3 mm | 23.9 / 24.1 / 24.0 cm | pass / pass / pass | seed 2 |
+|  | `mug` | reference targets | | 0 % | 152.4 mm | 313.7 mm | 15.7 mm | -0.2 cm | | |
+| | | SuperTrack | `--st_imag_noise 0.1 --target_rate_w 12.5 --st_cost_mean --noise_free_frac 0.25 --action_noise 0.5 --iterations 6000` | 82.0 / 23.8 / 9.8 % | 9.2 / 29.6 / 76.4 mm | 53.2 / 214.0 / 278.8 mm | 12.3 / 13.0 / 14.7 mm | 26.5 / 10.8 / 4.4 cm | fail / fail / fail | seed 0, outside the bounds |
+| | | SuperMimic | `--config hand-supermimic-accurate --pi_opt muon --wm_opt muon --pi_ema 0.995 --pi_lr_mult 2 --lr_decay_ret 0.95 --lr_decay_by 1400 --lr_decay_len 300 --target_rate_w 12.5 --noise_free_frac 0.25 --reward_std_scale 2 --iterations 6000` | 100.0 / 100.0 / 94.5 % | 4.3 / 4.8 / 12.5 mm | 2.6 / 2.8 / 24.7 mm | 10.9 / 10.8 / 13.3 mm | 31.0 / 31.1 / 29.0 cm | fail / fail / fail | seed 0, outside the bounds |
+|  | `tea` | reference targets | | 0 % | 124.4 mm | 73.4 mm | 11.6 mm | -0.0 cm | | |
+| | | SuperTrack | `--st_imag_noise 0.1 --target_rate_w 12.5 --st_cost_mean --noise_free_frac 0.25 --reward_std_scale 2 --iterations 12000` | 95.7 / 99.2 / 100.0 % | 8.9 / 5.3 / 3.6 mm | 16.2 / 11.1 / 8.6 mm | 9.7 / 11.8 / 9.3 mm | 0.3 / 0.3 / 0.1 cm | pass / pass / pass | seed 1 |
+| | | SuperMimic | `--config hand-supermimic-accurate --pi_opt muon --wm_opt muon --pi_ema 0.995 --pi_lr_mult 2 --lr_decay_ret 0.95 --lr_decay_by 1400 --lr_decay_len 300 --target_rate_w 12.5 --noise_free_frac 0.25 --action_noise 0.5 --iterations 12000` | 100.0 / 99.2 / 100.0 % | 6.2 / 12.2 / 5.2 mm | 8.9 / 17.1 / 8.3 mm | 12.6 / 17.8 / 12.2 mm | -0.1 / 0.3 / 0.1 cm | pass / pass / pass | seed 2 |
+
+On making tea the fingertips are both hands' and the teapot is set down where it started, so its lift at the end is about 0.
+
+### Tuning
+
+Success on tuning seeds 3 / 4 / 5 (evaluation seed 1, 256 perturbed starts), each pair's configuration with one change;
+the kept one in bold. The XHand's and the Inspire's from their configurations above, the penalty included; the Allegro's
+from its configuration of record without the penalty, which its reported runs add ([below](#the-target-rate-penalty-on-the-more-tasks)).
+Pairs where both algorithms had every tuning seed at 0.99 or more got no changes.
+
+| hand, task | algorithm | no change | `--lr 2e-4` | `--action_noise 0.5` | `--reward_std_scale 2` | `--reward_std_scale 3` |
+|---|---|---|---|---|---|---|
+| XHand, mustard bottle | SuperTrack | **100.0 / 100.0 / 100.0 %** |  |  |  |  |
+| XHand, mustard bottle | SuperMimic | **100.0 / 100.0 / 100.0 %** |  |  |  |  |
+| XHand, mug | SuperTrack | **100.0 / 99.2 / 100.0 %** |  |  |  |  |
+| XHand, mug | SuperMimic | **100.0 / 100.0 / 100.0 %** |  |  |  |  |
+| XHand, stir beaker | SuperTrack | **98.8 / 99.6 / 99.6 %** | 98.8 / 98.8 / 98.8 % | 0.0 / 0.0 / 0.0 % | 98.8 / 98.8 / 99.2 % | 99.6 / 98.8 / 99.6 % |
+| XHand, stir beaker | SuperMimic | 100.0 / 100.0 / 99.6 % | **100.0 / 100.0 / 100.0 %** | 100.0 / 100.0 / 100.0 % | 100.0 / 100.0 / 17.2 % | 77.3 / 0.0 / 99.2 % |
+| XHand, pour tube | SuperTrack | **99.6 / 99.6 / 100.0 %** |  |  |  |  |
+| XHand, pour tube | SuperMimic | **100.0 / 99.6 / 100.0 %** |  |  |  |  |
+| XHand, tea | SuperTrack | 100.0 / 100.0 / 98.0 % | 100.0 / 100.0 / 100.0 % | 0.0 / 0.0 / 0.0 % | **100.0 / 100.0 / 100.0 %** | 100.0 / 100.0 / 99.2 % |
+| XHand, tea | SuperMimic | 100.0 / 99.6 / 100.0 % | 100.0 / 89.1 / 100.0 % | **100.0 / 100.0 / 100.0 %** | 100.0 / 100.0 / 100.0 % | 100.0 / 100.0 / 100.0 % |
+| Allegro, mustard bottle | SuperTrack | **100.0 / 100.0 / 100.0 %** |  |  |  |  |
+| Allegro, mustard bottle | SuperMimic | **100.0 / 100.0 / 100.0 %** |  |  |  |  |
+| Allegro, mug | SuperTrack | 99.6 / 99.6 / 99.6 % | 99.6 / 99.6 / 100.0 % | 100.0 / 99.2 / 99.6 % | 98.8 / 99.6 / 100.0 % | **100.0 / 100.0 / 99.6 %** |
+| Allegro, mug | SuperMimic | 95.3 / 99.6 / 99.6 % | 99.6 / 100.0 / 100.0 % | 100.0 / 99.6 / 99.6 % | 100.0 / 100.0 / 100.0 % | **100.0 / 100.0 / 100.0 %** |
+| Allegro, tea | SuperTrack | **77.7 / 82.0 / 11.3 %** | 18.0 / 81.6 / 20.3 % | 0.0 / 1.2 / 0.8 % | 2.3 / 48.0 / 46.1 % | 77.7 / 0.8 / 66.4 % |
+| Allegro, tea | SuperMimic | 0.4 / 77.7 / 84.8 % | **97.3 / 91.4 / 81.2 %** | 25.0 / 0.8 / 27.0 % | 87.1 / 89.1 / 88.3 % | 90.6 / 85.9 / 49.6 % |
+| Inspire, mustard bottle | SuperTrack | 99.2 / 52.3 / 5.9 % | **97.7 / 53.1 / 18.4 %** | 44.5 / 47.3 / 28.9 % | 46.1 / 50.8 / 62.9 % | 40.2 / 94.5 / 25.8 % |
+| Inspire, mustard bottle | SuperMimic | **100.0 / 100.0 / 100.0 %** | 100.0 / 100.0 / 100.0 % | 52.7 / 100.0 / 100.0 % | 100.0 / 100.0 / 100.0 % | 100.0 / 100.0 / 100.0 % |
+| Inspire, mug | SuperTrack | 10.5 / 10.9 / 27.3 % | 0.0 / 0.0 / 58.2 % | **4.7 / 18.8 / 38.3 %** | 18.0 / 5.1 / 38.7 % | 3.1 / 3.1 / 0.0 % |
+| Inspire, mug | SuperMimic | 96.1 / 76.6 / 95.3 % | 84.0 / 77.7 / 99.6 % | 74.6 / 98.8 / 100.0 % | **100.0 / 100.0 / 100.0 %** | 100.0 / 100.0 / 100.0 % |
+| Inspire, tea | SuperTrack | 100.0 / 88.3 / 0.0 % | 0.0 / 0.0 / 2.0 % | 97.3 / 97.3 / 100.0 % | **100.0 / 100.0 / 100.0 %** | 96.5 / 0.0 / 81.6 % |
+| Inspire, tea | SuperMimic | 100.0 / 100.0 / 100.0 % | 60.5 / 100.0 / 100.0 % | **100.0 / 100.0 / 100.0 %** | 100.0 / 100.0 / 75.4 % | 95.3 / 100.0 / 85.5 % |
+
+### The target-rate penalty on the more tasks
+
+The Allegro hand's runs without the penalty (its configurations of record before it, with the kept change) are outside the
+motion check's bounds on every pair (seed 0); with it, success over seeds 0 / 1 / 2:
+
+| hand, task | algorithm | without the penalty: success | object position | with `--target_rate_w 4`: success | object position | motion check without / with (seed 0) |
+|---|---|---|---|---|---|---|
+| Allegro, mustard bottle | SuperTrack | 100.0 / 100.0 / 100.0 % | 1.4 / 1.3 / 1.2 mm | 100.0 / 100.0 / 100.0 % | 1.5 / 1.3 / 1.3 mm | fails / passes |
+| Allegro, mustard bottle | SuperMimic | 100.0 / 100.0 / 100.0 % | 2.1 / 2.2 / 2.0 mm | 100.0 / 100.0 / 100.0 % | 2.2 / 2.1 / 2.0 mm | fails / passes |
+| Allegro, mug | SuperTrack | 98.8 / 98.8 / 99.6 % | 3.1 / 2.8 / 2.2 mm | 99.6 / 99.6 / 99.6 % | 2.2 / 2.3 / 1.9 mm | fails / fails |
+| Allegro, mug | SuperMimic | 99.2 / 99.6 / 100.0 % | 6.3 / 10.7 / 4.3 mm | 99.2 / 99.2 / 99.6 % | 8.1 / 6.7 / 5.1 mm | fails / fails |
+| Allegro, tea | SuperTrack | 82.0 / 9.0 / 2.7 % | 27.4 / 95.8 / 106.7 mm | 99.6 / 0.0 / 100.0 % | 3.5 / 100.9 / 2.5 mm | fails / passes |
+| Allegro, tea | SuperMimic | 97.3 / 9.0 / 39.8 % | 10.2 / 115.1 / 65.1 mm | 100.0 / 0.0 / 100.0 % | 4.5 / 106.6 / 4.7 mm | fails / passes |
+
+At twice the weight (`--target_rate_w 8`, seed 0) the Allegro's mug is still outside the bounds for both algorithms, as are
+the XHand's stir beaker and SuperTrack's pour tube at twice the XHand's weight.
 
 ## Training time
 
