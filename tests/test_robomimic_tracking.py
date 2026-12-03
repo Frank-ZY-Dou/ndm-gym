@@ -884,6 +884,25 @@ def test_time_to_the_target(tmp_path):
     assert [r["target"] for r in res["checkpoints"]] == [True, False, True, True, True] and (tmp_path / "a" / "time_to.json").exists()
     res, _ = run("b", {100: (1.0, 5.0), 200: (1.0, float("nan"))})
     assert res["iteration_to_target"] is None and res["minutes_to_target"] is None
+    # with stop_rule.py's stop.json: read up to the result checkpoint (300 here), not to the stop (500), nor past it
+    (tmp_path / "c").mkdir()
+    (tmp_path / "c" / "stop.json").write_text(json.dumps({"stop_iteration": 500, "result_iteration": 300}))
+    rows = {100: (0.5, 5.0), 200: (1.0, 5.0), 300: (1.0, 4.0), 400: (0.5, 4.0), 500: (0.5, 4.0)}
+    for it in rows:
+        (tmp_path / "c" / f"ckpt_{it:06d}.pt").write_bytes(b"")
+    seen = []
+
+    def evaluate_c(ckpt, out):
+        seen.append(int(os.path.basename(ckpt)[5:11]))
+        r = rows[seen[-1]]
+        return {"iteration": seen[-1], "wall_time_s": 60.0 * seen[-1] / 100, "num_envs": time_to.NUM_ENVS,
+                "policy": {"success_rate": r[0], "object_mm": r[1]}}  # fmt: skip
+
+    res = time_to.time_to(str(tmp_path / "c"), evaluate_c)
+    assert seen == [100, 200, 300] and (res["iteration_to_target"], res["minutes_to_target"]) == (200, 2.0)
+    (tmp_path / "c" / "stop.json").write_text(json.dumps({"stop_iteration": 500}))  # written before the result rule: refused
+    with pytest.raises(SystemExit, match="result_iteration"):
+        time_to.time_to(str(tmp_path / "c"), evaluate_c)
 
 
 def test_stop_rule(tmp_path):
@@ -903,6 +922,14 @@ def test_stop_rule(tmp_path):
     ended = dict(falling)
     ended[3000] = (0.0, math.nan)  # every rollout terminated: no error, no stop in the windows that hold it
     assert rule.stop(ended) == 4750 and rule.stop({i: (1.0, 30.0 - i / 100) for i in range(250, 6001, 250)}) is None
+    # the result: up to the stop, the highest success; within 0.01 of it the lowest object error, then the earliest
+    assert rule.result(falling, 4500) == 3000  # 8 mm from 3,000 to 4,500: the earliest of the equal errors
+    assert rule.result({250: (0.0, math.nan), 500: (1.0, 3.0), 750: (1.0, 2.0), 1000: (0.44, 5.0)}, 1000) == 750  # not the fall
+    assert rule.result({500: (1.0, 3.0), 750: (254 / 256, 2.0), 1000: (253 / 256, 1.0)}, 1000) == 750  # 0.9922 tied, 0.9883 not
+    assert rule.result({500: (0.9, 3.0), 750: (1.0, 2.0)}, 500) == 500  # nothing after the stop
+    assert rule.result({500: (0.0, math.nan), 750: (0.0, 4.0)}, 750) == 750  # every rollout terminated: never the result
+    with pytest.raises(ValueError):
+        rule.result({500: (0.0, math.nan)}, 500)
     run = tmp_path / "run"
     run.mkdir()
     for it in range(250, 6001, 250):
@@ -916,7 +943,9 @@ def test_stop_rule(tmp_path):
 
     res = rule.stop_of(str(run), evaluate)
     assert res["stop_iteration"] == 4500 and res["by_rule"] and seen == list(range(250, 4501, 250)) and res["stop_ckpt"].endswith("ckpt_004500.pt")
-    assert json.loads((run / "stop.json").read_text())["stop_iteration"] == 4500
+    assert res["result_iteration"] == 3000 and res["result_ckpt"].endswith("ckpt_003000.pt")
+    assert {k: v for k, v in json.loads((run / "stop.json").read_text()).items() if k.endswith("iteration")} == {"stop_iteration": 4500,
+                                                                                                                "result_iteration": 3000}
 
 
 def test_motion_measures(tmp_path, monkeypatch):
