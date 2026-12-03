@@ -114,3 +114,32 @@ def test_blocks_in_rows_given(tmp_path):
         assert f[y0:y1, x0:x1, ch].mean() > 1.8 * np.delete(f[y0:y1, x0:x1], ch, axis=2).mean()
     r = _run(out, "--columns", "2", "--row_blocks", "2", "2", "--tile", "64", "48", *blocks)
     assert r.returncode != 0 and "--row_blocks" in r.stderr
+
+
+def _timeline(path: str) -> list[np.ndarray]:
+    """The frames of an animated WebP, each repeated once per 50 ms on screen (the encoder may merge equal frames)."""
+    out = []
+    with Image.open(path) as im:
+        for i in range(im.n_frames):
+            im.seek(i)
+            im.load()
+            out += [np.asarray(im.convert("RGB")).astype(float)] * round(im.info["duration"] / 50)
+    return out
+
+
+def test_speed(tmp_path):
+    """--speed F: the clips after it read their own time F times as fast, a clip before it at 1; F above 0 only."""
+    frames = [Image.new("RGB", (64, 48), (30 * k,) * 3) for k in range(8)]  # 8 frames of 50 ms, frame k grey 30k
+    ramp = str(tmp_path / "ramp.webp")
+    frames[0].save(ramp, save_all=True, append_images=frames[1:], duration=50, loop=0, lossless=True)
+    for speed, second in (("2", [0, 2, 4, 6, 6, 6, 6, 6]), ("0.5", [k // 2 for k in range(16)])):
+        out = str(tmp_path / f"speed_{speed}.webp")
+        r = _run(out, "--columns", "2", "--tile", "64", "48", "--quality", "100", "--clip", ramp, "--speed", speed, "--clip", ramp)
+        assert r.returncode == 0, r.stderr
+        assert f"ramp.webp: {len(second) if speed == '0.5' else 4} frames from 0 s at {speed} times the speed" in r.stdout
+        x = _timeline(out)
+        assert len(x) == max(8, len(second))
+        for k, f in enumerate(x):  # the first tile at the clip's own speed, holding its last frame; the second at F
+            assert abs(f[8:40, 8:56].mean() - 30 * min(k, 7)) < 6 and abs(f[8:40, 76:124].mean() - 30 * second[k]) < 6
+    r = _run(str(tmp_path / "zero.webp"), "--columns", "1", "--tile", "64", "48", "--speed", "0", "--clip", ramp)
+    assert r.returncode != 0 and "--speed" in r.stderr

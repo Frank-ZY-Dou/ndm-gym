@@ -6,7 +6,8 @@ row (a clip may span ROWS x COLS cells, given after its box), with NAME above th
 --columns (or rows of the counts --row_blocks gives), --block_gap apart, each row centred.
 A clip is an animated WebP (read with Pillow, by its frames' durations) or anything ffmpeg reads; it starts at START s
 (default 0), shows its whole frame or the box X Y W H in its pixels, and is scaled to its tile (Lanczos; the frame or the box
-must have the tile's aspect). The tiles start together at --fps. A tile that ends sooner holds its last frame until the
+must have the tile's aspect). --speed F plays the clips that follow it F times as fast (default 1; 0.5 is half speed), START
+in the clip's own seconds. The tiles start together at --fps. A tile that ends sooner holds its last frame until the
 longest one ends (or --seconds pass); then all hold --hold s more and the loop restarts. Names stand in the margins only:
 --col_labels above the columns, --row_labels left of the rows ("\\n" breaks a line), --names above each tile (tiles of
 different things, e.g. tasks), or the blocks' names. Nothing is drawn on the tiles, which keep the NDM Gym marks of their
@@ -48,42 +49,52 @@ The README's grids, from the repository's root:
       --col_labels SuperTrack SuperMimic --clip $M/animals/stick_st.webp --clip $M/animals/stick_sm.webp
       (tools/render_animal.py's renders, 640 x 360 at 20 fps, of each algorithm's run with the lowest bodies' error on clips
       0-9, seed 14 for both: clip 3 from its first frame, --world 3 --distance 2 --title SuperTrack / SuperMimic)
-The teaser: a block of 2 x 2 cells per task, from renders without labels (tools/render.py --no_labels and the other
-renderers; HDMI's tasks at 1.5 times the speed, the hand-object clips and mbrl-lib's at half speed) in boxes that leave their
-marks out (mbrl-lib's: tools/render_mbrl.py --no_mark); the third and fourth rows in cells as wide as the blocks above. The
-third: three tools/render_quadrotor.py renders (the chase camera at 1.25 m, --lens_clear 0.4, 6 s windows of the flights at
-20 fps, 1050 x 776; their marks left out) and the stick insect's clip 3 from SuperTrack's run of seed 14 (tools/render_animal.py
---no_labels --world 3 --distance 2.5, 1040 x 780 at 20 fps, as stick_teaser.mp4, in real time; its mark left out). The fourth: the Adroit door's rollout of SuperTrack with the door and latch
-started open (--door-latch-offset 0.3, seed 0, the nominal start), drawn brighter at half speed, and SuperTrack's Adroit pen,
-hammer and relocate renders ($M/adroit_suite/v2: pen seed 0, hammer seed 1, relocate seed 0; boxes below their labels), each
-frame shown twice as long (half speed), written losslessly as <task>_half.mkv (25 fps, ffv1); the hammer from 1 s of its
-rollout. The fifth: the manipulation tracking renders (tools/render_robomimic.py --no_labels, 1040 x 780, as
-robomimic_<task>.mp4) of the run with the lowest object error per task among both algorithms' runs whose own unperturbed
-rollout passes the success test and the motion check (robomimic-supertrack's Lift seed 11 and Square seed 10,
-robomimic-supermimic's Transport seed 10), from the unperturbed start: Lift in real time, Square at 1.5 times the speed,
-Transport at four times over 12-36 s of its demonstration; their marks left out:
-  python tools/make_grid.py $M/teaser.webp --light --mark --columns 4 --row_blocks 4 3 2 5 1 --tile 256 192 --seconds 6 --quality 40 --max_mb 12 \\
-      --block "LAFAN1 tracking" 2 2 --clip $M/final/dance1_subject2.webp 2.33 40 0 281 211 \\
-      --clip $M/final/fight1_subject2.webp 3.42 93 13 245 184 --clip $M/final/fallAndGetUp2_subject2.webp 1.17 55 34 267 200 \\
-      --clip $M/final/sprint1_subject2.webp 1.5 61 26 260 195 \\
-      --block "Two G1s" 2 2 --clip two_g1s.mp4 0 120 216 1440 1080 2 2 \\
-      --block Muscles 2 2 --clip walk.mp4 0.5 0 195 1920 714 1 2 --clip run.mp4 0.5 0 195 1920 714 1 2 \\
-      --block Hand-object 2 2 --clip xhand_spray_bottle.mp4 0 260 20 1333 1000 --clip inspire_apple.mp4 0 450 180 1000 750 \\
-      --clip allegro_spray_bottle.mp4 0 290 0 1040 780 --clip xhand_can.mp4 0 330 90 1200 900 \\
-      --block "Human-object interaction" 2 2 --clip carry_box_over_shoulder.mp4 0 410 170 1080 810 \\
-      --clip open_foldchair-sit.mp4 0 344 98 1152 864 --clip roll_ball-hand.mp4 0 414 118 1152 864 \\
-      --clip topple_wood_board_and_cross.mp4 0 400 130 1120 840 \\
-      --block "RoboKit planning" 2 2 --clip $M/robokit/g1_carry.webp 0.2 375 100 343 520 2 1 \\
-      --clip g1_climb_1440x936.webp 1 310 150 960 720 --clip $M/robokit/go2_jump.webp 1 150 80 640 480 \\
-      --block "mbrl-lib planning" 2 1 522 388 --clip cartpole_nomark.mp4 --clip pusher_nomark.mp4 \\
-      --block "Racing quadrotor" 3 1 522 388 --clip race_track.mp4 0 44 0 961 714 --clip race_track_piloted.mp4 0 44 0 961 714 \\
-      --clip ellipse.mp4 0 44 0 961 714 --block "Stick insect tracking" 1 1 522 388 --clip stick_teaser.mp4 0 35 0 969 720 \\
-      --block "Adroit door" 1 1 414 388 --clip door.mkv 0 104 0 421 395 --block "Adroit pen" 1 1 414 388 --clip pen_half.mkv 0 120 70 400 375 \\
-      --block "Adroit hammer" 1 1 414 388 --clip hammer_half.mkv 2 120 70 400 375 \\
-      --block "Adroit relocate" 1 1 414 388 --clip relocate_half.mkv 0 80 70 400 375 \\
-      --block "Wuji piano" 1 1 414 388 --clip piano.mkv 0 0 0 433 406 \\
-      --block Manipulation 3 1 522 388 --clip robomimic_lift.mp4 0 35 0 969 720 --clip robomimic_square.mp4 0 35 0 969 720 \\
-      --clip robomimic_transport.mp4 0 35 0 969 720
+The teaser: 6 s of the README's own animations in docs/media, fourteen blocks in five rows of 256 x 192 cells, each tile a box
+that leaves the render's labels and mark out (one mark drawn, --mark). Per hand and object, the run of the hand grids from the
+algorithm whose configuration has the lower mean object error (the README's table of the teaser's runs). HDMI's tasks and
+Square at 1.5 times their animations' speed, the hands' pour tube and making tea at 2 and 2.5 times (real time and 1.25
+times), the Adroit animations at half speed (the hammer from 1 s), Transport from 3 s of its animation at four times real
+time, the Wuji piano's episode in two windows, the piloted race track a box of the quadrotor grid's SuperTrack tile:
+  M=docs/media H=docs/media/hand
+  python tools/make_grid.py $M/teaser.webp --light --mark --columns 4 --row_blocks 3 2 3 4 2 --tile 256 192 --seconds 6 --quality 40 --max_mb 15 \\
+      --block "LAFAN1 tracking" 3 2 --clip $M/final/dance1_subject2.webp 2.33 40 0 281 211 \\
+      --clip $M/final/fight1_subject2.webp 3.42 93 13 245 184 --clip $M/final/jumps1_subject1.webp 2 70 20 248 186 \\
+      --clip $M/final/fallAndGetUp2_subject2.webp 1.17 55 34 267 200 --clip $M/final/sprint1_subject2.webp 1.5 61 26 260 195 \\
+      --clip $M/final/fightAndSports1_subject1.webp 0.5 110 12 271 203 \\
+      --block "Two G1s" 2 2 --clip $M/boxing/selections_1566.webp 2 2 56 645 484 2 2 \\
+      --block Muscles 2 2 --clip $M/musclevae/policies/walk.webp 0.5 0 44 800 298 1 2 \\
+      --clip $M/musclevae/policies/run.webp 0.5 0 44 800 298 1 2 \\
+      --block "Human-object interaction" 6 2 --speed 1.5 --clip $M/hoi/policies/move_suitcase.webp 0 66 8 268 201 \\
+      --clip $M/hoi/policies/carry_box_over_shoulder.webp 0 36 21 268 201 \\
+      --clip $M/hoi/policies/carry_and_place_bread_box.webp 0 30 22 268 201 --clip $M/hoi/policies/move_foam.webp 0 66 8 268 201 \\
+      --clip $M/hoi/policies/move_stool-climb.webp 0 66 8 268 201 --clip $M/hoi/policies/push_box.webp 0 39 0 296 222 \\
+      --clip $M/hoi/policies/push_door-hand.webp 0 30 17 268 201 --clip $M/hoi/policies/open_door-feet.webp 0 62 17 268 201 \\
+      --clip $M/hoi/policies/open_foldchair-sit.webp 0 36 17 268 201 --clip $M/hoi/policies/roll_ball-hand.webp 0 66 8 268 201 \\
+      --clip $M/hoi/policies/topple_wood_board_and_cross.webp 0 32 20 268 201 --clip $M/hoi/policies/truman.webp 0 44 0 268 201 \\
+      --block "RoboKit planning" 2 2 --speed 1 --clip $M/robokit/g1_carry.webp 0.2 375 100 343 520 2 1 \\
+      --clip $M/robokit/g1_climb.webp 1 150 0 700 525 --clip $M/robokit/go2_jump.webp 1 150 80 640 480 \\
+      --block XHand 3 2 --clip $H/xhand_supertrack_oakink_a01002.webp 0 150 20 560 420 --clip $H/xhand_supertrack_can.webp 0 190 90 480 360 \\
+      --clip $H/xhand_supertrack_mustard_bottle.webp 0 195 85 480 360 --clip $H/xhand_supertrack_mug.webp 0 185 85 480 360 \\
+      --speed 2 --clip $H/xhand_supertrack_pour_tube.webp 0 150 100 533 400 --speed 2.5 --clip $H/xhand_supertrack_tea.webp 0 120 28 653 490 \\
+      --block "Allegro hand" 3 2 --speed 1 --clip $H/allegro_supertrack_apple.webp 0 146 7 564 423 \\
+      --clip $H/allegro_supertrack_oakink_a01002.webp 0 97 0 560 420 --clip $H/allegro_supertrack_can.webp 0 140 10 600 450 \\
+      --clip $H/allegro_supertrack_mustard_bottle.webp 0 150 0 600 450 --clip $H/allegro_supermimic_mug.webp 0 130 0 600 450 \\
+      --speed 2.5 --clip $H/allegro_supertrack_tea.webp 0 150 80 560 420 \\
+      --block "Inspire hand" 2 2 --speed 1 --clip $H/inspire_supertrack_apple.webp 0 200 90 480 360 \\
+      --clip $H/inspire_supertrack_oakink_a01002.webp 0 130 0 600 450 --clip $H/inspire_supermimic_mustard_bottle.webp 0 180 90 506 380 \\
+      --speed 2.5 --clip $H/inspire_supermimic_tea.webp 0 130 40 640 480 \\
+      --block "Adroit hand" 2 2 --speed 0.5 --clip $M/adroit_door/policy.webp 0 66 62 516 387 \\
+      --clip $M/adroit_suite/v2/pen.webp 0 60 64 480 360 --clip $M/adroit_suite/v2/hammer.webp 1 20 62 515 386 \\
+      --clip $M/adroit_suite/v2/relocate.webp 0 0 62 516 387 \\
+      --block "Wuji piano" 2 2 --speed 1 --clip $M/wuji_piano/ode.webp 1 60 55 540 201 1 2 \\
+      --clip $M/wuji_piano/ode.webp 5.5 60 55 540 201 1 2 \\
+      --block Manipulation 2 2 --clip $M/robomimic/lift_st.webp 0 140 14 372 279 \\
+      --speed 1.5 --clip $M/robomimic/square_st.webp 0 140 14 372 279 --speed 1 --clip $M/robomimic/transport_sm.webp 3 0 68 640 238 1 2 \\
+      --block "mbrl-lib planning" 1 2 --clip $M/mbrl/grid.webp 0 0 24 371 278 --clip $M/mbrl/grid.webp 0 410 24 371 278 \\
+      --block "Racing quadrotor" 5 2 --clip $M/quadrotor/race_track.webp 0 140 40 640 480 2 2 \\
+      --clip $M/quadrotor/lemniscate.webp 0 140 40 640 480 2 2 --clip $M/quadrotor/ellipse.webp 0 140 40 640 480 \\
+      --clip $M/quadrotor/grid.webp 0 773 392 240 180 \\
+      --block "Stick insect tracking" 3 2 --clip $M/animals/stick_st.webp 0 8 40 592 296 2 3
 """
 
 import argparse
@@ -115,9 +126,11 @@ def source_size(path: str) -> tuple[int, int]:
     return int(out[0]), int(out[1])
 
 
-def clip_frames(path: str, start: float, box: tuple[int, int, int, int] | None, size: tuple[int, int], fps: float, limit: int | None) -> np.ndarray:
-    """(T, h, w, 3) uint8: the clip at the times start + k / fps up to its end (T at most ``limit``), the box (x, y, w, h) of each
-    frame or the whole frame, scaled to ``size``. A WebP frame is the one on screen at that time."""
+def clip_frames(
+    path: str, start: float, box: tuple[int, int, int, int] | None, size: tuple[int, int], fps: float, limit: int | None, speed: float = 1.0
+) -> np.ndarray:
+    """(T, h, w, 3) uint8: the clip at its times start + k * speed / fps up to its end (T at most ``limit``), the box (x, y, w, h)
+    of each frame or the whole frame, scaled to ``size``. A WebP frame is the one on screen at that time."""
     if path.lower().endswith(".webp"):
         out, end = [], 0.0
         with Image.open(path) as im:
@@ -128,7 +141,7 @@ def clip_frames(path: str, start: float, box: tuple[int, int, int, int] | None, 
                 im.load()  # Pillow sets a WebP frame's duration on loading it
                 end += im.info["duration"] / 1000.0
                 tile = None
-                while (limit is None or len(out) < limit) and start + len(out) / fps + EPS < end:
+                while (limit is None or len(out) < limit) and start + len(out) * speed / fps + EPS < end:
                     if tile is None:
                         frame = im.convert("RGB") if box is None else im.convert("RGB").crop((box[0], box[1], box[0] + box[2], box[1] + box[3]))
                         tile = np.asarray(frame.resize(size, Image.LANCZOS))
@@ -138,7 +151,8 @@ def clip_frames(path: str, start: float, box: tuple[int, int, int, int] | None, 
         return np.stack(out)
     crop = "" if box is None else f",crop={box[2]}:{box[3]}:{box[0]}:{box[1]}"
     cmd = ["ffmpeg", "-v", "error", "-ss", f"{start}", "-i", path, *(["-frames:v", str(limit)] if limit else []),
-           "-vf", f"fps={fps:g}{crop},scale={size[0]}:{size[1]}:flags=lanczos", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]  # fmt: skip
+           "-vf", f"{'' if speed == 1 else f'setpts=PTS/{speed:g},'}fps={fps:g}{crop},scale={size[0]}:{size[1]}:flags=lanczos",
+           "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]  # fmt: skip
     raw = subprocess.run(cmd, capture_output=True, check=True).stdout
     n = len(raw) // (size[0] * size[1] * 3)
     if not n:
@@ -147,7 +161,7 @@ def clip_frames(path: str, start: float, box: tuple[int, int, int, int] | None, 
 
 
 class InOrder(argparse.Action):
-    """Keeps --block and --clip in the order given: a block's tiles are the clips that follow it."""
+    """Keeps --block, --speed and --clip in the order given: a block's tiles are the clips that follow it, as are a speed's."""
 
     def __call__(self, parser, namespace, values, option_string=None):
         namespace.items = [*(getattr(namespace, "items", None) or []), (self.dest, values)]
@@ -199,6 +213,8 @@ def main():
     p.add_argument("--block", nargs="+", action=InOrder, metavar="ARG",
                    help="NAME COLS ROWS [W H]: a block of COLS x ROWS cells of --tile (or W x H), its NAME above it; "
                         "the clips that follow fill it")  # fmt: skip
+    p.add_argument("--speed", type=float, action=InOrder, metavar="F",
+                   help="the clips that follow play F times as fast (default 1; 0.5 is half speed)")  # fmt: skip
     p.add_argument("--columns", type=int, required=True, help="tiles per row, or with --block blocks per row")
     p.add_argument("--row_blocks", type=int, nargs="+", default=None, metavar="N",
                    help="with --block: the blocks of each row, in order, instead of rows of --columns")  # fmt: skip
@@ -216,8 +232,13 @@ def main():
     p.add_argument("--quality", type=int, default=70, help="WebP quality (lossy), 0-100")
     p.add_argument("--max_mb", type=float, default=5.0, help="the largest file allowed")
     a = p.parse_args()
-    tiles, blocks = [], []  # tiles: (path, start, box, (rows, cols) spanned); blocks: [name, cols, rows, its tiles]
+    tiles, blocks, speed = [], [], 1.0  # tiles: (path, start, box, (rows, cols) spanned, speed); blocks: [name, cols, rows, its tiles]
     for kind, v in a.items:
+        if kind == "speed":
+            if not v > 0:
+                p.error(f"--speed {v:g}: give a factor above 0")
+            speed = v
+            continue
         if kind == "block":
             if len(v) not in (3, 5):
                 p.error(f"--block {' '.join(v)}: give NAME COLS ROWS, or NAME COLS ROWS W H")
@@ -230,7 +251,7 @@ def main():
         if blocks:
             blocks[-1][3].append(len(tiles))
         tiles.append((v[0], float(v[1]) if len(v) > 1 else 0.0, tuple(int(x) for x in v[2:6]) if len(v) >= 6 else None,
-                      (int(v[6]), int(v[7])) if len(v) == 8 else (1, 1)))  # fmt: skip
+                      (int(v[6]), int(v[7])) if len(v) == 8 else (1, 1), speed))  # fmt: skip
     n, C, (tw, th) = len(tiles), a.columns, a.tile
     R = math.ceil(n / C)
     if blocks and (a.col_labels or a.row_labels or a.names):
@@ -265,7 +286,7 @@ def main():
         places = [(row_x[i // C] + (i % C) * (tw + a.gap), row_y[i // C], tw, th) for i in range(n)]
         top = [(t, (left + j * (tw + a.gap) + tw / 2, band / 2)) for j, t in enumerate(a.col_labels or ())]
         top += [(t, (row_x[i // C] + (i % C) * (tw + a.gap) + tw / 2, row_y[i // C] - band / 2)) for i, t in enumerate(a.names or ())]
-    for (path, start, box, _), (_, _, pw, ph) in zip(tiles, places):
+    for (path, start, box, _, _), (_, _, pw, ph) in zip(tiles, places):
         w, h = source_size(path)
         if box is not None and (box[0] < 0 or box[1] < 0 or box[0] + box[2] > w or box[1] + box[3] > h):
             raise ValueError(f"{path}: the box {box} leaves its {w} x {h} frame")
@@ -273,11 +294,11 @@ def main():
         if abs(bw * ph / (bh * pw) - 1) > 0.02:
             raise ValueError(f"{path}: {'the box' if box else 'the frame'} {bw} x {bh} is not of the tile's aspect {pw} x {ph}")
     limit = None if a.seconds is None else round(a.seconds * a.fps)
-    frames = [clip_frames(path, start, box, (pw, ph), a.fps, limit) for (path, start, box, _), (_, _, pw, ph) in zip(tiles, places)]
+    frames = [clip_frames(path, start, box, (pw, ph), a.fps, limit, speed) for (path, start, box, _, speed), (_, _, pw, ph) in zip(tiles, places)]
     length = max(len(f) for f in frames) if limit is None else limit
-    for (path, start, _, _), f in zip(tiles, frames):
+    for (path, start, _, _, speed), f in zip(tiles, frames):
         held = f", its last frame held for {(length - len(f)) / a.fps:.2f} s" if len(f) < length else ""
-        print(f"{path}: {len(f)} frames from {start:g} s{held}")
+        print(f"{path}: {len(f)} frames from {start:g} s{'' if speed == 1 else f' at {speed:g} times the speed'}{held}")
     back = Image.new("RGB", (W, H), look["back"])
     draw = ImageDraw.Draw(back)
     for t, xy in top:

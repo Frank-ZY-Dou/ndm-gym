@@ -11,7 +11,7 @@ On a CPU, Mesa's EGL: __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor
 The README's renders, from one episode per task (collect_mbrl --sim ndm on the final fits, planner seeds 10 and 17):
   python tools/render_mbrl.py cp_s10_executed.npz pets_cartpole cartpole.mp4 --seconds 3 --speed 0.5 --follow 0.3 --margin 0.05
   python tools/render_mbrl.py push_s17_executed.npz pets_pusher pusher.mp4 --seconds 3 --speed 0.5 --azimuth 270 --elevation -25
-and the teaser's, the same with --no_mark.
+The teaser's tiles are boxes of the README's grid of the two (tools/make_grid.py) that leave the marks out.
 """
 
 import argparse

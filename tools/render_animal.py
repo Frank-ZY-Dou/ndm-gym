@@ -48,7 +48,7 @@ def main():
     ap.add_argument("--first", type=float, default=0.0, help="the window's start in the episode's seconds")
     ap.add_argument("--seconds", type=float, default=None, help="the window's length in the episode's seconds (default: to its end)")
     ap.add_argument("--quality", type=int, default=None, help=".webp: the lossy WebP's quality (default 70)")
-    ap.add_argument("--no_labels", action="store_true", help="no title and no body and time label (the teaser's tiles); the mark stays")
+    ap.add_argument("--no_labels", action="store_true", help="no title and no body and time label (for a grid's tiles); the mark stays")
     a = ap.parse_args()
     if a.speed <= 0 or a.fps <= 0 or (a.distance is not None and a.distance <= 0):
         ap.error("--speed > 0, --fps > 0, --distance > 0")
