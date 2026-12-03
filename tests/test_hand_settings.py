@@ -51,7 +51,8 @@ def test_run_sh_reads_the_settings():
         return subprocess.run([sys.executable, "-", algo, robot, task, path], input=code, capture_output=True, text=True, check=True).stdout.strip()
 
     assert read("supertrack", "xhand", "apple") == "--config hand-supertrack-fast --target_rate_w 4 --st_cost_mean"
-    assert read("supermimic", "allegro", "mug") == "--config hand-supermimic-fast"  # no arguments of its own: the default alone
+    # no arguments of its own (the Allegro hand has no tool-use entry): the default alone
+    assert read("supermimic", "allegro", "pour_tube") == "--config hand-supermimic-fast"
     assert read("supermimic", "inspire", "apple") == SETTINGS["supermimic"]["inspire"]["apple"]
     assert read("supermimic", "inspire", "apple").count("--config") == 1 and "hand-supermimic-accurate" in read("supermimic", "inspire", "can")
     args = train_hand.parse_args(["--clip", "clip", *read("supermimic", "inspire", "oakink_a01002").split()])

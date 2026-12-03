@@ -197,8 +197,8 @@ stage, `--brightness` scales its sky, floor and lights, and `--ghost_overlay` dr
 blue silhouette. The README's animations use `--look noir --brightness 1.6 --orbit 30 --zoom 0.72 --follow_z --elevation
 -12 --ghost_overlay` (the Allegro hand's `--zoom 0.9`); `benchmarks/xhand_tracking/scripts/hand_grid.py` tiles the
 renders (three hands, two algorithms, three clips; `--none inspire_supertrack_can inspire_supermimic_can
-xhand_supertrack_apple` for the cells that have none) into the README's grid as one synchronized loop, and the single
-animations are `docs/media/hand/<hand>_<algorithm>_<clip>.webp` (the Inspire hand's can and SuperTrack's XHand apple
+xhand_supertrack_apple` for the cells that have none) into the README's grid as one synchronized loop (the more tasks' renders into their grids: its docstring,
+`--none` for the runs not shown), and the single animations are `docs/media/hand/<hand>_<algorithm>_<clip>.webp` (the Inspire hand's can and SuperTrack's XHand apple
 have none). On the dark stage a hand darker than mid grey (the Allegro's, the Inspire's) is lifted to graphite.
 
 The README's animations one by one (per hand, algorithm and clip one policy, a run with smooth targets that passes the motion
@@ -213,5 +213,23 @@ check on its own rollout; which runs, why, and why two cells have none:
 | Allegro, SuperMimic | <img src="../media/hand/allegro_supermimic_apple.webp" alt="Allegro, SuperMimic, apple" width="320"/> | <img src="../media/hand/allegro_supermimic_oakink_a01002.webp" alt="Allegro, SuperMimic, spray bottle" width="320"/> | <img src="../media/hand/allegro_supermimic_can.webp" alt="Allegro, SuperMimic, can" width="320"/> |
 | Inspire, SuperTrack | <img src="../media/hand/inspire_supertrack_apple.webp" alt="Inspire, SuperTrack, apple" width="320"/> | <img src="../media/hand/inspire_supertrack_oakink_a01002.webp" alt="Inspire, SuperTrack, spray bottle" width="320"/> | |
 | Inspire, SuperMimic | <img src="../media/hand/inspire_supermimic_apple.webp" alt="Inspire, SuperMimic, apple" width="320"/> | <img src="../media/hand/inspire_supermimic_oakink_a01002.webp" alt="Inspire, SuperMimic, spray bottle" width="320"/> | |
+
+The more tasks' animations, from the unperturbed start: per cell the run with the lowest object error among the seeds
+whose rollout succeeds and is within the motion check's bounds, or where none is, among those whose rollout succeeds
+(marked) ([results](../../benchmarks/xhand_tracking/results.md#more-tasks)):
+
+| | mustard bottle | mug | making tea |
+|---|---|---|---|
+| XHand, SuperTrack | <img src="../media/hand/xhand_supertrack_mustard_bottle.webp" alt="XHand, SuperTrack, mustard bottle, seed 1" width="320"/> | <img src="../media/hand/xhand_supertrack_mug.webp" alt="XHand, SuperTrack, mug, seed 0" width="320"/> | <img src="../media/hand/xhand_supertrack_tea.webp" alt="XHand, SuperTrack, making tea, seed 0" width="320"/> |
+| XHand, SuperMimic | <img src="../media/hand/xhand_supermimic_mustard_bottle.webp" alt="XHand, SuperMimic, mustard bottle, seed 2" width="320"/> | <img src="../media/hand/xhand_supermimic_mug.webp" alt="XHand, SuperMimic, mug, seed 1" width="320"/> | <img src="../media/hand/xhand_supermimic_tea.webp" alt="XHand, SuperMimic, making tea, seed 0" width="320"/> |
+| Allegro, SuperTrack | <img src="../media/hand/allegro_supertrack_mustard_bottle.webp" alt="Allegro, SuperTrack, mustard bottle, seed 2" width="320"/> | <img src="../media/hand/allegro_supertrack_mug.webp" alt="Allegro, SuperTrack, mug, seed 1" width="320"/><br>seed 1, outside the motion check's bounds (share above 5 Hz 2.2x, power-weighted share 2.1x, target change 2.4x) | <img src="../media/hand/allegro_supertrack_tea.webp" alt="Allegro, SuperTrack, making tea, seed 0" width="320"/> |
+| Allegro, SuperMimic | <img src="../media/hand/allegro_supermimic_mustard_bottle.webp" alt="Allegro, SuperMimic, mustard bottle, seed 2" width="320"/> | <img src="../media/hand/allegro_supermimic_mug.webp" alt="Allegro, SuperMimic, mug, seed 1" width="320"/> | <img src="../media/hand/allegro_supermimic_tea.webp" alt="Allegro, SuperMimic, making tea, seed 0" width="320"/> |
+| Inspire, SuperTrack | <img src="../media/hand/inspire_supertrack_mustard_bottle.webp" alt="Inspire, SuperTrack, mustard bottle, seed 0" width="320"/> | <img src="../media/hand/inspire_supertrack_mug.webp" alt="Inspire, SuperTrack, mug, seed 2" width="320"/><br>seed 2, outside the motion check's bounds (share above 5 Hz 3.8x, power-weighted share 3.2x, target change 3.1x) | <img src="../media/hand/inspire_supertrack_tea.webp" alt="Inspire, SuperTrack, making tea, seed 1" width="320"/> |
+| Inspire, SuperMimic | <img src="../media/hand/inspire_supermimic_mustard_bottle.webp" alt="Inspire, SuperMimic, mustard bottle, seed 2" width="320"/> | <img src="../media/hand/inspire_supermimic_mug.webp" alt="Inspire, SuperMimic, mug, seed 0" width="320"/><br>seed 0, outside the motion check's bounds (share above 5 Hz 3.0x, power-weighted share 3.2x, target change 4.4x) | <img src="../media/hand/inspire_supermimic_tea.webp" alt="Inspire, SuperMimic, making tea, seed 0" width="320"/> |
+
+| | stir beaker | pour tube |
+|---|---|---|
+| XHand, SuperTrack | <img src="../media/hand/xhand_supertrack_stir_beaker.webp" alt="XHand, SuperTrack, stir beaker, seed 2" width="320"/><br>seed 2, outside the motion check's bounds (target change 3.9x) | <img src="../media/hand/xhand_supertrack_pour_tube.webp" alt="XHand, SuperTrack, pour tube, seed 2" width="320"/> |
+| XHand, SuperMimic | <img src="../media/hand/xhand_supermimic_stir_beaker.webp" alt="XHand, SuperMimic, stir beaker, seed 0" width="320"/><br>seed 0, outside the motion check's bounds (target change 2.9x) | <img src="../media/hand/xhand_supermimic_pour_tube.webp" alt="XHand, SuperMimic, pour tube, seed 0" width="320"/> |
 
 Tasks and results: [`benchmarks/xhand_tracking`](../../benchmarks/xhand_tracking/results.md).

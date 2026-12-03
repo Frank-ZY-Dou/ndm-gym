@@ -1155,14 +1155,29 @@ python -m ndm_gym.train_hand --config hand-supermimic-fast --action_noise 0.2 --
 the XHand, and making tea with two of each hand in one state ([the task lists](docs/tasks/hand.md)). With `ALGO`, `run.sh`
 takes an algorithm's arguments for a hand and a task from [`settings.json`](benchmarks/xhand_tracking/settings.json): on the
 apple, the spray bottle and the can its one-GPU time configuration of the [recommended settings](#-recommended-settings),
-without the speed options; on the five more tasks `hand-supertrack-fast` or `hand-supermimic-fast` (making tea: 12,000
-iterations).
+without the speed options; on the five more tasks each pair's reported configuration: both algorithms from each hand's
+configuration of record with the target-rate penalty and one kept single change, from a tuning round of the same size for
+both (four changes of options they share, four of each one's own), read on seeds other than the reported ones
+([results](benchmarks/xhand_tracking/results.md#more-tasks)).
 
 ```bash
 python tools/download_hand_clips.py --tasks benchmarks/xhand_tracking/two_hand_tasks.json
 ALGO=supertrack ROBOT=inspire TASKS=benchmarks/xhand_tracking/two_hand_tasks.json benchmarks/xhand_tracking/run.sh tea 0   # <task id> <seed>
 ALGO=supermimic ROBOT=inspire TASKS=benchmarks/xhand_tracking/two_hand_tasks.json benchmarks/xhand_tracking/run.sh tea 0
 ```
+
+| goal | configuration (`train_hand`, add `--clip`) | result: of the 11 hand-task pairs |
+|---|---|---|
+| every seed at a success of 0.99, a run within the motion check's bounds | SuperTrack: [`settings.json`](benchmarks/xhand_tracking/settings.json)'s `supertrack` | every seed at 0.99 or more on 7; a run within the bounds on 8 |
+| | SuperMimic: [`settings.json`](benchmarks/xhand_tracking/settings.json)'s `supermimic` | every seed at 0.99 or more on 8; a run within the bounds on 9 |
+
+Training seeds 0-2, last checkpoint, 256 perturbed starts, L40S GPUs.
+
+<p align="center"><img src="docs/media/hand/more_tasks.webp" alt="The XHand, the Allegro hand and the Inspire hand on the mustard bottle and the mug with SuperTrack and SuperMimic" width="76%"/>
+<img src="docs/media/hand/tool_use.webp" alt="The XHand stirring a beaker and holding a tube with SuperTrack and SuperMimic" width="76%"/>
+<img src="docs/media/hand/tea.webp" alt="Two XHands, two Allegro hands and two Inspire hands making tea with SuperTrack and SuperMimic" width="76%"/></p>
+<p align="center"><i>The five more tasks with their reported configurations (half speed, the reference in blue, from the unperturbed start): per cell the run with the lowest object error among those within the motion check's bounds, or where none is, among those that succeed. Outside the bounds, though succeeding: XHand SuperTrack stir beaker; XHand SuperMimic stir beaker; Allegro SuperTrack mug; Inspire SuperTrack mug; Inspire SuperMimic mug.</i></p>
+<p align="center"><sub>Renders of policies tracking SPIDER's retargets of DexYCB, OakInk2 (CC BY-SA 4.0) and GigaHands (CC BY-NC 4.0) demonstrations, with their object meshes and SPIDER's models of the three hands; the OakInk2 renders under CC BY-SA 4.0, the others for non-commercial illustration only; not covered by this repository's MIT license (see <a href="NOTICE">NOTICE</a>).</sub></p>
 
 ### Quadrotor trajectory tracking
 
