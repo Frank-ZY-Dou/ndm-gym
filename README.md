@@ -146,8 +146,7 @@ re-verified on an A100. Manipulation: Lift / Square / Transport; the target is t
 |  | 🎯 most accurate | `robomimic-supertrack` | object position **0.26 / 1.48 / 4.24 mm** at a success of 100 / 100 / 99.9 % (seeds 10-12, A100 40GB SXM4; `robomimic-supermimic` 1.01 / 2.55 / 4.50 mm at 100 / 100 / 89.2 %) |
 | **[Animal motion tracking](#animal-motion-tracking)**, MIMIC-MJX's stick insect, ten clips, smooth targets | 🎯 most accurate | `stick-supertrack` | bodies **0.256 mm** with no episode ended, held-out clips 0.552 mm with none ended (seeds 13-15, A100 40GB SXM4); `stick-supermimic` **0.283 mm**, held-out 0.644 mm with 3.3 % ended |
 |  | ⏱ time to the target | not measured | |
-| **[Humanoid motion tracking on MuJoCo-Warp](#humanoid-motion-tracking-on-mujoco-warp-h1)**, a Unitree H1, one policy on 34 LAFAN1 clips | 🎯 lowest pose error | `h1-supertrack` | MPJPE about the pelvis **22.7 ± 0.7 mm**, joints 2.38°, return 0.786, success 0.820 (seeds 0-2, a fixed budget of 8,000 iterations, 14.5 min on an RTX 6000 Ada) |
-|  | 📈 highest return | `h1-supermimic` | return **0.827 ± 0.008**, success 0.771, MPJPE about the pelvis 30.7 mm (seeds 0-2, a fixed budget of 8,000 iterations, 12.0 min on an RTX 6000 Ada) |
+| **[Humanoid motion tracking on MuJoCo-Warp](#humanoid-motion-tracking-on-mujoco-warp-h1)**, a Unitree H1, one policy on 34 LAFAN1 clips; contributed runs on an H200, not re-verified on an A100 | 🎯 most accurate | `h1-supermimic` | return **0.863 ± 0.006**, success 0.853, MPJPE about the pelvis **28.0 ± 0.2 mm** (seeds 0-2, 16,000 iterations, 22.7 min on an H200); `h1-supertrack` return 0.540 ± 0.474 (by seed -0.008, 0.818, 0.809), MPJPE about the pelvis 62.9 ± 72.8 mm (147.0, 21.4, 20.5 mm), 29.2 min |
 | **[Muscles](#muscle-actuated-character)**, MuscleVAE's character | 🎯 most accurate | `muscles-supertrack-rf` (the body-token RigidFormer, width 128, 2 blocks), 3 h on an A100 40GB PCIe | MPJPE **34.9 ± 0.7 mm** in the root frame, episodes ended 0.0004 ± 0.0008 (seeds 1-3); `muscles-supermimic-rf` **60.2 ± 2.0 mm** (heading frame: 35.1 ± 0.7 and 38.5 ± 3.4 mm), with the lower joint error, 8.7 ± 0.4 against 10.1 ± 0.3 deg; with the MLP, `muscles-supertrack` 38.1 ± 1.0 mm and `muscles-supermimic` 65.6 ± 8.1 mm, joint error 10.6 ± 1.1 and 9.7 ± 0.4 deg (four tuning rounds to the RigidFormer's nine) |
 |  | 🚀 fastest | not compared yet | |
 | **[NDM in RoboKit's planner](#ndms-in-robokits-planner)**, G1 box carrying / climbing, Go2 jumping, one A100 40GB | ⏱ planning time, not engineered | SuperTrack's acceleration model and SuperMimic's increment model, MLPs as bf16 copies, level | planning **3.0x / 1.8x / 2.1x** and **3.0x / 1.8x / 2.2x** faster than on MuJoCo Warp (9 → 3 / 3, 7 → 4 / 4, 65 → 31 / 30 s); **20 of 20** plans pass on each task for each, MuJoCo Warp's 10 of 10 ([results](benchmarks/robokit_ndm/results.md)) |
@@ -208,7 +207,7 @@ both methods are on offer for every task.
 | **Stick insect**, smooth targets, clips 0-9 (`train_animal`) | most accurate | `stick-supertrack`: bodies 0.256 mm, held-out clips 0.552 mm, no episode ended (seeds 13-15, A100 40GB SXM4) | `stick-supermimic`: 0.283 mm, held-out 0.644 mm with 3.3 % ended |
 | **Wuji piano** (`benchmarks/wuji_piano/run.sh`) | most accurate, horizon 3 | `supertrack --horizon 3 --st-reg 0.01`: Eden F1 0.903 (A100 40GB) | `supermimic --horizon 3 --gamma 0.95 --bptt-decay 0.95`: 0.833 |
 | | horizon 8 | `supertrack --horizon 8 --st-imag-noise 0.1 --st-reg 0.01`: 0.801 | `supermimic --horizon 8 --gamma 0.95 --bptt-decay 0.95 --critic-epochs 10`: 0.820 |
-| **H1**, 34 LAFAN1 clips (`train_humanoid`) | a fixed budget of 8,000 iterations | `h1-supertrack`: return 0.786, success 0.820, MPJPE about the pelvis 22.7 mm; 14.5 min (RTX 6000 Ada) | `h1-supermimic`: 0.827, 0.771, 30.7 mm; 12.0 min |
+| **H1**, 34 LAFAN1 clips (`train_humanoid`; contributed runs on an H200, not re-verified on an A100) | 16,000 iterations | `h1-supertrack`: return 0.540 (by seed -0.008, 0.818, 0.809), success 0.601, MPJPE about the pelvis 62.9 mm; 29.2 min (H200) | `h1-supermimic`: 0.863, 0.853, 28.0 mm; 22.7 min |
 
 What the experiments showed (details under [Ablations](#-ablations) and [Training speed](#training-speed)):
 
@@ -1600,50 +1599,53 @@ A Unitree H1 tracks LAFAN1 clips retargeted to it, on MuJoCo-Warp without Isaac 
 with Unitree's gains and the description's torque limits, one ankle joint per leg and no wrists. The references are the
 kinematic retargets of the [LAFAN1 Retargeting Dataset](https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset)
 (`h1/`). One policy tracks 34 of the 40 clips, all but the six `fallAndGetUp` clips, with the library's MLP world model
-of generalized coordinates.
+of generalized coordinates. Contributed by
+[Jionghao Wang](https://github.com/shanemankiw) ([#12](https://github.com/Frank-ZY-Dou/ndm-gym/pull/12)).
 
 | goal | configuration (`train_humanoid`) | result |
 |---|---|---|
-| one policy on 34 LAFAN1 clips, a fixed budget of 8,000 iterations | `--config h1-supertrack` | return 0.786 ± 0.011, success 0.820 ± 0.037, MPJPE about the pelvis 22.7 mm; 14.5 min of training (seeds 0-2, RTX 6000 Ada) |
-| | `--config h1-supermimic` | return 0.827 ± 0.008, success 0.771 ± 0.016, MPJPE about the pelvis 30.7 mm; 12.0 min of training (seeds 0-2, RTX 6000 Ada) |
+| one policy on 34 LAFAN1 clips, 16,000 iterations | `--config h1-supertrack` | return 0.540 ± 0.474 (by seed 0, 1, 2: -0.008, 0.818, 0.809), success 0.601 ± 0.521 (0.000, 0.924, 0.880), MPJPE about the pelvis 62.9 ± 72.8 mm (147.0, 21.4, 20.5 mm); 29.2 min of training (seeds 0-2, H200) |
+| | `--config h1-supermimic` | return 0.863 ± 0.006 (0.859, 0.860, 0.870), success 0.853 ± 0.024 (0.841, 0.838, 0.881), MPJPE about the pelvis 28.0 ± 0.2 mm (28.2, 28.2, 27.8 mm); 22.7 min of training (seeds 0-2, H200) |
 
-**In short:** on the 34 clips SuperTrack / SuperMimic reach a return of 0.786 / 0.827 and complete 82 % / 77 % of the
-rollouts of whole clips (2.2 to 4.6 minutes each) after 14.5 / 12.0 min of training on an RTX 6000 Ada; on the 27 clips
-whose reference stays upright they complete 96 % / 95 %.
+**In short:** on the 34 clips SuperTrack / SuperMimic reach a return of 0.540 ± 0.474 / 0.863 ± 0.006 and complete
+60 % / 85 % of the rollouts of whole clips (2.2 to 4.6 minutes each; by seed 0 / 92 / 88 % and 84 / 84 / 88 %) after
+29.2 / 22.7 min of training on an H200; SuperTrack's seed 0 completes no rollout.
 
 <p align="center"><img src="docs/media/h1/grid.webp" alt="SuperTrack and SuperMimic tracking three LAFAN1 clips with a Unitree H1" width="100%"/></p>
-<p align="center"><i>8 s of a walk, a run and a dance clip (<code>walk1_subject1</code>, <code>run1_subject2</code>, <code>dance2_subject3</code>) with SuperTrack and SuperMimic; seed 0, real time, rollouts from the unperturbed start.<br>The retargeted reference laid over the robot in translucent blue: where the robot's black shows, it is off the reference (<a href="docs/tasks/humanoid.md">the task</a>).</i></p>
+<p align="center"><i>8 s of a walk, a run and a dance clip (<code>walk1_subject1</code>, <code>run1_subject2</code>, <code>dance2_subject3</code>) with SuperTrack and SuperMimic; seed 1, real time, rollouts from the unperturbed start.<br>The retargeted reference laid over the robot in translucent blue: where the robot's black shows, it is off the reference (<a href="docs/tasks/humanoid.md">the task</a>).</i></p>
 <p align="center"><sub>Renders of LAFAN1 motions (© 2018 Ubisoft Entertainment; CC BY-NC-ND 4.0; <a href="https://github.com/ubisoft/ubisoft-laforge-animation-dataset">https://github.com/ubisoft/ubisoft-laforge-animation-dataset</a>), retargeted to the H1 (LAFAN1 Retargeting Dataset), with Unitree's H1 description (see <a href="NOTICE">NOTICE</a>).</sub></p>
 
-- **Runs:** 8,000 iterations with 4,096 worlds on one RTX 6000 Ada each, the budget fixed and the same for both; the
-  last checkpoint plays 64 rollouts per clip of the whole clip from perturbed starts, and a rollout succeeds if it never
-  meets the library G1's termination. The reference's joint positions as the targets, open loop, complete no rollout.
-  The times are of training only, each run alone on its GPU, not engineered
-  ([results](benchmarks/h1_lafan1_tracking/results.md), [rules](benchmarks/h1_lafan1_tracking/README.md),
-  [task](docs/tasks/humanoid.md)).
+- **Runs:** 16,000 iterations with 4,096 worlds, each run a job with one H200 of its own, the budget the same for both;
+  between 14,000 and 16,000 iterations every run's return changes by less than 0.01. The last checkpoint plays 64
+  rollouts per clip of the whole clip from perturbed starts, and a rollout succeeds if it never meets the library G1's
+  termination. The reference's joint positions as the targets, open loop, complete no rollout. Contributed runs on one
+  H200 each, not re-verified on an A100; the times not engineered ([results](benchmarks/h1_lafan1_tracking/results.md),
+  [rules](benchmarks/h1_lafan1_tracking/README.md), [task](docs/tasks/humanoid.md)).
+- **By seed:** SuperTrack's seed 0 on the 34 clips turns to a negative training reward near iteration 1,600 and
+  completes no rollout; its seeds 1 and 2 reach a return of 0.818 and 0.809 (success 0.924 and 0.880), SuperMimic's
+  seeds 0.859, 0.860 and 0.870 (0.841, 0.838 and 0.881).
 - **Selection:** both start from the Go2 task's options with the library G1's episodes, its termination and position
   targets that are not clamped to the joints' ranges. Each algorithm then had one round of eleven single-option runs
-  on seed 0 under one rule: SuperTrack's selected a longer imagined window, a higher learning rate, a lower failure
-  weight and more noise (return 0.712 to 0.804, success 0.721 to 0.831), SuperMimic's a discount of 0.97 (0.780 to
-  0.820, 0.757 to 0.757; [beside the starting point](benchmarks/h1_lafan1_tracking/results.md#beside-the-starting-point)).
+  on seed 0 (8,000 iterations, an RTX 6000 Ada) under one rule: SuperTrack's selected a longer imagined window, a
+  higher learning rate, a lower failure weight and more noise (return 0.712 to 0.804, success 0.721 to 0.831),
+  SuperMimic's a discount of 0.97 (0.780 to 0.820, 0.757 to 0.757;
+  [beside the starting point](benchmarks/h1_lafan1_tracking/results.md#beside-the-starting-point)).
 - **Where the rollouts end:** in 7 of the 34 clips the reference's pelvis tips past the horizontal (cartwheels, rolls,
-  lying on the floor); there the success is 0.275 / 0.097, in the other 27 clips 0.962 / 0.946. On all 40 clips (seed
-  0) the return is 0.695 / 0.695 and the success on the six `fallAndGetUp` clips 0.148 / 0.000.
-- **Clips not seen in training** (LAFAN1's split, subject 5 held out): return 0.724 / 0.511, success 0.839 / 0.350.
-- **The budget:** the return still rises by 0.006 / 0.011 over the last 1,000 iterations. With twice the budget (seed
-  0) it is 0.830 / 0.854 and the success 0.909 / 0.818, flat over the last 2,000 iterations; the numbers above are the
-  8,000-iteration budget's.
-- **Pushes,** not trained for: at 1 m/s every 2 s the success is 0.562 / 0.236, at 2 m/s 0.096 / 0.008.
+  lying on the floor); there the success is 0.420 / 0.315, in the other 27 clips 0.649 / 0.993. On all 40 clips (seed
+  0) the return is 0.739 / 0.765 and the success on the six `fallAndGetUp` clips 0.167 / 0.276.
+- **Clips not seen in training** (LAFAN1's split, subject 5 held out): return 0.745 / 0.644, success 0.948 / 0.562;
+  on subjects 1 to 4's 28 training clips 0.824 / 0.854 and 0.894 / 0.820.
+- **Pushes,** not trained for: at 1 m/s every 2 s the success is 0.430 / 0.463, at 2 m/s 0.070 / 0.050.
 
 | | 34 clips | subject 5's clips, held out | all 40 clips |
 |---|---|---|---|
 | seeds | 0, 1, 2 | 0, 1, 2 | 0 |
-| return ↑, SuperTrack / SuperMimic | 0.786 ± 0.011 / 0.827 ± 0.008 | 0.724 ± 0.022 / 0.511 ± 0.046 | 0.695 / 0.695 |
-| success ↑, SuperTrack / SuperMimic | 0.820 ± 0.037 / 0.771 ± 0.016 | 0.839 ± 0.124 / 0.350 ± 0.099 | 0.676 / 0.625 |
+| return ↑, SuperTrack / SuperMimic | 0.540 ± 0.474 / 0.863 ± 0.006 | 0.745 ± 0.010 / 0.644 ± 0.070 | 0.739 / 0.765 |
+| success ↑, SuperTrack / SuperMimic | 0.601 ± 0.521 / 0.853 ± 0.024 | 0.948 ± 0.009 / 0.562 ± 0.123 | 0.786 / 0.743 |
 | reference's targets, open loop: success | 0 | | 0 |
-| MPJPE about the pelvis ↓, SuperTrack / SuperMimic | 22.7 / 30.7 mm | | 26.6 / 33.7 mm |
-| joints ↓, SuperTrack / SuperMimic | 2.38 / 4.01° | | 2.55 / 4.35° |
-| training, 8,000 iterations, SuperTrack / SuperMimic | 14.5 / 12.0 min | | |
+| MPJPE about the pelvis ↓, SuperTrack / SuperMimic | 62.9 / 28.0 mm | | 21.8 / 31.9 mm |
+| joints ↓, SuperTrack / SuperMimic | 8.68 / 3.82° | | 2.26 / 4.15° |
+| training, 16,000 iterations on an H200, SuperTrack / SuperMimic | 29.2 / 22.7 min | | |
 
 ```bash
 benchmarks/h1_lafan1_tracking/run.sh selected 0 logs/h1/h1-supertrack --config h1-supertrack   # seeds 0-2; h1-supermimic

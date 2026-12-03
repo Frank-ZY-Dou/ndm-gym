@@ -1,5 +1,7 @@
 # Humanoid motion tracking on MuJoCo-Warp (H1)
 
+Contributed by [Jionghao Wang](https://github.com/shanemankiw) ([#12](https://github.com/Frank-ZY-Dou/ndm-gym/pull/12)).
+
 A Unitree H1 tracks LAFAN1 clips retargeted to it, on MuJoCo-Warp directly (no Isaac Lab), with SuperTrack and SuperMimic
 through the library's MLP world model of a robot's generalized coordinates (`worldmodels/mjcf.py`). One policy tracks 34
 of LAFAN1's 40 clips: all but the six `fallAndGetUp` clips, of which the policies complete few rollouts or none
@@ -80,11 +82,11 @@ its agents `algos/quadruped_algos.py`, its trainer and evaluation, which read th
   policy's encoder-decoder.
 
 The selected configurations (`ndm_gym/configs.py`, `h1-supertrack` and `h1-supermimic`) are the Go2 task's with the
-options above and 8,000 iterations. SuperTrack's tuning started from `--horizon 32` (the library G1's SuperTrack's
-imagined window; the Go2's is 16) and `--pi_batch 2048` (the Go2's is 4096); each algorithm then has the changes its
-tuning round selected ([results](../../benchmarks/h1_lafan1_tracking/results.md), "Beside the starting point"):
-`--horizon 48 --lr 8e-4 --st_fail_w 1 --st_imag_noise 0.4 --action_noise 0.2` for SuperTrack, `--gamma 0.97` for
-SuperMimic.
+options above and 16,000 iterations, the learning rate decaying over them (the tuning rounds ran 8,000). SuperTrack's
+tuning started from `--horizon 32` (the library G1's SuperTrack's imagined window; the Go2's is 16) and `--pi_batch
+2048` (the Go2's is 4096); each algorithm then has the changes its tuning round selected
+([results](../../benchmarks/h1_lafan1_tracking/results.md), "Beside the starting point"): `--horizon 48 --lr 8e-4
+--st_fail_w 1 --st_imag_noise 0.4 --action_noise 0.2` for SuperTrack, `--gamma 0.97` for SuperMimic.
 
 ## Options kept for comparison
 
@@ -120,8 +122,8 @@ world and about the pelvis, the pelvis' position and rotation, and the joints' m
 - `--run <dir>` evaluates the last checkpoint and every kept one (`train_humanoid --keep_ckpts`) in one pass over the
   clips; `--clips` evaluates other clips than the checkpoint's (the benchmark's held-out clips); `--window_s` cuts the
   clips into windows for a fast scan (not the benchmark's whole-clip metrics).
-- The benchmark uses 64 rollouts per clip for the last checkpoint (about 5 minutes for 34 clips on an RTX 6000 Ada) and
-  4 per clip for every kept checkpoint.
+- The benchmark uses 64 rollouts per clip for the last checkpoint and 4 per clip for every kept checkpoint (with the
+  pushes, about 11 minutes for 34 clips and 32 kept checkpoints on an H200).
 
 ## Renders
 
@@ -137,7 +139,7 @@ MUJOCO_GL=egl python tools/render_humanoid.py --robot h1 --rollout logs/h1_sm/re
 
 ![SuperTrack and SuperMimic on a walk, a run and a dance clip](https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/h1/grid.webp)
 
-*Seed 0 of each algorithm's selected configuration, 8 s of `walk1_subject1`, `run1_subject2` and `dance2_subject3` from
+*Seed 1 of each algorithm's selected configuration, 8 s of `walk1_subject1`, `run1_subject2` and `dance2_subject3` from
 the unperturbed start, real time; the reference laid over the robot in translucent blue (where the robot's black shows,
 it is off the reference). Single animations: [walk](https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/h1/walk_st.webp), [run](https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/h1/run_st.webp),
 [dance](https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/h1/dance_st.webp) (SuperTrack); [walk](https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/h1/walk_sm.webp), [run](https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/h1/run_sm.webp), [dance](https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/h1/dance_sm.webp)

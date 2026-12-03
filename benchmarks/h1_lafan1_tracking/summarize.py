@@ -153,10 +153,10 @@ def main():
         for spec in args.time:
             name, root = spec.split("=", 1)
             minutes, its, seeds = [], [], []
-            for run in sorted(glob.glob(os.path.join(root, "seed_*"))):
+            for run in sorted(glob.glob(os.path.join(root, "seed_*", ""))):  # the runs' directories only
                 with open(os.path.join(run, "train_log.csv")) as f:
                     log = list(csv.DictReader(f))
-                seeds.append(run.rsplit("_", 1)[1])
+                seeds.append(run.rstrip(os.sep).rsplit("_", 1)[1])
                 minutes.append(float(log[-1]["wall_h"]) * 60)
                 late = [float(r["it_per_s"]) for r in log if float(r["iteration"]) > 1000]  # after the start's compilation
                 its.append(statistics.fmean(late or [float(r["it_per_s"]) for r in log]))

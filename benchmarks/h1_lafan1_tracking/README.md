@@ -28,11 +28,11 @@ roll) and no wrists.
 
 ## Rules
 
-Fixed before the three-seed runs of the reported configurations.
+Fixed before the runs of the reported configurations.
 
 - **Clips:** one policy on 34 clips: LAFAN1's 40 without the six whose names start with `fallAndGetUp`. The rule is by
-  name and was fixed after the seed 0 runs on all 40 clips, in which neither algorithm completed any rollout of these six
-  (results, "All 40 clips"); the 40-clip numbers of seed 0 are reported beside the main result.
+  name: with the starting configurations (seed 0, all 40 clips) neither algorithm completes any rollout of these six
+  (results, "Beside the starting point"); the 40-clip numbers of seed 0 are reported beside the main result.
 - **Clips not seen in training:** LAFAN1's own split (`benchmarks/g1_lafan1_tracking/splits`): training on the clips of
   subjects 1 to 4 (28 of the 34), subject 5's (6) held out.
 - **Algorithms:** SuperTrack and SuperMimic, each from the library's selected options of the Go2 task; SuperTrack's
@@ -41,13 +41,16 @@ Fixed before the three-seed runs of the reported configurations.
   the same for both, with one difference: the start sampling's bins rank by returns discounted with the trainer's
   `--gamma`, as in the library's G1 training, which is 0.99 for SuperTrack (it has no discount of its own) and
   SuperMimic's own discount (0.97 in its selected configuration).
-- **Tuning:** one round per algorithm of the same size on seed 0 (34 clips, the fixed budget, 4 rollouts per clip):
+- **Tuning:** one round per algorithm of the same size on seed 0 (34 clips, 8,000 iterations, 4 rollouts per clip):
   eleven runs, each one change of one of the algorithm's own options. The rule, fixed before each round: a change is
   adopted if it raises the return by at least 0.02 and does not lower the success by more than 0.02; with several such
   changes, one run of all of them together, adopted if its return is at least the best single change's (otherwise the
   best single change). The adopted configuration is then run on the three seeds. Every run of both rounds is reported
   (results, "Beside the starting point").
-- **Budget:** 8,000 iterations for both algorithms, fixed; the last checkpoint is evaluated.
+- **Budget:** 16,000 iterations for both algorithms, the learning rate decaying over them; the last checkpoint is
+  evaluated. Plateau check, reported for every run: the return of the 4-rollout evaluation of the checkpoints at 14,000
+  and 16,000 iterations; a change below 0.01 is a plateau, and a run that fails the check is reported as still changing.
+  No run is extended, repeated or left out.
 - **Seeds:** three training seeds (0, 1, 2) per reported configuration; mean and sample SD, every seed listed.
 - **Evaluation:** `ndm_gym.evaluate_humanoid` on the last checkpoint: 64 rollouts per clip of the whole clip from
   perturbed starts, without exploration noise and without resets; a rollout succeeds if it never terminates (the
@@ -55,6 +58,6 @@ Fixed before the three-seed runs of the reported configurations.
   the normalized return (nothing counted after a termination), the clips with a failed rollout, MPJPE in the world and
   about the pelvis, the pelvis' and the joints' errors, and the success under pelvis pushes of 1 and 2 m/s every 2 s.
   Beside them, the reference's joint positions as the targets, open loop.
-- **Training time:** the wall time of the fixed budget, from runs that train only, each alone on its GPU, and the return
-  of every kept checkpoint (every 500 iterations); not a time to a target.
+- **Training time:** the wall time of 16,000 iterations on the 34 clips (seeds 0-2), each run a job with one H200 of
+  its own; and the return of every kept checkpoint (every 500 iterations); not a time to a target.
 - **Length:** a run is expected to take minutes; a configuration that needs more than an hour is treated as a defect.

@@ -39,3 +39,5 @@ The human-object interaction's and the muscle-actuated character's algorithms; `
 
 ::: ndm_gym.algos.robomimic_algos
 ::: ndm_gym.algos.animal_algos
+
+::: ndm_gym.algos.humanoid_algos

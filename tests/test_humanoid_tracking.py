@@ -501,7 +501,7 @@ def test_training_arguments(toy):
     args = parse_args([])
     assert (args.robot, args.kp_scale, args.algo, args.clips) == ("h1", 1.0, "supermimic", None) and not hasattr(args, "kp")
     h1 = parse_args(["--config", "h1-supertrack"])
-    assert (h1.robot, h1.algo, h1.iterations, h1.st_task_weights) == ("h1", "supertrack", 8000, True)
+    assert (h1.robot, h1.algo, h1.iterations, h1.st_task_weights) == ("h1", "supertrack", 16000, True)
     assert (h1.no_sync, h1.action_bound, h1.bin_starts) == (True, 4.0, True)
     model = load_scene(toy.spec)
     wm = world_model(model, "accel", hidden=(16,), mean_velocity=True)  # --accel_mean_velocity

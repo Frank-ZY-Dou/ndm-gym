@@ -251,12 +251,12 @@ CONFIGS = {
               for animal, body in (("fly", "fruit fly"), ("rat", "rat")) for algo, opts in (("supertrack", ANIMAL_ST), ("supermimic", ANIMAL_SM))),
         )
     },
-    # benchmarks/h1_lafan1_tracking: the Go2's selected settings as the starting points, 8,000 iterations as the fixed budget
+    # benchmarks/h1_lafan1_tracking: the Go2's selected settings as the starting points, 16,000 iterations as the budget
     "train_humanoid": {
-        "h1-supertrack": (f"--robot h1 {H1_ST} {HUMANOID} {H1_CLIPS} --iterations 8000 --lr_decay_iters 8000 {GO2_TIMED}",
-                          "H1, one policy on 34 LAFAN1 clips (all but fallAndGetUp), 8,000 iterations: benchmarks/h1_lafan1_tracking"),
-        "h1-supermimic": (f"--robot h1 {H1_SM} {HUMANOID} {H1_CLIPS} --iterations 8000 --lr_decay_iters 8000 {GO2_TIMED}",
-                          "H1, one policy on 34 LAFAN1 clips (all but fallAndGetUp), 8,000 iterations: benchmarks/h1_lafan1_tracking"),
+        "h1-supertrack": (f"--robot h1 {H1_ST} {HUMANOID} {H1_CLIPS} --iterations 16000 --lr_decay_iters 16000 {GO2_TIMED}",
+                          "H1, one policy on 34 LAFAN1 clips (all but fallAndGetUp), 16,000 iterations: benchmarks/h1_lafan1_tracking"),
+        "h1-supermimic": (f"--robot h1 {H1_SM} {HUMANOID} {H1_CLIPS} --iterations 16000 --lr_decay_iters 16000 {GO2_TIMED}",
+                          "H1, one policy on 34 LAFAN1 clips (all but fallAndGetUp), 16,000 iterations: benchmarks/h1_lafan1_tracking"),
     },
 }
 
