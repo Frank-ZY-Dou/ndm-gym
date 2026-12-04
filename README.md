@@ -568,9 +568,9 @@ SuperTrack and SuperMimic share each task's simulator, data, networks and evalua
   sections say so: [training speed](#training-speed), [two G1s](#two-g1s-one-two-person-clip),
   [muscles](#muscle-actuated-character), [quadrotor](#quadrotor-trajectory-tracking), [Adroit door](#adroit-door-tracking),
   [Adroit pen, hammer and relocate](#adroit-pen-hammer-and-relocate-tracking), [Wuji piano](#wuji-hand-piano-playing),
-  [NDMs as simulators](#ndms-as-simulators-hdmis-scenes), [RoboKit](#ndms-in-robokits-planner) and
-  [mbrl-lib](#ndms-in-mbrl-libs-planner). The [fastest configurations](#training-speed) come from rounds of single
-  changes.
+  [human-object interaction](#human-object-interaction-hdmis-tasks), [NDMs as simulators](#ndms-as-simulators-hdmis-scenes),
+  [RoboKit](#ndms-in-robokits-planner) and [mbrl-lib](#ndms-in-mbrl-libs-planner). The
+  [fastest configurations](#training-speed) come from rounds of single changes.
 - **SuperMimic** here is this library's re-implementation, written before its
   [official code](https://github.com/HybridRobotics/supermimic) was released; its numbers may differ from the authors' code.
 - **World models:** MLP for tracking and training speed, apart from the RigidFormer's tracking results on LAFAN1, the two
@@ -1666,6 +1666,11 @@ roll_ball-hand and topple_wood_board_and_cross, SuperTrack's on eight of the oth
 - **Configurations:** each algorithm's own options, with additions on two tasks each: SuperTrack's on roll_ball-hand and
   traverse_door, SuperMimic's on traverse_door and topple_wood_board_and_cross
   ([every option, every seed](benchmarks/hdmi_hoi/results.md)).
+- **Selection:** in the last round of changes before these runs, one rule for both algorithms, SuperTrack had one candidate and
+  SuperMimic six; none joined. The same rule added an exploration offset to SuperTrack's traverse_door configuration and not to
+  SuperMimic's: in a quarter of the training environments the policy reads its robot displaced away from the object and steps
+  towards it, so the world model's data also hold states off the reference
+  ([details](benchmarks/hdmi_hoi/results.md#selection)).
 
 ### NDMs as simulators (HDMI's scenes)
 

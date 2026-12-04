@@ -136,3 +136,23 @@ The runs' options besides `--task` and `--seed`:
 
 `--sim_solid_props` gives topple_wood_board_and_cross's two platforms depth and changes no other task, so both algorithms train
 on the same scenes.
+
+## Selection
+
+- **The last round before these runs:** one rule for both algorithms. Each candidate change ran with training seeds 0, 1 and 2 on
+  H100 80GB GPUs, on truman and traverse_door (SuperMimic's last five also on roll_ball-hand and topple_wood_board_and_cross). It
+  joined its configuration only if, against that configuration's three-seed means, no task's mean (traverse_door: the share at the
+  limit) fell by more than 0.005 and either the mean keypoint error fell by 5 % or more or traverse_door's share rose by 0.01 or
+  more. SuperTrack had
+  one candidate (`--wm_batches 20`) and SuperMimic six (`--wm_batches 20`, `--critic_epochs 10`, `--critic_minibatches 8`,
+  `--pi_ema 0.99`, `--lam 0.98`, `--wm_contact_feats`). None joined.
+- **Before it:** a round of single changes for SuperMimic and a re-screen of both algorithms' settings, each change on training
+  seed 0. Earlier rounds had tried more of SuperTrack's settings than SuperMimic's.
+- **The exploration offset** (`--st_explore_shift 0.3 --st_explore_dir object`, an option of either algorithm's collection): in a
+  quarter of the training environments the policy reads its robot displaced by a slowly varying offset (0.3 m RMS, at most 0.4 m)
+  pointing away from the object, faded out around contact phases. Correcting for it, that robot steps towards the object, so the
+  world model's data also hold states off the reference, such as a body in the door's way. By the same rule on six training seeds
+  (3, 4, 5, 9, 10 and 11; H100 80GB), it joined SuperTrack's traverse_door configuration (0.9881 of the episodes at the limit,
+  0.8209 without it) and not SuperMimic's (0.9929 against 0.9875, a rise under the rule's 0.01, with a 17.4 % higher keypoint
+  error). It was not run on the other tasks.
+
