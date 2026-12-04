@@ -9,7 +9,7 @@ starts and lengths (sim.rigid.isaaclab_mjwarp.TrackingSim), each an option, off 
   within the bin. A bin's return is an exponential average (0.8 on the old value) of the discounted returns of the
   episodes that started in it, a truncated episode's bootstrapped with its mean reward; the episodes of a step that share
   a bin are averaged first (BlinkMimic's fix, the G1's ``--bin_fix``). The return here is the task's reward without the
-  action-rate term (the simulator does not see the actions; the term is small), with the training's discount ``gamma``.
+  action-rate term (the simulator does not see the actions; the term is small), with the discount ``gamma`` (train_humanoid's ``--start_gamma``).
 - ``fail_reset``: this share of the start bins drawn from the bins before recent failure points, each bin's
   termination rate (an exponential average over the episodes that ended in it) moved to its previous bin (InstantTrack's,
   the G1's ``--fail_reset``; reset_stats.mix_failures).

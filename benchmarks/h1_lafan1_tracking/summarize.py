@@ -4,7 +4,7 @@ and the humanoid evaluation's columns (ndm_gym.evaluate_humanoid).
 
     python benchmarks/h1_lafan1_tracking/summarize.py ST=logs/h1/h1-supertrack SM=logs/h1/h1-supermimic
         [--tasks selected all train] [--each selected] [--kinds all] [--tipped selected] [--heldout] [--curve selected]
-        [--time ST=<dir> SM=<dir>]
+        [--plateau selected train all] [--motion selected] [--time ST=<dir> SM=<dir>]
 
 The main table: per task, the last checkpoint's evaluation (``<task>/seed_<s>/evaluation/metrics.json``) and, for the first
 configuration's first seed, the open loop's row (the reference's joint positions as the targets). ``--each <task>``: that
@@ -13,7 +13,10 @@ letters). ``--tipped <task>``: that task's clips in which the reference's pelvis
 its z axis below 0 in some frame; read from ``--clips_dir`` with the library's loader) and its other clips. ``--heldout``: the clips of subject 5,
 by the policies that trained without them (``train/seed_<s>/heldout``) and by those that trained with them (``selected``),
 and the training clips of the former. ``--curve <task>``: every kept checkpoint (``checkpoints/checkpoints.json``).
-``--time``: the training time and the iterations per second of training-only runs (``<dir>/seed_<s>/train_log.csv``).
+``--plateau <tasks>``: per run the return of the checkpoint at the last iteration minus that 2,000 iterations before.
+``--motion <task>``: the motion check of that task's runs (``evaluation/motion.json``, motion.py), then every run with its
+clips that are by themselves beyond a bound, and the numbers by the kind of motion. ``--time``: the training
+time and the iterations per second of the runs in a folder (``<dir>/seed_<s>/train_log.csv``).
 """
 
 from __future__ import annotations
@@ -72,6 +75,8 @@ def main():
     parser.add_argument("--clips_dir", type=str, default="data/lafan1_h1", help="--tipped: the H1's clips (tools/download_h1.sh)")
     parser.add_argument("--heldout", action="store_true", help="subject 5's clips, unseen (train) and seen (selected)")
     parser.add_argument("--curve", type=str, default=None, help="a task: every kept checkpoint")
+    parser.add_argument("--plateau", nargs="+", default=None, help="tasks: every run's return at its last checkpoint minus 2,000 iterations before")
+    parser.add_argument("--motion", type=str, default=None, help="a task: its runs' motion check (motion.py)")
     parser.add_argument("--time", nargs="+", default=None, help="NAME=directory of training-only runs (seed_<s>/train_log.csv)")
     args = parser.parse_args()
     configs = [spec.split("=", 1) for spec in args.configs]
@@ -147,6 +152,70 @@ def main():
         for it in sorted(set.intersection(*every)) if every else ():  # the checkpoints that every run kept
             cells = [go2.cell([seed[it][k] for seed in seeds], 3) for k in ("norm_return", "success_rate") for seeds in runs.values()]
             print(f"| {it} | " + " | ".join(cells) + " |")
+
+    if args.plateau:
+        table(["clips", "seed", *(name for name, _ in configs)])
+        per = {}  # (task, seed) -> per configuration the change
+        for name, root in configs:
+            for task in args.plateau:
+                for path in sorted(glob.glob(os.path.join(root, task, "seed_*", "checkpoints", "checkpoints.json"))):
+                    ck = {c["iteration"]: c["norm_return"] for c in json.load(open(path))["checkpoints"]}
+                    seed = path.split(os.sep)[-3].rsplit("_", 1)[1]
+                    per.setdefault((task, seed), {})[name] = ck[max(ck)] - ck[max(ck) - 2000]
+        for (task, seed), row in per.items():
+            print(f"| `{task}` | {seed} | " + " | ".join(f"{round(row[name], 3) + 0:+.3f}" if name in row else "" for name, _ in configs) + " |")
+
+    if args.motion:
+        table(["", "seeds", "jerk ×", "share above 5 Hz ×", "steps at a limit", "of them new", "foot slip (mm per step)", "feet in contact", "check"])
+        first, every = True, []
+        for name, root in configs:
+            paths = sorted(glob.glob(os.path.join(root, args.motion, "seed_*", "evaluation", "motion.json")))
+            runs = [json.load(open(p)) for p in paths]
+            if not runs:
+                continue
+            every.append((name, [p.split(os.sep)[-3].rsplit("_", 1)[1] for p in paths], runs))
+            if first:  # the reference's own numbers, over the frames of the first configuration's rollouts
+                r = [m["reference"] for m in runs]
+                print("| the reference (its frames of these rollouts) | | 1 | 1 | " + " | ".join(
+                    (go2.cell([100 * x["limit"] for x in r], 2, "%"), "", go2.cell([1000 * x["slip"] for x in r], 2), go2.cell([100 * x["contact"] for x in r], 1, "%"), "")) + " |")  # fmt: skip
+                first = False
+            seeds = ", ".join(p.split(os.sep)[-3].rsplit("_", 1)[1] for p in paths)
+            cells = (go2.cell([m["ratio"]["jerk"] for m in runs], 3), go2.cell([m["ratio"]["high_share"] for m in runs], 3),
+                     go2.cell([100 * m["policy"]["limit"] for m in runs], 2, "%"), go2.cell([100 * m["policy"]["new_limit"] for m in runs], 2, "%"),
+                     go2.cell([1000 * m["policy"]["slip"] for m in runs], 2), go2.cell([100 * m["policy"]["contact"] for m in runs], 1, "%"),
+                     f"{sum(m['passes'] for m in runs)} of {len(runs)} pass")  # fmt: skip
+            print(f"| {name} | {seeds} | " + " | ".join(cells) + " |")
+
+        def of_clips(rows: list[dict]) -> dict:
+            """The motion numbers over some clips of a run, as motion.py's over all of them: the ratios to the reference's."""
+            w = [r["steps"] for r in rows]
+            mean = lambda who, k: sum(n * r[who][k] for n, r in zip(w, rows)) / sum(w)  # noqa: E731
+            share = lambda who: sum(r[who]["high"] for r in rows) / sum(r[who]["total"] for r in rows)  # noqa: E731
+            return {"jerk": mean("policy", "jerk") / mean("reference", "jerk"), "share": share("policy") / share("reference"),
+                    "limit": 100 * mean("policy", "limit"), "reference_limit": 100 * mean("reference", "limit"), "reference_share": 100 * share("reference")}  # fmt: skip
+
+        # every run, with its clips that are by themselves beyond a bound of the check (the check is of the run)
+        table(["", "seed", "jerk ×", "share above 5 Hz ×", "steps at a limit", "check", "clips: jerk above 1.5 ×", "clips: share above 2 ×",
+               "clips: more steps at a limit than the reference"])  # fmt: skip
+        for name, seeds, runs in every:
+            for seed, m in zip(seeds, runs):
+                one = [of_clips([r]) for r in m["per_clip"]]
+                counts = (sum(c["jerk"] > 1.5 for c in one), sum(c["share"] > 2 for c in one), sum(c["limit"] > c["reference_limit"] for c in one))
+                print(f"| {name} | {seed} | {m['ratio']['jerk']:.3f} | {m['ratio']['high_share']:.3f} | {100 * m['policy']['limit']:.2f} % | "
+                      f"{'passes' if m['passes'] else 'fails'} | " + " | ".join(f"{c} of {len(one)}" for c in counts) + " |")  # fmt: skip
+
+        kind_of = lambda r: re.match(r"[A-Za-z]+", r["clip"]).group()  # noqa: E731
+        kinds = dict.fromkeys(kind_of(r) for _, _, runs in every[:1] for r in runs[0]["per_clip"])
+        names = [name for name, _, _ in every]
+        table(["kind", "clips", "the reference: share above 5 Hz", "the reference: steps at a limit",
+               *(f"{name}: {what}" for what in ("jerk ×", "share above 5 Hz ×", "steps at a limit") for name in names)])  # fmt: skip
+        for kind in kinds:
+            per = [[of_clips([r for r in m["per_clip"] if kind_of(r) == kind]) for m in runs] for _, _, runs in every]
+            ref = [c for p in per[:1] for c in p]
+            cells = [go2.cell([c[k] for c in p], d, u) for k, d, u in (("jerk", 3, ""), ("share", 3, ""), ("limit", 2, "%")) for p in per]
+            n = sum(kind_of(r) == kind for r in every[0][2][0]["per_clip"])
+            print(f"| `{kind}` | {n} | {go2.cell([c['reference_share'] for c in ref], 1, '%')} | {go2.cell([c['reference_limit'] for c in ref], 2, '%')} | "
+                  + " | ".join(cells) + " |")  # fmt: skip
 
     if args.time:
         table(["", "seeds", "training", "iterations/s"])

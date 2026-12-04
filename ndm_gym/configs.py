@@ -91,18 +91,18 @@ STICK_ST = f"--algo supertrack --lr 4e-4 --st_fail_w 2 --st_imag_noise 0.2 --st_
            f"--wm_pos_lead 0.8 --target_rate_w 0.5 {HOI_OPT} {HAND_SYSTEMS} {ANIMAL_SPEED}"
 STICK_SM = f"--algo supermimic --lr 4e-4 --action_noise 0.3 --gamma 0.95 --horizon 32 --bptt_decay 0.9 --pi_rollout_clip 10 --wm_batches 8 " \
            f"--target_rate_w 0.5 {HOI_OPT} {HAND_SYSTEMS} {ANIMAL_SPEED}"
-# the H1's SuperTrack (train_humanoid): the Go2's options (GO2_ST); its tuning started from --horizon 32 (the library G1's
-# SuperTrack's; the Go2's is 16) and --pi_batch 2048 (the Go2's is 4096) and selected --horizon 48, --lr 8e-4 (4e-4),
-# --st_fail_w 1 (2), --st_imag_noise 0.4 (0.2) and --action_noise 0.2 (0.1): benchmarks/h1_lafan1_tracking
-H1_ST = (f"--algo supertrack {HAND_SYSTEMS} --st_task_weights --pi_batch 2048 --horizon 48 --lr 8e-4 --st_fail_w 1 --st_imag_noise 0.4 "
-         "--action_noise 0.2")
+# the H1's configurations (train_humanoid; benchmarks/h1_lafan1_tracking): the Go2's options of each algorithm with the options
+# the two share made equal, --horizon 32 (the library G1's on LAFAN1) and HOI's optimizer options, and the changes each one's
+# tuning round at 16,000 iterations selected: the optimizer options for both (from Adam), --gamma 0.99 and --bptt_decay 1.0
+# for SuperMimic (from the Go2's 0.95 and 0.95)
+H1_ST = f"{GO2_ST} {HOI_OPT} --horizon 32"
 # the H1's training options, as the library G1's training has them: its termination (the default), episodes of 10 s started
 # in 1 s bins by return and before failures, position-target offsets of up to 4 action scales, and the servos' position
 # targets unclamped (--target_range free: sim.rigid.isaaclab_mjwarp.TrackingSim.step sends the G1's targets unclamped)
 HUMANOID = "--action_bound 4 --max_episode_steps 500 --bin_starts --fail_reset 0.3 --target_range free"
 # the H1's clips: LAFAN1 without its six fallAndGetUp clips, by the benchmark's rule (benchmarks/h1_lafan1_tracking: "Clips")
 H1_CLIPS = "--clips dance*,fight*,jumps*,run*,sprint*,walk*"
-H1_SM = f"{GO2_SM} --gamma 0.97"  # the H1's SuperMimic: the Go2's with the discount its tuning round selected
+H1_SM = f"{GO2_SM} --horizon 32 --gamma 0.99 --bptt_decay 1.0"
 
 # trainer -> name -> (options, what the README measured with them)
 CONFIGS = {

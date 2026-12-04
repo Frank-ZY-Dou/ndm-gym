@@ -503,6 +503,14 @@ def test_training_arguments(toy):
     h1 = parse_args(["--config", "h1-supertrack"])
     assert (h1.robot, h1.algo, h1.iterations, h1.st_task_weights) == ("h1", "supertrack", 16000, True)
     assert (h1.no_sync, h1.action_bound, h1.bin_starts) == (True, 4.0, True)
+    # the start sampling's discount is its own option: the same whatever SuperMimic's --gamma
+    assert (h1.start_gamma, parse_args(["--config", "h1-supermimic", "--gamma", "0.9"]).start_gamma) == (0.99, 0.99)
+    # the two selected configurations have one value for every option they share
+    sm = parse_args(["--config", "h1-supermimic"])
+    shared = ("horizon", "pi_batch", "lr", "pi_opt", "wm_opt", "pi_ema", "pi_lr_mult", "start_gamma", "iterations", "lr_decay_iters", "num_envs",
+              "action_bound", "max_episode_steps", "fail_reset", "target_range", "clips")  # fmt: skip
+    assert [getattr(h1, k) for k in shared] == [getattr(sm, k) for k in shared]
+    assert (h1.horizon, h1.pi_batch, h1.lr, h1.pi_opt, sm.gamma, sm.bptt_decay) == (32, 4096, 4e-4, "muon", 0.99, 1.0)
     model = load_scene(toy.spec)
     wm = world_model(model, "accel", hidden=(16,), mean_velocity=True)  # --accel_mean_velocity
     assert float(wm.pos_lead) == pytest.approx(11 / 20) and not hasattr(world_model(model, "increment", hidden=(16,), mean_velocity=True), "pos_lead")
@@ -510,7 +518,7 @@ def test_training_arguments(toy):
     for refused in (["--robot", "go2"], ["--joint_damping", "0.1"], ["--hist", "4"], ["--st_fail_w", "2"], ["--config", "go2-supertrack"],
                     ["--algo", "supertrack", "--st_balance_w", "2"], ["--fail_reset", "0.3"], ["--st_terms", "g1"], ["--utd", "0"],
                     ["--accel_mean_velocity"], ["--action_bound", "0"], ["--max_episode_steps", "-1"], ["--term_pos", "0"],
-                    ["--bin_starts", "--fail_reset", "1.5"]):  # fmt: skip
+                    ["--bin_starts", "--fail_reset", "1.5"], ["--start_gamma", "1"]):  # fmt: skip
         with pytest.raises(SystemExit):
             parse_args(refused)
 
@@ -579,8 +587,9 @@ def test_simulator_episode_options(gpu_setup):
     from ndm_gym.train_humanoid import make_sim
 
     model, kin, task = gpu_setup
-    args = parse_args(["--max_episode_steps", "3", "--bin_starts", "--fail_reset", "0.3", "--reset_noise", "g1"])
+    args = parse_args(["--max_episode_steps", "3", "--bin_starts", "--fail_reset", "0.3", "--reset_noise", "g1", "--gamma", "0.9", "--start_gamma", "0.98"])
     sim = make_sim(model, task, 64, CUDA, args=args)
+    assert sim.gamma == 0.98  # --start_gamma, not the trainer's --gamma
     f = sim.sample_starts(4096)
     assert bool((f < task.ref.last[f]).all()) and bool((f >= 0).all())
     ended = torch.zeros(64, dtype=torch.bool, device=CUDA)
@@ -952,3 +961,64 @@ def test_score_reference(registered):
     assert parse_args([]).ref_ground == "none" and parse_args(["--ref_ground", "stance"]).ref_ground == "stance"
     with pytest.raises(SystemExit):
         parse_args(["--ref_ground", "floor"])
+
+
+def test_motion_check(toy):
+    """benchmarks/h1_lafan1_tracking/motion.py: the differences' RMS (a cubic's third difference over dt^3 is 6), the share of
+    a pure 6 Hz velocity above 5 Hz (all of it) and of a 5 Hz one (none: above, strictly), the limit shares of a hinge at its
+    low limit for 3 of 10 steps (new where the reference is not there) with the shares per joint; the feet's slip: none
+    standing or off the floor, the root's step when the robot slides over the floor; and a record whose policy is its
+    reference with a few steps at a limit: ratios of 1, the check failed by the limit alone, a short rollout left out."""
+    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "benchmarks", "h1_lafan1_tracking", "motion.py")
+    mspec = importlib.util.spec_from_file_location("h1_motion", path)
+    m = importlib.util.module_from_spec(mspec)
+    mspec.loader.exec_module(m)
+    t = np.arange(12, dtype=np.float64)[:, None]
+    assert m.diff_rms(t**3, 3, 1.0) == pytest.approx(6.0) and m.diff_rms((0.5 * t) ** 3, 3, 0.5) == pytest.approx(6.0)
+    dt = 0.02
+
+    def pure(hz):  # positions whose first difference over dt is a sine at hz: 100 steps, whole cycles in 2 s
+        v = np.sin(2 * np.pi * hz * dt * np.arange(100))[:, None]
+        return np.concatenate((np.zeros((1, 1)), np.cumsum(v * dt, 0)))
+
+    high, total = m.high_power(pure(6), dt, 5)
+    assert total > 0 and high == pytest.approx(total)
+    high, total = m.high_power(pure(5), dt, 5)
+    assert total > 0 and high == pytest.approx(0.0, abs=1e-9 * total)
+    rq = np.zeros((10, 1))
+    pq = rq.copy()
+    pq[:3] = -0.995  # within 1 % of the range [-1, 1] from its low limit
+    *shares, per_joint = m.limit_shares(pq, rq, np.array([-1.0]), np.array([1.0]))
+    assert shares == [0.3, 0.0, 0.3] and per_joint.tolist() == [[0.3, 0.0, 0.0, 0.0]]
+    assert m.limit_shares(pq, pq, np.array([-1.0]), np.array([1.0]))[:3] == (0.3, 0.3, 0.0)  # the reference there too: none new
+
+    spec = toy.spec
+    model = load_scene(spec)
+    kin = HumanoidKinematics(model, spec, "cpu")
+    stand = torch.zeros(1, 7 + kin.num_joints)
+    stand[0, 3] = 1.0
+    stand[0, 2] = -float(kin.feet_lowest(kin.forward(stand)).max()) - 1e-3  # both feet 1 mm or more into the floor
+    qpos = stand.repeat(120, 1).numpy()
+    assert m.foot_slip(kin, qpos) == pytest.approx((0.0, 1.0), abs=1e-7)
+    slide = qpos.copy()
+    slide[:, 0] = 0.002 * np.arange(120)  # 2 mm per step over the floor
+    slip, contact = m.foot_slip(kin, slide)
+    assert slip == pytest.approx(0.002, rel=1e-4) and contact == 1.0
+    up = qpos.copy()
+    up[:, 2] += 1.0
+    assert m.foot_slip(kin, up) == (0.0, 0.0)
+
+    limited, lo, hi = m.joint_limits(model, spec)
+    assert limited.all() and len(lo) == kin.num_joints
+    ref = qpos.copy()  # every joint a slow sine about the middle of its range
+    ref[:, 7:] = (lo + hi) / 2 + 0.05 * (hi - lo) * np.sin(2 * np.pi * dt * np.outer(np.arange(120), 0.5 + 0.1 * np.arange(kin.num_joints)))
+    at = ref.copy()
+    at[:12, 7] = lo[0]  # the policy's first joint at its low limit for 12 of 120 steps
+    names = [n for n, on in zip(spec.joints, limited) if on]
+    record = {"a/qpos": ref, "a/reference_qpos": ref, "a/terminated_at": np.int64(-1), "b/qpos": ref, "b/reference_qpos": ref, "b/terminated_at": np.int64(50)}
+    out = m.measure(record, kin, lo, hi, limited, dt, names=names)
+    assert (out["clips"], out["short"], out["steps"]) == (1, ["b"], 120) and out["passes"]
+    assert out["ratio"]["jerk"] == pytest.approx(1.0) and out["ratio"]["high_share"] == pytest.approx(1.0)
+    out = m.measure({**record, "a/qpos": at}, kin, lo, hi, limited, dt, names=names)
+    assert out["policy"]["limit"] == pytest.approx(0.1 / kin.num_joints) and out["policy"]["new_limit"] == pytest.approx(0.1 / kin.num_joints)
+    assert out["limit_joints"][names[0]]["policy_low"] == pytest.approx(0.1) and out["reference"]["limit"] == 0.0 and not out["passes"]

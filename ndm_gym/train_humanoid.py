@@ -57,6 +57,9 @@ def add_humanoid_args(parser: argparse.ArgumentParser):
                         help="episodes start in 1 s bins drawn by the G1's return-based sampling (sim.rigid.humanoid_sim)")
     parser.add_argument("--fail_reset", type=float, default=0.0,
                         help="with --bin_starts: this share of the starts from the bins before recent failure points (the G1's)")
+    parser.add_argument("--start_gamma", type=float, default=0.99,
+                        help="with --bin_starts: the discount of the returns the start sampling ranks its bins by (the library G1's "
+                        "0.99); its own option, so that it is the same for both algorithms whatever SuperMimic's --gamma")  # fmt: skip
     parser.add_argument("--reset_noise", choices=("gaussian", "g1"), default="gaussian",
                         help="the start perturbation in training: the quadruped task's Gaussian one (--joint_noise) or the G1's uniform one "
                         "(--joint_noise then perturbs the evaluation's starts only)")
@@ -95,6 +98,8 @@ def parse_args(argv: list[str] | None = None):
         raise SystemExit("train_humanoid: --utd must be positive")
     if args.action_bound <= 0 or args.term_pos <= 0 or args.kp_scale <= 0 or args.kd_scale <= 0:
         raise SystemExit("train_humanoid: --action_bound, --term_pos, --kp_scale and --kd_scale must be positive")
+    if not 0 < args.start_gamma < 1:
+        raise SystemExit("train_humanoid: --start_gamma is a discount in (0, 1)")
     if args.max_episode_steps < 0 or not 0 <= args.fail_reset <= 1:
         raise SystemExit("train_humanoid: --max_episode_steps is 0 (to the clip's end) or more, --fail_reset a share in [0, 1]")
     return args
@@ -145,7 +150,7 @@ def make_sim(model, task, worlds: int, device: str, joint_noise: float = 0.05, a
     opts = {}
     if args is not None:
         opts = {"max_episode_steps": args.max_episode_steps or None, "bin_starts": args.bin_starts, "fail_reset": args.fail_reset,
-                "reset_noise": args.reset_noise, "gamma": args.gamma}  # fmt: skip
+                "reset_noise": args.reset_noise, "gamma": args.start_gamma}  # fmt: skip
     return HumanoidSim(model, task, worlds, device, joint_noise=joint_noise, nconmax=NCONMAX, njmax=NJMAX, **opts)
 
 
