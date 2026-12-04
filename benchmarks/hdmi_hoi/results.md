@@ -1,0 +1,138 @@
+# Human-object interaction: results
+
+SuperTrack and SuperMimic train one G1 policy per task on HDMI's 13 human-object interaction tasks, in a world model that also
+predicts the contact forces; the policies run in the simulator ([the task](../../docs/tasks/hoi.md)).
+
+## Setup
+
+- **Tasks:** HDMI's 13 tasks with its observations, rewards, terminations and randomization, on Isaac Lab 3 with MuJoCo-Warp and
+  multi-point contacts.
+- **Runs:** both algorithms on every task with training seeds 6, 7 and 8: 78 runs, each on one H100 80GB, with the MLP world
+  model. A run trains at most 9,000 iterations, with a checkpoint every 250, and stops at the first checkpoint whose success
+  reaches 0.995 at evaluation seed 0. traverse_door trains all 9,000.
+- **Result:** each run's best checkpoint by those evaluations (the highest success, then the largest share of the clip reached,
+  then the later iteration), evaluated again with seed 1. The success and the keypoint error below are this evaluation's.
+- **Evaluation:** as HDMI evaluates a policy: 2,048 environments, each episode from the clip's first frame, deterministic
+  actions; the first episode of each environment is scored.
+- **Measures:** success is the share of episodes that reach the end of their clip without a termination. The keypoint error is
+  the mean over the 16 keypoints of the world-frame position error against the reference, averaged over the episode and the
+  environments.
+- **traverse_door:** its clip (1,463 frames) outlasts its 1,000-step episodes, so it cannot succeed. It is read as the share of
+  episodes that reach the 1,000-step limit.
+- **Statistics:** mean ± sample standard deviation over the three seeds; the difference of the means, SuperTrack minus
+  SuperMimic, with its Welch 95% interval.
+
+## Results
+
+| task | success ↑: SuperTrack | success ↑: SuperMimic | difference [95%] | keypoint error ↓ (mm): SuperTrack | keypoint error ↓ (mm): SuperMimic | difference (mm) [95%] |
+|---|---|---|---|---|---|---|
+| carry_and_place_bread_box | 1.0000 ± 0.0000 | 0.9997 ± 0.0003 | +0.0003 [-0.0004, +0.0010] | 39.6 ± 2.7 | 98.5 ± 16.0 | -59.0 [-97.3, -20.7] |
+| carry_box_over_shoulder | 0.9966 ± 0.0022 | 0.9964 ± 0.0030 | +0.0002 [-0.0060, +0.0063] | 31.8 ± 0.7 | 85.3 ± 8.4 | -53.5 [-74.1, -32.9] |
+| move_foam | 0.9998 ± 0.0003 | 0.9987 ± 0.0018 | +0.0011 [-0.0033, +0.0056] | 27.5 ± 0.4 | 68.7 ± 17.1 | -41.2 [-83.7, +1.3] |
+| move_stool-climb | 0.9985 ± 0.0010 | 0.9966 ± 0.0018 | +0.0020 [-0.0017, +0.0056] | 38.7 ± 1.4 | 130.9 ± 2.3 | -92.3 [-97.0, -87.6] |
+| move_suitcase | 0.9984 ± 0.0024 | 0.9987 ± 0.0018 | -0.0003 [-0.0053, +0.0047] | 78.4 ± 4.8 | 106.5 ± 11.3 | -28.1 [-52.1, -4.0] |
+| open_door-feet | 0.9984 ± 0.0016 | 0.9976 ± 0.0022 | +0.0008 [-0.0038, +0.0054] | 26.8 ± 2.0 | 67.5 ± 17.6 | -40.7 [-83.6, +2.3] |
+| open_foldchair-sit | 1.0000 ± 0.0000 | 0.9982 ± 0.0023 | +0.0018 [-0.0039, +0.0075] | 47.2 ± 0.9 | 109.6 ± 4.0 | -62.4 [-71.9, -52.9] |
+| push_box | 0.9998 ± 0.0003 | 0.9989 ± 0.0020 | +0.0010 [-0.0038, +0.0057] | 48.8 ± 2.0 | 87.8 ± 24.7 | -39.0 [-99.7, +21.6] |
+| push_door-hand | 0.9971 ± 0.0051 | 0.9994 ± 0.0007 | -0.0023 [-0.0145, +0.0100] | 42.6 ± 2.2 | 94.5 ± 12.6 | -51.9 [-82.1, -21.6] |
+| roll_ball-hand | 0.9969 ± 0.0017 | 0.9964 ± 0.0010 | +0.0005 [-0.0030, +0.0040] | 55.8 ± 0.3 | 125.1 ± 22.8 | -69.3 [-126.0, -12.6] |
+| topple_wood_board_and_cross | 0.9979 ± 0.0012 | 0.9971 ± 0.0030 | +0.0008 [-0.0055, +0.0072] | 49.9 ± 2.0 | 130.1 ± 3.8 | -80.2 [-88.0, -72.4] |
+| truman | 0.9971 ± 0.0022 | 0.9951 ± 0.0037 | +0.0020 [-0.0056, +0.0095] | 54.4 ± 0.3 | 138.9 ± 17.3 | -84.5 [-127.4, -41.7] |
+| traverse_door (episodes at the limit) | 0.9920 ± 0.0042 | 0.9795 ± 0.0110 | +0.0125 [-0.0114, +0.0364] | 87.0 ± 1.3 | 152.1 ± 26.4 | -65.1 [-130.3, +0.1] |
+
+- **Success is level.** On the twelve tasks that can succeed, the mean success is 0.9984 (SuperTrack) and 0.9977 (SuperMimic),
+  and all 12 intervals contain zero. On traverse_door, 0.9920 and 0.9795 of the episodes reach the limit,
+  +0.0125 [-0.0114, +0.0364], an interval that also contains zero.
+- **Keypoint error.** SuperTrack's configuration has the lower keypoint error on all 13 tasks. The interval excludes zero on 9 of
+  the 12 tasks that can succeed; it contains zero on open_door-feet, push_box and move_foam, and on traverse_door
+  (-65.1 [-130.3, +0.1] mm).
+
+## Iterations to the target
+
+The iteration of each run's first checkpoint whose success reaches 0.995 (evaluation seed 0, a checkpoint every 250
+iterations). These are training iterations; this page compares no training time.
+
+| task | SuperTrack, seeds 6 / 7 / 8 | SuperMimic, seeds 6 / 7 / 8 |
+|---|---|---|
+| carry_and_place_bread_box | 1,250 / 1,250 / 1,250 | 1,500 / 1,750 / 1,500 |
+| carry_box_over_shoulder | 1,500 / 1,500 / 1,500 | 1,500 / 1,500 / 1,750 |
+| move_foam | 1,500 / 1,500 / 1,500 | 2,000 / 1,500 / 1,750 |
+| move_stool-climb | 3,500 / 2,000 / 2,250 | 3,500 / 2,500 / 2,750 |
+| move_suitcase | 1,250 / 1,250 / 1,250 | 1,500 / 1,500 / 1,250 |
+| open_door-feet | 1,500 / 1,750 / 1,750 | 1,750 / 2,250 / 2,250 |
+| open_foldchair-sit | 1,250 / 1,250 / 1,250 | 1,250 / 1,250 / 1,250 |
+| push_box | 1,250 / 1,250 / 1,250 | 1,750 / 1,500 / 1,500 |
+| push_door-hand | 1,250 / 1,250 / 1,250 | 1,250 / 1,250 / 1,500 |
+| roll_ball-hand | 9,000 / not reached / 9,000 | 4,250 / 1,750 / 4,500 |
+| topple_wood_board_and_cross | 4,500 / 3,500 / 4,000 | 2,500 / 4,000 / 2,250 |
+| truman | 7,500 / 5,750 / 7,000 | not reached / not reached / 6,250 |
+| traverse_door | no target | no target |
+
+SuperMimic's configuration reaches the target in fewer iterations on roll_ball-hand and topple_wood_board_and_cross.
+SuperTrack's reaches it in fewer on eight of the other ten tasks (the three seeds' mean). On open_foldchair-sit every run reaches
+it at 1,250. Three runs do not reach it: SuperMimic's seeds 6 and 7 on truman and SuperTrack's seed 7 on roll_ball-hand.
+
+## Every seed
+
+Each run's best checkpoint, evaluated with seed 1; on traverse_door, the share of episodes at the limit (the task has no
+target).
+
+| task | seed | success: SuperTrack | success: SuperMimic | keypoint error (mm): SuperTrack | keypoint error (mm): SuperMimic | to the target: SuperTrack | to the target: SuperMimic | best checkpoint: SuperTrack | best checkpoint: SuperMimic |
+|---|---|---|---|---|---|---|---|---|---|
+| carry_and_place_bread_box | 6 | 1.00000 | 0.99951 | 40.9 | 112.1 | 1,250 | 1,500 | 1,250 | 1,500 |
+|  | 7 | 1.00000 | 0.99951 | 36.5 | 80.9 | 1,250 | 1,750 | 1,250 | 1,750 |
+|  | 8 | 1.00000 | 1.00000 | 41.3 | 102.6 | 1,250 | 1,500 | 1,250 | 1,500 |
+| carry_box_over_shoulder | 6 | 0.99707 | 0.99707 | 32.1 | 77.5 | 1,500 | 1,500 | 1,500 | 1,500 |
+|  | 7 | 0.99414 | 0.99902 | 32.2 | 94.1 | 1,500 | 1,500 | 1,500 | 1,500 |
+|  | 8 | 0.99854 | 0.99316 | 31.0 | 84.2 | 1,500 | 1,750 | 1,500 | 1,750 |
+| move_foam | 6 | 0.99951 | 1.00000 | 27.8 | 54.8 | 1,500 | 2,000 | 1,500 | 2,000 |
+|  | 7 | 1.00000 | 0.99658 | 27.1 | 87.8 | 1,500 | 1,500 | 1,500 | 1,500 |
+|  | 8 | 1.00000 | 0.99951 | 27.5 | 63.4 | 1,500 | 1,750 | 1,500 | 1,750 |
+| move_stool-climb | 6 | 0.99951 | 0.99609 | 38.2 | 132.9 | 3,500 | 3,500 | 3,500 | 3,500 |
+|  | 7 | 0.99854 | 0.99512 | 40.2 | 128.4 | 2,000 | 2,500 | 2,000 | 2,500 |
+|  | 8 | 0.99756 | 0.99854 | 37.6 | 131.5 | 2,250 | 2,750 | 2,250 | 2,750 |
+| move_suitcase | 6 | 0.99951 | 1.00000 | 75.7 | 100.0 | 1,250 | 1,500 | 1,250 | 1,500 |
+|  | 7 | 0.99561 | 0.99951 | 83.9 | 99.9 | 1,250 | 1,500 | 1,250 | 1,500 |
+|  | 8 | 1.00000 | 0.99658 | 75.6 | 119.5 | 1,250 | 1,250 | 1,250 | 1,250 |
+| open_door-feet | 6 | 0.99951 | 0.99561 | 29.0 | 85.1 | 1,500 | 1,750 | 1,500 | 1,750 |
+|  | 7 | 0.99902 | 1.00000 | 26.4 | 67.5 | 1,750 | 2,250 | 1,750 | 2,250 |
+|  | 8 | 0.99658 | 0.99707 | 25.1 | 49.9 | 1,750 | 2,250 | 1,750 | 2,250 |
+| open_foldchair-sit | 6 | 1.00000 | 0.99902 | 47.3 | 109.0 | 1,250 | 1,250 | 1,250 | 1,250 |
+|  | 7 | 1.00000 | 0.99561 | 48.0 | 105.9 | 1,250 | 1,250 | 1,250 | 1,250 |
+|  | 8 | 1.00000 | 1.00000 | 46.3 | 113.9 | 1,250 | 1,250 | 1,250 | 1,250 |
+| push_box | 6 | 1.00000 | 1.00000 | 46.6 | 62.9 | 1,250 | 1,750 | 1,250 | 1,750 |
+|  | 7 | 1.00000 | 1.00000 | 49.1 | 88.3 | 1,250 | 1,500 | 1,250 | 1,500 |
+|  | 8 | 0.99951 | 0.99658 | 50.6 | 112.2 | 1,250 | 1,500 | 1,250 | 1,500 |
+| push_door-hand | 6 | 1.00000 | 0.99854 | 42.5 | 84.0 | 1,250 | 1,250 | 1,250 | 1,250 |
+|  | 7 | 0.99121 | 1.00000 | 40.5 | 90.9 | 1,250 | 1,250 | 1,250 | 1,250 |
+|  | 8 | 1.00000 | 0.99951 | 44.8 | 108.5 | 1,250 | 1,500 | 1,250 | 1,500 |
+| roll_ball-hand | 6 | 0.99707 | 0.99609 | 55.6 | 130.9 | 9,000 | 4,250 | 9,000 | 4,250 |
+|  | 7 | 0.99512 | 0.99561 | 55.6 | 144.4 | not reached | 1,750 | 8,500 | 1,750 |
+|  | 8 | 0.99854 | 0.99756 | 56.1 | 99.9 | 9,000 | 4,500 | 9,000 | 4,500 |
+| topple_wood_board_and_cross | 6 | 0.99902 | 0.99902 | 47.8 | 128.2 | 4,500 | 2,500 | 4,500 | 2,500 |
+|  | 7 | 0.99658 | 0.99365 | 50.1 | 134.4 | 3,500 | 4,000 | 3,500 | 4,000 |
+|  | 8 | 0.99805 | 0.99854 | 51.7 | 127.6 | 4,000 | 2,250 | 4,000 | 2,250 |
+| truman | 6 | 0.99756 | 0.99170 | 54.1 | 150.8 | 7,500 | not reached | 7,500 | 9,000 |
+|  | 7 | 0.99463 | 0.99463 | 54.7 | 146.8 | 5,750 | not reached | 5,750 | 6,250 |
+|  | 8 | 0.99902 | 0.99902 | 54.3 | 119.1 | 7,000 | 6,250 | 7,000 | 6,250 |
+| traverse_door | 6 | 0.9951 | 0.9854 | 86.4 | 144.2 | — | — | 8,500 | 8,000 |
+|  | 7 | 0.9873 | 0.9863 | 88.5 | 181.5 | — | — | 7,750 | 8,750 |
+|  | 8 | 0.9937 | 0.9668 | 86.1 | 130.6 | — | — | 9,000 | 8,250 |
+
+## Configurations
+
+The runs' options besides `--task` and `--seed`:
+
+- **Both algorithms:** `--priv_obs --lr 4e-4 --pi_lr_mult 2 --pi_opt muon --wm_opt muon --pi_ema 0.995 --lr_decay_by 1400
+  --lr_decay_len 300 --fail_reset 0.3 --bin_fix --horizon 64 --reset_frame0 0.2 --wm_obj_rel_w 0.1 --sim_contact_manifold
+  --iterations 9000 --ckpt_every 250 --last_every_min 10 --no_sync --fused_adam --update_graphs --graph_early --collect_graph
+  --reset_masked --ckpt_light`.
+- **SuperTrack:** `--algo supertrack --st_fail_w 2 --st_contact_force --st_imag_noise 0.2 --st_ref_replay 0.4 --st_fail_instant
+  --st_vel_terms --st_fail_run_long --st_fail_contact_soft --st_task_weights --st_task_penalties --st_contact_w 2
+  --sim_solid_props`. roll_ball-hand also `--st_contact_all`; traverse_door also `--st_contact_lead 32 --st_obj_w 4
+  --st_obj_tail 64 --st_fail_contact_frc 5 --st_explore_shift 0.3 --st_explore_dir object`.
+- **SuperMimic:** `--algo supermimic --action_noise 0.3 --gamma 0.995 --bptt_decay 0.95`. traverse_door also
+  `--rew_contact_w 8`; topple_wood_board_and_cross also `--sim_solid_props`.
+
+`--sim_solid_props` gives topple_wood_board_and_cross's two platforms depth and changes no other task, so both algorithms train
+on the same scenes.
