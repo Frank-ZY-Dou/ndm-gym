@@ -449,6 +449,25 @@ The same runs at its authors' return levels:
 | 0.866 | 9.27 / 7.44 / 7.42 | 8.04 ± 1.06 | 7.37 ± 0.14 | 1,250, 1,000, 1,000 |
 | 0.90 | 25.83 / 22.22 / 22.16 | 23.40 ± 2.10 | 22.90 ± 1.77 | 3,500, 3,000, 3,000 |
 
+**Its speed options, each alone beside the default**, on the same A100 80GB SXM4, seeds 0-2, one hour each, its headline
+protocol, read the same way: minutes on its clock to the first checkpoint at the return or above, mean ± sd over the seeds,
+the interpolated crossing in parentheses. Every run's last evaluation has no clip with a fall.
+
+| option | changes the training | s per update | updates in the hour | to 0.82 | to 0.866 | to 0.90 | return after the hour | peak GPU memory |
+|---|---|---|---|---|---|---|---|---|
+| default | | 0.433 | 8,127-8,139 | 4.96 ± 1.06 (3.99 ± 0.37) | 8.04 ± 1.06 (7.37 ± 0.14) | 23.40 ± 2.10 (22.90 ± 1.77) | 0.921 ± 0.004 | 20.5 GB |
+| `learner.window.remat=true` | no | 0.422 | 8,335-8,390 | 5.43 ± 0.03 (4.04 ± 0.28) | 7.84 ± 1.08 (7.45 ± 1.00) | 25.78 ± 2.71 (24.87 ± 2.79) | 0.922 ± 0.001 | 9.2 GB |
+| `learner.critic.epochs=1` | yes | 0.423 | 8,334-8,358 | 5.45 ± 0.01 (4.25 ± 0.13) | 10.25 ± 1.01 (9.33 ± 0.36) | 30.61 ± 0.03 (29.59 ± 0.47) | 0.918 ± 0.004 | 20.5 GB |
+| `learner.num_envs=1024` | yes | 0.334 | 10,559-10,640 | 4.77 ± 0.77 (4.34 ± 0.40) | 9.49 ± 0.74 (8.99 ± 0.57) | 26.91 ± 2.68 (25.94 ± 2.65) | 0.917 ± 0.001 | 10.8 GB |
+| `learner.targets.steps=1` | yes | 0.334 | 10,489-10,501 | 9.56 ± 0.84 (8.72 ± 0.82) | 29.56 ± 9.49 (29.29 ± 9.38) | no seed in the hour | 0.886 ± 0.005 | 21.0 GB |
+| `learner.window.horizon=32` | yes | 0.281 | 12,386-12,432 | 4.47 ± 0.71 (4.12 ± 0.43) | 13.75 ± 0.73 (13.22 ± 0.19) | 35.07 ± 3.21 (34.49 ± 3.26) | 0.909 ± 0.001 | 11.6 GB |
+
+No option reaches a return level sooner than the default beyond the seeds' spread. `remat` keeps the training and its
+times and takes 9.2 instead of 20.5 GB; the options that change the training take less time per update and more updates
+to each level, and with `targets.steps=1` no seed reaches 0.90 within the hour. These are times to the target, not
+engineered paths; [its page](../../docs/algorithms/nablapo.md#5-where-an-updates-time-goes) splits an update's time by
+phase.
+
 **Beside this library's fastest configurations.** On one A100 40GB SXM4, SuperTrack reaches return 0.82 after
 4.13 ± 0.18 min and SuperMimic after 3.52 ± 0.30 min ([Training speed](#training-speed), seeds 0-2; minutes from
 iteration 50 to the first checkpoint at 0.82 or above, one every 100 iterations). NablaPO's rows above are on one A100

@@ -119,8 +119,8 @@ MUJOCO_GL=egl python tools/render.py <checkout>/npo_s0.npz dance1.mp4 --clips da
 ```
 
 <p align="center"><img src="../media/nablapo/grid.webp" alt="NablaPO's policy tracking six LAFAN1 clips" width="968"/></p>
-<p align="center"><i>NablaPO, its default recipe, seed 0: the checkpoint after one hour on a GH200 (update 13,853), in its own
-evaluation rollout.<br>The six clips of the README's grid, each its 10 s with the most motion.</i></p>
+<p align="center"><i>NablaPO, its default recipe, seed 1 (the highest return after the hour of the three): its last checkpoint
+on one A100 80GB SXM4 (update 8,127), in its own evaluation rollout.<br>The six clips of the README's grid, each its 10 s with the most motion.</i></p>
 <p align="center"><sub>Renders of LAFAN1 motions (© 2018 Ubisoft Entertainment; CC BY-NC-ND 4.0;
 <a href="https://github.com/ubisoft/ubisoft-laforge-animation-dataset">https://github.com/ubisoft/ubisoft-laforge-animation-dataset</a>),
 retargeted to the G1 (LAFAN1 Retargeting Dataset), cut to 10 s and rendered. For non-commercial illustration only; not covered
@@ -153,22 +153,24 @@ beside this library's rows, not in one ranking.
 
 ## 5. Where an update's time goes
 
-The time per update of the default recipe and of the recipe with one setting changed, on one A100 40GB SXM4 (seed 0, one run
-of 440 to 812 updates each, the median from update 50 on; the peak of JAX's allocator, of its limit of 31.8 GB). These runs
-time the update and were not evaluated:
+The time per update of the default recipe and of the recipe with one setting changed. The first column is from timing runs
+on one A100 40GB SXM4 (seed 0, one run of 440 to 812 updates each, the median from update 50 on; the peak of JAX's
+allocator, of its limit of 31.8 GB), which time the update and were not evaluated; the second, for the options timed to a
+return, is the mean of the three one-hour runs on one A100 80GB SXM4 of the
+[results](../../benchmarks/g1_lafan1_tracking/results.md#nablapos-own-code-timed), which give their times to each return.
 
-| configuration | s per update | peak GPU memory | changes the training |
-|---|---|---|---|
-| default (`lafan1_tracking.toml`) | 0.452 | 20.5 GB | |
-| `learner.window.remat=true`: each window step computed again in the backward pass | 0.434, 0.435 (two runs) | 9.3, 9.2 GB | no: the same algorithm, gradients equal up to rounding |
-| `task.engine=forest`: NablaEngine's other G1 engine | 0.462 | 20.6 GB | the engine's arithmetic |
-| `learner.window.hoist_encoder=false`: the goal encoder inside the scan | 0.488 | 30.6 GB | no |
-| `learner.actor.precision=tf32`: the networks' matrix products in TF32 | 0.540 | 20.4 GB | the networks' rounding |
-| `learner.critic.epochs=1` (default 5) | 0.437 | 20.4 GB | yes |
-| `learner.targets.steps=1` (default 8) | 0.346 | 20.9 GB | yes |
-| `learner.window.horizon=32` (default 64) | 0.290 | 11.6 GB | yes |
-| `learner.num_envs=1024` (default 2,048) | 0.342 | 10.7 GB | yes |
-| `sampler.probe_share=0`: no evaluation-guided resets | 0.452 | 20.4 GB | yes |
+| configuration | s per update, A100 40GB timing run | s per update, A100 80GB, seeds 0-2 | peak GPU memory (40GB timing run) | changes the training |
+|---|---|---|---|---|
+| default (`lafan1_tracking.toml`) | 0.452 | 0.433 | 20.5 GB | |
+| `learner.window.remat=true`: each window step computed again in the backward pass | 0.434, 0.435 (two runs) | 0.422 | 9.3, 9.2 GB | no: the same algorithm, gradients equal up to rounding |
+| `task.engine=forest`: NablaEngine's other G1 engine | 0.462 | | 20.6 GB | the engine's arithmetic |
+| `learner.window.hoist_encoder=false`: the goal encoder inside the scan | 0.488 | | 30.6 GB | no |
+| `learner.actor.precision=tf32`: the networks' matrix products in TF32 | 0.540 | | 20.4 GB | the networks' rounding |
+| `learner.critic.epochs=1` (default 5) | 0.437 | 0.423 | 20.4 GB | yes |
+| `learner.targets.steps=1` (default 8) | 0.346 | 0.334 | 20.9 GB | yes |
+| `learner.window.horizon=32` (default 64) | 0.290 | 0.281 | 11.6 GB | yes |
+| `learner.num_envs=1024` (default 2,048) | 0.342 | 0.334 | 10.7 GB | yes |
+| `sampler.probe_share=0`: no evaluation-guided resets | 0.452 | | 20.4 GB | yes |
 
 By the differences, about 0.32 s of the default's 0.45 s is the 64-step window (the simulator and the policy, forward and
 backward: half the window saves 0.16 s), about 0.11 s is seven of the eight regression steps, and about 0.015 s is four of the
