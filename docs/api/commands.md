@@ -70,3 +70,11 @@ definitions import without it.
 ::: ndm_gym.evaluate_animal
     options:
       members: [main]
+
+::: ndm_gym.train_humanoid
+    options:
+      members: [main, parse_args, build]
+
+::: ndm_gym.evaluate_humanoid
+    options:
+      members: [main]
