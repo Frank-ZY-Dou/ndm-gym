@@ -1669,7 +1669,8 @@ roll_ball-hand and topple_wood_board_and_cross, SuperTrack's on eight of the oth
 - **Selection:** in the last round of changes before these runs, one rule for both algorithms, SuperTrack had one candidate and
   SuperMimic six; none joined. The same rule added an exploration offset to SuperTrack's traverse_door configuration and not to
   SuperMimic's: in a quarter of the training environments the policy reads its robot displaced away from the object and steps
-  towards it, so the world model's data also hold states off the reference
+  towards it, so the world model's data also hold states off the reference. In an earlier round without it (seeds 3-5, A100 40GB
+  SXM4), 0.8250 of SuperTrack's traverse_door episodes reached the limit, against SuperMimic's 0.9857
   ([details](benchmarks/hdmi_hoi/results.md#selection)).
 
 ### NDMs as simulators (HDMI's scenes)

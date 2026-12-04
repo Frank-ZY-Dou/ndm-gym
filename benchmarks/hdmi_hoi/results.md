@@ -156,3 +156,31 @@ on the same scenes.
   0.8209 without it) and not SuperMimic's (0.9929 against 0.9875, a rise under the rule's 0.01, with a 17.4 % higher keypoint
   error). It was not run on the other tasks.
 
+## An earlier round: training seeds 3-5, A100 40GB SXM4
+
+The same configurations on training seeds 3, 4 and 5, each run on one A100 40GB SXM4, with the same stop, result checkpoint and
+evaluation, except that SuperTrack's traverse_door configuration ran without the exploration offset. All 78 runs ended normally.
+
+| task | success ↑: SuperTrack | success ↑: SuperMimic | difference [95%] | keypoint error ↓ (mm): SuperTrack | keypoint error ↓ (mm): SuperMimic | to the target, seeds 3 / 4 / 5: SuperTrack | to the target, seeds 3 / 4 / 5: SuperMimic |
+|---|---|---|---|---|---|---|---|
+| carry_and_place_bread_box | 1.0000 ± 0.0000 | 0.9972 ± 0.0018 | +0.0028 [-0.0018, +0.0074] | 42 ± 4 | 106 ± 18 | 1,250 / 1,250 / 1,250 | 1,500 / 1,500 / 1,500 |
+| carry_box_over_shoulder | 0.9976 ± 0.0020 | 0.9969 ± 0.0003 | +0.0007 [-0.0043, +0.0056] | 29 ± 2 | 81 ± 12 | 1,500 / 2,000 / 1,750 | 1,500 / 1,500 / 2,000 |
+| move_foam | 1.0000 ± 0.0000 | 0.9976 ± 0.0017 | +0.0024 [-0.0018, +0.0066] | 27 ± 1 | 69 ± 16 | 1,500 / 1,500 / 1,500 | 1,750 / 1,500 / 2,000 |
+| move_stool-climb | 0.9966 ± 0.0030 | 0.9992 ± 0.0010 | -0.0026 [-0.0106, +0.0054] | 41 ± 3 | 128 ± 4 | 2,500 / 2,000 / 2,000 | 3,500 / 2,500 / 7,250 |
+| move_suitcase | 0.9976 ± 0.0008 | 0.9969 ± 0.0030 | +0.0007 [-0.0071, +0.0084] | 82 ± 3 | 123 ± 10 | 1,250 / 1,250 / 1,250 | 1,250 / 1,500 / 1,250 |
+| open_door-feet | 0.9966 ± 0.0030 | 0.9956 ± 0.0026 | +0.0010 [-0.0064, +0.0083] | 30 ± 6 | 83 ± 30 | 1,500 / 3,000 / 1,250 | 1,750 / 1,500 / 1,750 |
+| open_foldchair-sit | 1.0000 ± 0.0000 | 0.9964 ± 0.0015 | +0.0036 [-0.0001, +0.0073] | 47 ± 1 | 114 ± 8 | 1,250 / 1,250 / 1,250 | 1,250 / 1,250 / 1,250 |
+| push_box | 0.9995 ± 0.0005 | 0.9995 ± 0.0000 | +0.0000 [-0.0012, +0.0012] | 48 ± 6 | 80 ± 5 | 1,250 / 1,250 / 1,250 | 1,750 / 1,750 / 1,750 |
+| push_door-hand | 0.9998 ± 0.0003 | 0.9976 ± 0.0034 | +0.0023 [-0.0062, +0.0108] | 42 ± 1 | 114 ± 13 | 1,250 / 1,250 / 1,250 | 1,250 / 1,000 / 1,500 |
+| roll_ball-hand | 0.9950 ± 0.0006 | 0.9954 ± 0.0010 | -0.0005 [-0.0026, +0.0016] | 56 ± 1 | 136 ± 13 | not reached / 6,750 / not reached | 6,750 / 2,500 / 4,250 |
+| topple_wood_board_and_cross | 0.9958 ± 0.0018 | 0.9959 ± 0.0042 | -0.0002 [-0.0115, +0.0111] | 48 ± 2 | 135 ± 6 | 4,000 / 4,500 / 3,250 | 2,250 / 2,250 / 2,500 |
+| truman | 0.9961 ± 0.0027 | 0.9967 ± 0.0033 | -0.0007 [-0.0084, +0.0071] | 55 ± 1 | 137 ± 11 | 7,250 / 6,250 / 4,500 | not reached / 4,500 / 8,250 |
+| traverse_door (episodes at the limit) | 0.8250 ± 0.0029 | 0.9857 ± 0.0031 | -0.1606 [-0.1684, -0.1528] | 86 ± 4 | 137 ± 9 | no target | no target |
+
+- **Success:** on the twelve tasks that can succeed, 0.9979 (SuperTrack) and 0.9971 (SuperMimic), every interval containing zero.
+- **traverse_door:** SuperTrack's configuration ran here without the exploration offset. 0.8250 of its episodes reached the limit,
+  against SuperMimic's 0.9857, -0.1606 [-0.1684, -0.1528].
+- **Keypoint error:** the tasks' means 27-86 mm (SuperTrack) and 69-137 mm (SuperMimic), SuperTrack's the lower on every task.
+- **Iterations to the target:** by the three seeds' mean, SuperTrack's configuration reaches it in fewer on five tasks and
+  SuperMimic's on three; two are level. On roll_ball-hand every SuperMimic run reaches the target and SuperTrack's seeds 3 and 5 do not; on truman
+  every SuperTrack run reaches it and SuperMimic's seed 3 does not.
