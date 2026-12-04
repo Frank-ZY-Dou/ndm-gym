@@ -39,7 +39,7 @@ jumping) and mbrl-lib's CEM controller (PETS' cart-pole and pusher) score their 
 MuJoCo model.
 
 <p align="center"><img src="docs/media/teaser.webp" alt="Fifty-six tiles in fourteen blocks: six LAFAN1 clips, two G1s boxing, a muscle-actuated character walking and running, twelve of HDMI's human-object interaction tasks, RoboKit's G1 box carrying, G1 climbing and Go2 jumping, the XHand, the Allegro hand and the Inspire hand lifting an apple, a spray bottle, a can, a mustard bottle and a mug, the XHand holding a tube, two of each hand making tea, the Adroit hand opening a door, turning a pen, hammering a nail and relocating a ball, two Wuji hands playing Ode to Joy (two windows of the episode), Panda arms lifting a cube, putting a nut on its peg and handing a hammer over, mbrl-lib's cart-pole and pusher, a racing quadrotor on the race track, the lemniscate and the ellipse and on a pilot's race track, and MIMIC-MJX's stick insect walking" width="100%"/></p>
-<p align="center"><i>SuperTrack on LAFAN1, two G1s, muscles, Adroit, piano, Lift, Square, quadrotor, stick insect and 13 hand cases; SuperMimic on Transport and 3 hand cases.<br>HDMI's tasks trained in the world model; RoboKit and mbrl-lib planning on SuperTrack's world model. Each tile's run, error and speed below.</i></p>
+<p align="center"><i>SuperTrack on LAFAN1, two G1s, muscles, Adroit, piano, Lift, Square, Transport, quadrotor, stick insect and 13 hand cases; SuperMimic on 3 hand cases.<br>HDMI's tasks trained in the world model; RoboKit and mbrl-lib planning on SuperTrack's world model. Each tile's run, error and speed below.</i></p>
 <p align="center"><sub>Renders of LAFAN1 (© 2018 Ubisoft Entertainment; CC BY-NC-ND 4.0), MuscleVAE, InterHuman (CC BY-NC-SA 4.0), SPIDER's hand retargets of HRDexDB, OakInk and DexYCB and of GigaHands (CC BY-NC 4.0), HDMI and RoboKit (with an OMOMO clip), for non-commercial illustration only; of SPIDER's retarget of OakInk2 (CC BY-SA 4.0); and of Race Against the Machine's flights (CC BY 4.0), DAPG's door, pen, hammer and relocate demonstrations in Gymnasium-Robotics' scenes and Eden's <i>Ode to Joy</i> on RoboPianist's keyboard (Apache-2.0) with Wuji Technology's hands (MIT), of robomimic's demonstrations (MIT) in robosuite 1.5.0's scenes (MIT), of mbrl-lib's cart-pole and pusher (MIT), and of MIMIC-MJX's clips (MIT) with vnl-playground's stick insect (BSD-3-Clause); not covered by this repository's MIT license (<a href="NOTICE">see NOTICE</a>).</sub></p>
 
 <details>
@@ -56,7 +56,7 @@ MuJoCo model.
 | Adroit door | SuperTrack's preview in its section: seed 0 of its full-budget study (20,000 iterations in 2,048 worlds on an L40S), the nominal episode from the demonstration's start; at half speed, its last frame held | that study's SuperTrack: return 9.023 ± 0.010, every start open (seeds 0-2) |
 | Adroit pen, hammer, relocate | SuperTrack's runs at 20,000 iterations in 2,048 worlds on an L40S: pen seed 0, hammer seed 1, relocate seed 0, each the lowest tracking error of its task's six runs; the nominal episode at half speed (the hammer from 1 s), last frames held | normalized tracking RMSE 0.049, 0.022 and 0.048; 251, 256 and 256 of 256 native final successes |
 | Wuji piano | `supertrack --horizon 3 --st-reg 0.01`, training seed 0, 20 rounds on an A100 40GB SXM4: its section's animation from the nominal start, the episode's 1-7 s and 5.5-11.5 s, in real time | that start: Eden F1 0.921, 19 of 19 notes; the configuration: Eden F1 0.903 ± 0.015 on 256 starts (seeds 0-2, A100 40GB) |
-| Manipulation | per task the run with the lowest object error among both algorithms' runs whose own unperturbed rollout passes the success test and the motion check, each stopped by the benchmark's rule on an A100 40GB SXM4: `robomimic-supertrack` Lift seed 11 and Square seed 10, `robomimic-supermimic` Transport seed 10; from the unperturbed start, Lift in real time, Square at 1.5 times the speed, Transport at four times over 12-36 s of its demonstration | object 0.25, 0.91 and 3.13 mm at a success of 100, 100 and 98.0 % (each run's 256 perturbed starts) |
+| Manipulation | per task the run with the lowest object error among both algorithms' runs whose own unperturbed rollout passes the success test and the motion check, each at its result checkpoint, on an A100 40GB SXM4: `robomimic-supertrack` Lift seed 11, Square seed 10 and Transport seed 12; from the unperturbed start, Lift in real time, Square at 1.5 times the speed, Transport at four times over 12-36 s of its demonstration | object 0.24, 0.75 and 1.90 mm at a success of 100, 100 and 100 % (each run's 256 perturbed starts) |
 | mbrl-lib planning | its CEM controller planning on SuperTrack's acceleration model, each plan executed in MuJoCo: the cart-pole (planner seed 10) and the pusher (seed 17), recorded again on a CPU in fp32 with the A100 runs' fits; half speed | returns 175.96 and -65.89 (175.77 and -62.53 in the A100 runs) |
 | Racing quadrotor | `quadrotor-supertrack-accurate`, seed 0, 6,000 iterations, trained on an A100 40GB SXM4; from the unperturbed start, in real time: the race track, the lemniscate and the ellipse flown autonomously (its task page's animations) and the piloted race track (its section's grid) | position 1.98, 1.89, 3.06 and 2.75 mm (the configuration's mean of seeds 0-2 on A100 40GB SXM4 GPUs, over 256 perturbed starts) |
 | Stick insect tracking | `stick-supertrack`, seed 14, stopped by the benchmark's rule at 3,500 iterations on an A100 40GB SXM4: clip 3 from its first frame, in real time, its last frame held | bodies 0.255 mm on clips 0-9 (that run; the configuration's mean of seeds 13-15 0.256 mm) |
@@ -141,8 +141,8 @@ re-verified on an A100. Manipulation: Lift / Square / Transport; the target is t
 |  | 🎯 most accurate, Hammer | `train_adroit --method supertrack` | **100.0 ± 0.0 %**, **0.0485 ± 0.0231**; `--method supermimic --nail-tracking-std .001` **73.0 ± 45.0 %**, **0.0762 ± 0.0155**; the demonstration's controls alone 51.2 %, 0.0389 (seeds 0-2, L40S) |
 |  | 🎯 most accurate, Relocate | `train_adroit --method supertrack` | **100.0 ± 0.0 %**, **0.0508 ± 0.0027**; `--method supermimic` **100.0 ± 0.0 %**, **0.2059 ± 0.0255**; the demonstration's controls alone 100.0 %, 0.0316 (seeds 0-2, L40S) |
 | **[Wuji Hand piano](#wuji-hand-piano-playing)**, two hands, Eden's *Ode to Joy* | 🎯 most accurate | `run.sh supertrack --horizon 3 --st-reg 0.01` | Eden F1 **0.903 ± 0.015** on 256 held-out starts, SuperMimic's `--horizon 3 --gamma 0.95 --bptt-decay 0.95` **0.833 ± 0.079** (seeds 0-2, A100 40GB); in an earlier set of finals with the same configurations, seeds and GPU type, 0.804 ± 0.140 and 0.708 ± 0.115, with SuperTrack's horizon-8 configuration the most accurate (0.888 ± 0.092) |
-| **[Manipulation demonstration tracking](#manipulation-demonstration-tracking)**, one or two Pandas, robomimic's Lift / Square / Transport | ⏱ time to the target, not engineered | `robomimic-supertrack` | **1.03 / 2.12 / 15.76 min** on Lift / Square / Transport, every run, at an object error of 0.58 / 5.02 / 3.75 mm there (seeds 10-12, A100 40GB SXM4; `robomimic-supermimic` 1.11 / 4.53 min at 2.68 / 5.34 mm, Transport not reached) |
-|  | 🎯 most accurate | `robomimic-supertrack` | object position **0.26 / 1.48 / 4.24 mm** at a success of 100 / 100 / 99.9 % (seeds 10-12, A100 40GB SXM4; `robomimic-supermimic` 1.01 / 2.55 / 4.50 mm at 100 / 100 / 89.2 %) |
+| **[Manipulation demonstration tracking](#manipulation-demonstration-tracking)**, one or two Pandas, robomimic's Lift / Square / Transport | ⏱ time to the target, not engineered | `robomimic-supertrack` | **1.03 / 2.12 / 7.90 min** on Lift / Square / Transport, every run, at an object error of 0.58 / 5.02 / 4.69 mm there (seeds 10-12, A100 40GB SXM4; `robomimic-supermimic` 1.11 / 4.53 / 21.93 min at 2.68 / 5.34 / 2.73 mm) |
+|  | 🎯 most accurate | `robomimic-supertrack` | object position **0.25 / 0.86 / 2.05 mm** at a success of 100 / 100 / 100 % (seeds 10-12, A100 40GB SXM4; `robomimic-supermimic` 0.58 / 1.97 / 2.68 mm at 100 / 100 / 99.9 %) |
 | **[Animal motion tracking](#animal-motion-tracking)**, MIMIC-MJX's stick insect, ten clips, smooth targets | 🎯 most accurate | `stick-supertrack` | bodies **0.256 mm** with no episode ended, held-out clips 0.552 mm with none ended (seeds 13-15, A100 40GB SXM4); `stick-supermimic` **0.283 mm**, held-out 0.644 mm with 3.3 % ended |
 |  | ⏱ time to the target | not measured | |
 | **[Muscles](#muscle-actuated-character)**, MuscleVAE's character | 🎯 most accurate | `muscles-supertrack-rf` (the body-token RigidFormer, width 128, 2 blocks), 3 h on an A100 40GB PCIe | MPJPE **34.9 ± 0.7 mm** in the root frame, episodes ended 0.0004 ± 0.0008 (seeds 1-3); `muscles-supermimic-rf` **60.2 ± 2.0 mm** (heading frame: 35.1 ± 0.7 and 38.5 ± 3.4 mm), with the lower joint error, 8.7 ± 0.4 against 10.1 ± 0.3 deg; with the MLP, `muscles-supertrack` 38.1 ± 1.0 mm and `muscles-supermimic` 65.6 ± 8.1 mm, joint error 10.6 ± 1.1 and 9.7 ± 0.4 deg (four tuning rounds to the RigidFormer's nine) |
@@ -201,7 +201,7 @@ both methods are on offer for every task.
 | **Adroit Pen, Hammer, Relocate** (`train_adroit`; contributed runs on an L40S, not re-verified on an A100) | most accurate, Pen | `--method supertrack`: native final success 96.7 %, normalized tracking RMSE 0.0519 | `--method supermimic`: 79.4 %, 0.2380 |
 | | most accurate, Hammer | `--method supertrack`: 100.0 %, 0.0485 | `--method supermimic --nail-tracking-std .001`: 73.0 %, 0.0762 |
 | | most accurate, Relocate | `--method supertrack`: 100.0 %, 0.0508 | `--method supermimic`: 100.0 %, 0.2059 |
-| **Manipulation**, smooth targets, one demonstration (`train_robomimic`, add `--task`) | most accurate, and time to the target | `robomimic-supertrack`: object 0.26 / 1.48 / 4.24 mm at a success of 100 / 100 / 99.9 % (Lift / Square / Transport); the target in 1.03 / 2.12 / 15.76 min (A100 40GB SXM4) | `robomimic-supermimic`: 1.01 / 2.55 / 4.50 mm at 100 / 100 / 89.2 %; 1.11 / 4.53 min, Transport not reached |
+| **Manipulation**, smooth targets, one demonstration (`train_robomimic`, add `--task`) | most accurate, and time to the target | `robomimic-supertrack`: object 0.25 / 0.86 / 2.05 mm at a success of 100 / 100 / 100 % (Lift / Square / Transport); the target in 1.03 / 2.12 / 7.90 min (A100 40GB SXM4) | `robomimic-supermimic`: 0.58 / 1.97 / 2.68 mm at 100 / 100 / 99.9 %; 1.11 / 4.53 / 21.93 min |
 | **Stick insect**, smooth targets, clips 0-9 (`train_animal`) | most accurate | `stick-supertrack`: bodies 0.256 mm, held-out clips 0.552 mm, no episode ended (seeds 13-15, A100 40GB SXM4) | `stick-supermimic`: 0.283 mm, held-out 0.644 mm with 3.3 % ended |
 | **Wuji piano** (`benchmarks/wuji_piano/run.sh`) | most accurate, horizon 3 | `supertrack --horizon 3 --st-reg 0.01`: Eden F1 0.903 (A100 40GB) | `supermimic --horizon 3 --gamma 0.95 --bptt-decay 0.95`: 0.833 |
 | | horizon 8 | `supertrack --horizon 8 --st-imag-noise 0.1 --st-reg 0.01`: 0.801 | `supermimic --horizon 8 --gamma 0.95 --bptt-decay 0.95 --critic-epochs 10`: 0.820 |
@@ -216,6 +216,10 @@ What the experiments showed (details under [Ablations](#-ablations) and [Trainin
 
 ## 🔥 News
 
+- **[2026-12] Corrections:** the manipulation tracking reads each run at its best checkpoint up to its stop, the same for both
+  algorithms, since a stop can fall on a dip of the run's evaluations
+  ([what moved](benchmarks/robomimic_manipulation_tracking/results.md#results)). On Transport the success is 100.0 and 99.9 %
+  (SuperTrack / SuperMimic; it was 99.9 and 89.2 %), and both algorithms' runs reach the target.
 - **[2026-11] Corrections:** three fixes to the motion checks and the hand evaluation, each with a test ([what
   moved](benchmarks/xhand_tracking/results.md#corrections)). On the XHand, SuperTrack's timed configurations now exceed the
   motion check's bound on the targets' change, so SuperMimic's rows are the fastest that pass on one GPU and on three; four
@@ -513,12 +517,12 @@ benchmarks/go2_lifelike_tracking/run.sh all 0 logs/go2_st --config go2-supertrac
 pip install -e '.[hand]'                             # MuJoCo-Warp, h5py
 python tools/download_robomimic.py                   # robomimic's demonstrations and robosuite 1.5.0's assets, pinned and checked
 
-# one demonstration: train (SuperTrack, then SuperMimic), the stop checkpoint by the benchmark's rule, evaluated from
+# one demonstration: train (SuperTrack, then SuperMimic), the result checkpoint by the benchmark's rules, evaluated from
 # perturbed starts beside the reference's targets, rendered
 python -m ndm_gym.train_robomimic --config robomimic-supertrack --task square --log_dir logs/square_st
 python -m ndm_gym.train_robomimic --config robomimic-supermimic --task square --log_dir logs/square_sm
-python benchmarks/robomimic_manipulation_tracking/stop_rule.py logs/square_st     # its stop_ckpt in logs/square_st/stop.json
-python -m ndm_gym.evaluate_robomimic --ckpt logs/square_st/ckpt_<stop>.pt --out logs/square_st/eval
+python benchmarks/robomimic_manipulation_tracking/stop_rule.py logs/square_st     # its result_ckpt in logs/square_st/stop.json
+python -m ndm_gym.evaluate_robomimic --ckpt logs/square_st/ckpt_<result>.pt --out logs/square_st/eval
 MUJOCO_GL=egl python tools/render_robomimic.py --rollout logs/square_st/eval/rollout_0.npz --out square.webp --title SuperTrack
 
 # the benchmark's runs (three tasks, both algorithms, seeds 10-12)
@@ -1457,13 +1461,12 @@ grasps with millimetre clearances, and two arms handing a hammer over. Contribut
 
 | goal | configuration (`train_robomimic`, add `--task`) | result: Lift / Square / Transport |
 |---|---|---|
-| most accurate | `--config robomimic-supertrack` | object position 0.26 / 1.48 / 4.24 mm at a success of 100 / 100 / 99.9 % (seeds 10-12, A100 40GB SXM4) |
-| time to the target, not engineered | `--config robomimic-supertrack` | 1.03 / 2.12 / 15.76 min to a success of 0.99 within 10 mm, every run, at an object error of 0.58 / 5.02 / 3.75 mm there (seeds 10-12, A100 40GB SXM4) |
+| most accurate | `--config robomimic-supertrack` | object position 0.25 / 0.86 / 2.05 mm at a success of 100 / 100 / 100 % (seeds 10-12, A100 40GB SXM4) |
+| time to the target, not engineered | `--config robomimic-supertrack` | 1.03 / 2.12 / 7.90 min to a success of 0.99 within 10 mm, every run, at an object error of 0.58 / 5.02 / 4.69 mm there (seeds 10-12, A100 40GB SXM4) |
 
-**In short:** SuperTrack's configuration has the lower object error on all three tasks (SuperMimic's: 1.01 / 2.55 / 4.50 mm)
-and reaches the target sooner on Lift and Square (SuperMimic's: 1.11 / 4.53 min). On Transport, success 99.9 ± 0.2 and
-89.2 ± 15.7 %, object error 4.24 and 4.50 mm, episodes ended 0.1 and 9.9 %; SuperTrack's runs reach the target, SuperMimic's do
-not.
+**In short:** SuperTrack's configuration has the lower object error on all three tasks (SuperMimic's: 0.58 / 1.97 / 2.68 mm)
+and reaches the target sooner on all three (SuperMimic's: 1.11 / 4.53 / 21.93 min); at the target, SuperMimic's object error
+is the lower on Transport (2.73 vs 4.69 mm). On Transport, success 100 and 99.9 ± 0.2 %, object error 2.05 and 2.68 mm.
 
 <p align="center"><img src="docs/media/robomimic/grid.webp" alt="SuperTrack and SuperMimic tracking robomimic's Lift, Square and Transport demonstrations with Panda arms" width="100%"/></p>
 <p align="center"><i>Lift, Square and Transport (4x speed): per case the run with the lowest object error among those that pass the motion check (below), from the unperturbed start.<br>The demonstration's arms and objects are the translucent blue ghost (<a href="docs/tasks/robomimic.md">the task</a>).</i></p>
@@ -1472,21 +1475,24 @@ not.
 **Smooth targets.** A policy's action is an offset about the demonstration's joint position at the next frame. Nothing in
 SuperTrack's loss, and only a weak term in SuperMimic's reward (0.05 times the actions' mean squared change), tied one
 step's offset to the next, so the servos' position targets could jump back and forth at every 50 ms step. Without the
-term the arms' jerk was 1.8 to 10.9 times the demonstration's (seeds 3, 4 and 6, both algorithms on the three tasks) and
-their share of velocity power above 5 Hz 2 to 84 times. The target-rate penalty (`--target_rate_w 64`, in both
+term the arms' jerk was 1.8 to 14.2 times the demonstration's (seeds 3, 4 and 6, both algorithms on the three tasks) and
+their share of velocity power above 5 Hz 2 to 172 times. The target-rate penalty (`--target_rate_w 64`, in both
 configurations) charges each step's change of the policy's targets, each actuator's over its tracking kernel's width,
-squared: a jump costs, following the demonstration does not. With it the jerk is 0.38 to 1.30 times the demonstration's,
-the share 0.04 to 0.98 times and the targets' change per step 1.10 to 1.25 times
-([each row](benchmarks/robomimic_manipulation_tracking/results.md#smooth-motion)). Transport's success, 59.6 ± 42.3 and
-34.4 ± 44.9 % without the term (SuperTrack / SuperMimic, seeds 3, 4 and 6), is 99.9 ± 0.2 and 89.2 ± 15.7 % with it.
+squared: a jump costs, following the demonstration does not. With it the jerk is 0.37 to 1.26 times the demonstration's,
+the share 0.04 to 0.80 times and the targets' change per step 1.09 to 1.22 times
+([each row](benchmarks/robomimic_manipulation_tracking/results.md#smooth-motion)). On Transport, 2 and 7 % of a run's
+checkpoints from 1,750 iterations to the stop reach a success of 99 % without the term (SuperTrack / SuperMimic, seeds 3, 4
+and 6; means over the seeds), 83 and 28 % with it; the runs' results succeed in 97.3 ± 2.3 and 93.4 ± 5.5 % of the
+rollouts without the term, 100 and 99.9 ± 0.2 % with it.
 Every row passes the motion check: the arms' jerk at most 1.5 times, their share above 5 Hz (power over power) at most 2
 times and the targets' change at most 2 times the demonstration's, no arm joint at a limit that the demonstration does
 not reach, a held object's slip at most 1 mm per step more than in the demonstration.
 
 - **Runs:** demonstration 0 of each task, 2,048 worlds, the solver at 20 iterations; each run stops by one rule for both
-  algorithms (the object error flat within 3 % over 1,000 iterations, the success held or flat; a cap of 6,000), and its
-  stop checkpoint plays 256 rollouts of the whole demonstration from perturbed starts. A rollout succeeds if it never
-  terminates and passes robosuite's success test at the demonstration's last frame
+  algorithms (the object error flat within 3 % over 1,000 iterations, the success held or flat; a cap of 6,000). Its result
+  is its best checkpoint up to the stop by the evaluations the stop rule reads (the highest success, then the lowest object
+  error), since a stop can fall on a dip; that checkpoint plays 256 rollouts of the whole demonstration from perturbed
+  starts. A rollout succeeds if it never terminates and passes robosuite's success test at the demonstration's last frame
   ([results](benchmarks/robomimic_manipulation_tracking/results.md), [task](docs/tasks/robomimic.md)).
 - **Configurations:** each algorithm's from five candidates with the same kinds of change from the hand task's accurate
   presets and one weight of the smoothness term, all chosen by the same rules on other seeds: SuperTrack's preset with
@@ -1503,15 +1509,16 @@ not reach, a held object's slip at most 1 mm per step more than in the demonstra
 | | Lift | Square | Transport |
 |---|---|---|---|
 | seeds | 10, 11, 12 | 10, 11, 12 | 10, 11, 12 |
-| success ↑, SuperTrack / SuperMimic | 100 / 100 % | 100 / 100 % | 99.9 / 89.2 % |
+| success ↑, SuperTrack / SuperMimic | 100 / 100 % | 100 / 100 % | 100 / 99.9 % |
 | reference's targets, open loop: success | 0 % | 5.9 % | 0 % |
-| object position ↓, SuperTrack / SuperMimic | 0.26 / 1.01 mm | 1.48 / 2.55 mm | 4.24 / 4.50 mm |
-| episodes ended ↓, SuperTrack / SuperMimic | 0 / 0 % | 0 / 0 % | 0.1 / 9.9 % |
+| object position ↓, SuperTrack / SuperMimic | 0.25 / 0.58 mm | 0.86 / 1.97 mm | 2.05 / 2.68 mm |
+| episodes ended ↓, SuperTrack / SuperMimic | 0 / 0 % | 0 / 0 % | 0 / 0.1 % |
+| checkpoints at a success of 99 % from 1,750 iterations to the stop, SuperTrack / SuperMimic | 100 / 100 % | 100 / 100 % | 83 / 28 % |
 | training to the stop, SuperTrack / SuperMimic | 7.0 / 9.1 min | 15.6 / 20.0 min | 16.2 / 27.9 min |
-| to the target ↓ (object error there), SuperTrack / SuperMimic | 1.03 / 1.11 min (0.58 / 2.68 mm) | 2.12 / 4.53 min (5.02 / 5.34 mm) | 15.76 min / not reached (3.75 mm) |
+| to the target ↓ (object error there), SuperTrack / SuperMimic | 1.03 / 1.11 min (0.58 / 2.68 mm) | 2.12 / 4.53 min (5.02 / 5.34 mm) | 7.90 / 21.93 min (4.69 / 2.73 mm) |
 
-Every seed (10 / 11 / 12): Lift and Square, 100 % in every run of both; Transport, SuperTrack 100 / 100 / 99.6 % and SuperMimic
-98.0 / 98.4 / 71.1 % (its seed 12 ended 26.6 % of its rollouts early).
+Every seed (10 / 11 / 12): Lift and Square, 100 % in every run of both; Transport, SuperTrack 100 % in every run and SuperMimic
+100 / 100 / 99.6 %.
 
 ### Animal motion tracking
 
