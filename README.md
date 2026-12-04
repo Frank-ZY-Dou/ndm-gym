@@ -735,7 +735,7 @@ way: its authors' code unmodified, its default LAFAN1 recipe, its own evaluation
 first checkpoint at the return or above, one every 250 updates) it reaches return 0.82 after 4.56 ± 1.05 min from update
 50 (500-750 updates at 0.433 s), 0.866 after 8.04 ± 1.06 min on its clock (1,000-1,250 updates), and returns
 0.921 ± 0.004 after the hour, no clip ending in a fall. Read as its authors read theirs (interpolated between
-evaluations, on its clock), 0.866 comes after 7.37 ± 0.14 min here; they report 4.4 min on an RTX PRO 6000 at about
+evaluations, on its clock), 0.866 comes after 7.37 ± 0.14 min here; they report 4.4 min (three seeds) on an RTX PRO 6000 at about
 0.25 s per update. Its speed options, each alone with the same seeds and hour, reach no return level sooner than the
 default beyond the seeds' spread; `learner.window.remat=true` keeps its times in 9.2 instead of 20.5 GB. These numbers
 stand beside the table in the same way ([details](benchmarks/g1_lafan1_tracking/results.md#nablapos-own-code-timed), [running it](docs/algorithms/nablapo.md)).
