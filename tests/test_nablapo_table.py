@@ -174,7 +174,8 @@ def test_record_pack_has_the_layout_tools_render_reads():
     qpos = rng.normal(size=(T, C, 7 + J)).astype(np.float32)
     ref = rng.normal(size=(F, 7 + J)).astype(np.float32)
     ref[:, 3:7] = [np.sqrt(0.5), 0.0, 0.0, np.sqrt(0.5)]  # a quarter turn about z
-    d = record.pack(["a", "b"], qpos, np.zeros((T, C), np.int32), np.ones((T, C), bool), ref, [0, 4], [4, 3])
+    names = [f"j{i}" for i in range(J)]
+    d = record.pack(["a", "b"], qpos, np.zeros((T, C), np.int32), np.ones((T, C), bool), ref, [0, 4], [4, 3], names, names)
     assert {k: v.shape for k, v in d.items()} == {
         "names": (C,), "root_p": (T, C, 3), "root_quat": (T, C, 4), "q": (T, C, J), "f": (T, C), "alive": (T, C),
         "ref_root_p": (F, 3), "ref_root_R": (F, 3, 3), "ref_q": (F, J), "clip_start": (C,), "clip_len": (C,),
@@ -182,3 +183,31 @@ def test_record_pack_has_the_layout_tools_render_reads():
     np.testing.assert_allclose(d["ref_root_R"][0] @ [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], atol=1e-6)
     np.testing.assert_array_equal(d["q"], qpos[..., 7:])
     np.testing.assert_array_equal(d["ref_q"], ref[:, 7:])
+
+
+def test_record_pack_maps_the_joints_by_name():
+    """record.py's pack puts NablaPO's joints in the library's order by name, and refuses joints that do not match."""
+    import numpy as np
+    import record
+
+    rng = np.random.default_rng(1)
+    qpos, ref = rng.normal(size=(2, 1, 10)), rng.normal(size=(3, 10))
+    ref[:, 3:7] = [1.0, 0.0, 0.0, 0.0]
+    ours, lib = ["a", "b", "c"], ["c", "a", "b"]
+    d = record.pack(["x"], qpos, np.zeros((2, 1), int), np.ones((2, 1), bool), ref, [0], [3], ours, lib)
+    np.testing.assert_array_equal(d["q"], qpos[..., [9, 7, 8]])
+    np.testing.assert_array_equal(d["ref_q"], ref[:, [9, 7, 8]])
+    with pytest.raises(ValueError, match="joints differ"):
+        record.pack(["x"], qpos, np.zeros((2, 1), int), np.ones((2, 1), bool), ref, [0], [3], ours, ["a", "b", "d"])
+
+
+def test_library_joints_reads_the_mjcf_order(tmp_path):
+    """record.py's library_joints: the hinge joints in document order, without the free joint; a missing file is an error."""
+    import record
+
+    xml = tmp_path / "g1.xml"
+    xml.write_text('<mujoco><default><joint damping="1"/></default><worldbody><body><freejoint name="root"/><joint name="h" type="hinge"/>'
+                   '<body><joint name="k"/></body></body></worldbody></mujoco>')  # fmt: skip
+    assert record.library_joints(str(xml)) == ["h", "k"]
+    with pytest.raises(FileNotFoundError):
+        record.library_joints(str(tmp_path / "none.xml"))

@@ -422,7 +422,9 @@ evaluation (MuJoCo Warp, its G1 model; the full-clip normalized return of the ac
 [its page](../../docs/algorithms/nablapo.md) says how it trains, how to run it and where an update's time goes. For
 this recipe its authors report return 0.721 after 1.2 min, 0.866 after 4.4 min and 0.890 after 8.3 min (three seeds, one
 RTX PRO 6000, about 0.25 s per update); for the paper configuration it builds on, 0.866 after 6.0 ± 0.5 min and 0.90
-after 25.1 ± 1.9 min on an H100 (0.26-0.27 s per update).
+after 25.1 ± 1.9 min (three seeds, one H100 80GB, 0.26-0.27 s per update). Its authors read each crossing interpolated
+linearly between the two evaluations around it, on its clock; the column "crossing, min (interpolated)" below reads these
+runs the same way.
 
 Columns as in the NablaMimic section: the first evaluated checkpoint at the return or above (update / minutes on its own
 clock / minutes from update 50); that crossing interpolated linearly between the two evaluations around it; the first of
@@ -448,8 +450,9 @@ The same runs at its authors' return levels:
 | 0.90 | 25.83 / 22.22 / 22.16 | 23.40 ± 2.10 | 22.90 ± 1.77 | 3,500, 3,000, 3,000 |
 
 **Beside this library's fastest configurations.** On one A100 40GB SXM4, SuperTrack reaches return 0.82 after
-4.13 ± 0.18 min and SuperMimic after 3.52 ± 0.30 min ([Training speed](#training-speed), seeds 0-2); NablaPO's rows above
-are on one A100 80GB SXM4. They stand beside these numbers and are not ranked with them, for the reasons of the NablaMimic
+4.13 ± 0.18 min and SuperMimic after 3.52 ± 0.30 min ([Training speed](#training-speed), seeds 0-2; minutes from
+iteration 50 to the first checkpoint at 0.82 or above, one every 100 iterations). NablaPO's rows above are on one A100
+80GB SXM4: 4.56 ± 1.05 min from update 50 to the first checkpoint at 0.82 or above, one every 250 updates. They stand beside these numbers and are not ranked with them, for the reasons of the NablaMimic
 section: the evaluator and its simulator, the G1's colliders, the anchor body and the checkpoint interval differ
 ([side by side](../../docs/algorithms/nablamimic.md#4-its-evaluation-beside-this-librarys)), and no checkpoint is scored
 by both evaluators.

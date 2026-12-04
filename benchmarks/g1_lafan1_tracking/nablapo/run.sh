@@ -65,6 +65,8 @@ commit=$(git -C "$NP" rev-parse HEAD) || fail "$NP is not a git checkout"
 want=$(grep -o 'nablaengine\[jax\]==[0-9.]*' "$NP/scripts/setup_env.sh" | head -n 1 | cut -d= -f3)
 engine=$("$PY" -I -c 'import importlib.metadata as m; print(m.version("nablaengine"))') || fail "NablaEngine is not installed in $PY's environment"
 [ -n "$want" ] && [ "$engine" = "$want" ] || fail "the installed NablaEngine is $engine, its scripts/setup_env.sh pins ${want:-nothing}"
+src=$("$PY" -I -c 'import os, nablapo; print(os.path.realpath(nablapo.__file__))') || fail "$PY does not import nablapo"
+[ "$src" = "$(realpath "$NP")/src/nablapo/__init__.py" ] || fail "$PY imports nablapo from $src, not from the checkout $NP"
 tree=$(cd "$NP/third_party/mujoco_warp" && find mujoco_warp -type f -name '*.py' | LC_ALL=C sort | xargs sha256sum | sha256sum | cut -d' ' -f1)
 [ "$tree" = "$(grep -v '^#' "$NP/patches/mujoco_warp/tree.sha256" | head -n 1)" ] ||
   fail "third_party/mujoco_warp is not its patched tree (scripts/setup_mujoco_warp.sh)"
@@ -110,6 +112,7 @@ cmd=("$PY" -m nablapo.cli.train "$CFG" --out "$OUT/$RUN" --set "run.seed=$SEED" 
   echo "commit $commit"
   echo "checkout $NP: tracked files unmodified, nothing of its own under src, scripts, patches, configs"
   echo "engine $engine, the version its scripts/setup_env.sh pins"
+  echo "nablapo imported from $src"
   echo "mujoco_warp $tree, its patches/mujoco_warp/tree.sha256"
   echo "menagerie $MENAGERIE_DIR matches its scripts/menagerie_unitree_g1.sha256"
   echo "lafan1 $LAFAN1_G1_DIR: 40 CSVs match its scripts/lafan1_g1.sha256"

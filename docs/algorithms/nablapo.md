@@ -16,7 +16,8 @@ It is not an `--algo` of this library. This page describes its authors' code, wh
 library's algorithms train on.
 
 **What its authors report** for LAFAN1 (its README and `docs/results/lafan1_v2/README.md` at `e5ff5c1`, read 2026-12-03; its
-own evaluation, [section 4](#4-its-evaluation-beside-this-librarys)):
+own evaluation, [section 4](#4-its-evaluation-beside-this-librarys); minutes on its clock, each crossing interpolated
+linearly between the two evaluations around it):
 
 - its README, three seeds on one RTX PRO 6000: return 0.721 after 1.2 minutes, 0.866 after 4.4 minutes, 0.890 after 8.3
   minutes, 0.938 after 81.4 minutes;
@@ -26,9 +27,10 @@ own evaluation, [section 4](#4-its-evaluation-beside-this-librarys)):
   update on an RTX PRO 6000.
 
 **Measured here** ([results](../../benchmarks/g1_lafan1_tracking/results.md#nablapos-own-code-timed)): its default recipe,
-seeds 0-2, one hour each on one A100 80GB SXM4, its own evaluation: return 0.82 after 4.56 ± 1.05 minutes from update 50
-(500-750 updates at 0.433 s), 0.866 after 8.04 ± 1.06 minutes and 0.90 after 23.40 ± 2.10 minutes on its clock, and
-0.921 ± 0.004 after the hour, no clip with a fall.
+seeds 0-2, one hour each on one A100 80GB SXM4, its own evaluation, each time the first checkpoint at the return or above
+(one every 250 updates): return 0.82 after 4.56 ± 1.05 minutes from update 50 (500-750 updates at 0.433 s), 0.866 after
+8.04 ± 1.06 minutes and 0.90 after 23.40 ± 2.10 minutes on its clock, and 0.921 ± 0.004 after the hour, no clip with a
+fall. Interpolated as its authors read theirs: 3.99 ± 0.37, 7.37 ± 0.14 and 22.90 ± 1.77 minutes on its clock.
 
 ## 2. How it trains
 
@@ -90,11 +92,12 @@ layout checked against files its unmodified trainer and evaluator wrote. Neither
 GPU.
 
 ```bash
-# once, as its README says (Python 3.12, a CUDA 12 nvcc for NablaEngine's one-time build): the checkout, its environment, the data
+# once, in a new directory, as its README says (Python 3.12, a CUDA 12 nvcc for NablaEngine's one-time build): the checkout,
+# its environment, the data; <checkout> below is this NablaPO directory
 git clone https://github.com/sailab-ai/NablaPO && cd NablaPO && git checkout e5ff5c1f5f74b8cc39b2a02d2f85afdd47fa3d6f
 bash scripts/setup_env.sh && source .venv/bin/activate && pip install huggingface_hub && bash scripts/download_lafan1.sh
 
-# from this repository: its default LAFAN1 recipe, seed 0, stopped by its own run.hours, with its two evaluations
+# from this repository's root: its default LAFAN1 recipe, seed 0, stopped by its own run.hours, with its two evaluations
 R=benchmarks/g1_lafan1_tracking/nablapo
 NABLAPO=<checkout> GPU=0 CPUS=0-7 $R/run.sh npo_s0 lafan1_tracking.toml 0 run.hours=1
 python $R/npo_table.py <checkout>/runs/npo_s0
@@ -104,12 +107,14 @@ python $R/npo_table.py --target 0.866 --protocol lafan1_nominal_v1 <checkout>/ru
 `EVAL=""` trains without evaluating; its `python -m nablapo.cli.eval <run> --protocol <name>` then evaluates the run's
 checkpoints at any later time, on any GPU, and merges the results into the run's `eval_<name>.json`.
 
-`record.py` records the evaluation rollout of one checkpoint in the layout of `python -m ndm_gym.evaluate --record`, so that
-`tools/render.py` draws it as it draws this library's policies:
+`record.py` records the evaluation rollout of one checkpoint in the layout of `python -m ndm_gym.evaluate --record`, the
+joints put in the order of this library's G1 description by name, so that `tools/render.py` draws it as it draws this
+library's policies:
 
 ```bash
 # from NablaPO's checkout, in its environment and with the variables of its evaluation, on a GPU
-python <this repository>/$R/record.py runs/npo_s0 --out npo_s0.npz
+python <this repository>/benchmarks/g1_lafan1_tracking/nablapo/record.py runs/npo_s0 --out npo_s0.npz
+# from this repository's root
 MUJOCO_GL=egl python tools/render.py <checkout>/npo_s0.npz dance1.mp4 --clips dance1_subject2 --seconds 10 --title NablaPO
 ```
 
@@ -175,6 +180,7 @@ rematerialized windows are not slower on this GPU and take less than half the me
 NablaPO and NablaEngine: Apache License 2.0. NablaEngine's G1 model derives from MuJoCo Menagerie's Unitree G1
 (BSD-3-Clause, Unitree Robotics) with mjlab's configuration (Apache-2.0). NablaPO's evaluation uses a fork of MuJoCo Warp
 (Apache-2.0) with its patches. The G1 retargets of LAFAN1 (Ubisoft La Forge) are CC BY-NC-ND 4.0, non-commercial; NablaPO's
-`scripts/download_lafan1.sh` fetches them into its checkout, and nothing here redistributes them.
+`scripts/download_lafan1.sh` fetches them into its checkout. The motion files and the retargeted data are not redistributed;
+the rendered example is covered in NOTICE.
 
 No file of NablaPO or NablaEngine is in this repository: `run.sh` runs the reader's own checkout.
