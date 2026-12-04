@@ -1924,6 +1924,7 @@ The documentation site: [frank-zy-dou.github.io/ndm-gym](https://frank-zy-dou.gi
 | [`docs/blinkmimic.md`](docs/blinkmimic.md) | BlinkMimic: its relation to SuperTrack and SuperMimic, its changes as options |
 | [`docs/algorithms/xmimic.md`](docs/algorithms/xmimic.md) | XMimic: why it is fast, what carries over to this library (measured), and its techniques as options |
 | [`docs/algorithms/nablamimic.md`](docs/algorithms/nablamimic.md) | NablaMimic: running its code, its evaluation beside this library's |
+| [`docs/algorithms/nablapo.md`](docs/algorithms/nablapo.md) | NablaPO: running its code, its evaluation, where an update's time goes |
 | [`docs/hoi_design.md`](docs/hoi_design.md), [`docs/hdmi_task_spec.md`](docs/hdmi_task_spec.md) | human-object interaction: design, and HDMI's task as implemented, with references into HDMI's code |
 | [`docs/musclevae_design.md`](docs/musclevae_design.md) | MuscleVAE: simulator, muscle model, policy port, validation |
 | [`docs/coverage.md`](docs/coverage.md) | everything the library covers, one line each with its link |
@@ -2120,6 +2121,9 @@ Simulation and planning:
   LAFAN1): W. Lu, Y. Chen. *∇Mimic: Ultra-Efficient Humanoid Control with Differentiable Simulation.* arXiv preprint, 2026.
   [arXiv:2610.41654](https://arxiv.org/abs/2610.41654) · [code](https://github.com/sailab-ai/NablaMimic) ·
   [NablaEngine](https://github.com/sailab-ai/NablaEngine)
+- **∇PO** (NablaPO; its own code timed on LAFAN1): W. Lu, G. Zhu, W. Lai, Z. Xia, Y. Chen. *∇PO: Ultra-Efficient Policy
+  Optimization Through Environment Gradients.* arXiv preprint, 2026. [arXiv:2611.39503](https://arxiv.org/abs/2611.39503) ·
+  [code](https://github.com/sailab-ai/NablaPO)
 - **Genesis** (timed by NablaEngine's own kit in the differentiable-simulator comparison): Genesis Authors. *Genesis: A
   Generative and Universal Physics Engine for Robotics and Beyond.* 2024. [code](https://github.com/Genesis-Embodied-AI/genesis-world)
 - **RoboKit** (the planner and examples of "NDMs in RoboKit's planner"): J. Ye, X. Peng, C. Mc Gartoll, C. Jing, L. Wei,

@@ -117,6 +117,7 @@ nav:
       - BlinkMimic: blinkmimic.md
       - XMimic: algorithms/xmimic.md
       - NablaMimic: algorithms/nablamimic.md
+      - NablaPO: algorithms/nablapo.md
   - World models:
       - world_models.md
       - RigidFormer backbone: rigidformer_backbone.md

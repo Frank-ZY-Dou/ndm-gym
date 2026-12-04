@@ -1,0 +1,158 @@
+# NablaPO
+
+## 1. What it is
+
+[NablaPO](https://github.com/sailab-ai/NablaPO) (∇PO; W. Lu, G. Zhu, W. Lai, Z. Xia, Y. Chen, *∇PO: Ultra-Efficient Policy
+Optimization Through Environment Gradients*, [arXiv:2611.39503](https://arxiv.org/abs/2611.39503); Apache-2.0; read at
+`e5ff5c1`, version 0.1.1) is a first-order policy optimization library in JAX: it backpropagates the return through an exact
+differentiable simulator, [NablaEngine](https://github.com/sailab-ai/NablaEngine) (the same authors, Apache-2.0; CUDA) or a
+patched MuJoCo Warp. It is the library that replaces [NablaMimic](nablamimic.md), the same authors' earlier repository for
+LAFAN1 tracking: one learner behind a task interface, with motion tracking, joystick velocity control, multi-terrain
+locomotion, humanoid-object interaction and DeepMind Control / Brax tasks as task families, and a switch that replaces the
+simulator's derivatives with a world model's (`[wm] mode`).
+
+It is not an `--algo` of this library. This page describes its authors' code, which
+[`benchmarks/g1_lafan1_tracking/nablapo/`](../../benchmarks/g1_lafan1_tracking/nablapo/) runs unmodified on the task this
+library's algorithms train on.
+
+**What its authors report** for LAFAN1 (its README and `docs/results/lafan1_v2/README.md` at `e5ff5c1`, read 2026-12-03; its
+own evaluation, [section 4](#4-its-evaluation-beside-this-librarys)):
+
+- its README, three seeds on one RTX PRO 6000: return 0.721 after 1.2 minutes, 0.866 after 4.4 minutes, 0.890 after 8.3
+  minutes, 0.938 after 81.4 minutes;
+- the paper configuration the default recipe builds on (`configs/paper/nablamimic_arxiv_v2/lafan1_tracking.toml`), three seeds
+  on one H100 80GB at 0.26 to 0.27 s per update: 0.866 after 6.0 ± 0.5 minutes (updates 1,449, 1,276 and 1,223), 0.90 after
+  25.1 ± 1.9 minutes, 0.928 ± 0.002 at 24,000 updates, no clip with a fall at the end. Its reference seeds ran at 0.25 s per
+  update on an RTX PRO 6000.
+
+## 2. How it trains
+
+Paths are NablaPO's at `e5ff5c1`; the values are those of its default LAFAN1 recipe, `configs/lafan1_tracking.toml`, as the
+run's `config.resolved.toml` records them. One update (`src/nablapo/core/`):
+
+1. **Windows.** 2,048 windows of 64 control steps (1.28 s) run the policy through the simulator with action noise N(0, 0.1²).
+   Each update's windows start where the previous update's ended (continuation starts: no data collector and no replay of
+   states, the one change of the recipe from the paper configuration besides the reward's reference velocity). An environment
+   whose episode ends inside a window restarts and keeps counting; resets draw library frames in bins of 1 s (uniform, by return and by
+   past weights, 0.5 / 0.4 / 0.1), and from update 300 on 15 % of the reset probability goes to the bins before the falls of
+   deterministic probe rollouts of the evaluated policy, redone every 150 updates (`sampler.probe_share`).
+2. **Objective.** The window's discounted reward (γ = 0.99) plus the critic's value at the window's end and at time-outs; a
+   fall gets no value. The reward is the tracking reward of [NablaMimic's page](nablamimic.md#2-how-it-trains) with the
+   reference bodies' linear velocity taken at the body origin, plus a smooth penalty that starts before the termination
+   thresholds (`learner.window.term_penalty`).
+3. **Gradient.** Reverse mode through the 64 steps with respect to every step's action. At every step of the backward pass
+   each environment's action cotangent is clipped to 3 times the batch median of its norm (`windows.py`,
+   `learner.window.cot_clip`).
+4. **Policy.** Each sample gets the target a + η dJ/da, with η set so that the targets move the setpoints by 0.03 rad RMS
+   (annealed to 0.3 of that); the actor takes 8 regression steps of 16,384 samples toward them at learning rate 6e-4
+   (`targets.py`). The actor's hidden matrices are stepped by Muon, the rest by Adam (0.9, 0.95). Its Polyak average (decay
+   0.999) is what the evaluation scores.
+5. **Critic.** TD(λ = 0.95) targets on the same windows, fit on the state each transition starts from: 5 epochs of 4
+   minibatches (`critic.py`).
+
+The rest of the recipe: residual actions around the next reference frame, with the applied action in the observation; an
+encoder-decoder actor (2048, 1024, 512, 256; latent 32) with the reference's relative anchor orientation into the decoder and
+a critic (256, 128), both with muP initialization, SiLU and LayerNorm, their matrix products in bfloat16 with float32
+accumulation; learning rate 2e-4 with 100 warm-up updates, held to update 1,000, then a cosine decay to a tenth that ends at update
+16,000; the policy's learning rates are three times that for the first 500 updates, back to it over the next 300, and capped
+at 0.02 of their base from update 16,000 on; domain randomization in training (friction 0.3 to 1.2, encoder bias,
+centre of mass, observation and reset noise); 24,000 updates, a light checkpoint (the actor) every 250.
+
+Beside NablaMimic's published configuration the windows are half as many (2,048 against 4,096), there is no collector and no
+replay, and the networks, the optimizer and the schedule differ; the three techniques its paper names (per-sample clipping,
+action targets fit in several steps, NablaEngine) are the same.
+
+## 3. Running it from this repository
+
+Results named NablaPO come from its authors' code and entry points, unmodified.
+[`benchmarks/g1_lafan1_tracking/nablapo/`](../../benchmarks/g1_lafan1_tracking/nablapo/) holds what this repository adds; no
+file of NablaPO or NablaEngine is copied or changed, and the reader clones them as below.
+
+| | |
+|---|---|
+| `run.sh` | one run: checks the checkout, takes the GPU, starts its `python -m nablapo.cli.train CONFIG --out ... --set ...`, then its `python -m nablapo.cli.eval` per protocol |
+| `npo_table.py` | reads its `config.json`, `run.jsonl`, `log.jsonl` and `eval_<protocol>.json` into the columns of the results |
+
+`run.sh` starts only if the checkout is at the pinned commit with no tracked file modified and nothing added under `src`,
+`scripts`, `patches` or `configs`; the installed NablaEngine is the version its `scripts/setup_env.sh` pins; its patched
+MuJoCo Warp tree, MuJoCo Menagerie's G1 and the 40 LAFAN1 files match its own checksum lists; the GPU is free and, for a
+timed run, no other process is on a GPU the run can see. It holds the GPU lock of `scripts/run_train.sh` (the directory
+`$LOCKS`), pins the CPUs it is given, and records the checks and the exact command beside the run. The configuration is a
+file under NablaPO's `configs/`; options reach NablaPO as its own overrides (`section.key=value`), which it records in the
+run's `config.json`. `npo_table.py` marks a run whose commit is not the pin, that was resumed, that was not started by
+`run.sh` or whose log is cut; `tests/test_nablapo_table.py` tests it on run directories in the format of NablaPO's files, a
+layout checked against files its unmodified trainer and evaluator wrote. Neither its trainer nor its evaluator runs without a
+GPU.
+
+```bash
+# once, as its README says (Python 3.12, a CUDA 12 nvcc for NablaEngine's one-time build): the checkout, its environment, the data
+git clone https://github.com/sailab-ai/NablaPO && cd NablaPO && git checkout e5ff5c1f5f74b8cc39b2a02d2f85afdd47fa3d6f
+bash scripts/setup_env.sh && source .venv/bin/activate && pip install huggingface_hub && bash scripts/download_lafan1.sh
+
+# from this repository: its default LAFAN1 recipe, seed 0, stopped by its own run.hours, with its two evaluations
+R=benchmarks/g1_lafan1_tracking/nablapo
+NABLAPO=<checkout> GPU=0 CPUS=0-7 $R/run.sh npo_s0 lafan1_tracking.toml 0 run.hours=1
+python $R/npo_table.py <checkout>/runs/npo_s0
+python $R/npo_table.py --target 0.866 --protocol lafan1_nominal_v1 <checkout>/runs/npo_s0
+```
+
+`EVAL=""` trains without evaluating; its `python -m nablapo.cli.eval <run> --protocol <name>` then evaluates the run's
+checkpoints at any later time, on any GPU, and merges the results into the run's `eval_<name>.json`.
+
+## 4. Its evaluation beside this library's
+
+Its evaluation is NablaMimic's ([that page's table](nablamimic.md#4-its-evaluation-beside-this-librarys) compares it with
+`ndm_gym.evaluate` row by row): every clip once from its first frame with the Polyak-averaged actor, no noise and no
+randomization, MuJoCo Warp forward physics with 10 solver iterations and float32 matrix products, on its G1 model built from
+MuJoCo Menagerie's; the score is `full_norm_return`, where a fall forfeits the rest of its clip. It comes as named protocols
+(`configs/eval/`, `docs/evaluation.md`):
+
+| protocol | reference bodies' linear velocity in the scored reward | used for |
+|---|---|---|
+| `lafan1_nominal_origin` | at the body origin, as the robot's | the numbers its README and papers report; the columns of the results here |
+| `lafan1_nominal_v1` | at the body's centre of mass | the run's own `[eval] protocol`; `npo_table.py --protocol lafan1_nominal_v1` |
+
+`run.sh` evaluates both. By default its evaluator scores every light checkpoint of the first hour of training (every 250
+updates), then every 1,000 updates, and the last one, once each, after the training.
+
+**The clock.** `wall_s` is training time from the first update; the start-up compilation and the evaluation are outside it
+(`run.hours` is a budget on that clock). `npo_table.py` gives the minutes on its clock and the minutes from update 50, as this
+library's training speed counts from iteration 50, and the per-seed crossing interpolated linearly between the two
+evaluations around it, as its results do.
+
+**What a return means.** As with NablaMimic, a NablaPO policy's 0.82 is 0.82 by NablaPO's evaluation: the simulator, the G1's
+colliders and the anchor body differ from this library's, and no checkpoint is scored by both evaluators. Its rows stand
+beside this library's rows, not in one ranking.
+
+## 5. Where an update's time goes
+
+The time per update of the default recipe and of the recipe with one setting changed, on one A100 40GB SXM4 (seed 0, one run
+of 440 to 812 updates each, the median from update 50 on; the peak of JAX's allocator, of its limit of 31.8 GB). These runs
+time the update and were not evaluated:
+
+| configuration | s per update | peak GPU memory | changes the training |
+|---|---|---|---|
+| default (`lafan1_tracking.toml`) | 0.452 | 20.5 GB | |
+| `learner.window.remat=true`: each window step computed again in the backward pass | 0.434, 0.435 (two runs) | 9.3, 9.2 GB | no: the same algorithm, gradients equal up to rounding |
+| `task.engine=forest`: NablaEngine's other G1 engine | 0.462 | 20.6 GB | the engine's arithmetic |
+| `learner.window.hoist_encoder=false`: the goal encoder inside the scan | 0.488 | 30.6 GB | no |
+| `learner.actor.precision=tf32`: the networks' matrix products in TF32 | 0.540 | 20.4 GB | the networks' rounding |
+| `learner.critic.epochs=1` (default 5) | 0.437 | 20.4 GB | yes |
+| `learner.targets.steps=1` (default 8) | 0.346 | 20.9 GB | yes |
+| `learner.window.horizon=32` (default 64) | 0.290 | 11.6 GB | yes |
+| `learner.num_envs=1024` (default 2,048) | 0.342 | 10.7 GB | yes |
+| `sampler.probe_share=0`: no evaluation-guided resets | 0.452 | 20.4 GB | yes |
+
+By the differences, about 0.32 s of the default's 0.45 s is the 64-step window (the simulator and the policy, forward and
+backward: half the window saves 0.16 s), about 0.11 s is seven of the eight regression steps, and about 0.015 s is four of the
+five critic epochs. The default already has the two settings that cost memory for time (`hoist_encoder`, bfloat16 products);
+rematerialized windows are not slower on this GPU and take less than half the memory.
+
+## 6. Licenses
+
+NablaPO and NablaEngine: Apache License 2.0. NablaEngine's G1 model derives from MuJoCo Menagerie's Unitree G1
+(BSD-3-Clause, Unitree Robotics) with mjlab's configuration (Apache-2.0). NablaPO's evaluation uses a fork of MuJoCo Warp
+(Apache-2.0) with its patches. The G1 retargets of LAFAN1 (Ubisoft La Forge) are CC BY-NC-ND 4.0, non-commercial; NablaPO's
+`scripts/download_lafan1.sh` fetches them into its checkout, and nothing here redistributes them.
+
+No file of NablaPO or NablaEngine is in this repository: `run.sh` runs the reader's own checkout.

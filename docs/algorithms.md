@@ -11,7 +11,8 @@ buffer and schedule.
 
 See [how the methods relate](blinkmimic.md#2-how-the-methods-relate) for the objectives and semi-implicit world models.
 [NablaMimic](algorithms/nablamimic.md), which trains through a differentiable simulator without a world model, is not an
-`--algo`: its authors' code is run and timed on the LAFAN1 task.
+`--algo`: its authors' code is run and timed on the LAFAN1 task. So is [NablaPO](algorithms/nablapo.md), the same authors'
+first-order policy optimization library that replaces it.
 
 ## The training loop
 
