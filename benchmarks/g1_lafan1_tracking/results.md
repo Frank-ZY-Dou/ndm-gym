@@ -410,6 +410,50 @@ per checkpoint against four, and a checkpoint every 250 updates against one ever
 ([side by side](../../docs/algorithms/nablamimic.md#4-its-evaluation-beside-this-librarys)). No checkpoint is scored by
 both evaluators.
 
+## NablaPO's own code, timed
+
+[NablaPO](https://github.com/sailab-ai/NablaPO) (∇PO) is the same authors' library that replaces NablaMimic: a
+first-order policy optimization that backpropagates the return through a differentiable simulator (NablaEngine),
+without a world model. Its code at `e5ff5c1` (version 0.1.1) runs here unmodified, with its own entry points and
+evaluation (MuJoCo Warp, its G1 model; the full-clip normalized return of the actor it evaluates, protocol
+`lafan1_nominal_origin`, the one its README reports): its default LAFAN1 recipe (`configs/lafan1_tracking.toml`), seeds
+0-2, one hour of training each (its own `run.hours=1`, a budget on its clock), each run on its own GPU.
+[`nablapo/run.sh`](nablapo/run.sh) starts a run, [`nablapo/npo_table.py`](nablapo/npo_table.py) writes the tables, and
+[its page](../../docs/algorithms/nablapo.md) says how it trains, how to run it and where an update's time goes. For
+this recipe its authors report return 0.721 after 1.2 min, 0.866 after 4.4 min and 0.890 after 8.3 min (three seeds, one
+RTX PRO 6000, about 0.25 s per update); for the paper configuration it builds on, 0.866 after 6.0 ± 0.5 min and 0.90
+after 25.1 ± 1.9 min on an H100 (0.26-0.27 s per update).
+
+Columns as in the NablaMimic section: the first evaluated checkpoint at the return or above (update / minutes on its own
+clock / minutes from update 50); that crossing interpolated linearly between the two evaluations around it; the first of
+three evaluations in a row at the return or above without a fall. Its checkpoints come every 250 updates, about 1.8
+minutes here, so its times are read on that grid. Its clock starts at the first update: the start-up compilation and the
+evaluation are outside it (each training process ran 3,625-3,629 s; each evaluation, after the training, took about
+35 min). Memory is the peak of JAX's allocator, of its limit.
+
+**Its default recipe on one A100 80GB SXM4**, return 0.82:
+
+| run | s per update | first ≥ 0.82: update / min on its clock / min from update 50 | crossing, min (interpolated) | ≥ 0.82 without a fall, 3 in a row | best return (update) | last evaluation: return, clips with a fall (update) | peak GPU memory |
+|---|---|---|---|---|---|---|---|
+| `base_a100_80gb_s0` | 0.433 | 750 / 5.56 / 5.17 | 4.38 | 750 / 5.56 / 5.17 | 0.921 (8000) | 0.921, 0 of 40 (8139) | 20.5 of 63.8 GB |
+| `base_a100_80gb_s1` | 0.434 | 500 / 3.73 / 3.35 | 3.65 | 1000 / 7.44 / 7.05 | 0.925 (8127) | 0.925, 0 of 40 (8127) | 20.4 of 63.8 GB |
+| `base_a100_80gb_s2` | 0.433 | 750 / 5.57 / 5.17 | 3.94 | 750 / 5.57 / 5.17 | 0.918 (8000) | 0.917, 0 of 40 (8133) | 20.5 of 63.8 GB |
+| mean ± sd | 0.433 ± 0.000 | 667 / 4.96 ± 1.06 / 4.56 ± 1.05 | 3.99 ± 0.37 | | 0.921 ± 0.004 | 0.921 ± 0.004, 0 of 40 | |
+
+The same runs at its authors' return levels:
+
+| return | first ≥ it: min on its clock, per seed | mean ± sd | crossing, min (interpolated) | updates |
+|---|---|---|---|---|
+| 0.866 | 9.27 / 7.44 / 7.42 | 8.04 ± 1.06 | 7.37 ± 0.14 | 1,250, 1,000, 1,000 |
+| 0.90 | 25.83 / 22.22 / 22.16 | 23.40 ± 2.10 | 22.90 ± 1.77 | 3,500, 3,000, 3,000 |
+
+**Beside this library's fastest configurations.** On one A100 40GB SXM4, SuperTrack reaches return 0.82 after
+4.13 ± 0.18 min and SuperMimic after 3.52 ± 0.30 min ([Training speed](#training-speed), seeds 0-2); NablaPO's rows above
+are on one A100 80GB SXM4. They stand beside these numbers and are not ranked with them, for the reasons of the NablaMimic
+section: the evaluator and its simulator, the G1's colliders, the anchor body and the checkpoint interval differ
+([side by side](../../docs/algorithms/nablamimic.md#4-its-evaluation-beside-this-librarys)), and no checkpoint is scored
+by both evaluators.
+
 ## H100 supplement
 
 Selected configurations and their RigidFormer versions before its tuning, seeds 1-3, one H100 each (16 physical cores per run; other GPUs

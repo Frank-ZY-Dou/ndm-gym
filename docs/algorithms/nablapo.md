@@ -25,6 +25,11 @@ own evaluation, [section 4](#4-its-evaluation-beside-this-librarys)):
   25.1 ± 1.9 minutes, 0.928 ± 0.002 at 24,000 updates, no clip with a fall at the end. Its reference seeds ran at 0.25 s per
   update on an RTX PRO 6000.
 
+**Measured here** ([results](../../benchmarks/g1_lafan1_tracking/results.md#nablapos-own-code-timed)): its default recipe,
+seeds 0-2, one hour each on one A100 80GB SXM4, its own evaluation: return 0.82 after 4.56 ± 1.05 minutes from update 50
+(500-750 updates at 0.433 s), 0.866 after 8.04 ± 1.06 minutes and 0.90 after 23.40 ± 2.10 minutes on its clock, and
+0.921 ± 0.004 after the hour, no clip with a fall.
+
 ## 2. How it trains
 
 Paths are NablaPO's at `e5ff5c1`; the values are those of its default LAFAN1 recipe, `configs/lafan1_tracking.toml`, as the

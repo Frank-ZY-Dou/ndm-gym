@@ -730,6 +730,14 @@ Its authors report 8 min on an RTX PRO 6000. On the A100 40GB SXM4 it needs abou
 are not ranked with it: the evaluators, their simulators and the checkpoint intervals differ
 ([details](benchmarks/g1_lafan1_tracking/results.md#nablamimics-own-code-timed), [running it](docs/algorithms/nablamimic.md)).
 
+[NablaPO](https://github.com/sailab-ai/NablaPO) (∇PO), the same authors' library that replaces NablaMimic, runs the same
+way: its authors' code unmodified, its default LAFAN1 recipe, its own evaluation (seeds 0-2; minutes from update 50). On
+an A100 80GB SXM4 it first reaches return 0.82 after 4.56 ± 1.05 min (500-750 updates at 0.433 s) and returns
+0.921 ± 0.004 after the hour, no clip ending in a fall. On its own clock it reaches 0.866 after 8.04 ± 1.06 min and 0.90
+after 23.40 ± 2.10 min (1,000-1,250 and 3,000-3,500 updates); for this recipe its authors report 0.866 after 4.4 min
+on an RTX PRO 6000, at about 0.25 s per update. These numbers stand beside the table in the same
+way ([details](benchmarks/g1_lafan1_tracking/results.md#nablapos-own-code-timed), [running it](docs/algorithms/nablapo.md)).
+
 <details>
 <summary><b>What changed the time</b></summary>
 
