@@ -99,6 +99,23 @@ python $R/npo_table.py --target 0.866 --protocol lafan1_nominal_v1 <checkout>/ru
 `EVAL=""` trains without evaluating; its `python -m nablapo.cli.eval <run> --protocol <name>` then evaluates the run's
 checkpoints at any later time, on any GPU, and merges the results into the run's `eval_<name>.json`.
 
+`record.py` records the evaluation rollout of one checkpoint in the layout of `python -m ndm_gym.evaluate --record`, so that
+`tools/render.py` draws it as it draws this library's policies:
+
+```bash
+# from NablaPO's checkout, in its environment and with the variables of its evaluation, on a GPU
+python <this repository>/$R/record.py runs/npo_s0 --out npo_s0.npz
+MUJOCO_GL=egl python tools/render.py <checkout>/npo_s0.npz dance1.mp4 --clips dance1_subject2 --seconds 10 --title NablaPO
+```
+
+<p align="center"><img src="../media/nablapo/grid.webp" alt="NablaPO's policy tracking six LAFAN1 clips" width="968"/></p>
+<p align="center"><i>NablaPO, its default recipe, seed 0: the checkpoint after one hour on a GH200 (update 13,853), in its own
+evaluation rollout.<br>The six clips of the README's grid, each its 10 s with the most motion.</i></p>
+<p align="center"><sub>Renders of LAFAN1 motions (© 2018 Ubisoft Entertainment; CC BY-NC-ND 4.0;
+<a href="https://github.com/ubisoft/ubisoft-laforge-animation-dataset">https://github.com/ubisoft/ubisoft-laforge-animation-dataset</a>),
+retargeted to the G1 (LAFAN1 Retargeting Dataset), cut to 10 s and rendered. For non-commercial illustration only; not covered
+by this repository's MIT license (see NOTICE).</sub></p>
+
 ## 4. Its evaluation beside this library's
 
 Its evaluation is NablaMimic's ([that page's table](nablamimic.md#4-its-evaluation-beside-this-librarys) compares it with
