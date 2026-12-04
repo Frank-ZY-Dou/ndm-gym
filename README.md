@@ -124,6 +124,7 @@ re-verified on an A100. Manipulation: Lift / Square / Transport; the target is t
 |  | 🚀 fastest, three GPUs | `two-g1-supertrack-3gpu` and `two-g1-supermimic-3gpu` (the same with layout AWL: actor, world model and policy on a GPU each) | return 0.88 after **1.63 ± 0.15** and **1.48 ± 0.16 min**, level within the seeds' spread; root-relative MPJPE there **16.1 ± 0.3** and **20.6 ± 0.5 mm**, on three A100 40GB SXM4 (seeds 0-2) |
 |  | 🎯 lowest pose error (root-relative) | `two-g1-supertrack` | root-relative MPJPE **14.1 ± 0.2 mm** (MLP world model, seeds 0-2, 9,396 iterations) |
 |  | 📈 highest return | `two-g1-supermimic` | return **0.9055 ± 0.0011** (MLP world model, seeds 0-2, 9,396 iterations) |
+| **[Human-object interaction](#human-object-interaction-hdmis-tasks)**, HDMI's 13 tasks | 🎯 most accurate | SuperTrack's configuration ([options](benchmarks/hdmi_hoi/results.md#configurations)) | keypoint error **26.8-87.0 mm** over the 13 tasks, the lower on every task, at a mean success of **0.9984** on the twelve that can succeed (seeds 6-8, H100 80GB); SuperMimic's configuration **67.5-152.1 mm** at **0.9977**, success level |
 | **[Hand-object tracking](#hand-object-tracking)**, Inspire hand, three clips, smooth targets (`--target_rate_w 12.5`) | 🚀 fastest, one GPU | `hand-supertrack-fast --st_cost_mean --noise_free_frac 0.25` with the [speed options](#hand-object-tracking) | **0.9 / 0.8 / 1.5 min**, every run, mean 1.04 min, object 2.5 mm (an A100 40GB, seeds 0-2; the fastest of four candidates timed per algorithm); `hand-supermimic-accurate` with HOI's optimizer options, `--noise_free_frac 0.25 --bptt_decay 0.95 --ckpt_every 200` 2.09 min, 3.9 mm |
 |  | 🚀 fastest, three GPUs | `hand-supertrack-fast --st_cost_mean --noise_free_frac 0.25` with the speed options and `--layout AWL` | **0.7 / 0.5 / 0.8 min**, every run, mean 0.68 min, object 2.5 mm (three A100 40GB, seeds 0-2; the fastest of four candidates timed per algorithm); `hand-supermimic-fast --lr 2e-4 --action_noise 0.2 --noise_free_frac 0.25 --bptt_decay 1` 1.40 min, 3.7 mm |
 |  | 🎯 most accurate | `hand-supertrack-fast --st_imag_noise 0.1 --st_cost_mean --noise_free_frac 0.25 --iterations 20000` | object position **2.5 / 1.4 / 2.8 mm** at a success of 99.9-100 % (seeds 20-22, A100 40GB); `hand-supermimic-accurate` with [HOI's optimizer options](benchmarks/xhand_tracking/results.md#the-allegro-hand-and-the-inspire-hand-with-the-target-rate-penalty) and `--noise_free_frac 0.25` **4.9 / 2.9 / 3.6 mm** at 100 % |
@@ -220,6 +221,10 @@ What the experiments showed (details under [Ablations](#-ablations) and [Trainin
   algorithms, since a stop can fall on a dip of the run's evaluations
   ([what moved](benchmarks/robomimic_manipulation_tracking/results.md#results)). On Transport the success is 100.0 and 99.9 %
   (SuperTrack / SuperMimic; it was 99.9 and 89.2 %), and both algorithms' runs reach the target.
+- **[2026-12] Tasks:** [human-object interaction](#human-object-interaction-hdmis-tasks): results on HDMI's 13 tasks, both
+  algorithms with three training seeds each ([every seed](benchmarks/hdmi_hoi/results.md)). Success is level, 0.9984 and 0.9977
+  (SuperTrack / SuperMimic). SuperTrack's configuration has the lower keypoint error on all 13 tasks, SuperMimic's reaches the
+  target in fewer iterations on two.
 - **[2026-12] Contributed** by [Dechen Gao](https://github.com/gaodechen): [NablaPO](https://github.com/sailab-ai/NablaPO)'s
   own code timed on LAFAN1, its default recipe and five speed options on an A100 80GB SXM4
   ([results](benchmarks/g1_lafan1_tracking/results.md#nablapos-own-code-timed)).
@@ -570,8 +575,7 @@ SuperTrack and SuperMimic share each task's simulator, data, networks and evalua
   [official code](https://github.com/HybridRobotics/supermimic) was released; its numbers may differ from the authors' code.
 - **World models:** MLP for tracking and training speed, apart from the RigidFormer's tracking results on LAFAN1, the two
   G1s and the muscles.
-- **Not reported here:** tracking on HDMI's human-object interaction tasks and on the Go2, and the RigidFormer's time to a
-  target return.
+- **Not reported here:** tracking on the Go2, and the RigidFormer's time to a target return.
 - **Return:** the evaluation's undiscounted reward sum over its maximum. ↑: higher is better; ↓: lower is better.
 
 Each task below opens with its settings table and a one-line conclusion; the results follow.
@@ -1635,12 +1639,33 @@ Before: LAFAN1 and the two G1s already used CUDA graphs for updates (`--wm_cudag
 
 ### Human-object interaction (HDMI's tasks)
 
-The G1 tracks HDMI's 13 human-object interaction tasks; the world model also predicts the contact forces. Tracking
-results on these tasks are not reported here.
+The G1 tracks HDMI's 13 human-object interaction tasks; the world model also predicts the contact forces. An episode
+succeeds when it reaches the end of its clip without a termination.
+
+| goal | configuration | result |
+|---|---|---|
+| most accurate | SuperTrack's configuration ([options](benchmarks/hdmi_hoi/results.md#configurations)) | keypoint error 26.8-87.0 mm over the 13 tasks, mean success 0.9984 on the twelve tasks that can succeed (seeds 6-8, H100 80GB) |
+
+**In short:** success is level, 0.9984 and 0.9977 on the twelve tasks that can succeed (SuperTrack / SuperMimic), every interval
+containing zero. SuperTrack's configuration has the lower keypoint error on all 13 tasks (26.8-87.0 against 67.5-152.1 mm), and
+the difference's interval excludes zero on 9 of them. SuperMimic's reaches the target success of 0.995 in fewer iterations on
+roll_ball-hand and topple_wood_board_and_cross, SuperTrack's on eight of the other ten.
 
 <p align="center"><img src="docs/media/hoi/policies/grid.webp" alt="One policy per task on twelve of HDMI's human-object interaction tasks" width="100%"/></p>
 <p align="center"><i>One policy per task on twelve of HDMI's thirteen tasks, trained in the world model and run in the simulator (evaluation seed 1). Each episode runs to the end of its clip; 8 s of it are shown.</i></p>
 <p align="center"><sub>Renders of policies tracking HDMI's reference motions, with the robot and object models of HDMI's release (its repository has no license), for non-commercial illustration only; not covered by this repository's MIT license (<a href="NOTICE">see NOTICE</a>).</sub></p>
+
+- **Runs:** both algorithms on every task with training seeds 6, 7 and 8, each run on one H100 80GB. A run trains at most
+  9,000 iterations and stops at the first checkpoint whose success reaches 0.995 at evaluation seed 0; traverse_door trains
+  all 9,000.
+- **Evaluation:** each run's best checkpoint by those evaluations, evaluated again with seed 1 as HDMI evaluates a policy:
+  2,048 environments, each episode from the clip's first frame, deterministic actions. The keypoint error is the 16 keypoints'
+  mean world-frame position error over the episode.
+- **traverse_door:** its clip (1,463 frames) outlasts its 1,000-step episodes, so it cannot succeed. It is read as the share
+  of episodes that reach the limit: 0.9920 and 0.9795 (SuperTrack / SuperMimic), +0.0125 [-0.0114, +0.0364].
+- **Configurations:** each algorithm's own options, with additions on two tasks each: SuperTrack's on roll_ball-hand and
+  traverse_door, SuperMimic's on traverse_door and topple_wood_board_and_cross
+  ([every option, every seed](benchmarks/hdmi_hoi/results.md)).
 
 ### NDMs as simulators (HDMI's scenes)
 
@@ -1931,6 +1956,7 @@ The documentation site: [frank-zy-dou.github.io/ndm-gym](https://frank-zy-dou.gi
 | [`docs/index.md`](docs/index.md) | guides and the API reference, a MkDocs site (`make docs`): [installation](docs/installation.md), [quickstart](docs/quickstart.md), [tasks](docs/tasks.md), [world models](docs/world_models.md), [algorithms](docs/algorithms.md) |
 | [`benchmarks/g1_lafan1_tracking/`](benchmarks/g1_lafan1_tracking/) | the benchmark covering SuperTrack and SuperMimic: results and ablations |
 | [`benchmarks/g1_boxing/`](benchmarks/g1_boxing/) | two G1s tracking a two-person clip: tracking and speed |
+| [`benchmarks/hdmi_hoi/results.md`](benchmarks/hdmi_hoi/results.md) | human-object interaction on HDMI's 13 tasks: setup, results, every seed, the runs' options |
 | [`benchmarks/musclevae/results.md`](benchmarks/musclevae/results.md) | the muscle-actuated character: setup, tuning and results |
 | [`benchmarks/ndm_speed/`](benchmarks/ndm_speed/) | NDMs as simulators: throughput and accuracy against physics on HDMI's scenes; the G1 against differentiable simulators |
 | [`benchmarks/steel/results.md`](benchmarks/steel/results.md) | the G1's world models against Steel and MuJoCo Warp: throughput on one and four GPUs, per-phase time, errors |

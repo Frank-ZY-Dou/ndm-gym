@@ -5,6 +5,11 @@ HDMI's 13 tasks retain its observations, rewards, terminations and randomization
 (`ndm_gym/sim/rigid/hdmi_sim.py`). The world models also predict the contact forces. HDMI's PPO teacher is the
 model-free baseline (`ndm_gym.train_ppo_hoi`).
 
+Results ([README](../../README.md#human-object-interaction-hdmis-tasks), [`results.md`](../../benchmarks/hdmi_hoi/results.md)):
+success is level on the twelve tasks that can succeed, 0.9984 and 0.9977 (SuperTrack / SuperMimic, seeds 6-8, H100 80GB).
+SuperTrack's configuration has the lower keypoint error on all 13 tasks, and SuperMimic's reaches the target in fewer iterations
+on roll_ball-hand and topple_wood_board_and_cross.
+
 The tasks (`--task`): `carry_and_place_bread_box`, `carry_box_over_shoulder`, `move_foam`, `move_stool-climb`,
 `move_suitcase`, `open_door-feet`, `open_foldchair-sit`, `push_box`, `push_door-hand`, `roll_ball-hand`,
 `topple_wood_board_and_cross`, `traverse_door`, `truman`.
