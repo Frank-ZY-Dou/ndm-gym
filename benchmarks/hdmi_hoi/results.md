@@ -154,7 +154,8 @@ on the same scenes.
   world model's data also hold states off the reference, such as a body in the door's way. By the same rule on six training seeds
   (3, 4, 5, 9, 10 and 11; H100 80GB), it joined SuperTrack's traverse_door configuration (0.9881 of the episodes at the limit,
   0.8209 without it) and not SuperMimic's (0.9929 against 0.9875, a rise under the rule's 0.01, with a 17.4 % higher keypoint
-  error). It was not run on the other tasks.
+  error). It was not run on the other tasks. In development runs on A100 40GB GPUs (training seeds 0-2), the offset gave
+  SuperTrack's traverse_door 0.9492, 0.9941 and 0.4111 at the limit, and SuperMimic's 0.9951, 0.9917 and 0.9883.
 
 ## An earlier round: training seeds 3-5, A100 40GB SXM4
 
@@ -184,3 +185,48 @@ evaluation, except that SuperTrack's traverse_door configuration ran without the
 - **Iterations to the target:** by the three seeds' mean, SuperTrack's configuration reaches it in fewer on five tasks and
   SuperMimic's on three; two are level. On roll_ball-hand every SuperMimic run reaches the target and SuperTrack's seeds 3 and 5 do not; on truman
   every SuperTrack run reaches it and SuperMimic's seed 3 does not.
+
+Every seed: each run's best checkpoint, evaluated with seed 1; on traverse_door, the share of episodes at the limit (the task has no
+target).
+
+| task | seed | success: SuperTrack | success: SuperMimic | keypoint error (mm): SuperTrack | keypoint error (mm): SuperMimic | to the target: SuperTrack | to the target: SuperMimic | best checkpoint: SuperTrack | best checkpoint: SuperMimic |
+|---|---|---|---|---|---|---|---|---|---|
+| carry_and_place_bread_box | 3 | 1.00000 | 0.99512 | 46.2 | 123.6 | 1,250 | 1,500 | 1,250 | 1,500 |
+|  | 4 | 1.00000 | 0.99805 | 37.8 | 88.5 | 1,250 | 1,500 | 1,250 | 1,500 |
+|  | 5 | 1.00000 | 0.99854 | 42.0 | 105.1 | 1,250 | 1,500 | 1,250 | 1,500 |
+| carry_box_over_shoulder | 3 | 0.99951 | 0.99707 | 31.1 | 89.9 | 1,500 | 1,500 | 1,500 | 1,500 |
+|  | 4 | 0.99756 | 0.99707 | 27.2 | 84.4 | 2,000 | 1,500 | 2,000 | 1,500 |
+|  | 5 | 0.99561 | 0.99658 | 27.8 | 67.5 | 1,750 | 2,000 | 1,750 | 2,000 |
+| move_foam | 3 | 1.00000 | 0.99854 | 26.1 | 62.8 | 1,500 | 1,750 | 1,500 | 1,750 |
+|  | 4 | 1.00000 | 0.99561 | 27.7 | 86.7 | 1,500 | 1,500 | 1,500 | 1,500 |
+|  | 5 | 1.00000 | 0.99854 | 27.2 | 56.9 | 1,500 | 2,000 | 1,500 | 2,000 |
+| move_stool-climb | 3 | 0.99756 | 0.99951 | 41.6 | 122.9 | 2,500 | 3,500 | 2,500 | 3,500 |
+|  | 4 | 0.99316 | 0.99805 | 43.1 | 128.5 | 2,000 | 2,500 | 2,000 | 2,500 |
+|  | 5 | 0.99902 | 1.00000 | 37.1 | 131.3 | 2,000 | 7,250 | 2,000 | 7,250 |
+| move_suitcase | 3 | 0.99658 | 0.99756 | 79.6 | 128.4 | 1,250 | 1,250 | 1,250 | 1,250 |
+|  | 4 | 0.99805 | 0.99951 | 82.2 | 111.5 | 1,250 | 1,500 | 1,250 | 1,500 |
+|  | 5 | 0.99805 | 0.99365 | 85.0 | 130.4 | 1,250 | 1,250 | 1,250 | 1,250 |
+| open_door-feet | 3 | 0.99902 | 0.99268 | 28.5 | 56.8 | 1,500 | 1,750 | 1,500 | 1,750 |
+|  | 4 | 0.99316 | 0.99756 | 24.9 | 115.5 | 3,000 | 1,500 | 3,000 | 1,500 |
+|  | 5 | 0.99756 | 0.99658 | 35.9 | 76.5 | 1,250 | 1,750 | 1,250 | 1,750 |
+| open_foldchair-sit | 3 | 1.00000 | 0.99805 | 46.5 | 113.6 | 1,250 | 1,250 | 1,250 | 1,250 |
+|  | 4 | 1.00000 | 0.99609 | 48.9 | 121.9 | 1,250 | 1,250 | 1,250 | 1,250 |
+|  | 5 | 1.00000 | 0.99512 | 46.9 | 105.1 | 1,250 | 1,250 | 1,250 | 1,250 |
+| push_box | 3 | 1.00000 | 0.99951 | 44.4 | 78.3 | 1,250 | 1,750 | 1,250 | 1,750 |
+|  | 4 | 0.99951 | 0.99951 | 54.9 | 75.6 | 1,250 | 1,750 | 1,250 | 1,750 |
+|  | 5 | 0.99902 | 0.99951 | 44.9 | 85.4 | 1,250 | 1,750 | 1,250 | 1,750 |
+| push_door-hand | 3 | 1.00000 | 0.99902 | 42.7 | 99.7 | 1,250 | 1,250 | 1,250 | 1,250 |
+|  | 4 | 0.99951 | 0.99365 | 41.9 | 117.6 | 1,250 | 1,000 | 1,250 | 1,000 |
+|  | 5 | 1.00000 | 1.00000 | 41.7 | 124.1 | 1,250 | 1,500 | 1,250 | 1,500 |
+| roll_ball-hand | 3 | 0.99561 | 0.99658 | 56.1 | 125.9 | not reached | 6,750 | 9,000 | 6,750 |
+|  | 4 | 0.99463 | 0.99512 | 57.4 | 150.4 | 6,750 | 2,500 | 6,750 | 2,500 |
+|  | 5 | 0.99463 | 0.99463 | 55.7 | 132.9 | not reached | 4,250 | 8,500 | 4,250 |
+| topple_wood_board_and_cross | 3 | 0.99658 | 0.99902 | 47.9 | 135.0 | 4,000 | 2,250 | 4,000 | 2,250 |
+|  | 4 | 0.99707 | 0.99756 | 46.6 | 129.0 | 4,500 | 2,250 | 4,500 | 2,250 |
+|  | 5 | 0.99365 | 0.99121 | 50.0 | 141.3 | 3,250 | 2,500 | 3,250 | 2,500 |
+| truman | 3 | 0.99854 | 0.99951 | 55.6 | 146.4 | 7,250 | not reached | 7,250 | 7,000 |
+|  | 4 | 0.99658 | 0.99756 | 55.6 | 140.3 | 6,250 | 4,500 | 6,250 | 4,500 |
+|  | 5 | 0.99316 | 0.99316 | 53.8 | 125.4 | 4,500 | 8,250 | 4,500 | 8,250 |
+| traverse_door | 3 | 0.8218 | 0.9844 | 84.5 | 133.7 | — | — | 7,500 | 8,750 |
+|  | 4 | 0.8262 | 0.9893 | 83.3 | 147.3 | — | — | 8,250 | 9,000 |
+|  | 5 | 0.8271 | 0.9834 | 90.9 | 129.9 | — | — | 8,250 | 8,250 |
