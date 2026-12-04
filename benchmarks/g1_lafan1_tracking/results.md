@@ -471,8 +471,9 @@ phase.
 **Beside this library's fastest configurations.** On one A100 40GB SXM4, SuperTrack reaches return 0.82 after
 4.13 ± 0.18 min and SuperMimic after 3.52 ± 0.30 min ([Training speed](#training-speed), seeds 0-2; minutes from
 iteration 50 to the first checkpoint at 0.82 or above, one every 100 iterations). NablaPO's rows above are on one A100
-80GB SXM4: 4.56 ± 1.05 min from update 50 to the first checkpoint at 0.82 or above, one every 250 updates. They stand beside these numbers and are not ranked with them, for the reasons of the NablaMimic
-section: the evaluator and its simulator, the G1's colliders, the anchor body and the checkpoint interval differ
+80GB SXM4: 4.56 ± 1.05 min from update 50 to the first checkpoint at 0.82 or above, one every 250 updates. They stand
+beside these numbers and are not ranked with them, for the reasons of the NablaMimic section: the
+evaluator and its simulator, the G1's colliders, the anchor body and the checkpoint interval differ
 ([side by side](../../docs/algorithms/nablamimic.md#4-its-evaluation-beside-this-librarys)), and no checkpoint is scored
 by both evaluators.
 
