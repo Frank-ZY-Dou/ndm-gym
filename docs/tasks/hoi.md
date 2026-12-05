@@ -27,8 +27,8 @@ Renders of policies tracking HDMI's reference motions, with the robot and object
 
 ```bash
 bash tools/download_hdmi.sh && python tools/convert_hdmi.py    # HDMI's clips and objects into data/hdmi/ (not redistributed)
-python -m ndm_gym.train_hoi --task move_suitcase --algo supertrack --st_fail_w 5 --st_contact_force --log_dir logs/hoi_st
-python -m ndm_gym.train_hoi --task move_suitcase --algo supermimic --action_noise 0.3 --log_dir logs/hoi_sm
+python -m ndm_gym.train_hoi --config hoi-supertrack --task move_suitcase --log_dir logs/hoi_st   # two tasks each take more options:
+python -m ndm_gym.train_hoi --config hoi-supermimic --task move_suitcase --log_dir logs/hoi_sm   # benchmarks/hdmi_hoi/results.md
 python -m ndm_gym.train_ppo_hoi --task move_suitcase --log_dir logs/hoi_ppo
 python -m ndm_gym.evaluate_hoi --run_dir logs/hoi_st --watch
 ```

@@ -124,7 +124,7 @@ re-verified on an A100. Manipulation: Lift / Square / Transport; the target is t
 |  | 🚀 fastest, three GPUs | `two-g1-supertrack-3gpu` and `two-g1-supermimic-3gpu` (the same with layout AWL: actor, world model and policy on a GPU each) | return 0.88 after **1.63 ± 0.15** and **1.48 ± 0.16 min**, level within the seeds' spread; root-relative MPJPE there **16.1 ± 0.3** and **20.6 ± 0.5 mm**, on three A100 40GB SXM4 (seeds 0-2) |
 |  | 🎯 lowest pose error (root-relative) | `two-g1-supertrack` | root-relative MPJPE **14.1 ± 0.2 mm** (MLP world model, seeds 0-2, 9,396 iterations) |
 |  | 📈 highest return | `two-g1-supermimic` | return **0.9055 ± 0.0011** (MLP world model, seeds 0-2, 9,396 iterations) |
-| **[Human-object interaction](#human-object-interaction-hdmis-tasks)**, HDMI's 13 tasks | 🎯 most accurate | SuperTrack's configuration ([options](benchmarks/hdmi_hoi/results.md#configurations)) | keypoint error **26.8-87.0 mm** over the 13 tasks, the lower on every task, at a mean success of **0.9984** on the twelve that can succeed (seeds 6-8, H100 80GB); SuperMimic's configuration **67.5-152.1 mm** at **0.9977**, success level |
+| **[Human-object interaction](#human-object-interaction-hdmis-tasks)**, HDMI's 13 tasks | 🎯 most accurate | `hoi-supertrack`, with `--task` ([two tasks take more options](benchmarks/hdmi_hoi/results.md#configurations)) | keypoint error **26.8-87.0 mm** over the 13 tasks, the lower on every task, at a mean success of **0.9984** on the twelve that can succeed (seeds 6-8, H100 80GB); `hoi-supermimic` **67.5-152.1 mm** at **0.9977**, success level |
 | **[Hand-object tracking](#hand-object-tracking)**, Inspire hand, three clips, smooth targets (`--target_rate_w 12.5`) | 🚀 fastest, one GPU | `hand-supertrack-fast --st_cost_mean --noise_free_frac 0.25` with the [speed options](#hand-object-tracking) | **0.9 / 0.8 / 1.5 min**, every run, mean 1.04 min, object 2.5 mm (an A100 40GB, seeds 0-2; the fastest of four candidates timed per algorithm); `hand-supermimic-accurate` with HOI's optimizer options, `--noise_free_frac 0.25 --bptt_decay 0.95 --ckpt_every 200` 2.09 min, 3.9 mm |
 |  | 🚀 fastest, three GPUs | `hand-supertrack-fast --st_cost_mean --noise_free_frac 0.25` with the speed options and `--layout AWL` | **0.7 / 0.5 / 0.8 min**, every run, mean 0.68 min, object 2.5 mm (three A100 40GB, seeds 0-2; the fastest of four candidates timed per algorithm); `hand-supermimic-fast --lr 2e-4 --action_noise 0.2 --noise_free_frac 0.25 --bptt_decay 1` 1.40 min, 3.7 mm |
 |  | 🎯 most accurate | `hand-supertrack-fast --st_imag_noise 0.1 --st_cost_mean --noise_free_frac 0.25 --iterations 20000` | object position **2.5 / 1.4 / 2.8 mm** at a success of 99.9-100 % (seeds 20-22, A100 40GB); `hand-supermimic-accurate` with [HOI's optimizer options](benchmarks/xhand_tracking/results.md#the-allegro-hand-and-the-inspire-hand-with-the-target-rate-penalty) and `--noise_free_frac 0.25` **4.9 / 2.9 / 3.6 mm** at 100 % |
@@ -165,11 +165,11 @@ with its published configuration on an A100 80GB SXM4, and after 18.48 ± 1.72 m
 
 ## 🧭 Recommended settings
 
-Each training task's best settings, as measured here, are named configurations (on the hands with options beside them);
-both methods are on offer for every task.
+Each training task's best settings, as measured here, are named configurations (on the hands, and on two human-object interaction
+tasks each, with options beside them); both methods are on offer for every task.
 
-- `ndm-train --config NAME` runs one; `train_hand`, `train_muscles`, `train_quadrotor`, `train_quadruped`, `train_robomimic` and `train_animal` take
-  `--config` too;
+- `ndm-train --config NAME` runs one; `train_hoi`, `train_hand`, `train_muscles`, `train_quadrotor`, `train_quadruped`, `train_robomimic` and
+  `train_animal` take `--config` too;
   `train_door_full` and `train_adroit` take the options as given in their rows.
 - Options given beside it take precedence.
 - `--config list` prints the names with what each measured.
@@ -184,6 +184,7 @@ both methods are on offer for every task.
 | | fastest, one GPU | `two-g1-supertrack`: return 0.88 in 3.48 ± 0.49 min, root-relative MPJPE there 16.8 mm (seeds 0-3, A100 40GB SXM4) | `two-g1-supermimic`: 2.70 ± 0.27 min, 20.5 mm |
 | | fastest, three GPUs (`--layout AWL`) | `two-g1-supertrack-3gpu`: 1.63 ± 0.15 min, 16.1 mm (seeds 0-2, three A100 40GB SXM4) | `two-g1-supermimic-3gpu`: 1.48 ± 0.16 min, 20.6 mm |
 | **Two G1s**, RigidFormer | | `two-g1-supertrack-rf`: 0.894 ± 0.002, 47.2 / 14.7 mm (0.5 h, 4,373 iterations) | `two-g1-supermimic-rf`: 0.904 ± 0.001, 45.8 / 17.0 mm (0.5 h, 5,718 iterations) |
+| **Human-object interaction**, HDMI's 13 tasks (`train_hoi`, add `--task`; two tasks each take [more options](benchmarks/hdmi_hoi/results.md#configurations)) | most accurate | `hoi-supertrack`: keypoint error 26.8-87.0 mm, mean success 0.9984 on the twelve tasks that can succeed (seeds 6-8, H100 80GB) | `hoi-supermimic`: 67.5-152.1 mm, 0.9977 (the same) |
 | **Inspire hand**, smooth targets (`train_hand`, add `--clip`) | most accurate | `hand-supertrack-fast --st_imag_noise 0.1 --target_rate_w 12.5 --st_cost_mean --noise_free_frac 0.25 --iterations 20000`: object 2.5 / 1.4 / 2.8 mm | `hand-supermimic-accurate --pi_opt muon --wm_opt muon --pi_ema 0.995 --pi_lr_mult 2 --lr_decay_ret 0.95 --lr_decay_by 1400 --lr_decay_len 300 --target_rate_w 12.5 --noise_free_frac 0.25`: 4.9 / 2.9 / 3.6 mm |
 | | fastest, one GPU, with the speed options | `hand-supertrack-fast --target_rate_w 12.5 --st_cost_mean --noise_free_frac 0.25 --st_no_imag_r`: the target in 0.9 / 0.8 / 1.5 min (mean 1.04, 18.4 it/s), object 2.5 mm | `hand-supermimic-accurate --pi_opt muon --wm_opt muon --pi_ema 0.995 --pi_lr_mult 2 --lr_decay_ret 0.95 --lr_decay_by 1400 --lr_decay_len 300 --target_rate_w 12.5 --noise_free_frac 0.25 --bptt_decay 0.95 --iterations 6000 --ckpt_every 200 --sm_reuse_input`: 1.5 / 1.1 / 3.6 min (mean 2.09, 15.5 it/s), 3.9 mm |
 | | fastest, three GPUs (`--layout AWL`), with the speed options | `hand-supertrack-fast --target_rate_w 12.5 --st_cost_mean --noise_free_frac 0.25 --st_no_imag_r`: the target in 0.7 / 0.5 / 0.8 min (mean 0.68, 39.8 it/s), object 2.5 mm | `hand-supermimic-fast --lr 2e-4 --action_noise 0.2 --target_rate_w 12.5 --noise_free_frac 0.25 --bptt_decay 1 --sm_reuse_input`: 0.9 / 0.7 / 2.2 min (8 of 9 runs, mean 1.40, 31.1 it/s), 3.7 mm |
@@ -390,11 +391,13 @@ python -m ndm_gym.wmbench.speed_pair --pair data/interhuman/interhuman_1566.npz 
 bash tools/download_hdmi.sh && python tools/convert_hdmi.py    # HDMI's clips and objects into data/hdmi/ (not redistributed)
 MUJOCO_GL=egl python tools/render_hoi.py suitcase.mp4 --task move_suitcase    # a reference clip in HDMI's look; --states: a recorded rollout
 
-# one task (13 in ndm_gym/tasks/hdmi_tasks.py); HDMI's PPO teacher as the model-free baseline
-python -m ndm_gym.train_hoi --task move_suitcase --algo supertrack --st_fail_w 5 --st_contact_force --max_hours 3 --log_dir logs/hoi_st
-python -m ndm_gym.train_hoi --task move_suitcase --algo supermimic --action_noise 0.3 --max_hours 3 --log_dir logs/hoi_sm
+# one task (13 in ndm_gym/tasks/hdmi_tasks.py) with each algorithm's configuration (two tasks each take more options:
+# benchmarks/hdmi_hoi/results.md#configurations); HDMI's PPO teacher as the model-free baseline
+python -m ndm_gym.train_hoi --config hoi-supertrack --task move_suitcase --log_dir logs/hoi_st
+python -m ndm_gym.train_hoi --config hoi-supermimic --task move_suitcase --log_dir logs/hoi_sm
 python -m ndm_gym.train_ppo_hoi --task move_suitcase --max_hours 3 --log_dir logs/hoi_ppo
-python -m ndm_gym.evaluate_hoi --run_dir logs/hoi_st      # every checkpoint; --ckpt for one
+# every checkpoint as it is written (the reported runs stopped at the first checkpoint with success 0.995, at most 9,000 iterations); --ckpt for one
+python -m ndm_gym.evaluate_hoi --run_dir logs/hoi_st --watch
 
 # the NDM as a simulator: transitions, an offline fit with its open-loop errors, throughput against physics
 python -m ndm_gym.wmbench.collect_hoi --task move_suitcase --seed 0 --out hoi_s0.pt
@@ -1644,7 +1647,7 @@ succeeds when it reaches the end of its clip without a termination.
 
 | goal | configuration | result |
 |---|---|---|
-| most accurate | SuperTrack's configuration ([options](benchmarks/hdmi_hoi/results.md#configurations)) | keypoint error 26.8-87.0 mm over the 13 tasks, mean success 0.9984 on the twelve tasks that can succeed (seeds 6-8, H100 80GB) |
+| most accurate | `--config hoi-supertrack --task <task>` ([two tasks take more options](benchmarks/hdmi_hoi/results.md#configurations)) | keypoint error 26.8-87.0 mm over the 13 tasks, mean success 0.9984 on the twelve tasks that can succeed (seeds 6-8, H100 80GB) |
 
 **In short:** success is level, 0.9984 and 0.9977 on the twelve tasks that can succeed (SuperTrack / SuperMimic), every interval
 containing zero. SuperTrack's configuration has the lower keypoint error on all 13 tasks (26.8-87.0 against 67.5-152.1 mm), and
@@ -1663,8 +1666,8 @@ roll_ball-hand and topple_wood_board_and_cross, SuperTrack's on eight of the oth
   mean world-frame position error over the episode.
 - **traverse_door:** its clip (1,463 frames) outlasts its 1,000-step episodes, so it cannot succeed. It is read as the share
   of episodes that reach the limit: 0.9920 and 0.9795 (SuperTrack / SuperMimic), +0.0125 [-0.0114, +0.0364].
-- **Configurations:** each algorithm's own options, with additions on two tasks each: SuperTrack's on roll_ball-hand and
-  traverse_door, SuperMimic's on traverse_door and topple_wood_board_and_cross
+- **Configurations:** `hoi-supertrack` and `hoi-supermimic` (`--config`), each algorithm's own options, with additions on two
+  tasks each: SuperTrack's on roll_ball-hand and traverse_door, SuperMimic's on traverse_door and topple_wood_board_and_cross
   ([every option, every seed](benchmarks/hdmi_hoi/results.md)).
 - **Selection:** in the last round of changes before these runs, one rule for both algorithms, SuperTrack had one candidate and
   SuperMimic six; none joined. The same rule added an exploration offset to SuperTrack's traverse_door configuration and not to

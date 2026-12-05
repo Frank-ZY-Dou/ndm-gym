@@ -121,7 +121,9 @@ target).
 
 ## Configurations
 
-The runs' options besides `--task` and `--seed`:
+The runs' options besides `--task` and `--seed`. `--config hoi-supertrack` and `--config hoi-supermimic` (`ndm_gym/configs.py`)
+set each algorithm's options below; the tasks' additions go beside them, for example
+`python -m ndm_gym.train_hoi --config hoi-supermimic --task traverse_door --rew_contact_w 8 --log_dir logs/door_sm`.
 
 - **Both algorithms:** `--priv_obs --lr 4e-4 --pi_lr_mult 2 --pi_opt muon --wm_opt muon --pi_ema 0.995 --lr_decay_by 1400
   --lr_decay_len 300 --fail_reset 0.3 --bin_fix --horizon 64 --reset_frame0 0.2 --wm_obj_rel_w 0.1 --sim_contact_manifold
