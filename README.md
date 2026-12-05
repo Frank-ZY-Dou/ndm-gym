@@ -730,6 +730,16 @@ Its authors report 8 min on an RTX PRO 6000. On the A100 40GB SXM4 it needs abou
 are not ranked with it: the evaluators, their simulators and the checkpoint intervals differ
 ([details](benchmarks/g1_lafan1_tracking/results.md#nablamimics-own-code-timed), [running it](docs/algorithms/nablamimic.md)).
 
+[NablaPO](https://github.com/sailab-ai/NablaPO) (∇PO), the same authors' library that replaces NablaMimic, runs the same
+way: its authors' code unmodified, its default LAFAN1 recipe, its own evaluation. On an A100 80GB SXM4 (seeds 0-2; the
+first checkpoint at the return or above, one every 250 updates) it reaches return 0.82 after 4.56 ± 1.05 min from update
+50 (500-750 updates at 0.433 s), 0.866 after 8.04 ± 1.06 min on its clock (1,000-1,250 updates), and returns
+0.921 ± 0.004 after the hour, no clip ending in a fall. Read as its authors read theirs (interpolated between
+evaluations, on its clock), 0.866 comes after 7.37 ± 0.14 min here; they report 4.4 min (three seeds) on an RTX PRO 6000 at about
+0.25 s per update. Its speed options, each alone with the same seeds and hour, reach no return level sooner than the
+default beyond the seeds' spread; `learner.window.remat=true` keeps its times in 9.2 instead of 20.5 GB. These numbers
+stand beside the table in the same way ([details](benchmarks/g1_lafan1_tracking/results.md#nablapos-own-code-timed), [running it](docs/algorithms/nablapo.md)).
+
 <details>
 <summary><b>What changed the time</b></summary>
 
@@ -1924,6 +1934,7 @@ The documentation site: [frank-zy-dou.github.io/ndm-gym](https://frank-zy-dou.gi
 | [`docs/blinkmimic.md`](docs/blinkmimic.md) | BlinkMimic: its relation to SuperTrack and SuperMimic, its changes as options |
 | [`docs/algorithms/xmimic.md`](docs/algorithms/xmimic.md) | XMimic: why it is fast, what carries over to this library (measured), and its techniques as options |
 | [`docs/algorithms/nablamimic.md`](docs/algorithms/nablamimic.md) | NablaMimic: running its code, its evaluation beside this library's |
+| [`docs/algorithms/nablapo.md`](docs/algorithms/nablapo.md) | NablaPO: running its code, its evaluation, where an update's time goes |
 | [`docs/hoi_design.md`](docs/hoi_design.md), [`docs/hdmi_task_spec.md`](docs/hdmi_task_spec.md) | human-object interaction: design, and HDMI's task as implemented, with references into HDMI's code |
 | [`docs/musclevae_design.md`](docs/musclevae_design.md) | MuscleVAE: simulator, muscle model, policy port, validation |
 | [`docs/coverage.md`](docs/coverage.md) | everything the library covers, one line each with its link |
@@ -2120,6 +2131,9 @@ Simulation and planning:
   LAFAN1): W. Lu, Y. Chen. *∇Mimic: Ultra-Efficient Humanoid Control with Differentiable Simulation.* arXiv preprint, 2026.
   [arXiv:2610.41654](https://arxiv.org/abs/2610.41654) · [code](https://github.com/sailab-ai/NablaMimic) ·
   [NablaEngine](https://github.com/sailab-ai/NablaEngine)
+- **∇PO** (NablaPO; its own code timed on LAFAN1): W. Lu, G. Zhu, W. Lai, Z. Xia, Y. Chen. *∇PO: Ultra-Efficient Policy
+  Optimization Through Environment Gradients.* arXiv preprint, 2026. [arXiv:2611.39503](https://arxiv.org/abs/2611.39503) ·
+  [code](https://github.com/sailab-ai/NablaPO)
 - **Genesis** (timed by NablaEngine's own kit in the differentiable-simulator comparison): Genesis Authors. *Genesis: A
   Generative and Universal Physics Engine for Robotics and Beyond.* 2024. [code](https://github.com/Genesis-Embodied-AI/genesis-world)
 - **RoboKit** (the planner and examples of "NDMs in RoboKit's planner"): J. Ye, X. Peng, C. Mc Gartoll, C. Jing, L. Wei,
