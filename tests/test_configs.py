@@ -84,10 +84,10 @@ NOT_HERE = {"rf_bptt_keep_readout": False, "rwm_init_std": 1.0, "rwm_mix_real": 
 @pytest.mark.parametrize("name", ["lafan1-supertrack-accurate", "lafan1-supermimic-accurate", "lafan1-supertrack-rf-accurate",
                                   "lafan1-supermimic-rf-accurate"])
 def test_the_lafan1_accurate_configurations_are_their_3h_runs(name):
-    """lafan1-supertrack-accurate, lafan1-supermimic-accurate and their RigidFormer versions parse to the arguments their 3 h runs recorded (seed 7's,
-    tests/data/configs/<name>.args.json, kept without the run's configuration name and log directory): every recorded
-    argument but the seed and the motion directory; the options added after the runs are at their defaults here, and the
-    recorded options this trainer does not have (NOT_HERE) were off."""
+    """lafan1-supertrack-accurate, lafan1-supermimic-accurate and their RigidFormer versions parse to the arguments their 3 h runs recorded
+    (seed 12's, tests/data/configs/<name>.args.json, kept without the run's configuration name and log directory, and without the runs'
+    other options this trainer does not have, each of them off): every recorded argument but the seed and the motion directory; the
+    options added after the runs are at their defaults here, and the recorded options this trainer does not have (NOT_HERE) were off."""
     import json
     import os
 

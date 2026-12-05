@@ -115,11 +115,11 @@ re-verified on an A100. Manipulation: Lift / Square / Transport; the target is t
 | Task | Goal | Configuration | Result |
 |---|---|---|---|
 | **[LAFAN1 tracking](#lafan1-motion-tracking)**, 40 clips, MLP world model | 🚀 fastest, one GPU | `lafan1-supertrack-fast` and `lafan1-supermimic-fast` ([BlinkMimic's recipe](#blinkmimics-options), both with the lean options) | return 0.82 after **4.13 ± 0.18** and **3.52 ± 0.30 min**, MPJPE-local there **22.4 ± 0.7** and **27.0 ± 1.0 mm**, on an A100 40GB SXM4 (seeds 0-2) |
-|  | 🎯 lowest pose error | `lafan1-supertrack-accurate`, 3 h on an A100 40GB SXM4 | MPJPE-local **10.8 ± 0.0 mm**, joint angle **2.07 ± 0.03°**, return 0.898 ± 0.002 (seeds 7-9); `lafan1-supermimic-accurate` **16.7 ± 0.1 mm**, **2.96 ± 0.02°** |
-|  | 📈 highest return | `lafan1-supermimic-accurate`, 3 h on an A100 40GB SXM4 | return **0.915 ± 0.005**, MPJPE-local 16.7 ± 0.1 mm (seeds 7-9); `lafan1-supertrack-accurate` **0.898 ± 0.002** |
+|  | 🎯 lowest pose error | `lafan1-supertrack-accurate`, 3 h on an A100 40GB SXM4 | MPJPE-local **10.8 ± 0.2 mm**, joint angle **2.10 ± 0.07°**, return 0.899 ± 0.003 (seeds 12-14); `lafan1-supermimic-accurate` **16.4 ± 0.3 mm**, **2.93 ± 0.04°** |
+|  | 📈 highest return | `lafan1-supermimic-accurate`, 3 h on an A100 40GB SXM4 | return **0.913 ± 0.002**, MPJPE-local 16.4 ± 0.3 mm (seeds 12-14); `lafan1-supertrack-accurate` **0.899 ± 0.003** |
 | **LAFAN1 tracking**, 40 clips, MLP world model, four GPUs | 🚀 fastest | `lafan1-supertrack-fast-4gpu` and `lafan1-supermimic-fast-4gpu` ([XMimic](docs/algorithms/xmimic.md)'s layout AWL: actor, world model, policy and probe sweeps on a GPU each; the kinematics as fused kernels) | return 0.82 after **1.47 ± 0.05** and **1.42 ± 0.09 min**, MPJPE-local there **21.9 ± 0.5** and **26.9 ± 0.4 mm**, on four A100 40GB SXM4 (seeds 3-5); XMimic's own code, run here on the same GPUs with its evaluator: 1.81 ± 0.13 min (not ranked) |
-| **LAFAN1 tracking**, RigidFormer world model | 🎯 lowest pose error | `lafan1-supertrack-rf-accurate` (the small RigidFormer: one token per anatomical joint, width 128, 2 blocks), 3 h on an A100 40GB SXM4 | MPJPE-local **11.9 ± 0.3 mm**, joint angle **2.14 ± 0.03°**, return 0.886 ± 0.003 (seeds 7-9); `lafan1-supermimic-rf-accurate` **18.1 ± 0.5 mm**, **3.30 ± 0.11°** |
-|  | 📈 highest return | `lafan1-supermimic-rf-accurate`, 3 h on an A100 40GB SXM4 | return **0.892 ± 0.004**, MPJPE-local 18.1 ± 0.5 mm (seeds 7-9); `lafan1-supertrack-rf-accurate` **0.886 ± 0.003**, level within the seeds' spread |
+| **LAFAN1 tracking**, RigidFormer world model | 🎯 lowest pose error | `lafan1-supertrack-rf-accurate` (the small RigidFormer: one token per anatomical joint, width 128, 2 blocks), 3 h on an A100 40GB SXM4 | MPJPE-local **11.4 ± 0.1 mm**, joint angle **2.09 ± 0.03°**, return 0.890 ± 0.003 (seeds 12-14); `lafan1-supermimic-rf-accurate` **17.4 ± 0.3 mm**, **3.19 ± 0.01°** |
+|  | 📈 highest return | `lafan1-supermimic-rf-accurate`, 3 h on an A100 40GB SXM4 | return **0.904 ± 0.002**, MPJPE-local 17.4 ± 0.3 mm (seeds 12-14); `lafan1-supertrack-rf-accurate` **0.890 ± 0.003** |
 | **[Two G1s](#two-g1s-one-two-person-clip)**, one two-person clip | 🚀 fastest, one GPU | `two-g1-supertrack` and `two-g1-supermimic` (each algorithm's [fused kernels](#two-g1s-one-two-person-clip) and a halved policy batch) | return 0.88 after **3.48 ± 0.49** and **2.70 ± 0.27 min**, root-relative MPJPE there **16.8 ± 0.9** and **20.5 ± 0.4 mm**, on an A100 40GB SXM4 (MLP world model, seeds 0-3) |
 |  | 🚀 fastest, three GPUs | `two-g1-supertrack-3gpu` and `two-g1-supermimic-3gpu` (the same with layout AWL: actor, world model and policy on a GPU each) | return 0.88 after **1.63 ± 0.15** and **1.48 ± 0.16 min**, level within the seeds' spread; root-relative MPJPE there **16.1 ± 0.3** and **20.6 ± 0.5 mm**, on three A100 40GB SXM4 (seeds 0-2) |
 |  | 🎯 lowest pose error (root-relative) | `two-g1-supertrack` | root-relative MPJPE **14.1 ± 0.2 mm** (MLP world model, seeds 0-2, 9,396 iterations) |
@@ -175,10 +175,10 @@ both methods are on offer for every task.
 
 | Task | Goal | SuperTrack | SuperMimic |
 |---|---|---|---|
-| **LAFAN1**, MLP world model | lowest pose error, highest return | `lafan1-supertrack-accurate`: MPJPE-local 10.8 mm, joint angle 2.07°, return 0.898 (3 h, A100 40GB SXM4, seeds 7-9) | `lafan1-supermimic-accurate`: 16.7 mm, 2.96°, return 0.915 (the same) |
+| **LAFAN1**, MLP world model | lowest pose error, highest return | `lafan1-supertrack-accurate`: MPJPE-local 10.8 mm, joint angle 2.10°, return 0.899 (3 h, A100 40GB SXM4, seeds 12-14) | `lafan1-supermimic-accurate`: 16.4 mm, 2.93°, return 0.913 (the same) |
 | | fastest, one GPU | `lafan1-supertrack-fast`: return 0.82 in 4.13 min, MPJPE-local there 22.4 mm (A100 40GB SXM4) | `lafan1-supermimic-fast`: 3.52 min, 27.0 mm |
 | | fastest, four GPUs | `lafan1-supertrack-fast-4gpu`: 1.47 min, 21.9 mm (four A100 40GB SXM4) | `lafan1-supermimic-fast-4gpu`: 1.42 min, 26.9 mm |
-| **LAFAN1**, RigidFormer | lowest pose error, highest return | `lafan1-supertrack-rf-accurate`: MPJPE-local 11.9 mm, joint angle 2.14°, return 0.886 (3 h, A100 40GB SXM4, seeds 7-9) | `lafan1-supermimic-rf-accurate`: 18.1 mm, 3.30°, return 0.892 (the same) |
+| **LAFAN1**, RigidFormer | lowest pose error, highest return | `lafan1-supertrack-rf-accurate`: MPJPE-local 11.4 mm, joint angle 2.09°, return 0.890 (3 h, A100 40GB SXM4, seeds 12-14) | `lafan1-supermimic-rf-accurate`: 17.4 mm, 3.19°, return 0.904 (the same) |
 | **Two G1s**, MLP world model (add `--motion_dir`) | lowest pose error, highest return | `two-g1-supertrack`: MPJPE 46.2 / 14.1 mm, return 0.8925 (seeds 0-2, 9,396 iterations) | `two-g1-supermimic`: 45.3 / 16.0 mm, return 0.9055 (the same) |
 | | fastest, one GPU | `two-g1-supertrack`: return 0.88 in 3.48 ± 0.49 min, root-relative MPJPE there 16.8 mm (seeds 0-3, A100 40GB SXM4) | `two-g1-supermimic`: 2.70 ± 0.27 min, 20.5 mm |
 | | fastest, three GPUs (`--layout AWL`) | `two-g1-supertrack-3gpu`: 1.63 ± 0.15 min, 16.1 mm (seeds 0-2, three A100 40GB SXM4) | `two-g1-supermimic-3gpu`: 1.48 ± 0.16 min, 20.6 mm |
@@ -582,19 +582,20 @@ One policy on the G1 tracks all 40 LAFAN1 clips, retargeted to the robot; traini
 
 | goal | configuration | result |
 |---|---|---|
-| lowest pose error | `--config lafan1-supertrack-accurate` | MPJPE-local 10.8 ± 0.0 mm, joint angle 2.07 ± 0.03°, return 0.898 ± 0.002 (3 h, A100 40GB SXM4, seeds 7-9); `lafan1-supermimic-accurate` 16.7 ± 0.1 mm, 2.96 ± 0.02° |
-| highest return | `--config lafan1-supermimic-accurate` | return 0.915 ± 0.005, MPJPE-local 16.7 ± 0.1 mm (3 h, A100 40GB SXM4, seeds 7-9); `lafan1-supertrack-accurate` 0.898 ± 0.002 |
-| lowest pose error, RigidFormer world model | `--config lafan1-supertrack-rf-accurate` | MPJPE-local 11.9 ± 0.3 mm, joint angle 2.14 ± 0.03°, return 0.886 ± 0.003 (3 h, A100 40GB SXM4, seeds 7-9); `lafan1-supermimic-rf-accurate` 18.1 ± 0.5 mm, 3.30 ± 0.11° |
-| highest return, RigidFormer world model | `--config lafan1-supermimic-rf-accurate` | return 0.892 ± 0.004, MPJPE-local 18.1 ± 0.5 mm (3 h, A100 40GB SXM4, seeds 7-9); `lafan1-supertrack-rf-accurate` 0.886 ± 0.003, level within the seeds' spread |
-| fewest failed clips under pushes, RigidFormer world model | `--config lafan1-supermimic-rf-accurate` | 2.0 / 11.3 of 40 clips under 1 / 2 m/s pushes (3 h, A100 40GB SXM4, seeds 7-9); `lafan1-supertrack-rf-accurate` 2.0 / 14.0 |
+| lowest pose error | `--config lafan1-supertrack-accurate` | MPJPE-local 10.8 ± 0.2 mm, joint angle 2.10 ± 0.07°, return 0.899 ± 0.003 (3 h, A100 40GB SXM4, seeds 12-14); `lafan1-supermimic-accurate` 16.4 ± 0.3 mm, 2.93 ± 0.04° |
+| highest return | `--config lafan1-supermimic-accurate` | return 0.913 ± 0.002, MPJPE-local 16.4 ± 0.3 mm (3 h, A100 40GB SXM4, seeds 12-14); `lafan1-supertrack-accurate` 0.899 ± 0.003 |
+| lowest pose error, RigidFormer world model | `--config lafan1-supertrack-rf-accurate` | MPJPE-local 11.4 ± 0.1 mm, joint angle 2.09 ± 0.03°, return 0.890 ± 0.003 (3 h, A100 40GB SXM4, seeds 12-14); `lafan1-supermimic-rf-accurate` 17.4 ± 0.3 mm, 3.19 ± 0.01° |
+| highest return, RigidFormer world model | `--config lafan1-supermimic-rf-accurate` | return 0.904 ± 0.002, MPJPE-local 17.4 ± 0.3 mm (3 h, A100 40GB SXM4, seeds 12-14); `lafan1-supertrack-rf-accurate` 0.890 ± 0.003 |
+| fewest failed clips under pushes, RigidFormer world model | `--config lafan1-supermimic-rf-accurate` | 3.0 / 12.3 of 40 clips under 1 / 2 m/s pushes (3 h, A100 40GB SXM4, seeds 12-14); `lafan1-supertrack-rf-accurate` 3.3 / 14.7, level within the seeds' spread |
 | fastest, one GPU | `--config lafan1-supertrack-fast` or `--config lafan1-supermimic-fast` | return 0.82 after 4.13 ± 0.18 and 3.52 ± 0.30 min on an A100 40GB SXM4, MPJPE-local there 22.4 ± 0.7 and 27.0 ± 1.0 mm (seeds 0-2) |
 | fastest, four GPUs | `--config lafan1-supertrack-fast-4gpu` or `--config lafan1-supermimic-fast-4gpu`, with four GPUs visible | return 0.82 after 1.47 ± 0.05 and 1.42 ± 0.09 min on four A100 40GB SXM4, MPJPE-local there 21.9 ± 0.5 and 26.9 ± 0.4 mm (seeds 3-5) |
 
-**In short:** SuperTrack has the lower pose error (10.8 against 16.7 mm) and SuperMimic the higher return (0.915 against
-0.898), both with the MLP. With the RigidFormer the order of the pose errors is the same (11.9 against 18.1 mm) and the
-returns are level (0.886 and 0.892); in the same 3 h it runs 57 and 37 % of the MLP's iterations and scores below it (the
-table below). For speed, the fast configurations: 4.13 and 3.52 min on one GPU, 1.47 and 1.42 min on four; where return
-0.82 is first reached, SuperTrack's MPJPE-local is lower (22.4 against 27.0 mm on one GPU, 21.9 against 26.9 mm on four).
+**In short:** SuperTrack has the lower pose error (10.8 against 16.4 mm) and SuperMimic the higher return (0.913 against
+0.899), both with the MLP. With the RigidFormer the order is the same (11.4 against 17.4 mm, 0.904 against 0.890); in the
+same 3 h it runs 70 and 39 % of the MLP's iterations and scores 0.009 below it in return (the table below). Under 2 m/s
+pushes SuperTrack-RF fails fewer clips than SuperTrack's MLP (14.7 against 21.7 of 40) and is level with SuperMimic-RF. For
+speed, the fast configurations: 4.13 and 3.52 min on one GPU, 1.47 and 1.42 min on four; where return 0.82 is first
+reached, SuperTrack's MPJPE-local is lower (22.4 against 27.0 mm on one GPU, 21.9 against 26.9 mm on four).
 
 <!-- videos:begin -->
 <p align="center"><img src="docs/media/final/grid.webp" alt="SuperTrack tracking six LAFAN1 clips, with the MLP world model and with the RigidFormer" width="773"/></p>
@@ -602,23 +603,24 @@ table below). For speed, the fast configurations: 4.13 and 3.52 min on one GPU, 
 <!-- videos:end -->
 <p align="center"><sub>Renders of LAFAN1 motions (© 2018 Ubisoft Entertainment; CC BY-NC-ND 4.0; <a href="https://github.com/ubisoft/ubisoft-laforge-animation-dataset">https://github.com/ubisoft/ubisoft-laforge-animation-dataset</a>), retargeted to the G1 (LAFAN1 Retargeting Dataset), resampled, cut to 10 s and rendered. For non-commercial illustration only; not covered by this repository's MIT license (see <a href="NOTICE">NOTICE</a>).</sub></p>
 
-The most accurate configurations with the MLP world model: seeds 7-9, 3 h on one A100 40GB SXM4 each. Each is its algorithm's configuration for the
+The most accurate configurations with the MLP world model: seeds 12-14, 3 h on one A100 40GB SXM4 each. Each is its algorithm's configuration for the
 time to return 0.82 (SuperMimic's MLP with action noise 0.1), trained 3 h with the learning rate's cosine over the 3 h
-([how they were chosen](benchmarks/g1_lafan1_tracking/results.md#the-most-accurate-configurations)). Welch 95% intervals of
+([how they were chosen](benchmarks/g1_lafan1_tracking/results.md#the-most-accurate-configurations); every seed:
+[results](benchmarks/g1_lafan1_tracking/results.md#the-four-accurate-configurations-seeds-12-14)). Welch 95% intervals of
 the difference, bold where they exclude 0.
 
 | MLP world model | SuperTrack | SuperMimic | SuperTrack - SuperMimic |
 |---|---|---|---|
-| normalized return | 0.898 ± 0.002 | 0.915 ± 0.005 | **-0.017 [-0.028, -0.006]** |
+| normalized return | 0.899 ± 0.003 | 0.913 ± 0.002 | **-0.015 [-0.020, -0.009]** |
 | failed clips (of 40) | 0.0 ± 0.0 | 0.0 ± 0.0 | 0.0 |
-| MPJPE, root-relative (mm) | 10.8 ± 0.0 | 16.7 ± 0.1 | **-5.9 [-6.2, -5.6]** |
-| joint-angle error (deg) | 2.07 ± 0.03 | 2.96 ± 0.02 | **-0.89 [-0.95, -0.84]** |
-| failed clips under root pushes of 1 m/s every 2 s | 2.0 ± 0.0 | 2.3 ± 0.6 | -0.3 [-1.8, 1.1] |
-| failed clips under root pushes of 2 m/s every 2 s | 15.7 ± 3.5 | 11.7 ± 0.6 | +4.0 [-4.4, 12.4] |
-| iterations in 3 h | 63,200-63,393 | 66,837-67,208 | |
+| MPJPE, root-relative (mm) | 10.8 ± 0.2 | 16.4 ± 0.3 | **-5.6 [-6.2, -5.0]** |
+| joint-angle error (deg) | 2.10 ± 0.07 | 2.93 ± 0.04 | **-0.83 [-0.96, -0.70]** |
+| failed clips under root pushes of 1 m/s every 2 s | 2.7 ± 0.6 | 3.0 ± 1.0 | -0.3 [-2.4, +1.7] |
+| failed clips under root pushes of 2 m/s every 2 s | 21.7 ± 0.6 | 11.7 ± 1.5 | **+10.0 [+6.7, +13.3]** |
+| iterations in 3 h | 63,284-63,381 | 66,912-66,946 | |
 
-Checkpoints of these runs: [Hugging Face](https://huggingface.co/frankzydou/ndm-gym) (`g1_lafan1_tracking/supertrack-mlp-accurate/`,
-`supermimic-mlp-accurate/`; non-commercial use, as LAFAN1).
+Checkpoints of these configurations' runs on seeds 7-9: [Hugging Face](https://huggingface.co/frankzydou/ndm-gym)
+(`g1_lafan1_tracking/supertrack-mlp-accurate/`, `supermimic-mlp-accurate/`; non-commercial use, as LAFAN1).
 
 The table below: the configurations selected by the tuning rounds (SuperMimic's with action noise 0.3), seeds 1-3, 3 h
 on one A100 without the speed options; mean ± std over seeds, each seed the average of three standard evaluations (push
@@ -640,32 +642,34 @@ rows: one push test). H100 results and diagnostics:
 | iterations in 3 h | 12,670 | 13,540 |
 <!-- results:end -->
 
-RigidFormer: the small RigidFormer's configurations, 3 h each on one A100 40GB SXM4, seeds 7-9, beside the MLP's
-([how they were chosen](benchmarks/g1_lafan1_tracking/results.md#the-rigidformers-most-accurate-configurations)).
+RigidFormer: the small RigidFormer's configurations, 3 h each on one A100 40GB SXM4, seeds 12-14, beside the MLP's; the four
+ran at once on one node ([how they were chosen](benchmarks/g1_lafan1_tracking/results.md#the-four-accurate-configurations-seeds-12-14)).
 
-| 3 h, seeds 7-9 | SuperTrack, MLP | SuperMimic, MLP | SuperTrack-RF | SuperMimic-RF |
+| 3 h, seeds 12-14 | SuperTrack, MLP | SuperMimic, MLP | SuperTrack-RF | SuperMimic-RF |
 |---|---|---|---|---|
-| normalized return | 0.898 ± 0.002 | 0.915 ± 0.005 | 0.886 ± 0.003 | 0.892 ± 0.004 |
+| normalized return | 0.899 ± 0.003 | 0.913 ± 0.002 | 0.890 ± 0.003 | 0.904 ± 0.002 |
 | failed clips (of 40) | 0.0 ± 0.0 | 0.0 ± 0.0 | 0.0 ± 0.0 | 0.0 ± 0.0 |
-| MPJPE, root-relative (mm) | 10.8 ± 0.0 | 16.7 ± 0.1 | 11.9 ± 0.3 | 18.1 ± 0.5 |
-| joint-angle error (deg) | 2.07 ± 0.03 | 2.96 ± 0.02 | 2.14 ± 0.03 | 3.30 ± 0.11 |
-| failed clips under root pushes of 1 m/s every 2 s | 2.0 ± 0.0 | 2.3 ± 0.6 | 2.0 ± 1.0 | 2.0 ± 0.0 |
-| failed clips under root pushes of 2 m/s every 2 s | 15.7 ± 3.5 | 11.7 ± 0.6 | 14.0 ± 1.0 | 11.3 ± 0.6 |
-| iterations in 3 h | 63,200-63,393 | 66,837-67,208 | 35,998-36,157 | 24,594-24,660 |
+| MPJPE, root-relative (mm) | 10.8 ± 0.2 | 16.4 ± 0.3 | 11.4 ± 0.1 | 17.4 ± 0.3 |
+| joint-angle error (deg) | 2.10 ± 0.07 | 2.93 ± 0.04 | 2.09 ± 0.03 | 3.19 ± 0.01 |
+| failed clips under root pushes of 1 m/s every 2 s | 2.7 ± 0.6 | 3.0 ± 1.0 | 3.3 ± 2.1 | 3.0 ± 1.0 |
+| failed clips under root pushes of 2 m/s every 2 s | 21.7 ± 0.6 | 11.7 ± 1.5 | 14.7 ± 2.3 | 12.3 ± 2.9 |
+| iterations in 3 h | 63,284-63,381 | 66,912-66,946 | 44,142-44,346 | 26,168-26,282 |
 
-RigidFormer minus MLP: return -0.012 [-0.018, -0.006] (SuperTrack) and -0.022 [-0.033, -0.012] (SuperMimic), MPJPE +1.1 mm
-[+0.5, +1.7] and +1.4 mm [+0.1, +2.7] (Welch 95% intervals); failed clips and pushes level. SuperTrack-RF minus SuperMimic-RF:
-return -0.006 [-0.015, +0.002], MPJPE -6.2 mm [-7.4, -5.1], 2 m/s pushes +2.7 clips [+0.6, +4.7].
+RigidFormer minus MLP (Welch 95% intervals): return -0.009 [-0.016, -0.002] (SuperTrack) and -0.009 [-0.014, -0.004]
+(SuperMimic); MPJPE +0.6 mm [+0.2, +0.9] and +1.0 mm [+0.4, +1.6]. SuperTrack-RF's joint angle is level with its MLP's
+(-0.01° [-0.15, +0.13]). Under 2 m/s pushes SuperTrack-RF fails fewer clips than SuperTrack's MLP: -7.0 [-12.3, -1.7] of 40.
+SuperTrack-RF minus SuperMimic-RF: return -0.014 [-0.021, -0.008], MPJPE -6.0 mm [-6.6, -5.5], 2 m/s pushes +2.3 clips
+[-3.7, +8.4] (level).
 
 ```bash
 # the most accurate configurations: each fastest configuration (Training speed, below) trained 3 h with the learning
 # rate's cosine over the 3 h; SuperMimic's MLP with action noise 0.1 in place of 0.3 (with 0.3 its return falls late)
 H3="--max_hours 3 --iterations 1000000 --ckpt_every 2000 --lr_decay_hours 3"
-ndm-train --config lafan1-supertrack-fast $H3                      # --config lafan1-supertrack-accurate, about 63,310 iterations in 3 h
-ndm-train --config lafan1-supermimic-fast --action_noise 0.1 $H3   # --config lafan1-supermimic-accurate, about 67,030
+ndm-train --config lafan1-supertrack-fast $H3                      # --config lafan1-supertrack-accurate, about 63,320 iterations in 3 h
+ndm-train --config lafan1-supermimic-fast --action_noise 0.1 $H3   # --config lafan1-supermimic-accurate, about 66,930
 # the RigidFormer world model: the small RigidFormer's configurations, 3 h with the cosine over the 3 h (ndm-train --config list prints them)
-ndm-train --config lafan1-supertrack-rf-accurate                  # about 36,060 iterations in 3 h
-ndm-train --config lafan1-supermimic-rf-accurate                  # about 24,620
+ndm-train --config lafan1-supertrack-rf-accurate                  # about 44,260 iterations in 3 h
+ndm-train --config lafan1-supermimic-rf-accurate                  # about 26,230
 ```
 
 ### Training speed
@@ -1781,8 +1785,8 @@ Each task's results are in its section; these are the factors behind them.
    ([diagnostic](benchmarks/g1_lafan1_tracking/results.md#supermimics-late-drop-diagnostic)). With the paper's 0.1 they
    do not drop (0.854 at 3 h; [details](benchmarks/g1_lafan1_tracking/results.md#noise-check-supermimic-with-action-noise-01)).
    In 3 h runs of SuperMimic's fast configuration on the A100, all four with 0.3 dropped late and none of four with 0.1 (a
-   development screen of the noise), so its 3 h configuration takes 0.1: return 0.915 in about 67,030 iterations, no late drop
-   ([details](benchmarks/g1_lafan1_tracking/results.md#the-most-accurate-configurations)).
+   development screen of the noise), so its 3 h configuration takes 0.1: return 0.913 in about 66,930 iterations (seeds 12-14),
+   no late drop ([details](benchmarks/g1_lafan1_tracking/results.md#the-four-accurate-configurations-seeds-12-14)).
    Return 0.82 after 1.25 h (SuperTrack) and 1.48 h (SuperMimic); the paper reports 1.2 h with its own configuration.
 5. **Semi-implicit world models:** SuperTrack's acceleration model (Fussell et al. 2021, §3.4;
    [`accel.py`](ndm_gym/worldmodels/accel.py)) and [BlinkMimic](https://github.com/fuyichen0725/blinkmimic)'s predict
@@ -1790,18 +1794,18 @@ Each task's results are in its section; these are the factors behind them.
    ([`increment.py`](ndm_gym/worldmodels/increment.py)). With its learned position corrections at zero, a step of
    BlinkMimic's model equals one of SuperTrack's with 4 substeps ([details](docs/blinkmimic.md#2-how-the-methods-relate)).
 6. **RigidFormer** (a tenth of the parameters): lower open-loop error offline, level online at equal iterations; in 3 h the
-   small RigidFormer's configurations run 57 % (SuperTrack-RF) and 37 % (SuperMimic-RF) of the MLP's iterations
-   ([results](benchmarks/g1_lafan1_tracking/results.md)).
+   small RigidFormer's configurations run 70 % (SuperTrack-RF) and 39 % (SuperMimic-RF) of the MLP's iterations
+   ([results](benchmarks/g1_lafan1_tracking/results.md#the-four-accurate-configurations-seeds-12-14)).
    - Offline, at a learning rate of 4e-4 picked on the benchmark's test sets: 7-16% lower open-loop error in
      distribution, 11-21% out of it; at the shared default 2e-4, -4% / -11% (SuperTrack's model) and +8% / +0%
      (SuperMimic's).
    - Online, tuned as the MLP was (the RigidFormer after 12 tuning runs, the MLP after 12): no significant difference at
      equal iterations. Its final configurations of that time (the RigidFormer after 21 and 19 tuning runs, SuperTrack-RF's
      and SuperMimic-RF's, the MLP after 12): return 0.832 / 0.804, MPJPE 21.0 / 33.1 mm.
-   - The small RigidFormer's configurations, from the rounds for the time to return 0.82 and then 3 h with the cosine:
-     return 0.886 / 0.892, MPJPE 11.9 / 18.1 mm in about 36,060 / 24,620 iterations, the MLP's 0.898 / 0.915 and 10.8 / 16.7
-     mm in about 63,310 / 67,030 (seeds 7-9, 3 h on an A100 40GB SXM4;
-     [details](benchmarks/g1_lafan1_tracking/results.md#the-rigidformers-most-accurate-configurations)).
+   - The small RigidFormer's configurations, from the rounds for the time to return 0.82, then 3 h with the cosine and their own
+     options: return 0.890 / 0.904, MPJPE 11.4 / 17.4 mm in about 44,260 / 26,230 iterations, the MLP's 0.899 / 0.913 and 10.8 / 16.4
+     mm in about 63,320 / 66,930 (seeds 12-14, 3 h on an A100 40GB SXM4;
+     [details](benchmarks/g1_lafan1_tracking/results.md#the-four-accurate-configurations-seeds-12-14)).
    - In 3 h with the same speed options the MLP runs about 3x more iterations than the earlier RigidFormer configurations;
      the MLP's 3 h configurations of that time:
      return 0.857 (SuperTrack) and 0.872 (SuperMimic, action noise 0.1 with `--sm_residual`; with 0.3 its MLP drops late,

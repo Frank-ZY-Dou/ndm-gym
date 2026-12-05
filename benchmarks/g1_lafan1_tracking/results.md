@@ -24,12 +24,69 @@ of 0.1, imagination kicks 0.3, reward kernels ×0.7). Its most accurate configur
 0.1 and SuperTrack's offsets about the reference pose; how the named configurations were chosen after the tuning rounds:
 [below](#the-most-accurate-configurations).
 
+## The four accurate configurations, seeds 12-14
+
+The four named accurate configurations on fresh seeds 12-14: 3 h of training each on one A100 40GB SXM4, the four at once on one
+node, scored as the main comparison (the last checkpoint's three standard evaluations and its pushes of 1 and 2 m/s); mean ± sd
+over the seeds. No run failed a clip in the standard evaluations or dropped late (an evaluation during training below 0.60 after
+its first at or above 0.82).
+
+| 3 h on one A100 40GB SXM4, seeds 12-14 | SuperTrack, MLP | SuperMimic, MLP | SuperTrack-RF | SuperMimic-RF |
+|---|---|---|---|---|
+| return | 0.899 ± 0.003 | 0.913 ± 0.002 | 0.890 ± 0.003 | 0.904 ± 0.002 |
+| failed clips | 0.00 ± 0.00 | 0.00 ± 0.00 | 0.00 ± 0.00 | 0.00 ± 0.00 |
+| MPJPE-local (mm) | 10.8 ± 0.2 | 16.4 ± 0.3 | 11.4 ± 0.1 | 17.4 ± 0.3 |
+| joint angle (deg) | 2.10 ± 0.07 | 2.93 ± 0.04 | 2.09 ± 0.03 | 3.19 ± 0.01 |
+| failed at 1 m/s pushes | 2.7 ± 0.6 | 3.0 ± 1.0 | 3.3 ± 2.1 | 3.0 ± 1.0 |
+| failed at 2 m/s pushes | 21.7 ± 0.6 | 11.7 ± 1.5 | 14.7 ± 2.3 | 12.3 ± 2.9 |
+| iterations in 3 h | 63,284, 63,300, 63,381 | 66,912, 66,940, 66,946 | 44,300, 44,142, 44,346 | 26,250, 26,282, 26,168 |
+
+| per seed (12 / 13 / 14) | return | MPJPE-local (mm) | joint angle (deg) | failed at 1 m/s pushes | failed at 2 m/s pushes |
+|---|---|---|---|---|---|
+| SuperTrack, MLP | 0.8957 / 0.9003 / 0.9007 | 11.02 / 10.69 / 10.73 | 2.17 / 2.04 / 2.08 | 2 / 3 / 3 | 22 / 22 / 21 |
+| SuperMimic, MLP | 0.9146 / 0.9108 / 0.9150 | 16.16 / 16.41 / 16.73 | 2.91 / 2.89 / 2.97 | 4 / 3 / 2 | 13 / 10 / 12 |
+| SuperTrack-RF | 0.8916 / 0.8861 / 0.8918 | 11.24 / 11.46 / 11.44 | 2.06 / 2.08 / 2.12 | 1 / 4 / 5 | 12 / 16 / 16 |
+| SuperMimic-RF | 0.9041 / 0.9026 / 0.9061 | 17.21 / 17.70 / 17.32 | 3.20 / 3.19 / 3.18 | 4 / 2 / 3 | 14 / 14 / 9 |
+
+| Welch 95 % intervals | return | MPJPE-local (mm) | joint angle (deg) | failed at 1 m/s pushes | failed at 2 m/s pushes |
+|---|---|---|---|---|---|
+| SuperTrack-RF - SuperTrack MLP | **-0.009 [-0.016, -0.002]** | **+0.6 [+0.2, +0.9]** | -0.01 [-0.15, +0.13] | +0.7 [-4.1, +5.4] | **-7.0 [-12.3, -1.7]** |
+| SuperMimic-RF - SuperMimic MLP | **-0.009 [-0.014, -0.004]** | **+1.0 [+0.4, +1.6]** | **+0.26 [+0.16, +0.36]** | +0.0 [-2.3, +2.3] | +0.7 [-5.3, +6.6] |
+| SuperTrack MLP - SuperMimic MLP | **-0.015 [-0.020, -0.009]** | **-5.6 [-6.2, -5.0]** | **-0.83 [-0.96, -0.70]** | -0.3 [-2.4, +1.7] | **+10.0 [+6.7, +13.3]** |
+| SuperTrack-RF - SuperMimic-RF | **-0.014 [-0.021, -0.008]** | **-6.0 [-6.6, -5.5]** | **-1.10 [-1.17, -1.03]** | +0.3 [-4.0, +4.7] | +2.3 [-3.7, +8.4] |
+
+Bold where an interval excludes 0. With no failed clip in any run, every difference in failed clips is +0.00 [+0.00, +0.00].
+
+- **Each algorithm's strengths.** SuperMimic has the higher return with both world models. SuperTrack has the lower MPJPE-local
+  and joint angle with both. Under 2 m/s pushes SuperTrack-RF fails fewer clips than SuperTrack's MLP and is level with
+  SuperMimic-RF. SuperMimic's MLP fails fewer than SuperTrack's.
+- **Same budget, fewer iterations.** SuperTrack-RF runs 70 % and SuperMimic-RF 39 % of the MLP's iterations in the 3 h. Each
+  scores 0.009 below its MLP in return. SuperTrack-RF's joint angle is level with its MLP's.
+
+What the RigidFormer configurations carry beyond [their starting point](#the-rigidformers-most-accurate-configurations):
+
+| option | configurations | what it changes |
+|---|---|---|
+| `--rf_bptt_keep_qkvg` | both | the fused blocks keep their q/k/v/gate products for the policy's backward pass instead of recomputing them |
+| `--rf_bwd_fuse_norm` | both | the blocks' backward pass multiplies the gradient by the q/k/v/gate weight inside the norm's kernel |
+| `--rf_readout_fold_heads` | both | the world-model fit's read-out goes through the heads' product with the output projection |
+| `--eprobe_lean --gc_freeze` | both | a probe sweep computes only what it reads; Python's garbage collector is frozen after setup |
+| `--action_noise` 0.035 / 0.1 | SuperTrack-RF / SuperMimic-RF | a third of the earlier collection noise, the values the MLP configurations were screened at |
+| `--rf_readout_hidden 128 --rf_readout_per_token` | SuperTrack-RF | the read-out runs once per token instead of once per body, at width 128: a lighter read-out and a different model |
+
+- **Why.** The first four shorten an iteration and change nothing but rounding, so the 3 h hold more iterations. With the lower
+  noise SuperMimic-RF's return no longer falls back late in a run; SuperTrack-RF's return and pose error are level with the
+  earlier noise's. The per-token read-out does fewer operations a step, and its 3 h scores were level with the default
+  read-out's.
+- **The read-out.** Both RigidFormer configurations were screened with the same lighter read-outs. SuperMimic-RF keeps its own,
+  which scored higher than each lighter one.
+
 ## The most accurate configurations
 
 The named most accurate configurations with the MLP world model: 3 h of training each on one A100 40GB SXM4, seeds
-7-9, scored as the main comparison (the last checkpoint's three standard evaluations and its pushes of 1 and 2 m/s);
-mean ± sd over the seeds. No run dropped late (an evaluation during training below 0.60 after its first at or above
-0.82).
+7-9 (seeds 12-14: [above](#the-four-accurate-configurations-seeds-12-14)), scored as the main comparison (the last
+checkpoint's three standard evaluations and its pushes of 1 and 2 m/s); mean ± sd over the seeds. No run dropped late (an
+evaluation during training below 0.60 after its first at or above 0.82).
 
 | MLP world model | `lafan1-supertrack-accurate` | `lafan1-supermimic-accurate` | SuperTrack - SuperMimic |
 |---|---|---|---|
@@ -67,8 +124,9 @@ exclude 0.
 
 ## The RigidFormer's most accurate configurations
 
-The named most accurate configurations with the small RigidFormer world model (`--rf_merge joints --rf_dim 128 --rf_layers 2`:
-one token per anatomical joint, width 128, 2 blocks): 3 h of training each on one A100 40GB SXM4, seeds 7-9, scored as the
+The small RigidFormer world model's accurate configurations (`--rf_merge joints --rf_dim 128 --rf_layers 2`: one token per
+anatomical joint, width 128, 2 blocks) before the options they now carry ([above](#the-four-accurate-configurations-seeds-12-14)):
+3 h of training each on one A100 40GB SXM4, seeds 7-9, scored as the
 main comparison (the last checkpoint's three standard evaluations and its pushes of 1 and 2 m/s); mean ± sd over the seeds, beside
 the MLP's rows. No run dropped late (an evaluation during training below 0.60 after its first at or above 0.82).
 
@@ -100,9 +158,9 @@ the MLP's rows. No run dropped late (an evaluation during training below 0.60 af
   trained 3 h in two arms, its schedule as it was and the learning rate's cosine over the 3 h (`--lr_decay_hours 3`), one run each
   with seed 0, and the better arm, the cosine for both, trained on seeds 7-9 (SuperTrack-RF: return 0.889 against 0.875,
   MPJPE-local 11.7 against 13.0 mm; SuperMimic-RF: 0.901 against 0.701, 17.3 against 26.5 mm).
-- **What was not tuned.** At 3 h only the schedule was compared for the RigidFormer. The MLP's rows had further options tried at
-  3 h (the lean options, SuperMimic's action noise of 0.1 in place of 0.3). SuperMimic-RF keeps an action noise of 0.3; its three
-  runs did not drop late.
+- **What was tuned later.** At 3 h only the schedule was compared for these rows. Both configurations then took the leaner probe
+  sweeps and a third of their action noise, and SuperTrack-RF the per-token read-out
+  ([above](#the-four-accurate-configurations-seeds-12-14)).
 
 ## The 3 h configurations at one budget
 
