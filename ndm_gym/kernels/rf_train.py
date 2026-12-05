@@ -59,8 +59,9 @@ LOG2E = math.log2(math.e)
 PARAMS = ("norm1.weight", "qkvg.weight", "qkvg.bias", "q_norm.weight", "k_norm.weight", "proj.weight", "proj.bias", "norm2.weight",
           "w12.weight", "w12.bias", "w3.weight", "w3.bias")  # fmt: skip
 CONFIG = ("T", "D", "H", "HD", "R", "HID", "BH", "HAS_BIAS", "BM_FWD", "BM_FFN", "BM_ATTN", "WARPS_FWD", "WARPS_FFN", "WARPS_ATTN", "STAGES",
-          "KEEP_OPS")  # fmt: skip
+          "KEEP_OPS", "KEEP_Z", "FUSE_NORM")  # fmt: skip
 ROWS = 64  # rows per program of the RMSNorm row kernels
+FN_ROWS, FN_BK, FN_WARPS = 64, 64, 8  # fuse_norm's row kernel: rows per program, q/k/v/gate columns per product step, warps
 BM_HID, WARPS_HID = 64, 4  # the hidden-chunk kernel's rows per program and warps (keep_ops; A100: 0.27 ms at 2048 x 32 tokens)
 
 
@@ -191,15 +192,15 @@ def _vg_head(xn, h, WVG, BVG, Z, zrow, rmask, D: tl.constexpr, HD: tl.constexpr,
 @triton.jit
 def _fwd_kernel(X, Y, X1, XN1, Z, XN2, COS, SIN, BT, GB, N1, QN, KN, BP, N2, B3, WQK, BQK, WVG, BVG, WP, W12, B12, W3, n_env, eps, scale2,
                 T: tl.constexpr, E: tl.constexpr, D: tl.constexpr, H: tl.constexpr, HD: tl.constexpr, R: tl.constexpr,
-                NCH: tl.constexpr, BH: tl.constexpr, SAVE_X1: tl.constexpr, SAVE_OPS: tl.constexpr, STAGES: tl.constexpr,
-                EA: tl.constexpr):  # fmt: skip
+                NCH: tl.constexpr, BH: tl.constexpr, SAVE_X1: tl.constexpr, SAVE_OPS: tl.constexpr, SAVE_Z: tl.constexpr,
+                STAGES: tl.constexpr, EA: tl.constexpr):  # fmt: skip
     """The block on the tokens of environments [E pid, E pid + E): x (N T, D) -> y; with SAVE_X1 also x1, the residual
     after the attention (before FiLM). BT (H, BM, BM) bf16: the attention bias times log2(e) within an environment,
     -inf between environments; with EA (``env_attention``) the attention runs per environment and BT is (H, T, T).
     GB (N, 2 D): FiLM's gamma, beta of every environment. Packed weights as ``pack``'s. With
     SAVE_OPS (the fit, ``keep_ops``) also the bf16 operands the backward pass would recompute: the normalized input and
     the normalized FiLM output (XN1, XN2 (N T, D + 8), each with a column of ones) and the q/k/v/gate products without
-    their bias (Z (N T, 4 D), qkvg's order)."""
+    their bias (Z (N T, 4 D), qkvg's order). SAVE_Z (with SAVE_OPS, or alone: the policy's BPTT, ``keep_z``) stores Z."""
     BM: tl.constexpr = E * T
     row, env, rmask = _tile_rows(E, T, n_env)
     i = tl.arange(0, BM)
@@ -218,9 +219,9 @@ def _fwd_kernel(X, Y, X1, XN1, Z, XN2, COS, SIN, BT, GB, N1, QN, KN, BP, N2, B3,
     cs, sn = _rope_tables(COS, SIN, row, rmask, BM, R, HD // 2)
     acc = x + tl.load(BP + d)[None, :]
     for h in tl.range(H, num_stages=STAGES):
-        qre, qro, _, _, _ = _qk_head(xn, h, WQK, BQK, QN, cs, sn, eps, Z, zrow, rmask, D, HD, 0, SAVE_OPS)
-        kre, kro, _, _, _ = _qk_head(xn, h, WQK, BQK, KN, cs, sn, eps, Z, zrow, rmask, D, HD, 2, SAVE_OPS)
-        vb = _vg_head(xn, h, WVG, BVG, Z, zrow, rmask, D, HD, 0, SAVE_OPS).to(tl.bfloat16)
+        qre, qro, _, _, _ = _qk_head(xn, h, WQK, BQK, QN, cs, sn, eps, Z, zrow, rmask, D, HD, 0, SAVE_Z)
+        kre, kro, _, _, _ = _qk_head(xn, h, WQK, BQK, KN, cs, sn, eps, Z, zrow, rmask, D, HD, 2, SAVE_Z)
+        vb = _vg_head(xn, h, WVG, BVG, Z, zrow, rmask, D, HD, 0, SAVE_Z).to(tl.bfloat16)
         if EA:  # every group of 16 rows against the T tokens of its environment: (BM / 16, 16, T) scores instead of (BM, BM)
             ke3 = tl.permute(_env_cols(kre.to(tl.bfloat16), E, T // 16, T, HD // 2), [0, 2, 1])
             ko3 = tl.permute(_env_cols(kro.to(tl.bfloat16), E, T // 16, T, HD // 2), [0, 2, 1])
@@ -237,7 +238,7 @@ def _fwd_kernel(X, Y, X1, XN1, Z, XN2, COS, SIN, BT, GB, N1, QN, KN, BP, N2, B3,
             p = tl.exp2(s - tl.max(s, 1)[:, None])
             p = p * (1.0 / tl.sum(p, 1))[:, None]
             o = tl.dot(p.to(tl.bfloat16), vb)
-        og = (o * _sigmoid(_vg_head(xn, h, WVG, BVG, Z, zrow, rmask, D, HD, 1, SAVE_OPS))).to(tl.bfloat16)
+        og = (o * _sigmoid(_vg_head(xn, h, WVG, BVG, Z, zrow, rmask, D, HD, 1, SAVE_Z))).to(tl.bfloat16)
         acc = tl.dot(og, tl.load(WP + h * HD * D + c[:, None] * D + d[None, :], cache_modifier=".cg"), acc)
     if SAVE_X1:
         tl.store(X1 + off, acc, mask=rmask)
@@ -441,6 +442,28 @@ def _rms_bwd_rows_kernel(DXN, X, DX1, NW, DX, PART, n_rows, eps, D: tl.constexpr
 
 
 @triton.jit
+def _rms_bwd_dzq_kernel(DZ, WQ, X, DX1, NW, DX, PART, n_rows, eps, D: tl.constexpr, K: tl.constexpr, BM: tl.constexpr, BK: tl.constexpr,
+                        WGRAD: tl.constexpr):  # fmt: skip
+    """``_rms_bwd_rows_kernel`` with its dxn computed here (``fuse_norm``): the product of the q/k/v/gate columns' gradient
+    (DZ, bf16 (n_rows, K = 4 D)) with qkvg's weight (WQ, bf16 (K, D)), accumulated in fp32 over K in steps of BK, in place
+    of cuBLAS's product and its fp32 (n_rows, D) output; then the norm's backward pass as there."""
+    row = (tl.program_id(0) * BM + tl.arange(0, BM)).to(tl.int64)
+    d = tl.arange(0, D)
+    kk = tl.arange(0, BK)
+    msk = (row < n_rows)[:, None]
+    dxn = tl.zeros((BM, D), dtype=tl.float32)
+    for k0 in range(0, K, BK):
+        dxn = tl.dot(tl.load(DZ + row[:, None] * K + (k0 + kk)[None, :], mask=msk, other=0.0), tl.load(WQ + (k0 + kk)[:, None] * D + d[None, :]),
+                     dxn)  # fmt: skip
+    off = row[:, None] * D + d[None, :]
+    xh, r = _rms(tl.load(X + off, mask=msk, other=0.0), eps, D)
+    dxh = dxn * tl.load(NW + d)[None, :]
+    tl.store(DX + off, tl.load(DX1 + off, mask=msk, other=0.0) + r[:, None] * (dxh - xh * (tl.sum(dxh * xh, 1) / D)[:, None]), mask=msk)
+    if WGRAD:
+        tl.store(PART + tl.program_id(0) * D + d, tl.sum(dxn * xh, 0))
+
+
+@triton.jit
 def _qk_from_z(zr, rmask, BQ, QW, cs, sn, eps, col, BM: tl.constexpr, HD: tl.constexpr):
     """q or k of a head from its columns [col, col + HD) of z = xn Wqkvg^T (bf16 rows zr) plus the bias: QK-RMSNorm and
     rotation, as ``_qk_head``."""
@@ -563,13 +586,15 @@ def pack(params: list[torch.Tensor], heads: int, chunk: int, keep_ops: bool = Fa
 
 
 def _ops_shapes(x: torch.Tensor, config: list[int], save_x1: bool) -> list[tuple[int, ...]]:
-    """Shapes of the operands the forward pass keeps for the fit (keep_ops): xn1 (N T, D + 8), z (N T, 4 D), xn2 (N T,
-    D + 8); (0,) each without."""
+    """Shapes of the operands the forward pass keeps: for the fit (keep_ops) xn1 (N T, D + 8), z (N T, 4 D), xn2 (N T,
+    D + 8); for the policy's BPTT (keep_z) z alone; (0,) each not kept."""
     k = _cfg(config)
-    if not (save_x1 and k["KEEP_OPS"]):
-        return [(0,)] * 3
     M, D = x.shape[0] * x.shape[1], k["D"]
-    return [(M, D + 8), (M, 4 * D), (M, D + 8)]
+    if save_x1 and k["KEEP_OPS"]:
+        return [(M, D + 8), (M, 4 * D), (M, D + 8)]
+    if save_x1 and k["KEEP_Z"]:
+        return [(0,), (M, 4 * D), (0,)]
+    return [(0,)] * 3
 
 
 @torch.library.custom_op("ndm_gym::rf_train_fwd", mutates_args=())
@@ -579,7 +604,7 @@ def rf_train_fwd(x: torch.Tensor, cos: torch.Tensor, sin: torch.Tensor, bias: to
     """The block's forward pass (``_fwd_kernel``) on x (N, T, D) -> (y, x1, xn1, z, xn2); x1 is empty unless
     ``save_x1``, and the products' operands xn1, z, xn2 (bf16, the fit's backward pass reads them instead of recomputing
     them) are empty unless also config's KEEP_OPS. ``bias``, ``tile_b`` and the backward pass's matrices of ``packed`` are
-    inputs only for the backward pass."""
+    inputs only for the backward pass. With config's KEEP_Z instead, z alone (the policy's BPTT)."""
     k = _cfg(config)
     E = k["BM_FWD"] // k["T"]
     y = torch.empty_like(x)
@@ -588,7 +613,7 @@ def rf_train_fwd(x: torch.Tensor, cos: torch.Tensor, sin: torch.Tensor, bias: to
     n1, _, _, qn, kn, _, bp, n2, _, _, _, b3 = params
     _fwd_kernel[(triton.cdiv(x.shape[0], E),)](x, y, x1, xn1, z, xn2, cos, sin, tile_f, gb, n1, qn, kn, bp, n2, b3, *packed[:8], x.shape[0],
                                                eps, k["HD"] ** -0.5 * LOG2E, T=k["T"], E=E, D=k["D"], H=k["H"], HD=k["HD"], R=k["R"],
-                                               NCH=k["HID"] // k["BH"], BH=k["BH"], SAVE_X1=save_x1, SAVE_OPS=z.numel() > 0,
+                                               NCH=k["HID"] // k["BH"], BH=k["BH"], SAVE_X1=save_x1, SAVE_OPS=xn1.numel() > 0, SAVE_Z=z.numel() > 0,
                                                STAGES=k["STAGES"], EA=env_attention(k["T"], k["BM_FWD"]), num_warps=k["WARPS_FWD"])  # fmt: skip
     return y, x1, xn1, z, xn2
 
@@ -609,7 +634,8 @@ def rf_train_bwd(dy: torch.Tensor, x: torch.Tensor, x1: torch.Tensor, ops: list[
     weight's input operand carries a column of ones (bf16 operands with 8 extra columns, the ones in the first). ``ops``:
     the forward pass's xn1, z, xn2 (keep_ops, with the parameters' gradients) or empty tensors; with them the SwiGLU half
     runs as ``_ffn_hidden_bwd_kernel``, cuBLAS dxn2 = duz W12 and ``_ffn_tail_bwd_kernel``, and the attention half
-    reads xn1 and z instead of recomputing them."""
+    reads xn1 and z instead of recomputing them. With z alone (keep_z, the policy's BPTT) the attention half reads z and
+    needs no xn1: neither the row kernel nor the product that would recompute them runs."""
     k = _cfg(config)
     N, T, D = x.shape
     HID, HD, H, R, BH = k["HID"], k["HD"], k["H"], k["R"], k["BH"]
@@ -620,7 +646,7 @@ def rf_train_bwd(dy: torch.Tensor, x: torch.Tensor, x1: torch.Tensor, ops: list[
     bf = lambda n, need=wgrad: torch.empty(N * T, n, device=x.device, dtype=torch.bfloat16) if need else e0(torch.bfloat16)  # noqa: E731
     n1, _, bq, qn, kn, _, _, n2, _, _, _, _ = params
     _, _, _, _, _, w12, b12, _, wq, wpb, w3t = packed[:11]
-    kept = wgrad and ops[1].numel() > 0  # the fit with the forward pass's operands (keep_ops)
+    kept = wgrad and ops[0].numel() > 0  # the fit with the forward pass's operands (keep_ops; keep_z keeps z alone)
     # the SwiGLU half: dx1 (fp32, and bf16 for the product with the output projection's weight)
     dx1, dx1b = torch.empty_like(x), bf(D, True)
     dgb = torch.empty_like(gb) if film_g else e0()
@@ -640,6 +666,8 @@ def rf_train_bwd(dy: torch.Tensor, x: torch.Tensor, x1: torch.Tensor, ops: list[
     og = bf(D + 8)
     if kept:
         xn1, z = ops[0], ops[1]
+    elif ops[1].numel() > 0 and not wgrad:  # keep_z: the forward pass's q/k/v/gate products; xn1 serves only them and the weights
+        xn1, z = None, ops[1]
     else:
         xn1 = bf(D + 8, True)
         _rms_rows_kernel[(ntr,)](x, n1, xn1, N * T, eps, D=D, BM=ROWS, WGRAD=wgrad, num_warps=4)
@@ -653,9 +681,15 @@ def rf_train_bwd(dy: torch.Tensor, x: torch.Tensor, x1: torch.Tensor, ops: list[
                                   eps, HD**-0.5 * LOG2E, HD**-0.5, T=T, E=E3, D=D, H=H, HD=HD, R=R, HAS_BIAS=bool(k["HAS_BIAS"]),
                                   ROPE_GRAD=rope_g, WGRAD=wgrad, STAGES=k["STAGES"], num_warps=k["WARPS_ATTN"])  # fmt: skip
     dx = torch.empty_like(x)
-    parte = x.new_empty(ntr, D) if wgrad else e0()
-    _rms_bwd_rows_kernel[(ntr,)](torch.mm(dz, wq, out_dtype=torch.float32), x, dx1, n1, dx, parte, N * T, eps, D=D, BM=ROWS, WGRAD=wgrad,
-                                 num_warps=4)  # fmt: skip
+    if k["FUSE_NORM"]:  # fuse_norm: the product with qkvg's weight in the norm's row kernel
+        ntn = triton.cdiv(N * T, k["FUSE_NORM"])
+        parte = x.new_empty(ntn, D) if wgrad else e0()
+        _rms_bwd_dzq_kernel[(ntn,)](dz, wq, x, dx1, n1, dx, parte, N * T, eps, D=D, K=4 * D, BM=k["FUSE_NORM"], BK=FN_BK, WGRAD=wgrad,
+                                    num_warps=FN_WARPS)  # fmt: skip
+    else:
+        parte = x.new_empty(ntr, D) if wgrad else e0()
+        _rms_bwd_rows_kernel[(ntr,)](torch.mm(dz, wq, out_dtype=torch.float32), x, dx1, n1, dx, parte, N * T, eps, D=D, BM=ROWS, WGRAD=wgrad,
+                                     num_warps=4)  # fmt: skip
     if not wgrad:
         return [dx, dcos, dsin, e0(), dgb] + [e0() for _ in PARAMS]
     s3 = part3.sum(0)
@@ -730,7 +764,7 @@ def check_block(blk, T: int, chunk: int):
 
 def rf_block_train(blk, x: torch.Tensor, cos, sin, bias, c: torch.Tensor, packed: list[torch.Tensor] | None = None,
                    block_m: tuple[int, int, int] | None = None, chunk: int = 64, warps: tuple[int, int, int] | None = None,
-                   stages: int = 2, keep_ops: bool = False) -> torch.Tensor:  # fmt: skip
+                   stages: int = 2, keep_ops: bool = False, keep_z: bool = False, fuse_norm: bool = False) -> torch.Tensor:  # fmt: skip
     """``blk(x, cos, sin, bias, c)`` (a ``Block``) by the fused kernels as under bf16 autocast (whether autocast is on or
     off; refused under autocast to another dtype), differentiable: x (N, T, D) fp32; cos, sin (N, 1, T, r) fp32 or None;
     bias (1, H, T, T) or None; c (N, C), FiLM's context. ``packed``: ``pack(params, heads, chunk)``
@@ -743,7 +777,15 @@ def rf_block_train(blk, x: torch.Tensor, cos, sin, bias, c: torch.Tensor, packed
     (``--rf_fit_keep_ops``; effective when the parameters require gradients): the forward pass also keeps the bf16
     operands the backward pass would recompute (the normalized input and FiLM output, the q/k/v/gate products: 3
     tensors of (N T, D + 8), (N T, 4 D), (N T, D + 8)), and the backward pass takes them, with the SwiGLU half as a
-    hidden-chunk kernel, cuBLAS dxn2 and a row kernel: equal up to float rounding."""
+    hidden-chunk kernel, cuBLAS dxn2 and a row kernel: equal up to float rounding. ``keep_z`` (``--rf_bptt_keep_qkvg``;
+    effective when the block's output needs a gradient and its parameters are frozen: the policy's BPTT): the forward
+    pass also keeps the q/k/v/gate products (N T, 4 D) in bf16, and the backward pass reads them instead of running the
+    row kernel and the cuBLAS product that would recompute them: the forward pass is the default's bit for bit, the
+    backward pass's products are the forward kernel's instead of cuBLAS's (equal up to float rounding). ``fuse_norm``
+    (``--rf_bwd_fuse_norm``; the fit and the BPTT): the backward pass multiplies the q/k/v/gate columns' gradient by
+    qkvg's weight inside the first norm's row kernel (``_rms_bwd_dzq_kernel``) instead of a cuBLAS product whose fp32
+    output that kernel reads: the forward pass is the default's bit for bit, the backward pass equal up to float
+    rounding (the product's fp32 sums in another order)."""
     N, T, D = x.shape
     check_block(blk, T, chunk)
     if block_m is None:
@@ -770,10 +812,12 @@ def rf_block_train(blk, x: torch.Tensor, cos, sin, bias, c: torch.Tensor, packed
     params = [blk.get_parameter(n) for n in PARAMS]
     save = torch.is_grad_enabled() and any(t.requires_grad for t in [x, cos, sin, bias, gb, *params])
     keep_ops = keep_ops and save and any(p.requires_grad for p in params)  # only the fit's backward pass reads them
+    keep_z = keep_z and save and not any(p.requires_grad for p in params)  # only the BPTT's (frozen parameters)
     if packed is None:
         packed = pack(params, blk.heads, chunk, keep_ops)
     elif keep_ops and len(packed) < 12:
         raise ValueError("keep_ops needs pack(..., keep_ops=True)'s matrices")
-    config = [T, D, blk.heads, blk.hd, R, blk.w3.in_features, chunk, int(bias.numel() > 0), *block_m, *warps, stages, int(keep_ops)]
+    config = [T, D, blk.heads, blk.hd, R, blk.w3.in_features, chunk, int(bias.numel() > 0), *block_m, *warps, stages, int(keep_ops),
+              int(keep_z), FN_ROWS if fuse_norm else 0]  # fmt: skip
     y = rf_train_fwd(x.contiguous(), cos, sin, bias, tile_f, tile_b, gb.contiguous(), params, packed, blk.norm1.eps, save, config)[0]
     return y

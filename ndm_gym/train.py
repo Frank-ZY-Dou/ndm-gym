@@ -90,6 +90,11 @@ def add_train_args(parser: argparse.ArgumentParser):
                         help="rigidformer: bodies that share a token (worldmodels.rigidformer.token_groups): distal (the G1's wrists and ankles, "
                         "24 tokens), coincident (also its waist with the torso and its shoulders' pitch and roll links, 20 tokens) or joints "
                         "(one token per anatomical joint, 14 tokens)")  # fmt: skip
+    parser.add_argument("--rf_readout_hidden", type=int, default=0,
+                        help="rigidformer: the read-out SwiGLU's width (0: the blocks' SwiGLU width, 2.5 x --rf_dim); a lighter read-out")
+    parser.add_argument("--rf_readout_per_token", action="store_true",
+                        help="rigidformer, with --rf_merge: the read-out's SwiGLU on the tokens' rows instead of the bodies', every body's "
+                             "outputs from its token's read-out through a head of its own")
     parser.add_argument("--wm_sample", type=str, default="uniform", choices=["uniform", "prioritized"],
                         help="world-model window sampling: uniform, or proportional to the window's last error^alpha")
     parser.add_argument("--wm_prio_alpha", type=float, default=0.6)
@@ -241,11 +246,23 @@ def add_speed_args(parser: argparse.ArgumentParser, rigidformer: bool = True):
     parser.add_argument("--rf_fused_readout", action="store_true",
                         help="rigidformer, with --rf_fused_train: the read-out's bf16 passes with frozen parameters (the policy's BPTT) as "
                              "fused Triton kernels (kernels/rf_head.py; changes results by rounding; nothing of the read-out is kept or "
-                             "recomputed)")
+                             "recomputed), with --rf_readout_per_token a pair of their own")
     parser.add_argument("--rf_fused_inputs", action="store_true",
                         help="rigidformer: the network's input features (forward kinematics, every token's features) as one Triton kernel "
                              "with a hand-written backward pass (worldmodels/g1_fused.py), wherever the world model computes them on a "
                              "GPU: the fit's rollouts, the policy's BPTT, the normalizers (changes results by rounding)")
+    parser.add_argument("--rf_bptt_keep_qkvg", action="store_true",
+                        help="rigidformer, with --rf_fused_train: the policy's BPTT keeps each fused block's q/k/v/gate products from its "
+                             "forward pass instead of recomputing them in the backward pass (equal up to rounding; about 2.1 GB more at "
+                             "2048 rollouts x 32 steps x 2 blocks)")
+    parser.add_argument("--rf_bwd_fuse_norm", action="store_true",
+                        help="rigidformer, with --rf_fused_train: the fused blocks' backward passes (the fit's and the BPTT's) multiply the "
+                             "q/k/v/gate gradient by its weight inside the norm's backward kernel instead of a cuBLAS product whose fp32 "
+                             "output that kernel reads (equal up to rounding)")
+    parser.add_argument("--rf_readout_fold_heads", action="store_true",
+                        help="rigidformer: the read-out's passes in PyTorch (the world-model fit) multiply the SwiGLU's activations by the "
+                             "product of its output projection and the root and joint heads, made at every pass, as the fused read-out "
+                             "does (equal up to rounding; a product to the heads' few outputs instead of one to the width)")
 
 
 def parse_args():

@@ -45,7 +45,7 @@ LOG_COLUMNS = ("iteration", "wall_h", "sim_steps", "wm_loss", "pi_loss", "v_loss
 UNSUPPORTED = ("pi_updates", "st_no_root_terms", "st_no_task_regs", "st_substeps", "bptt_clip_k", "wm_bptt_fp32", "imag_fail_starts", "imag_fail_window",
                "sm_residual", "st_com", "st_quad_w", "st_fail_margin", "goal_frames", "hist", "rf_rope_detach", "rf_fused_rope", "wm_sample",
                "wm_prio_alpha", "wm_fail_windows", "wm_fail_window", "st_wm_loss", "no_critic", "motion_dir", "clips", "rf_anchors", "rf_anchor_mode",
-               "rf_rope_center", "bptt_decay", "motions", "paired", "rf_merge")  # fmt: skip
+               "rf_rope_center", "bptt_decay", "motions", "paired", "rf_merge", "rf_readout_hidden", "rf_readout_per_token")  # fmt: skip
 # --wm_backbone rigidformer: the muscle RigidFormer (worldmodels.muscle.MuscleRigidFormerNet), sized by these; each
 # backbone refuses the other's options unless at their defaults
 RF_ARGS = ("rf_dim", "rf_layers", "rf_heads", "rf_registers", "rf_no_tree_bias", "rf_no_rope", "rf_muscle_tokens", "rf_muscle_dim", "rf_fused_train",

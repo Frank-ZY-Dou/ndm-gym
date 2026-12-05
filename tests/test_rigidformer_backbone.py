@@ -329,6 +329,27 @@ def test_rigidformer_kwargs_from_training_args():
     for bad in ({"wm_backbone": "mlp"}, {"rf_fused_train": False}, {"wm_bptt_fp32": True}):
         with pytest.raises(ValueError):
             rigidformer_kwargs({**keep, **bad})
+    qkvg = {**a, "wm_backbone": "rigidformer", "rf_fused_train": True, "rf_bptt_keep_qkvg": True}
+    assert rigidformer_kwargs(qkvg)["bptt_keep_qkvg"] is True and kw["bptt_keep_qkvg"] is False
+    for bad in ({"wm_backbone": "mlp"}, {"rf_fused_train": False}):  # --rf_bptt_keep_qkvg: the fused blocks of the RigidFormer
+        with pytest.raises(ValueError):
+            rigidformer_kwargs({**qkvg, **bad})
+    fnorm = {**a, "wm_backbone": "rigidformer", "rf_fused_train": True, "rf_bwd_fuse_norm": True}
+    assert rigidformer_kwargs(fnorm)["bwd_fuse_norm"] is True and kw["bwd_fuse_norm"] is False
+    for bad in ({"wm_backbone": "mlp"}, {"rf_fused_train": False}):  # --rf_bwd_fuse_norm: the fused blocks of the RigidFormer
+        with pytest.raises(ValueError):
+            rigidformer_kwargs({**fnorm, **bad})
+    fold = {**a, "wm_backbone": "rigidformer", "rf_readout_fold_heads": True}
+    assert rigidformer_kwargs(fold)["readout_fold_heads"] is True and kw["readout_fold_heads"] is False
+    with pytest.raises(ValueError):
+        rigidformer_kwargs({**a, "rf_readout_fold_heads": True})  # an option of the RigidFormer, not of the MLP
+    rf = {**a, "wm_backbone": "rigidformer"}
+    assert (kw["readout_hidden"], kw["readout_per_token"]) == (None, False)
+    assert rigidformer_kwargs({**rf, "rf_readout_hidden": 128})["readout_hidden"] == 128
+    assert rigidformer_kwargs({**rf, "rf_readout_per_token": True})["readout_per_token"] is True
+    for bad in ({"rf_readout_hidden": 128}, {"rf_readout_per_token": True}):  # the RigidFormer's, not the MLP's
+        with pytest.raises(ValueError):
+            rigidformer_kwargs({**a, **bad})
     for bad in ({"wm_act": "gelu"}, {"wm_no_ln": True}, {"wm_hidden": [512, 512]}, {"wm_backbone": "gnn"}):
         with pytest.raises(ValueError):
             rigidformer_kwargs({**a, "wm_backbone": "rigidformer", **bad})
@@ -731,6 +752,113 @@ def test_merged_tokens(kin, batch, merge):
     y = net(net.make_input_norm()(net.inputs(batch.S, batch.u, batch.xi_n)))[:, 6:]
     owner = torch.tensor([kin.joint_idx.index(j) for j in range(29)], dtype=torch.float32)
     torch.testing.assert_close(y, owner.expand(N, -1))
+
+
+@pytest.mark.parametrize("merge,outs", [("none", (12, 2)), ("joints", (6, 1)), ("distal", (12, 2))])
+def test_readout_fold_heads(kin, batch, merge, outs):
+    """--rf_readout_fold_heads: the read-out through the products of the heads with the SwiGLU's output projection is the
+    default read-out up to float rounding (fp32 on the CPU): the output and every gradient, the input's and each
+    parameter's, within 1e-5 of the default's largest value."""
+    from ndm_gym.worldmodels.rigidformer import RigidFormerNet
+
+    torch.manual_seed(5)
+    ref = RigidFormerNet(kin, root_out=outs[0], joint_out=outs[1], merge=merge, **SMALL)
+    fold = RigidFormerNet(kin, root_out=outs[0], joint_out=outs[1], merge=merge, readout_fold_heads=True, **SMALL)
+    with torch.no_grad():
+        for m in (ref.root_head, ref.joint_head, ref.head_w3):
+            m.weight.normal_(0.0, 0.1)
+            m.bias.normal_(0.0, 0.1)
+    fold.load_state_dict(ref.state_dict())
+    inp = ref.make_input_norm()(ref.inputs(batch.S, batch.u, batch.xi_n))
+    dy = torch.randn(inp.shape[0], ref.out_dim)
+    out = []
+    for net in (ref, fold):
+        x = inp.clone().requires_grad_(True)
+        net.zero_grad()
+        (net(x) * dy).sum().backward()
+        out.append([net(x).detach(), x.grad] + [p.grad for p in net.parameters()])
+    names = ["y", "x"] + [n for n, _ in ref.named_parameters()]
+    for n, a, b in zip(names, *out):
+        assert (a is None) == (b is None), n
+        if a is not None:
+            torch.testing.assert_close(b, a, rtol=1e-5, atol=1e-5 * float(a.abs().max()), msg=n)
+
+
+def _readout_reference(net, hs):
+    """The read-out per token written apart, body by body: each token's SwiGLU read-out, then every body's own head on its
+    token's."""
+    import torch.nn.functional as F
+
+    zt = torch.cat([h[:, : net.n_tok] for h in hs], -1)
+    outs_root, outs_joint = None, []
+    for b in range(net.n_body):
+        t = int(net.tok_of_body[b])
+        u, g = net.head_w12(net.head_norm(zt[:, t])).chunk(2, -1)
+        f = net.head_w3(u * F.silu(g))
+        if b == 0:
+            outs_root = net.root_head(f)
+        else:
+            outs_joint.append(f @ net.body_head_w[b - 1].t() + net.body_head_b[b - 1])
+    y_joint = torch.stack(outs_joint, 1).index_select(1, net.body_of_joint)  # (N, J, joint_out)
+    return torch.cat((outs_root, y_joint.transpose(1, 2).flatten(1)), -1)
+
+
+@pytest.mark.parametrize("merge,layers", [("joints", 2), ("distal", 2), ("joints", 1)])
+def test_readout_per_token(kin, batch, merge, layers):
+    """The read-out per token: the network's output and every gradient against the read-out written apart (fp32, CPU; heads
+    given values), the output layout and the zero heads' zero output at the start."""
+    from ndm_gym.worldmodels.rigidformer import RigidFormerNet
+
+    kw = {**SMALL, "layers": layers, "merge": merge, "root_out": 12, "joint_out": 2, "readout_per_token": True}
+    torch.manual_seed(3)
+    net = RigidFormerNet(kin, **kw)
+    assert not hasattr(net, "joint_head") and not hasattr(net, "unmerge_emb") and hasattr(net, "head_w12")
+    assert net.head_layers == (0, layers) and net.body_head_w.shape == (net.n_body - 1, 2, 32)
+    inp = net.make_input_norm()(net.inputs(batch.S, batch.u, batch.xi_n))
+    y0 = net(inp)
+    assert y0.shape == (inp.shape[0], net.out_dim) and torch.equal(y0, torch.zeros_like(y0))  # the heads start at zero
+    with torch.no_grad():
+        net.root_head.weight.normal_(0.0, 0.1)
+        net.root_head.bias.normal_(0.0, 0.1)
+        net.body_head_w.normal_(0.0, 0.1)
+        net.body_head_b.normal_(0.0, 0.1)
+    x = inp.clone().requires_grad_(True)
+    y = net(x)
+    dy = torch.randn_like(y)
+    grads = torch.autograd.grad((y * dy).sum(), [x] + list(net.parameters()), allow_unused=True)
+    ref = RigidFormerNet(kin, **kw)
+    ref.load_state_dict(net.state_dict())
+    ref._readout = lambda *h: _readout_reference(ref, h)
+    xr = inp.clone().requires_grad_(True)
+    yr = ref(xr)
+    gref = torch.autograd.grad((yr * dy).sum(), [xr] + list(ref.parameters()), allow_unused=True)
+    torch.testing.assert_close(y, yr, rtol=1e-5, atol=1e-5 * float(yr.detach().abs().max()))
+    names = ["x"] + [n for n, _ in net.named_parameters()]
+    for n, a, b in zip(names, grads, gref):
+        assert (a is None) == (b is None), n
+        if a is not None:
+            torch.testing.assert_close(a, b, rtol=1e-5, atol=1e-5 * float(b.abs().max()) + 1e-12, msg=n)
+
+
+def test_lighter_readout_refusals_and_width(kin):
+    """The read-out options and the fused blocks' two options refuse what they do not do; readout_hidden sets the read-out
+    SwiGLU's width alone; the default network's parameters are those without the options, the same values under one seed."""
+    from ndm_gym.worldmodels.rigidformer import RigidFormerNet
+
+    for kw, msg in (({"readout_per_token": True}, "needs merged tokens"),
+                    ({"readout_per_token": True, "merge": "joints", "fused_readout": True}, "needs fused_train"),
+                    ({"bptt_keep_qkvg": True}, "needs fused_train"), ({"bwd_fuse_norm": True}, "needs fused_train"),
+                    ({"readout_hidden": 0}, "positive integer"), ({"readout_hidden": 1.5}, "positive integer")):  # fmt: skip
+        with pytest.raises(ValueError, match=msg):
+            RigidFormerNet(kin, 6, 1, **{**SMALL, **kw})
+    net = RigidFormerNet(kin, 6, 1, **SMALL, readout_hidden=48)
+    assert net.head_w12.weight.shape == (96, 64) and net.head_w3.weight.shape == (32, 48) and net.blocks[0].w3.in_features == 80
+    torch.manual_seed(0)
+    a = RigidFormerNet(kin, 6, 1, **SMALL, merge="joints").state_dict()
+    torch.manual_seed(0)
+    b = RigidFormerNet(kin, 6, 1, **SMALL, merge="joints", readout_hidden=None, readout_per_token=False, readout_fold_heads=False,
+                       bptt_keep_qkvg=False, bwd_fuse_norm=False).state_dict()  # fmt: skip
+    assert list(a) == list(b) and all(torch.equal(a[k], b[k]) for k in a)
 
 
 def test_merge_and_fused_train_refusals(kin):

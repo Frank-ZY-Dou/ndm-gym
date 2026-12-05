@@ -59,6 +59,10 @@ y    = [root head(z_pelvis) | joint head(z_b) in G1 joint order]                
   with every speed option of section 6.
 - Output layout: the root components, then each joint component over the 29 joints. With both heads at zero, the first
   prediction is the output normalizer's mean, as with the MLP's zero-initialized last layer.
+- Lighter read-outs (off by default; each a different model): `--rf_readout_hidden W` gives the read-out SwiGLU the width W
+  (default 2.5 d). `--rf_readout_per_token` (with `--rf_merge`) runs it once per token instead of once per body, and every
+  body's outputs come from its token's read-out through a head of its own (the root through its own root head), so bodies
+  that share a token still differ. `lafan1-supertrack-rf-accurate` takes both, at width 128.
 - The residual stream is fp32; matrix multiplications run under the training's bf16 autocast (`--amp bf16`). The default
   `checkpoint="frozen"` recomputes the trunk in the backward pass only while the parameters are frozen, as in the
   policy's BPTT. `ext_wrench=True` makes `inputs` require forces (`wrench_h`, (N, 30, 6)); the world models pass none yet.
@@ -191,6 +195,17 @@ Speed options (`add_speed_args`, off by default):
   per block at 2048 windows, 2.4 GB during the fit), and the backward passes read them and run the SwiGLU half as a
   hidden-chunk kernel, a cuBLAS product and a row kernel. One block, forward and backward at 2048 windows: 2.46 instead
   of 2.71 ms. Equal up to float rounding; the BPTT's passes (frozen parameters) are unchanged.
+- `--rf_bptt_keep_qkvg` (with `--rf_fused_train`): in the policy's BPTT (frozen parameters) the fused forward passes also
+  keep the q/k/v/gate products in bf16 (about 2.1 GB at 2048 rollouts x 32 steps x 2 blocks), and the backward passes read
+  them instead of recomputing them. The forward pass is the default's bit for bit, the backward pass equal up to float
+  rounding.
+- `--rf_bwd_fuse_norm` (with `--rf_fused_train`): the fused blocks' backward passes (the fit's and the BPTT's) multiply the
+  q/k/v/gate gradient by its weight inside the first norm's backward kernel instead of a cuBLAS product whose fp32 output
+  that kernel reads back. Equal up to float rounding.
+- `--rf_readout_fold_heads`: the read-out's passes in PyTorch (the world-model fit) multiply the SwiGLU's activations by the
+  product of the output projection and the heads, made at every pass, as the fused read-out's kernels do: a product to the
+  heads' few outputs instead of one to the width. Equal up to float rounding. With `--rf_readout_per_token` it is one
+  matrix per token, and `--rf_fused_readout` runs the per-token read-out's own pair of kernels.
 
 Training iterations per second (A100-SXM4-40GB; medians of 40 iterations after compilation, from the study's
 checkpoints; "existing": `--wm_cudagraphs --pi_cudagraphs --fused_adam --elementwise_3x3`, with `--critic_cudagraphs` for
