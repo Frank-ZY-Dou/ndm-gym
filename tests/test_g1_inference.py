@@ -202,7 +202,8 @@ def test_fused_kernels(whole, copy):
 def test_fused_blocks_with_merged_tokens():
     """Networks with merged tokens (--rf_merge joints: 14 + 2 tokens; 128 and 64 wide) in their fp32 inference copy with
     the fused step and the blocks as fused kernels, and in their bf16 copy, compiled with CUDA graphs, against the model
-    as trained; the whole-network kernel, which embeds and reads out one body per token, refuses them."""
+    as trained. The whole-network kernel takes merged tokens too (tests/test_rf_kernel.py); it refuses the 64-wide
+    network's SwiGLU, whose 160 columns its default chunks of 64 do not divide."""
     from ndm_gym.kernels.rf_block import FusedBlock, FusedG1RigidFormerNet, fused_copy
     from ndm_gym.worldmodels.g1_infer import inference_copy
 
@@ -219,7 +220,7 @@ def test_fused_blocks_with_merged_tokens():
         y = _rollout(torch.compile(b16.step, mode="reduce-overhead"), S, a, xi_n, graphs=True)
         _assert_at_bf16_rounding(y, ref16, ref32, f"bf16 copy, merged tokens {kw}", max_factor=4.0, mean_factor=2.0)
     if not SM90:
-        with pytest.raises(ValueError, match="merged tokens"):
+        with pytest.raises(ValueError, match="hidden a multiple of hidden_chunk"):
             FusedG1RigidFormerNet.from_net(wm.net)
 
 
