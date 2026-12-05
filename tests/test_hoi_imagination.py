@@ -85,6 +85,166 @@ def test_soft_terminations_follow_hdmis_consecutive_rule():
     assert float(c.detach()[0, 0]) == 2.0 and float(d.detach()) < 1e-4 and e.grad[0, 0] > 0
 
 
+def test_instant_failure_warns_below_the_threshold():
+    """--st_fail_instant: each term's soft exceedance at the step itself, combined over the terms; under HDMI's run rule
+    an error just below its threshold has neither failure mass nor gradient, here both rise as it nears the threshold."""
+    from ndm_gym.algos.hoi_algos import instant_failure, soft_terminations
+
+    thr, min_steps = torch.tensor([0.5, 2.0]), torch.tensor([25.0, 25.0])
+    e = torch.tensor([[0.45, 0.0]], requires_grad=True)
+    p = instant_failure(e, thr)
+    p.sum().backward()
+    want = 1 - (1 - torch.sigmoid(torch.tensor((0.45 - 0.5) / 0.05))) * (1 - torch.sigmoid(torch.tensor(-1 / 0.1)))
+    assert torch.allclose(p.detach(), want.view(1), atol=1e-6) and e.grad[0, 0] > 0.1
+    e2 = torch.tensor([[0.45, 0.0]], requires_grad=True)
+    d, _ = soft_terminations(e2, thr, min_steps, torch.zeros(1, 2))
+    d.sum().backward()
+    assert float(d.detach()) < 1e-6 and float(e2.grad.abs().sum()) < 1e-6  # the run rule: nothing until a run nears 25 steps
+    assert float(instant_failure(torch.tensor([[0.0, 0.0]]), thr)) < 1e-4  # far below: ~0
+
+
+def _chain_reference(c0: torch.Tensor, S: torch.Tensor, n: int):
+    """The run chain by its definition, in float64: the distribution over run lengths 0 .. n (n: ended, kept) from the
+    recorded runs ``c0`` (B,) through the steps' exceedance probabilities ``S`` (H, B). Returns the steps' ending
+    probabilities given none before and the probability of having ended by each step, both (H, B)."""
+    B = c0.shape[0]
+    P = torch.zeros(B, n + 1, dtype=torch.float64)
+    P[torch.arange(B), c0.clamp(max=n - 1)] = 1
+    hazards, ended = [], []
+    for s in S.double():
+        new = torch.zeros_like(P)
+        new[:, 0] = (1 - s) * P[:, :n].sum(-1)
+        new[:, 1:n] = s[:, None] * P[:, : n - 1]
+        reach = s * P[:, n - 1]
+        new[:, n] = P[:, n] + reach
+        hazards.append(reach / (1 - P[:, n]).clamp_min(1e-12))
+        ended.append(new[:, n])
+        P = new
+    return torch.stack(hazards), torch.stack(ended)
+
+
+def _chain_rollout(c0: torch.Tensor, S: torch.Tensor, n: int):
+    """hoi_algos.run_chain over the steps, from the start ``imagine`` builds: (H, B) hazards and the last chain."""
+    from ndm_gym.algos.hoi_algos import run_chain
+
+    chain = torch.cat((torch.nn.functional.one_hot(c0.clamp(0, n - 1), n)[:, 1:].to(S.dtype), torch.zeros(len(c0), 1, dtype=S.dtype)), -1)
+    hazards = []
+    for s in S:
+        h, chain = run_chain(chain, s)
+        hazards.append(h)
+    return torch.stack(hazards), chain
+
+
+@pytest.mark.parametrize("n", [1, 3, 25])
+def test_run_chain_is_hdmis_counter(n):
+    """--st_fail_contact_soft's run chain with exceedances of 0 or 1 is HDMI's counter: the run ends at the step its count
+    of consecutive exceedances, counted on from the recorded run, reaches n, and at no other (exact: products of 0 and 1)."""
+    g = torch.Generator().manual_seed(n)
+    H, B = 40, 64
+    over = torch.rand(H, B, generator=g) < 0.8
+    c0 = torch.randint(0, n, (B,), generator=g)
+    hazards, chain = _chain_rollout(c0, over.float(), n)
+    count, first = c0.clone(), torch.full((B,), -1)
+    for h in range(H):
+        count = torch.where(over[h], count + 1, 0)
+        first = torch.where((first < 0) & (count >= n), h, first)
+    want = torch.zeros(H, B)
+    want[first.clamp(min=0), torch.arange(B)] = (first >= 0).float()
+    assert torch.equal(hazards, want) and torch.equal(chain[:, -1], (first >= 0).float())
+    assert bool((first >= 0).any()) and (n < 25 or bool((first < 0).any()))  # runs of 25: some rollouts end, some do not
+
+
+def test_run_chain_is_the_distribution_of_run_lengths():
+    """With exceedance probabilities in (0, 1): the chain's ending probabilities are those of independent exceedances (the
+    definition in float64, and for a short case the sum over every sequence of exceedances; fp32, whose error the division
+    by the probability of not having ended raises to 1e-4 where that is small), the hazards' survival products are 1 - the
+    ended column, and making any step of a run less likely to exceed lowers the ending probability (a gradient at every
+    step, which HDMI's counter does not have)."""
+    g = torch.Generator().manual_seed(0)
+    H, B, n = 30, 32, 25
+    S = torch.rand(H, B, generator=g) ** 0.05  # mostly near 1: runs of 25 happen
+    c0 = torch.randint(0, n, (B,), generator=g)
+    hazards, chain = _chain_rollout(c0, S, n)
+    ref_h, ref_end = _chain_reference(c0, S, n)
+    torch.testing.assert_close(hazards.double(), ref_h, atol=1e-4, rtol=0)
+    torch.testing.assert_close(chain[:, -1].double(), ref_end[-1], atol=1e-5, rtol=0)
+    torch.testing.assert_close(torch.cumprod(1 - hazards, 0)[-1], 1 - chain[:, -1], atol=1e-5, rtol=0)
+    assert 0.05 < float(chain[:, -1].mean()) < 0.95
+    # every sequence of exceedances, n = 3 over 6 steps from a run of 1
+    s = torch.tensor([0.9, 0.3, 0.8, 0.7, 0.95, 0.6])
+    total = 0.0
+    for bits in range(64):
+        e = [(bits >> i) & 1 for i in range(6)]
+        prob, run, ended = 1.0, 1, False
+        for i, b in enumerate(e):
+            prob *= float(s[i]) if b else 1 - float(s[i])
+            run = run + 1 if b else 0
+            ended |= run >= 3
+        total += prob * ended
+    _, chain3 = _chain_rollout(torch.tensor([1]), s[:, None], 3)
+    assert abs(float(chain3[0, -1]) - total) < 1e-6
+    S = S.clone().requires_grad_(True)
+    _, chain = _chain_rollout(c0, S, n)
+    (grad,) = torch.autograd.grad(chain[:, -1].sum(), S)
+    assert bool((grad >= 0).all()) and float((grad > 1e-6).float().mean()) > 0.5
+
+
+def test_lost_contact_margin():
+    """hdmi.lost_contact_margin is at or above 1 where HDMI's lost-contact error is 2 and below 1 where it is 0, 0 without
+    a flagged end effector, and has a gradient to the end effector that is too far (and to the force that is too small)."""
+    from types import SimpleNamespace
+
+    from ndm_gym.tasks.hdmi import lost_contact, lost_contact_margin
+
+    g = torch.Generator().manual_seed(0)
+    N, E = 256, 2
+    spread = torch.where(torch.arange(N) < N // 2, 0.25, 0.02)[:, None, None]  # half the envs out of reach, half within it
+    eef = (spread * torch.randn(N, E, 3, generator=g)).requires_grad_(True)
+    force = (0.5 * torch.randn(N, E, 3, generator=g)).requires_grad_(True)
+    for C in (1, E):
+        flag = torch.rand(N, 1, C, generator=g) < 0.7
+        x = SimpleNamespace(prev=SimpleNamespace(eef_pos=eef, target_pos=torch.zeros(N, E, 3), eef_force=force), ref=SimpleNamespace(contact=flag))
+        lost, m = lost_contact(x, 0.2, 1.0), lost_contact_margin(x, 0.2, 1.0)
+        assert torch.equal(m >= 1, lost == 2) and 0.2 < float((lost == 2).float().mean()) < 0.95
+        assert bool((m[~flag[:, 0].any(-1)] == 0).all())
+        ge, gf = torch.autograd.grad(m.sum(), (eef, force))
+        d = eef.detach().norm(dim=-1) / 0.2
+        f = 1.0 / force.detach().norm(dim=-1).clamp_min(0.1)
+        worst = torch.maximum(d, f) * flag[:, 0]
+        top = worst == worst.amax(-1, keepdim=True)
+        far, weak = top & (d > f) & flag[:, 0], top & (f > d) & (f < 10) & flag[:, 0]
+        assert bool(far.any()) and bool(weak.any())
+        assert bool((ge[far].norm(dim=-1) > 0).all()) and bool((gf[weak].norm(dim=-1) > 0).all())
+        assert bool((ge[~top].norm(dim=-1) == 0).all())  # only the worst flagged end effector
+
+
+def test_instant_failure_keeps_long_runs_on_the_run_rule():
+    """--st_fail_run_long: the terms selected take the run rule's probability (soft_terminations' per term), the others the
+    instant rule's. Lost contact is an indicator (2 against its threshold 1): under the instant rule one step of it fails
+    the step and leaves an error near its threshold without gradient; under its run rule neither, until the recorded
+    run of consecutive steps completes."""
+    from ndm_gym.algos.hoi_algos import instant_failure, soft_terminations
+
+    thr, min_steps = torch.tensor([0.5, 1.0]), torch.tensor([25.0, 500.0])
+    long = min_steps > 64
+    assert long.tolist() == [False, True]
+    e = torch.tensor([[0.45, 2.0]], requires_grad=True)  # a body error near its threshold; contact lost at this step
+    p = instant_failure(e, thr)
+    p.sum().backward()
+    assert float(p.detach()) > 1 - 1e-4 and float(e.grad[0, 0]) < 1e-3  # the instant rule: failed, the body error's gradient gone
+    e = torch.tensor([[0.45, 2.0]], requires_grad=True)
+    fired, count = soft_terminations(e, thr, min_steps, torch.tensor([[0.0, 100.0]]), per_term=True)
+    p = instant_failure(e, thr, run=(long, fired))
+    p.sum().backward()
+    want = torch.sigmoid(torch.tensor((0.45 - 0.5) / 0.05))  # the body term's instant probability alone
+    assert torch.allclose(p.detach(), want.view(1), atol=1e-6) and float(e.grad[0, 0]) > 0.1 and count.tolist() == [[0.0, 101.0]]
+    fired, _ = soft_terminations(e.detach(), thr, min_steps, torch.tensor([[0.0, 499.0]]), per_term=True)  # the 500th step in a row
+    assert float(instant_failure(e.detach(), thr, run=(long, fired))) > 1 - 1e-4
+    pk = instant_failure(e.detach(), thr, per_term=True, run=(long, fired))
+    assert pk.shape == (1, 2) and torch.equal(pk[:, 1], fired[:, 1]) and torch.equal(pk[:, 0], instant_failure(e.detach(), thr, per_term=True)[:, 0])
+    assert torch.equal(instant_failure(e.detach(), thr, run=(torch.zeros(2, dtype=torch.bool), fired)), instant_failure(e.detach(), thr))
+
+
 @pytest.mark.parametrize("factor", [1.1, 1.3, 1.5, 2.0])
 def test_soft_terminations_near_the_threshold(factor):
     """Errors sustained just over the threshold terminate after min_steps (25) steps, as HDMI's counter does: the old

@@ -15,6 +15,10 @@ u (N, 4, 23) filtered actions, ctx (N, C); forces F = (end effectors (N, E, 3) i
 (N, 4, 2, 3) world frame after each substep). The inputs are invariant to a yaw of the scene, so the network predicts the
 feet's forces in the heading frame of the step's start state (``feet_heading``) and ``step`` turns them to the world
 frame; the contact body's frame turns with the scene.
+
+``obj_rel_w`` (off by default): the loss also weighs the object's error by the object's own motion
+(``object_relative_error``). ``window_loss`` divides every error by one scale per component, so a millimetre of drift per
+step on a resting object costs nothing beside the errors of a fast one.
 """
 
 from __future__ import annotations
@@ -32,7 +36,7 @@ from ..core.normalizer import RunningNorm
 from ..core.rotations import mat_to_6d, so3_exp, so3_log, yaw_mat
 from ..robots.g1 import NUM_J
 from ..state import CONTROL_DT, INV_DIM
-from ..tasks.hdmi import DECIMATION, NUM_ACTIONS
+from ..tasks.hdmi import DECIMATION, NUM_ACTIONS, relative_rot, rot_angle
 
 KINDS = ("accel", "increment")
 FEET_FORCE_DIM = DECIMATION * 2 * 3
@@ -117,10 +121,13 @@ class HOIWorldModel(nn.Module):
     """Deterministic one-step model (S, So, u, ctx) -> (S', So', F') of one HDMI task's scene."""
 
     def __init__(self, kind: str, hinged: bool, num_eefs: int, layout: ContextLayout, hidden=(2048, 2048, 2048), act: str = "silu",
-                 layer_norm: bool = True, rigidformer: dict | None = None):  # fmt: skip
+                 layer_norm: bool = True, rigidformer: dict | None = None, obj_rel_w: float = 0.0):  # fmt: skip
         super().__init__()
         if kind not in KINDS:
             raise ValueError(f"kind must be one of {KINDS}, got {kind!r}")
+        if obj_rel_w < 0:
+            raise ValueError(f"obj_rel_w: a weight of at least 0 (0: off), got {obj_rel_w}")
+        self.obj_rel_w = float(obj_rel_w)  # the loss's weight of ``object_relative_error`` (0: without it)
         self.kind, self.hinged, self.E, self.layout = kind, hinged, num_eefs, layout
         self.robot_out = (6 + NUM_J) if kind == "accel" else (12 + 2 * NUM_J)
         self.obj_out = (1 if hinged else 6) if kind == "accel" else (2 if hinged else 12)
@@ -303,11 +310,33 @@ class HOIWorldModel(nn.Module):
     def window_loss(self, preds: list[tuple], trues: list[tuple], mask: torch.Tensor):
         """SuperMimic's world-model loss over a window: squared errors normalized by the per-component scale of one
         true step (with floors), averaged over components, summed over the valid steps (``mask`` (N, k)), averaged over
-        windows. Also returns each window's last-step error and its sum (for prioritized sampling)."""
+        windows; with ``obj_rel_w``, plus that weight times ``object_relative_error``. Also returns each window's
+        last-step error and its sum (for prioritized sampling), which are the normalized errors' with or without it."""
         std = torch.maximum(self.err_norm.std(), self.err_floor)
         e = torch.stack([((self.errors(p, t) / std) ** 2).mean(-1) for p, t in zip(preds, trues)], 1)  # (N, k)
         em = torch.where(mask > 0, e, 0.0) * mask  # a masked step's error may be non-finite, and NaN * 0 is NaN
-        return em.sum() / mask.shape[0], e[:, -1], em.sum(1)
+        loss = em.sum() / mask.shape[0]
+        if self.obj_rel_w and len(preds) > 1:  # ``obj_rel_w``: the loss alone gains the term
+            loss = loss + self.obj_rel_w * self.object_relative_error(preds, trues, mask)
+        return loss, e[:, -1], em.sum(1)
+
+    def object_relative_error(self, preds: list[tuple], trues: list[tuple], mask: torch.Tensor) -> torch.Tensor:
+        """``obj_rel_w``'s term: the object's open-loop error relative to how far the object really moved since the
+        window's first recorded step. For the window's steps after the first, the j-th of them: a free object's position
+        error over its real displacement plus j mm, squared, plus its rotation error over its real rotation plus 2 j mrad,
+        squared; a hinge's angle error over its real change plus 2 j mrad, squared. Summed over the valid steps (``mask``),
+        averaged over windows, as the window loss. The floors grow with the step as an open-loop error does."""
+        ref, terms = trues[0][1], []
+        for j in range(1, len(preds)):
+            So, St = preds[j][1], trues[j][1]
+            if self.hinged:
+                t = ((So[0] - St[0]).abs().squeeze(-1) / ((St[0] - ref[0]).abs().squeeze(-1) + 2e-3 * j)) ** 2
+            else:
+                ep, eo = (So[0] - St[0]).norm(dim=-1), rot_angle(relative_rot(So[1], St[1]))
+                dp, do = (St[0] - ref[0]).norm(dim=-1), rot_angle(relative_rot(St[1], ref[1]))
+                t = (ep / (dp + 1e-3 * j)) ** 2 + (eo / (do + 2e-3 * j)) ** 2
+            terms.append(torch.where(mask[:, j] > 0, t, 0.0) * mask[:, j])
+        return torch.stack(terms, 1).sum() / mask.shape[0]
 
     def _robot_next(self, S, y):
         p, R, v, w, q, qd = S

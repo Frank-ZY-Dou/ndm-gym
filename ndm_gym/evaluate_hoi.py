@@ -53,7 +53,10 @@ constraint forces with atomics, so two evaluations of one checkpoint agree only 
 can grow along an episode.
 
 Run: ``python -m ndm_gym.evaluate_hoi --run_dir logs/<run> --watch`` (appends to <run>/eval_hoi.csv), or one checkpoint:
-``python -m ndm_gym.evaluate_hoi --run_dir logs/<run> --ckpt logs/<run>/ckpt_<it>.pt --out_json <file>``.
+``python -m ndm_gym.evaluate_hoi --run_dir logs/<run> --ckpt logs/<run>/ckpt_<it>.pt --out_json <file>``. The simulator's
+contact manifold and solid props (train_hoi's --sim_contact_manifold, --sim_solid_props) are the run's;
+``--sim_contact_manifold on`` or ``off`` (``--sim_solid_props`` likewise) evaluates one checkpoint with the other simulator,
+and every result's JSON says which it was.
 """
 
 from __future__ import annotations
@@ -258,6 +261,23 @@ def load_run_args(run_dir: str) -> dict:
         return json.load(f)
 
 
+def contact_manifold(a: dict, choice: str = "run") -> bool:
+    """Whether the evaluation's simulator gives convex pairs a contact manifold (hdmi_sim.make_hdmi_sim): with ``choice``
+    "run" as the run trained (train_hoi's --sim_contact_manifold in its args.json; a run from before the option and
+    train_ppo_hoi's trained without it), with "on" or "off" that."""
+    if choice not in ("run", "on", "off"):
+        raise ValueError(f"the contact manifold: 'run', 'on' or 'off', got {choice!r}")
+    return bool(a.get("sim_contact_manifold", False)) if choice == "run" else choice == "on"
+
+
+def solid_props(a: dict, choice: str = "run") -> bool:
+    """Whether the evaluation's simulator gives the task's solid props depth (HDMISim's solid_props): as ``contact_manifold``,
+    with the run's --sim_solid_props."""
+    if choice not in ("run", "on", "off"):
+        raise ValueError(f"the solid props: 'run', 'on' or 'off', got {choice!r}")
+    return bool(a.get("sim_solid_props", False)) if choice == "run" else choice == "on"
+
+
 def check_ckpt(ck: dict, a: dict, path: str):
     """A checkpoint of the run whose args.json is ``a``: the same task and algorithm, and the policy's weights."""
     for k in ("task", "algo", "phase"):
@@ -349,7 +369,7 @@ class Evaluator:
     """HDMI's evaluation of one run's checkpoints on ``num_envs`` envs (module docstring). Must be constructed inside
     ``launch_simulation``; the scene and its startup randomization (from ``seed``) serve every checkpoint."""
 
-    def __init__(self, sim_cfg, a: dict, num_envs: int, seed: int, graph: bool = True, compile_: bool = True):
+    def __init__(self, sim_cfg, a: dict, num_envs: int, seed: int, graph: bool = True, compile_: bool = True, solid: bool | None = None):
         from ndm_gym.algos.hoi_guard import nonfinite
         from ndm_gym.sim.rigid.hdmi_sim import HDMISim
         from ndm_gym.tasks.hdmi_tasks import get
@@ -361,7 +381,8 @@ class Evaluator:
         torch.manual_seed(seed)  # the startup randomization
         # the spare env (index N) has action 0 and is reset at every step, its index padding the done envs' to a fixed
         # count (torch.nonzero_static), so that the resets need no host synchronization
-        self.env = env = HDMISim(sim_cfg, cfg, num_envs + 1, eval_mode=True, graph=graph)
+        # ``solid``: HDMISim's solid_props; None: as the run trained (solid_props)
+        self.env = env = HDMISim(sim_cfg, cfg, num_envs + 1, eval_mode=True, graph=graph, solid_props=solid_props(a) if solid is None else solid)
         self.task = task = HDMITask(cfg, env.N, env.joint_limits, env.robot_mass, noise=True, device=dev)
         self.actor = HOIActor(a, env, task, dev) if self.algo in HOI_ALGOS else PPOActor(a, env, task, dev, compile_)
         self.terms = terms = EvalTerms(task)
@@ -445,6 +466,12 @@ def parse_args():
     parser.add_argument("--every", type=int, default=1, help="evaluate every n-th checkpoint (iterations in units of the run's --ckpt_every)")
     parser.add_argument("--num_envs", type=int, default=NUM_ENVS, help="HDMI's evaluation script: 2048 (cfg/eval.yaml); its paper: 4096")
     parser.add_argument("--seed", type=int, default=SEED, help="seed of the startup randomization, the resets and the observation noise")
+    parser.add_argument("--sim_contact_manifold", choices=("run", "on", "off"), default="run",
+                        help="the simulator's contact manifold (train_hoi's --sim_contact_manifold): as the run trained, or on or off whatever "
+                        "it trained with (--ckpt mode: the run's own evaluation files hold the run's simulator)")  # fmt: skip
+    parser.add_argument("--sim_solid_props", choices=("run", "on", "off"), default="run",
+                        help="the task's solid props (train_hoi's --sim_solid_props): as the run trained, or on or off whatever it trained with "
+                        "(--ckpt mode, as --sim_contact_manifold)")  # fmt: skip
     parser.add_argument("--eager_sim", action="store_true", help="HDMISim without its CUDA graph (the same values)")
     parser.add_argument("--no_compile", action="store_true", help="no torch.compile (the same computations)")
     add_launcher_args(parser)
@@ -453,6 +480,10 @@ def parse_args():
         parser.error("--out_json needs --ckpt")
     if args.ckpt is not None and args.watch:
         parser.error("--ckpt evaluates one checkpoint, --watch the run's")
+    if args.sim_contact_manifold != "run" and args.ckpt is None:
+        parser.error("--sim_contact_manifold on / off needs --ckpt: eval_hoi.csv holds the run's own simulator")
+    if args.sim_solid_props != "run" and args.ckpt is None:
+        parser.error("--sim_solid_props on / off needs --ckpt: eval_hoi.csv holds the run's own simulator")
     return args
 
 
@@ -468,16 +499,17 @@ def main():
     torch.backends.cuda.matmul.allow_tf32 = True  # as the trainers (TRN:27-28)
     torch.backends.cudnn.allow_tf32 = True
     dev = "cuda:0"
-    sim_cfg = make_hdmi_sim(dev)
+    manifold, solid = contact_manifold(a, args.sim_contact_manifold), solid_props(a, args.sim_solid_props)
+    sim_cfg = make_hdmi_sim(dev, contact_manifold=manifold)
     load = lambda path: torch.load(path, map_location=dev, weights_only=False)  # noqa: E731
     with launch_simulation(sim_cfg, args):
-        ev = Evaluator(sim_cfg, a, args.num_envs, args.seed, graph=not args.eager_sim, compile_=not args.no_compile)
+        ev = Evaluator(sim_cfg, a, args.num_envs, args.seed, graph=not args.eager_sim, compile_=not args.no_compile, solid=solid)
         if args.ckpt:
             ck = load(args.ckpt)
             check_ckpt(ck, a, args.ckpt)
             res = ev(ck)
             res.update({"ckpt": os.path.abspath(args.ckpt), "iteration": ck["iteration"], "wall_time": ck["wall_time"],
-                        "eval_at": time.strftime("%Y-%m-%d %H:%M:%S")})  # fmt: skip
+                        "eval_at": time.strftime("%Y-%m-%d %H:%M:%S"), "sim_contact_manifold": manifold, "sim_solid_props": solid})  # fmt: skip
             print(json.dumps({k: v for k, v in res.items() if k != "hdmi"}, indent=1), flush=True)
             if args.out_json:
                 with open(args.out_json, "w") as f:
@@ -507,7 +539,8 @@ def main():
                 if ck["iteration"] != it:
                     raise ValueError(f"{c} holds iteration {ck['iteration']}")
                 res = ev(ck)
-                res.update({"ckpt": os.path.abspath(c), "iteration": it, "wall_time": ck["wall_time"], "eval_at": time.strftime("%Y-%m-%d %H:%M:%S")})
+                res.update({"ckpt": os.path.abspath(c), "iteration": it, "wall_time": ck["wall_time"], "eval_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+                            "sim_contact_manifold": manifold, "sim_solid_props": solid})  # fmt: skip
                 with open(out_csv, "a") as f:
                     f.write(csv_row(ev.columns, res))
                 with open(os.path.splitext(c)[0] + "_eval_hoi.json", "w") as f:

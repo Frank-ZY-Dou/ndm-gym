@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable
+from dataclasses import replace
 from typing import NamedTuple
 
 import torch
@@ -338,17 +339,37 @@ def contact_reward(cfg) -> tuple[str, dict]:
     return found[0].kind, {k: v for k, v in found[0].params.items() if k != "gain"}
 
 
-def contact_error(s: HDMIState, flag: torch.Tensor, kind: str, pos_sigma, pos_tolerance, frc_sigma, frc_thres, per_axis) -> torch.Tensor:
+def contact_reward_cfg(cfg, weight: float = 1.0):
+    """The task's configuration with another weight on its contact reward for training (train_hoi's --rew_contact_w; the
+    evaluation keeps HDMI's): the enabled contact reward's weight times ``weight``. ``cfg`` itself where nothing changes."""
+    if weight <= 0:
+        raise ValueError(f"contact_reward_cfg: weight {weight} is not positive")
+    contact_reward(cfg)  # exactly one enabled contact reward
+    if weight == 1.0:
+        return cfg
+    rewards = {g: {name: replace(t, weight=t.weight * weight) if t.enabled and t.kind in CONTACT_REWARDS else t for name, t in ts.items()}
+               for g, ts in cfg.rewards.items()}  # fmt: skip
+    return replace(cfg, rewards=rewards)
+
+
+def contact_error(s: HDMIState, flag: torch.Tensor, kind: str, pos_sigma, pos_tolerance, frc_sigma, frc_thres, per_axis,
+                  every: bool = False, force: bool = True) -> torch.Tensor:  # fmt: skip
     """HDMI's contact reward as an error (N,): -log of its factor per end effector, d_e / pos_sigma plus the force's
     shortfall below frc_thres over frc_sigma, from the state ``s``; the mean over the end effectors of the flagged ones'
     (eef_contact_exp; ``flag`` (N, C), one column broadcasts) or the best end effector's while any flag is on
-    (eef_contact_exp_max)."""
+    (eef_contact_exp_max). ``every`` (SuperTrack's --st_contact_all): for eef_contact_exp_max the mean over the end
+    effectors in the place of the best one's, as ``lost_contact`` counts them (every end effector must touch).
+    ``force`` off (SuperTrack's --st_contact_lead, the frames before a contact phase): the distance part alone."""
     d = ((s.eef_pos - s.target_pos).norm(dim=-1) - pos_tolerance).clamp_min(0.0)
-    F = s.eef_force
-    short = (frc_thres - F.abs()).clamp_min(0.0).mean(-1) if per_axis else (frc_thres - F.norm(dim=-1)).clamp_min(0.0)
-    c = d / pos_sigma + short / frc_sigma
+    c = d / pos_sigma
+    if force:
+        F = s.eef_force
+        short = (frc_thres - F.abs()).clamp_min(0.0).mean(-1) if per_axis else (frc_thres - F.norm(dim=-1)).clamp_min(0.0)
+        c = c + short / frc_sigma
     g = flag.to(c.dtype)
-    return c.amin(-1) * g.amax(-1) if kind == "eef_contact_exp_max" else (c * g).mean(-1)
+    if kind == "eef_contact_exp_max":
+        return (c.mean(-1) if every else c.amin(-1)) * g.amax(-1)
+    return (c * g).mean(-1)
 
 
 # loco group (§5.4)
@@ -505,6 +526,17 @@ def lost_contact(x: HDMIInput, pos_thres: float, frc_thres: float) -> torch.Tens
     return 2 * (x.ref.contact[:, 0] & ~touching).any(-1).to(p.eef_pos.dtype)
 
 
+def lost_contact_margin(x: HDMIInput, pos_thres: float, frc_thres: float) -> torch.Tensor:
+    """``lost_contact`` as a continuous error (N,), for SuperTrack's --st_fail_contact_soft: over the end effectors flagged
+    for contact at f_n, the largest of the distance to the target over pos_thres and of frc_thres over the force (the ratio
+    capped at 10; 0 with none flagged), from CU(n-1)'s snapshots. At or above 1 where ``lost_contact`` is 2 and below 1
+    where it is 0, but for a force exactly at frc_thres."""
+    p = x.prev
+    d = (p.eef_pos - p.target_pos).norm(dim=-1) / pos_thres
+    f = frc_thres / p.eef_force.norm(dim=-1).clamp_min(0.1 * frc_thres)
+    return (torch.maximum(d, f) * x.ref.contact[:, 0]).amax(-1)
+
+
 _BODY_ERRORS = {"cum_body_pos_error": body_pos_error, "cum_body_ori_error": body_ori_error, "cum_body_pos_error_local": body_pos_error_local,
                 "cum_body_ori_error_local": body_ori_error_local, "cum_body_z_error": body_z_error}  # fmt: skip
 
@@ -577,6 +609,17 @@ def priv_obs(x: HDMIInput, ang_vel_hist: torch.Tensor, gravity_hist: torch.Tenso
     return torch.cat(parts, -1)
 
 
+def shifted_robot(x: HDMIInput, d: torch.Tensor) -> HDMIInput:
+    """``x`` with the robot's positions moved by -``d`` (N, 3): the keypoints and end-effector points after the step and in
+    the previous step's snapshot; the object, its contact targets and the reference stay. Every observation term reads
+    positions relative to the robot, so a policy reading this input sees the scene and its reference ``d`` further on,
+    and a tracking policy steps by about ``d`` (train_hoi's --st_explore_shift). The rotations, velocities and joints,
+    and with them the observation histories, do not change."""
+    d = d.unsqueeze(1)
+    mv = lambda s: s._replace(body_pos=s.body_pos - d, eef_pos=s.eef_pos - d)  # noqa: E731
+    return x._replace(now=mv(x.now), prev=mv(x.prev))
+
+
 # ---------------- per-env state ----------------
 def _match(patterns, names) -> list[int]:
     """Indices of ``names`` matched in full by one of ``patterns``, in the order of ``names``; like Isaac Lab's
@@ -608,6 +651,9 @@ class HDMITask:
     """
 
     uses_object = True
+    # the per-env state that step and reset replace (train_hoi --collect_graph keeps it in fixed tensors)
+    STATE = ("ang_vel_policy", "gravity_policy", "joint_pos_policy", "ang_vel_priv", "gravity_priv", "joint_pos_priv", "contact_noise", "term_count",
+             "air_count", "contact_count", "last_air_time")  # fmt: skip
 
     def __init__(self, cfg: HDMITaskCfg, num_envs: int, joint_limits: torch.Tensor, robot_mass: float, noise: bool = True,
                  device: str | torch.device = "cpu", dtype: torch.dtype = torch.float32):  # fmt: skip
@@ -763,6 +809,28 @@ class HDMITask:
         self.air_count, self.contact_count = put(self.air_count, zero), put(self.contact_count, zero)
         self.last_air_time = put(self.last_air_time, torch.zeros((), dtype=self.dtype, device=self.device))
 
+    def reset_masked(self, mask: torch.Tensor, state: HDMIState):
+        """``reset`` of the envs where ``mask`` (N,) holds, by selection (no host synchronization; train_hoi --reset_masked):
+        the reset envs get the values reset gives for the same random draws, which are made for all envs in reset's order
+        (another random stream unless every env is reset)."""
+        R0 = state.root_rot
+        ang, grav, q = _inv(R0, state.body_ang_vel[:, 0]), -R0[:, 2, :], state.joint_pos
+        ang_p = ang.unsqueeze(1)
+        if self.noise:
+            ang_p = ang_p + NOISE_ANG_VEL * _n3(ang_p)
+        m, m1 = mask.view(-1, 1, 1), mask.unsqueeze(-1)
+        fill = lambda buf, v: torch.where(m, v.expand_as(buf), buf)  # noqa: E731
+        self.ang_vel_policy, self.gravity_policy = fill(self.ang_vel_policy, ang_p), fill(self.gravity_policy, grav.unsqueeze(1))
+        self.joint_pos_policy = fill(self.joint_pos_policy, q.unsqueeze(1))
+        self.ang_vel_priv, self.gravity_priv = fill(self.ang_vel_priv, ang.unsqueeze(1)), fill(self.gravity_priv, grav.unsqueeze(1))
+        self.joint_pos_priv = fill(self.joint_pos_priv, q.unsqueeze(1))
+        if self.noise:
+            eps = (2 * torch.rand(self.num_envs, self.num_eefs, 3, dtype=self.dtype, device=self.device) - 1) * EPISODIC_CONTACT_NOISE
+            self.contact_noise = torch.where(m, eps, self.contact_noise)
+        self.term_count = torch.where(m1, 0, self.term_count)
+        self.air_count, self.contact_count = torch.where(m1, 0, self.air_count), torch.where(m1, 0, self.contact_count)
+        self.last_air_time = torch.where(m1, 0.0, self.last_air_time)
+
     def refill(self, mask: torch.Tensor, state: HDMIState):
         """``reset``'s histories for the envs where ``mask`` (N,) holds, by selection (no host synchronization, as a compiled
         caller needs): filled with ``state``, the policy's angular velocity with its reset noise, the termination counters
@@ -864,10 +932,11 @@ class HDMITask:
             "priv": priv_obs(x, self.ang_vel_priv, self.gravity_priv, self.joint_pos_priv, self.hinged, self._height_idx),
         }
 
-    def step(self, x: HDMIInput, noise: dict[str, torch.Tensor] | None = None) -> HDMIOutput:
+    def step(self, x: HDMIInput, noise: dict[str, torch.Tensor] | None = None, obs_x: HDMIInput | None = None) -> HDMIOutput:
         """One control step in HDMI's order (§0): the feet's sensor ticks through the physics substeps, the update hooks
         push the observation histories and count the terminations, then rewards, observations and termination flags.
-        The observation noise comes from ``noise`` (``draw_noise``) if given."""
+        The observation noise comes from ``noise`` (``draw_noise``) if given. ``obs_x`` (train_hoi's --st_explore_shift,
+        ``shifted_robot``): the observations are computed from it, everything else from ``x``."""
         self._check(x)
         noise = self.draw_noise() if noise is None else noise
         feet = self.advance_feet(x.feet_force)
@@ -875,7 +944,7 @@ class HDMITask:
         exceeded = self.termination_errors(x) >= self.term_thresholds
         self.term_count = torch.where(exceeded, self.term_count + 1, 0)  # consecutive steps over the threshold (TRM:23-26)
         reward, terms = self.rewards(x, feet)
-        obs = self.observations(x, noise)
+        obs = self.observations(x if obs_x is None else obs_x, noise)
         fired = self.term_count >= self.term_min_steps
         return HDMIOutput(obs, reward, terms, fired.any(-1), {n: fired[:, i] for i, n in enumerate(self.term_names)})
 

@@ -176,6 +176,7 @@ class HDMITaskCfg:
     contact_cols: int = 1  # columns of the clip's object_contact flags: 1 shared by all end effectors, or one each (§1.1)
     object_joint: str | None = None  # hinge of an articulated object (door, folding chair)
     extra_objects: tuple[str, ...] = ()  # static props: supports, platforms, a wall (§9)
+    solid_props: tuple[str, ...] = ()  # the props HDMISim's solid_props gives depth below their tops (the robot or a falling object lands on them)
     max_episode_length: int = 1000  # Y:14
     wrist_yaw_default: tuple[float, float] | None = None  # (left, right) default wrist-yaw angle instead of 0 (§3.3)
     wrist_kp: float | None = None  # stiffness of the six wrist joints instead of their motors' (§3.3)
@@ -189,6 +190,8 @@ class HDMITaskCfg:
             raise ValueError(f"{self.name}: {E} end effectors, {nt} target offsets and {ne} end-effector offsets")
         if self.contact_cols not in (1, E):
             raise ValueError(f"{self.name}: {self.contact_cols} contact columns for {E} end effectors")
+        if not set(self.solid_props) <= set(self.extra_objects):
+            raise ValueError(f"{self.name}: the solid props {self.solid_props} are not all among its props {self.extra_objects}")
         r = self.randomization
         if (self.object_joint is None) != (r.hinge_armature_range is None and r.hinge_friction_range is None and r.hinge_damping_range is None):
             raise ValueError(f"{self.name}: hinge randomization must be given exactly for a hinged object")
@@ -301,6 +304,7 @@ _TASKS = (
     HDMITaskCfg(
         name="topple_wood_board_and_cross", hdmi_name="G1ToppleWoodBoardAndCross", data_path="data/motion/data_for_sim/topple_wood_board_and_cross",
         clip_len=582, robot_type=SPHERE_FEET, object_asset="wood_board", object_body="wood_board", extra_objects=("platform0", "platform1", "wall0"),
+        solid_props=("platform0", "platform1"),
         contact_target_offsets=((1.0, -0.17, 0.04), (1.0, -0.17, -0.04)), contact_eef_offsets=EEF_OFFSET,
         wrist_yaw_default=WRIST_YAW, wrist_kp=4.0,
         reset=ResetCfg(object_pose_range={**BASE_OBJECT_POSE_RANGE, "roll": (0.0, 0.0), "pitch": (0.0, 0.0), "yaw": (0.0, 0.0)}),

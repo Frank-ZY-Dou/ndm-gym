@@ -100,6 +100,24 @@ STICK_ST = f"--algo supertrack --lr 4e-4 --st_fail_w 2 --st_imag_noise 0.2 --st_
            f"--wm_pos_lead 0.8 --target_rate_w 0.5 {HOI_OPT} {HAND_SYSTEMS} {ANIMAL_SPEED}"
 STICK_SM = f"--algo supermimic --lr 4e-4 --action_noise 0.3 --gamma 0.95 --horizon 32 --bptt_decay 0.9 --pi_rollout_clip 10 --wm_batches 8 " \
            f"--target_rate_w 0.5 {HOI_OPT} {HAND_SYSTEMS} {ANIMAL_SPEED}"
+# HDMI's human-object interaction tasks (benchmarks/hdmi_hoi): each algorithm's configuration of the reported runs, one line for
+# every task (add --task) and for two tasks each the additions of HOI_TASK_EXTRA: BlinkMimic's recipe and the systems options as HOI
+# training implements them, the simulator with contact manifolds and first-frame resets, the world model's object term, a cap of
+# 9,000 iterations with a checkpoint every 250; --sim_solid_props changes topple_wood_board_and_cross's scene only
+HOI_RECIPE = "--pi_ema 0.995 --pi_opt muon --wm_opt muon --lr 4e-4 --pi_lr_mult 2 --lr_decay_by 1400 --lr_decay_len 300 --fail_reset 0.3 --bin_fix"
+HOI_SYSTEMS = "--no_sync --fused_adam --update_graphs --graph_early --collect_graph --reset_masked --ckpt_light --last_every_min 10"
+HOI_RUN = "--priv_obs --horizon 64 --reset_frame0 0.2 --wm_obj_rel_w 0.1 --sim_contact_manifold --iterations 9000 --ckpt_every 250"
+HOI_ST = (f"--algo supertrack --st_fail_w 2 --st_contact_force --st_imag_noise 0.2 --st_ref_replay 0.4 --st_fail_instant --st_vel_terms "
+          f"--st_fail_run_long --st_fail_contact_soft --st_task_weights --st_task_penalties --st_contact_w 2 --sim_solid_props {HOI_RECIPE} "
+          f"{HOI_SYSTEMS} {HOI_RUN}")  # fmt: skip
+HOI_SM = f"--algo supermimic --action_noise 0.3 --gamma 0.995 --bptt_decay 0.95 {HOI_RECIPE} {HOI_SYSTEMS} {HOI_RUN}"
+# what each configuration adds on two tasks (the results page's configurations)
+HOI_TASK_EXTRA = {
+    "hoi-supertrack": {"roll_ball-hand": "--st_contact_all",
+                       "traverse_door": "--st_contact_lead 32 --st_obj_w 4 --st_obj_tail 64 --st_fail_contact_frc 5 --st_explore_shift 0.3 "
+                                        "--st_explore_dir object"},  # fmt: skip
+    "hoi-supermimic": {"traverse_door": "--rew_contact_w 8", "topple_wood_board_and_cross": "--sim_solid_props"},
+}
 
 # trainer -> name -> (options, what the README measured with them)
 CONFIGS = {
@@ -233,6 +251,14 @@ CONFIGS = {
                                  "(stop_rule.py): smooth targets (--target_rate_w 64), success 100 / 100 / 89.2 %, object 1.01 / 2.55 / 4.50 mm on "
                                  "Lift / Square / Transport; the target in 1.11 / 4.53 min, Transport not reached (seeds 10-12, 256 perturbed "
                                  "rollouts, A100 40GB SXM4)"),
+    },
+    "train_hoi": {
+        "hoi-supertrack": (HOI_ST, "HDMI's 13 tasks (add --task; roll_ball-hand also --st_contact_all, traverse_door also --st_contact_lead 32 "
+                           "--st_obj_w 4 --st_obj_tail 64 --st_fail_contact_frc 5 --st_explore_shift 0.3 --st_explore_dir object): keypoint error "
+                           "26.8-87.0 mm over the 13 tasks, mean success 0.9984 on the twelve tasks that can succeed (seeds 6-8, H100 80GB)"),
+        "hoi-supermimic": (HOI_SM, "HDMI's 13 tasks (add --task; traverse_door also --rew_contact_w 8, topple_wood_board_and_cross also "
+                           "--sim_solid_props): keypoint error 67.5-152.1 mm over the 13 tasks, mean success 0.9977 on the twelve tasks that can "
+                           "succeed (seeds 6-8, H100 80GB)"),
     },
     "train_animal": {
         f"{animal}-{algo}": (f"{opts} --animal {animal} {ANIMAL_REF} --iterations {ANIMAL_ITERS[animal]} --lr_decay_iters {ANIMAL_ITERS[animal]} "

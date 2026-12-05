@@ -160,6 +160,62 @@ def test_step_loss_and_gradients(kind, hinged):
     torch.testing.assert_close(masked, first)  # steps after an episode end do not count
 
 
+@pytest.mark.parametrize("hinged", [False, True])
+def test_object_relative_error(hinged):
+    """obj_rel_w: off by default, where the loss is as before; with a weight the loss gains that weight times the object's
+    open-loop error relative to its real motion since the window's first recorded step (worked out here by hand, for a
+    free object and a hinge), a masked step left out even where its prediction is not finite; the last-step and
+    per-window errors do not change; a window of one step has no such term; a negative weight is refused."""
+    lay = ContextLayout(5, hinged, 1)
+    torch.manual_seed(0)
+    base = _model("accel", hinged, lay)
+    S, So, u, ctx = _scene(hinged, lay)
+    k, trues, preds, cur = 4, [], [], (S, So)
+    for j in range(k):  # a chain of true steps, and predictions off them
+        S1, So1, F1 = _next(cur[0], cur[1], hinged, seed=10 + j)
+        trues.append((S1, So1, F1))
+        preds.append(_next(S1, So1, hinged, seed=50 + j))
+        cur = (S1, So1)
+    for _ in range(3):
+        base.err_norm.update(base.increments(S, So, *trues[0]))
+    wm = HOIWorldModel("accel", hinged, E, lay, hidden=(32, 32), obj_rel_w=0.5)
+    wm.load_state_dict(base.state_dict())
+    assert base.obj_rel_w == 0.0 and wm.obj_rel_w == 0.5
+    mask = torch.ones(N, k)
+    mask[: N // 4, 2:] = 0.0
+    bad = list(preds[3][1])
+    bad[0] = bad[0].clone()
+    bad[0][: N // 4] = float("nan")  # a masked step's prediction
+    preds[3] = (preds[3][0], tuple(bad), preds[3][2])
+
+    def angle(A, B):  # of A^T B in float64, from its skew part and trace (an arccos of the trace alone loses small angles)
+        M = A.double().transpose(-1, -2) @ B.double()
+        skew = torch.stack((M[..., 2, 1] - M[..., 1, 2], M[..., 0, 2] - M[..., 2, 0], M[..., 1, 0] - M[..., 0, 1]), -1) / 2
+        return torch.atan2(skew.norm(dim=-1), (M.diagonal(dim1=-2, dim2=-1).sum(-1) - 1) / 2).float()
+
+    want = torch.zeros(N)
+    for j in range(1, k):
+        Sop, Sot, ref = preds[j][1], trues[j][1], trues[0][1]
+        if hinged:
+            t = ((Sop[0] - Sot[0]).abs().squeeze(-1) / ((Sot[0] - ref[0]).abs().squeeze(-1) + 2e-3 * j)) ** 2
+        else:
+            t = ((Sop[0] - Sot[0]).norm(dim=-1) / ((Sot[0] - ref[0]).norm(dim=-1) + 1e-3 * j)) ** 2
+            t = t + (angle(Sop[1], Sot[1]) / (angle(Sot[1], ref[1]) + 2e-3 * j)) ** 2
+        want = want + torch.where(mask[:, j] > 0, t, torch.zeros(()))
+    want = want.mean()
+    l0, last0, per0 = base.window_loss(preds, trues, mask)
+    l1, last1, per1 = wm.window_loss(preds, trues, mask)
+    assert torch.isfinite(l1) and float(want) > 0
+    torch.testing.assert_close(wm.object_relative_error(preds, trues, mask), want, rtol=1e-4, atol=0.0)
+    torch.testing.assert_close(l1, l0 + 0.5 * want, rtol=1e-4, atol=0.0)
+    torch.testing.assert_close(last1, last0, rtol=0.0, atol=0.0, equal_nan=True)
+    torch.testing.assert_close(per1, per0, rtol=0.0, atol=0.0)
+    one = torch.ones(N, 1)
+    torch.testing.assert_close(wm.window_loss(preds[:1], trues[:1], one)[0], base.window_loss(preds[:1], trues[:1], one)[0], rtol=0.0, atol=0.0)
+    with pytest.raises(ValueError, match="obj_rel_w"):
+        HOIWorldModel("accel", hinged, E, lay, hidden=(32,), obj_rel_w=-1.0)
+
+
 def test_frame_local_quantities_match_the_lafan1_models():
     """The robot's targets, increments and errors are the LAFAN1 models' (IncrementWorldModel.targets and state_error,
     AccelWorldModel.targets) with the 3 x 3 products elementwise: equal in float64 up to its rounding."""

@@ -121,6 +121,9 @@ def test_task_table():
     assert {n for n, c in T.items() if c.wrist_yaw_default == (-0.4, 0.4)} == kp4 | {"move_stool-climb", "move_suitcase"}
     assert T["open_door-feet"].contact_eef_bodies == ("left_ankle_roll_link",) and T["push_door-hand"].contact_eef_bodies == ("right_wrist_yaw_link",)
     assert T["traverse_door"].contact_eef_bodies == ("right_wrist_yaw_link", "left_ankle_roll_link") and T["traverse_door"].contact_cols == 2
+    assert {n: c.solid_props for n, c in T.items() if c.solid_props} == {"topple_wood_board_and_cross": ("platform0", "platform1")}
+    with pytest.raises(ValueError, match="solid props"):  # a solid prop is one of the task's props
+        dataclasses.replace(T["truman"], solid_props=("platform0",))
     with pytest.raises(KeyError):
         hdmi_tasks.get("box_lift")
 
@@ -325,6 +328,63 @@ def test_contact_error_is_the_contact_reward_as_an_error(name):
     close(hdmi.contact_error(strong, flag, kind, **kw), want)
 
 
+@pytest.mark.parametrize("name", ["move_suitcase", "roll_ball-hand"])
+def test_contact_error_over_every_end_effector(name):
+    """contact_error's ``every`` (SuperTrack's --st_contact_all): roll_ball's max variant becomes the mean over the end
+    effectors of -log r_e while any flag is on, never below the best one's and equal to it where the end effectors' errors
+    are equal; eef_contact_exp, which counts every flagged end effector, is unchanged bit for bit."""
+    from types import SimpleNamespace
+
+    task = make_task(name)
+    kind, kw = hdmi.contact_reward(task.cfg)
+    x = at_reference(task)
+    g = torch.Generator().manual_seed(4)
+    E, C = x.prev.eef_pos.shape[1], x.ref.contact.shape[-1]
+    s = x.prev._replace(eef_pos=x.prev.target_pos + 0.5 * torch.randn(N, E, 3, generator=g, dtype=torch.float64),
+                        eef_force=12.0 * torch.randn(N, E, 3, generator=g, dtype=torch.float64))  # fmt: skip
+    flag = torch.rand(N, C, generator=g) < 0.5
+    flag[0] = True
+    best, every = hdmi.contact_error(s, flag, kind, **kw), hdmi.contact_error(s, flag, kind, **kw, every=True)
+    if kind == "eef_contact_exp":
+        assert torch.equal(best, every)
+        return
+    r = hdmi._contact_factor(SimpleNamespace(prev=s), **kw)  # (N, E)
+    close(every, (-torch.log(r)).mean(-1) * flag.any(-1))
+    on = flag.any(-1)
+    assert (every >= best).all() and (every[on] > best[on]).any() and (every[~on] == 0).all()
+    one = s._replace(eef_pos=s.eef_pos[:, :1].expand(-1, E, -1), target_pos=s.target_pos[:, :1].expand(-1, E, -1),
+                     eef_force=s.eef_force[:, :1].expand(-1, E, -1))  # fmt: skip
+    close(hdmi.contact_error(one, flag, kind, **kw, every=True), hdmi.contact_error(one, flag, kind, **kw))
+
+
+@pytest.mark.parametrize("name", ["move_suitcase", "roll_ball-hand"])
+def test_contact_reward_cfg(name):
+    """contact_reward_cfg (train_hoi's --rew_contact_w): the task's own configuration where nothing changes; the enabled
+    contact reward's weight times ``weight`` and no other term."""
+    task = make_task(name)
+    cfg = task.cfg
+    kind, kw = hdmi.contact_reward(cfg)
+    assert hdmi.contact_reward_cfg(cfg) is cfg and hdmi.contact_reward_cfg(cfg, 1.0) is cfg
+    with pytest.raises(ValueError, match="not positive"):
+        hdmi.contact_reward_cfg(cfg, 0.0)
+    x = at_reference(task)
+    g = torch.Generator().manual_seed(5)
+    E = x.prev.eef_pos.shape[1]
+    x = replace(x, prev={"eef_pos": x.prev.target_pos + 0.5 * torch.randn(N, E, 3, generator=g, dtype=torch.float64),
+                         "eef_force": 12.0 * torch.randn(N, E, 3, generator=g, dtype=torch.float64)},
+                ref={"contact": torch.ones_like(x.ref.contact)})  # fmt: skip
+    key, group = f"object_tracking/{kind}", hdmi.GROUPS.index("object_tracking")
+    r0, t0 = task.rewards(x, no_contact())
+    assert (t0[key] > 0).all()
+    twice = HDMITask(hdmi.contact_reward_cfg(cfg, 2.0), N, LIMITS, MASS, noise=False, dtype=torch.float64)
+    assert hdmi.contact_reward(twice.cfg) == (kind, kw)  # SuperTrack's contact term would read the same parameters
+    r2, t2 = twice.rewards(x, no_contact())
+    close(t2[key], 2 * t0[key])
+    assert all(torch.equal(t2[k], t0[k]) for k in t0 if k != key)
+    close(r2[:, group] - r0[:, group], t0[key] * hdmi.CONTROL_DT)
+    assert all(torch.equal(r2[:, i], r0[:, i]) for i in range(r0.shape[1]) if i != group)
+
+
 def test_loco_kernels():
     task = make_task("truman")
     x = at_reference(task)
@@ -520,6 +580,42 @@ def test_observation_content():
     close(pv[:, 1703:1713], nxt.contact.flatten(1).double())
     close(pv[:, 1713:1719], 0.0)  # diff_contact_pos_b
     close(pv[:, 1719:1722], torch.stack((x.now.obj_joint_pos, x.now.obj_joint_vel, x.obj_joint_torque), -1))
+
+
+def test_shifted_robot_observations():
+    """HDMITask.step's ``obs_x`` (train_hoi's --st_explore_shift): the observations are those of the robot moved by -d
+    (shifted_robot), the rewards, terminations and histories those of ``x``; the scene and the reference appear d further on
+    in every group that reads positions relative to the robot, and a zero shift changes nothing."""
+    task = make_task("traverse_door")
+    x = at_reference(task)
+    d = torch.zeros(N, 3, dtype=torch.float64)
+    d[:, 0], d[:, 1] = 0.3, -0.2
+    xs = hdmi.shifted_robot(x, d)
+    torch.testing.assert_close(xs.now.body_pos, x.now.body_pos - d.unsqueeze(1), atol=0, rtol=0)
+    torch.testing.assert_close(xs.prev.eef_pos, x.prev.eef_pos - d.unsqueeze(1), atol=0, rtol=0)
+    for k in ("obj_pos", "target_pos", "body_rot", "joint_pos", "body_lin_vel"):
+        assert getattr(xs.now, k) is getattr(x.now, k) and getattr(xs.prev, k) is getattr(x.prev, k), k
+    assert xs.ref is x.ref and xs.ref_next is x.ref_next
+    tasks = [make_task("traverse_door") for _ in range(4)]
+    for t in tasks:
+        t.reset(torch.arange(N), x.prev)
+    o, o_shift, o_alone, o_zero = (tasks[0].step(x), tasks[1].step(x, obs_x=xs), tasks[2].step(xs),
+                                   tasks[3].step(x, obs_x=hdmi.shifted_robot(x, torch.zeros_like(d))))  # fmt: skip
+    for k in o.obs:
+        torch.testing.assert_close(o_zero.obs[k], o.obs[k], atol=0, rtol=0)
+        torch.testing.assert_close(o_shift.obs[k], o_alone.obs[k], atol=0, rtol=0)  # the shifted input's observations
+    torch.testing.assert_close(o_shift.reward, o.reward, atol=0, rtol=0)  # the rest is x's
+    torch.testing.assert_close(o_shift.terminated, o.terminated, atol=0, rtol=0)
+    torch.testing.assert_close(tasks[1].term_count, tasks[0].term_count, atol=0, rtol=0)
+    for k in ("command", "policy"):  # the reference's own frame and the proprioception read no position
+        torch.testing.assert_close(o_shift.obs[k], o.obs[k], atol=0, rtol=0)
+    Rs = x.prev.root_rot
+    yaw = torch.atan2(Rs[:, 1, 0], Rs[:, 0, 0])
+    c, s = yaw.cos(), yaw.sin()
+    dxy = torch.stack((c * d[:, 0] + s * d[:, 1], -s * d[:, 0] + c * d[:, 1]), -1)  # d in the heading frame of the root snapshot
+    close(o_shift.obs["object"][:, :2] - o.obs["object"][:, :2], dxy, 1e-8)  # the object d further on
+    db = (Rs.transpose(-1, -2) @ d.unsqueeze(-1)).squeeze(-1)  # d in the root snapshot's frame
+    close((o_shift.obs["priv"][:, 315:330] - o.obs["priv"][:, 315:330]).view(N, F, 3), db.unsqueeze(1).expand(N, F, 3), 1e-8)  # ref_root_pos_future_b
 
 
 def test_observation_noise_shapes_and_bounds():

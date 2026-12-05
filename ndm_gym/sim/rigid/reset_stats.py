@@ -22,13 +22,13 @@
 # SOFTWARE.
 """Per-bin reset statistics of ``TrackingSim``: failure-focused resets (``--fail_reset``, InstantTrack), the averaging of a
 step's episodes that share a bin (``--bin_fix``, BlinkMimic) and the mixing in of the evaluation-guided focus
-(``--eprobe_share``, BlinkMimic; algos/eprobe.py)."""
+(``--eprobe_share``, BlinkMimic; algos/eprobe.py). ``FailureResets``: the first two for HDMISim's one-clip reset."""
 
 from __future__ import annotations
 
 import torch
 
-from ...motion.library import MotionLib
+from ...motion.library import BIN_FRAMES, MotionLib
 
 
 def bin_ema(stat: torch.Tensor, bins: torch.Tensor, x: torch.Tensor, old: float) -> torch.Tensor:
@@ -64,3 +64,51 @@ def mix_failures(probs: torch.Tensor, bin_fail: torch.Tensor, bin_prev: torch.Te
 def mix_focus(probs: torch.Tensor, focus_q: torch.Tensor, share: float) -> torch.Tensor:
     """The reset distribution ``probs`` over bins with the part ``share`` drawn from ``focus_q`` instead (``--eprobe_share``)."""
     return (1 - share) * probs + share * focus_q
+
+
+class FailureResets:
+    """``--fail_reset`` and ``--bin_fix`` for a simulator that resets uniformly over one clip's start frames [0, n_start)
+    (HDMISim, HDMI's training reset; train_hoi): the start range in bins of BIN_FRAMES frames; each bin's termination rate
+    of the episodes that ended in it (at the frame their last step started from; a frame past the start range counts in
+    its last bin), TrackingSim's statistic; the reset distribution over the bins with the share ``share`` moved to the bin
+    before each failure point (mix_failures), uniform within a bin. While no episode has failed, the bins' probabilities
+    are their widths: the uniform reset (another random stream)."""
+
+    def __init__(self, n_start: int, n_frames: int, share: float, bin_fix: bool, device):
+        if not 0 < share < 1:
+            raise ValueError(f"--fail_reset must be in (0, 1), got {share}")
+        self.nb, self.share, self.bin_fix = -(-n_start // BIN_FRAMES), share, bin_fix
+        self.start = torch.arange(self.nb, device=device) * BIN_FRAMES
+        self.end = torch.clamp(self.start + BIN_FRAMES, max=n_start)
+        self.width = (self.end - self.start).float() / n_start
+        self.frame_bin = torch.clamp(torch.arange(n_frames, device=device) // BIN_FRAMES, max=self.nb - 1)
+        self.prev = torch.clamp(torch.arange(self.nb, device=device) - 1, min=0)  # the clip's first bin maps to itself
+        self.fail = torch.zeros(self.nb, device=device)
+
+    def sample(self, n: int) -> torch.Tensor:
+        """n start frames."""
+        bins = torch.multinomial(mix_failures(self.width, self.fail, self.prev, self.share), n, replacement=True)
+        s, e = self.start[bins], self.end[bins]
+        return s + (torch.rand(n, device=s.device) * (e - s).float()).long()
+
+    def record(self, frames: torch.Tensor, term: torch.Tensor):
+        """The ended episodes' last steps' start frames and termination flags (TrackingSim.step_tail's update)."""
+        fb = self.frame_bin[frames]
+        self.fail.mul_(0.999)
+        if self.bin_fix:
+            self.fail.copy_(bin_ema(self.fail, fb, term.float(), 0.9))
+        else:
+            self.fail.index_put_((fb,), 0.9 * self.fail[fb] + 0.1 * term.float())
+
+    def record_masked(self, frames: torch.Tensor, term: torch.Tensor, done: torch.Tensor):
+        """``record`` of the envs where ``done`` holds, fixed size (TrackingSim.step_tail_masked's update): with --bin_fix
+        weighted by done; without it the ended episodes' values written by index into the statistic extended by one
+        discarded slot that the other envs write to (one arbitrary episode per bin kept, as record's index_put_)."""
+        fb = self.frame_bin[frames]
+        f = torch.where(done.any(), self.fail * 0.999, self.fail)
+        if self.bin_fix:
+            self.fail.copy_(bin_ema_w(f, fb, term.float(), done.float(), 0.9))
+            return
+        ext = torch.cat((f, f.new_zeros(1)))
+        ext.index_put_((torch.where(done, fb, self.nb),), 0.9 * f[fb] + 0.1 * term.float())
+        self.fail.copy_(ext[: self.nb])
