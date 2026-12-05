@@ -444,14 +444,20 @@ evaluation are outside it (each training process ran 3,625-3,629 s; each evaluat
 
 The same runs at its authors' return levels:
 
-| return | first ≥ it: min on its clock, per seed | mean ± sd | crossing, min (interpolated) | updates |
-|---|---|---|---|---|
-| 0.866 | 9.27 / 7.44 / 7.42 | 8.04 ± 1.06 | 7.37 ± 0.14 | 1,250, 1,000, 1,000 |
-| 0.90 | 25.83 / 22.22 / 22.16 | 23.40 ± 2.10 | 22.90 ± 1.77 | 3,500, 3,000, 3,000 |
+| return | first ≥ it: min on its clock, per seed | mean ± sd | crossing, min (interpolated), per seed | mean ± sd | updates |
+|---|---|---|---|---|---|
+| 0.866 | 9.27 / 7.44 / 7.42 | 8.04 ± 1.06 | 7.47 / 7.21 / 7.41 | 7.37 ± 0.14 | 1,250, 1,000, 1,000 |
+| 0.90 | 25.83 / 22.22 / 22.16 | 23.40 ± 2.10 | 24.93 / 22.11 / 21.67 | 22.90 ± 1.77 | 3,500, 3,000, 3,000 |
+
+Seeds in the order 0 / 1 / 2. Means and sds here and below are of the unrounded times, so they can differ by 0.01 from
+those of the rounded per-seed values.
 
 **Its speed options, each alone beside the default**, on the same A100 80GB SXM4, seeds 0-2, one hour each, its headline
-protocol, read the same way: minutes on its clock to the first checkpoint at the return or above, mean ± sd over the seeds,
-the interpolated crossing in parentheses. Every run's last evaluation has no clip with a fall.
+protocol, read the same way: minutes on its clock to the first checkpoint at the return or above, mean ± sd over the
+seeds, the interpolated crossing in parentheses. Every run's last evaluation has no clip with a fall. Each run's s per
+update is the median of its updates from update 50 on, and its peak GPU memory the highest peak of JAX's allocator in
+its log; a row gives the mean of the three seeds' medians and of their peaks, the fewest and the most updates of the
+three, and the mean ± sd of their last evaluations' returns. Each seed's values follow the table.
 
 | option | changes the training | s per update | updates in the hour | to 0.82 | to 0.866 | to 0.90 | return after the hour | peak GPU memory |
 |---|---|---|---|---|---|---|---|---|
@@ -461,6 +467,28 @@ the interpolated crossing in parentheses. Every run's last evaluation has no cli
 | `learner.num_envs=1024` | yes | 0.334 | 10,559-10,640 | 4.77 ± 0.77 (4.34 ± 0.40) | 9.49 ± 0.74 (8.99 ± 0.57) | 26.91 ± 2.68 (25.94 ± 2.65) | 0.917 ± 0.001 | 10.8 GB |
 | `learner.targets.steps=1` | yes | 0.334 | 10,489-10,501 | 9.56 ± 0.84 (8.72 ± 0.82) | 29.56 ± 9.49 (29.29 ± 9.38) | no seed in the hour | 0.886 ± 0.005 | 21.0 GB |
 | `learner.window.horizon=32` | yes | 0.281 | 12,386-12,432 | 4.47 ± 0.71 (4.12 ± 0.43) | 13.75 ± 0.73 (13.22 ± 0.19) | 35.07 ± 3.21 (34.49 ± 3.26) | 0.909 ± 0.001 | 11.6 GB |
+
+Per seed (the default's are in the tables above): minutes on its clock to the first checkpoint at the return or above,
+the interpolated crossing in parentheses; the return of the last evaluation; the peak of JAX's allocator, of its limit
+of 63.8 GB.
+
+| option | seed | s per update | updates in the hour | to 0.82 | to 0.866 | to 0.90 | return after the hour | peak GPU memory |
+|---|---|---|---|---|---|---|---|---|
+| `learner.window.remat=true` | 0 | 0.425 | 8,335 | 5.46 (4.02) | 9.09 (8.59) | 23.49 (23.09) | 0.922 | 9.2 GB |
+| | 1 | 0.420 | 8,390 | 5.40 (3.77) | 7.20 (6.75) | 25.07 (23.44) | 0.921 | 9.2 GB |
+| | 2 | 0.421 | 8,366 | 5.42 (4.33) | 7.23 (6.99) | 28.78 (28.08) | 0.923 | 9.2 GB |
+| `learner.critic.epochs=1` | 0 | 0.423 | 8,334 | 5.45 (4.10) | 9.08 (9.06) | 30.60 (29.31) | 0.918 | 20.6 GB |
+| | 1 | 0.422 | 8,358 | 5.43 (4.29) | 10.82 (9.18) | 30.60 (30.13) | 0.914 | 20.5 GB |
+| | 2 | 0.425 | 8,343 | 5.46 (4.35) | 10.85 (9.74) | 30.64 (29.31) | 0.921 | 20.5 GB |
+| `learner.num_envs=1024` | 0 | 0.332 | 10,640 | 5.66 (4.81) | 9.88 (9.28) | 29.54 (28.27) | 0.918 | 10.8 GB |
+| | 1 | 0.336 | 10,559 | 4.27 (4.16) | 9.95 (9.35) | 24.19 (23.06) | 0.917 | 10.8 GB |
+| | 2 | 0.333 | 10,591 | 4.38 (4.07) | 8.63 (8.33) | 26.99 (26.48) | 0.916 | 10.8 GB |
+| `learner.targets.steps=1` | 0 | 0.334 | 10,489 | 10.06 (9.59) | 21.48 (21.24) | not in the hour | 0.891 | 21.0 GB |
+| | 1 | 0.334 | 10,501 | 8.59 (7.96) | 40.01 (39.60) | not in the hour | 0.882 | 21.0 GB |
+| | 2 | 0.334 | 10,492 | 10.02 (8.62) | 27.19 (27.04) | not in the hour | 0.885 | 21.0 GB |
+| `learner.window.horizon=32` | 0 | 0.283 | 12,386 | 4.90 (4.44) | 14.59 (13.44) | 36.38 (36.03) | 0.909 | 11.6 GB |
+| | 1 | 0.280 | 12,431 | 3.65 (3.63) | 13.32 (13.12) | 37.42 (36.69) | 0.909 | 11.7 GB |
+| | 2 | 0.280 | 12,432 | 4.87 (4.30) | 13.33 (13.10) | 31.41 (30.75) | 0.908 | 11.6 GB |
 
 No option reaches a return level sooner than the default beyond the seeds' spread. `remat` keeps the training and its
 times and takes 9.2 instead of 20.5 GB; the options that change the training take less time per update and more updates

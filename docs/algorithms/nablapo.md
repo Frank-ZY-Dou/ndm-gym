@@ -156,7 +156,7 @@ beside this library's rows, not in one ranking.
 The time per update of the default recipe and of the recipe with one setting changed. The first column is from timing runs
 on one A100 40GB SXM4 (seed 0, one run of 440 to 812 updates each, the median from update 50 on; the peak of JAX's
 allocator, of its limit of 31.8 GB), which time the update and were not evaluated; the second, for the options timed to a
-return, is the mean of the three one-hour runs on one A100 80GB SXM4 of the
+return, is the mean of the medians of the three one-hour runs on one A100 80GB SXM4 of the
 [results](../../benchmarks/g1_lafan1_tracking/results.md#nablapos-own-code-timed), which give their times to each return.
 
 | configuration | s per update, A100 40GB timing run | s per update, A100 80GB, seeds 0-2 | peak GPU memory (40GB timing run) | changes the training |
