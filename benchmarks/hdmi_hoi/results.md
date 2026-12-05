@@ -21,6 +21,8 @@ predicts the contact forces; the policies run in the simulator ([the task](../..
   episodes that reach the 1,000-step limit.
 - **Statistics:** mean ± sample standard deviation over the three seeds; the difference of the means, SuperTrack minus
   SuperMimic, with its Welch 95% interval.
+- **Code:** the runs' code computed SuperTrack's two keypoint position errors in the other order, so runs of this library's code
+  match them only up to rounding.
 
 ## Results
 
