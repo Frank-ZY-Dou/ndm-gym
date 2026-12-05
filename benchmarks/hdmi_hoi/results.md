@@ -125,7 +125,7 @@ target).
 
 The runs' options besides `--task` and `--seed`. `--config hoi-supertrack` and `--config hoi-supermimic` (`ndm_gym/configs.py`)
 set each algorithm's options below; the tasks' additions go beside them, for example
-`python -m ndm_gym.train_hoi --config hoi-supermimic --task traverse_door --rew_contact_w 8 --log_dir logs/door_sm`.
+`PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True python -m ndm_gym.train_hoi --config hoi-supermimic --task traverse_door --rew_contact_w 8`.
 
 - **Both algorithms:** `--priv_obs --lr 4e-4 --pi_lr_mult 2 --pi_opt muon --wm_opt muon --pi_ema 0.995 --lr_decay_by 1400
   --lr_decay_len 300 --fail_reset 0.3 --bin_fix --horizon 64 --reset_frame0 0.2 --wm_obj_rel_w 0.1 --sim_contact_manifold
@@ -140,6 +140,16 @@ set each algorithm's options below; the tasks' additions go beside them, for exa
 
 `--sim_solid_props` gives topple_wood_board_and_cross's two platforms depth and changes no other task, so both algorithms train
 on the same scenes.
+
+Memory and compile time at the first policy update (iteration 500), which takes `--pi_batch` (4,096) imagined rollouts of 64 steps:
+
+- **The runs:** H100 80GB cards (81,559 MiB), SuperMimic's with PyTorch's allocator option
+  `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`.
+- **The earlier round:** 42 runs on A100 40GB cards of 40,960 MiB, both algorithms' traverse_door and topple_wood_board_and_cross
+  among them, and 36 on cards of 39,936 MiB (SuperTrack's on seven tasks, SuperMimic's on five). In the 42, that update raised
+  PyTorch's reserve from about 9 GB to 26-27 GB (SuperTrack) and 31-32 GB (SuperMimic).
+- **Compile:** that update compiles first, with no log row meanwhile: 2.4-7.9 min on the A100 runs; with one compile thread
+  (`TORCHINDUCTOR_COMPILE_THREADS=1`), 13-17 min.
 
 ## Selection
 

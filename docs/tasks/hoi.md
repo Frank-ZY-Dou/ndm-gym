@@ -8,7 +8,10 @@ model-free baseline (`ndm_gym.train_ppo_hoi`).
 Results ([README](../../README.md#human-object-interaction-hdmis-tasks), [`results.md`](../../benchmarks/hdmi_hoi/results.md)):
 success is level on the twelve tasks that can succeed, 0.9984 and 0.9977 (SuperTrack / SuperMimic, seeds 6-8, H100 80GB).
 SuperTrack's configuration has the lower keypoint error on all 13 tasks, and SuperMimic's reaches the target in fewer iterations
-on roll_ball-hand and topple_wood_board_and_cross.
+on roll_ball-hand and topple_wood_board_and_cross. The runs used H100 80GB cards, SuperMimic's with
+`PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True` ([memory on A100 40GB](../../benchmarks/hdmi_hoi/results.md#configurations)).
+The first policy update (iteration 500) compiles first, with no log row meanwhile: 2.4-7.9 min on the A100 runs; with one
+compile thread, 13-17 min.
 
 The tasks (`--task`): `carry_and_place_bread_box`, `carry_box_over_shoulder`, `move_foam`, `move_stool-climb`,
 `move_suitcase`, `open_door-feet`, `open_foldchair-sit`, `push_box`, `push_door-hand`, `roll_ball-hand`,
@@ -28,7 +31,8 @@ Renders of policies tracking HDMI's reference motions, with the robot and object
 ```bash
 bash tools/download_hdmi.sh && python tools/convert_hdmi.py    # HDMI's clips and objects into data/hdmi/ (not redistributed)
 python -m ndm_gym.train_hoi --config hoi-supertrack --task move_suitcase --log_dir logs/hoi_st   # two tasks each take more options:
-python -m ndm_gym.train_hoi --config hoi-supermimic --task move_suitcase --log_dir logs/hoi_sm   # benchmarks/hdmi_hoi/results.md
+PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True \
+  python -m ndm_gym.train_hoi --config hoi-supermimic --task move_suitcase --log_dir logs/hoi_sm  # benchmarks/hdmi_hoi/results.md
 python -m ndm_gym.train_ppo_hoi --task move_suitcase --log_dir logs/hoi_ppo
 python -m ndm_gym.evaluate_hoi --run_dir logs/hoi_st --watch
 ```

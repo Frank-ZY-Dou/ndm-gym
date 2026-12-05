@@ -394,7 +394,7 @@ MUJOCO_GL=egl python tools/render_hoi.py suitcase.mp4 --task move_suitcase    # 
 # one task (13 in ndm_gym/tasks/hdmi_tasks.py) with each algorithm's configuration (two tasks each take more options:
 # benchmarks/hdmi_hoi/results.md#configurations); HDMI's PPO teacher as the model-free baseline
 python -m ndm_gym.train_hoi --config hoi-supertrack --task move_suitcase --log_dir logs/hoi_st
-python -m ndm_gym.train_hoi --config hoi-supermimic --task move_suitcase --log_dir logs/hoi_sm
+PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True python -m ndm_gym.train_hoi --config hoi-supermimic --task move_suitcase --log_dir logs/hoi_sm
 python -m ndm_gym.train_ppo_hoi --task move_suitcase --max_hours 3 --log_dir logs/hoi_ppo
 # every checkpoint as it is written (the reported runs stopped at the first checkpoint with success 0.995, at most 9,000 iterations); --ckpt for one
 python -m ndm_gym.evaluate_hoi --run_dir logs/hoi_st --watch
@@ -1668,7 +1668,8 @@ roll_ball-hand and topple_wood_board_and_cross, SuperTrack's on eight of the oth
   of episodes that reach the limit: 0.9920 and 0.9795 (SuperTrack / SuperMimic), +0.0125 [-0.0114, +0.0364].
 - **Configurations:** `hoi-supertrack` and `hoi-supermimic` (`--config`), each algorithm's own options, with additions on two
   tasks each: SuperTrack's on roll_ball-hand and traverse_door, SuperMimic's on traverse_door and topple_wood_board_and_cross
-  ([every option, every seed](benchmarks/hdmi_hoi/results.md)).
+  ([every option, every seed](benchmarks/hdmi_hoi/results.md)). They ran on H100 80GB cards, SuperMimic's with
+  `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True` ([memory on A100 40GB](benchmarks/hdmi_hoi/results.md#configurations)).
 - **Selection:** in the last round of changes before these runs, one rule for both algorithms, SuperTrack had one candidate and
   SuperMimic six; none joined. The same rule added an exploration offset to SuperTrack's traverse_door configuration and not to
   SuperMimic's: in a quarter of the training environments the policy reads its robot displaced away from the object and steps
