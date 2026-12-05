@@ -225,7 +225,10 @@ What the experiments showed (details under [Ablations](#-ablations) and [Trainin
 - **[2026-12] Tasks:** [human-object interaction](#human-object-interaction-hdmis-tasks): results on HDMI's 13 tasks, both
   algorithms with three training seeds each ([every seed](benchmarks/hdmi_hoi/results.md)). Success is level, 0.9984 and 0.9977
   (SuperTrack / SuperMimic). SuperTrack's configuration has the lower keypoint error on all 13 tasks, SuperMimic's reaches the
-  target in fewer iterations on two.
+  target in fewer iterations on two. [LAFAN1 tracking](#lafan1-motion-tracking): the four accurate configurations on fresh
+  seeds 12-14 ([every seed](benchmarks/g1_lafan1_tracking/results.md#the-four-accurate-configurations-seeds-12-14)). In the
+  same 3 h, each RigidFormer configuration scores 0.009 below its MLP in return. Under 2 m/s pushes SuperTrack-RF fails fewer
+  clips than SuperTrack's MLP (14.7 against 21.7 of 40) and is level with SuperMimic-RF.
 - **[2026-12] Contributed** by [Dechen Gao](https://github.com/gaodechen): [NablaPO](https://github.com/sailab-ai/NablaPO)'s
   own code timed on LAFAN1, its default recipe and five speed options on an A100 80GB SXM4
   ([results](benchmarks/g1_lafan1_tracking/results.md#nablapos-own-code-timed)).
