@@ -62,7 +62,6 @@ def main():
     ap.add_argument("--update", type=int, default=None, help="the light checkpoint (default: the last)")
     ap.add_argument("--protocol", default="lafan1_nominal_origin")
     ap.add_argument("--out", required=True)
-    ap.add_argument("--g1", default=G1, help="this library's G1 description, whose joint order the file takes")
     a = ap.parse_args()
 
     import jax
@@ -101,7 +100,7 @@ def main():
         qpos, index, alive = jax.device_get(rollout(actor, ev.starts, ev.key, env.tables()))
     with open(os.path.join(a.run, "policy_spec.json")) as f:
         joints = json.load(f)["robot"]["joint_names"]
-    arrays = pack(ev.names, qpos, index, alive, env.ref_qpos, env.starts, env.lengths, joints, library_joints(a.g1))
+    arrays = pack(ev.names, qpos, index, alive, env.ref_qpos, env.starts, env.lengths, joints, library_joints(G1))
     np.savez_compressed(a.out, update=update, wall_s=meta["wall_s"], protocol=a.protocol, **arrays)
     done = alive.sum(0) >= np.asarray(env.lengths) - 2
     print(f"update {update}: {int(done.sum())} of {len(done)} clips to the end -> {a.out}")

@@ -220,6 +220,9 @@ What the experiments showed (details under [Ablations](#-ablations) and [Trainin
   algorithms, since a stop can fall on a dip of the run's evaluations
   ([what moved](benchmarks/robomimic_manipulation_tracking/results.md#results)). On Transport the success is 100.0 and 99.9 %
   (SuperTrack / SuperMimic; it was 99.9 and 89.2 %), and both algorithms' runs reach the target.
+- **[2026-12] Contributed** by [Dechen Gao](https://github.com/gaodechen): [NablaPO](https://github.com/sailab-ai/NablaPO)'s
+  own code timed on LAFAN1, its default recipe and five speed options on an A100 80GB SXM4
+  ([results](benchmarks/g1_lafan1_tracking/results.md#nablapos-own-code-timed)).
 - **[2026-11] Corrections:** three fixes to the motion checks and the hand evaluation, each with a test ([what
   moved](benchmarks/xhand_tracking/results.md#corrections)). On the XHand, SuperTrack's timed configurations now exceed the
   motion check's bound on the targets' change, so SuperMimic's rows are the fastest that pass on one GPU and on three; four
@@ -737,8 +740,9 @@ first checkpoint at the return or above, one every 250 updates) it reaches retur
 0.921 ± 0.004 after the hour, no clip ending in a fall. Read as its authors read theirs (interpolated between
 evaluations, on its clock), 0.866 comes after 7.37 ± 0.14 min here; they report 4.4 min (three seeds) on an RTX PRO 6000 at about
 0.25 s per update. Its speed options, each alone with the same seeds and hour, reach no return level sooner than the
-default beyond the seeds' spread; `learner.window.remat=true` keeps its times in 9.2 instead of 20.5 GB. These numbers
-stand beside the table in the same way ([details](benchmarks/g1_lafan1_tracking/results.md#nablapos-own-code-timed), [running it](docs/algorithms/nablapo.md)).
+default beyond the seeds' spread; `learner.window.remat=true` takes 9.2 instead of 20.5 GB, its times within the seeds'
+spread. These numbers stand beside the table in the same way
+([details](benchmarks/g1_lafan1_tracking/results.md#nablapos-own-code-timed), [running it](docs/algorithms/nablapo.md)).
 
 <details>
 <summary><b>What changed the time</b></summary>
@@ -974,8 +978,9 @@ A floating hand tracks human grasp-and-lift demonstrations on MuJoCo-Warp: the X
 hand, each on an apple, a spray bottle and a can. The reference is [SPIDER](https://github.com/facebookresearch/spider)'s
 kinematic retarget of the captured hand and of the object's pose. Contributed by
 [Dechen Gao](https://github.com/gaodechen) ([#2](https://github.com/Frank-ZY-Dou/ndm-gym/pull/2),
-[#6](https://github.com/Frank-ZY-Dou/ndm-gym/pull/6), [#15](https://github.com/Frank-ZY-Dou/ndm-gym/pull/15)): the task
-with SuperMimic, three hands and eight tasks, one of them with two hands.
+[#6](https://github.com/Frank-ZY-Dou/ndm-gym/pull/6), [#15](https://github.com/Frank-ZY-Dou/ndm-gym/pull/15),
+[#18](https://github.com/Frank-ZY-Dou/ndm-gym/pull/18)): the task with SuperMimic, three hands and eight tasks, one of
+them with two hands, and the five more tasks' results.
 
 | hand | goal | configuration (`train_hand`, add `--clip`) | result: apple / spray bottle / can |
 |---|---|---|---|
@@ -1973,8 +1978,11 @@ python -m pytest tests          # CPU; the equivalence tests compare against thi
 
 Pull requests from outside contributors, each merged with its runs and results:
 
-- [Dechen Gao](https://github.com/gaodechen): the hand-object task with SuperMimic on it, and the Allegro and the Inspire
-  hand ([#2](https://github.com/Frank-ZY-Dou/ndm-gym/pull/2), [#6](https://github.com/Frank-ZY-Dou/ndm-gym/pull/6)).
+- [Dechen Gao](https://github.com/gaodechen): the hand-object task with SuperMimic on it, the Allegro and the Inspire
+  hand, two hands in one state and five more tasks ([#2](https://github.com/Frank-ZY-Dou/ndm-gym/pull/2),
+  [#6](https://github.com/Frank-ZY-Dou/ndm-gym/pull/6), [#15](https://github.com/Frank-ZY-Dou/ndm-gym/pull/15),
+  [#18](https://github.com/Frank-ZY-Dou/ndm-gym/pull/18)); NablaPO's own code timed on LAFAN1
+  ([#20](https://github.com/Frank-ZY-Dou/ndm-gym/pull/20)).
 - [Zhengming Yu](https://github.com/Yzmblog): quadrotor trajectory tracking on Race Against the Machine's flights
   ([#7](https://github.com/Frank-ZY-Dou/ndm-gym/pull/7)).
 - [Yifan Kang](https://github.com/YIFANK): native Adroit Door tracking with SuperTrack and SuperMimic

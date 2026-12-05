@@ -490,18 +490,16 @@ of 63.8 GB.
 | | 1 | 0.280 | 12,431 | 3.65 (3.63) | 13.32 (13.12) | 37.42 (36.69) | 0.909 | 11.7 GB |
 | | 2 | 0.280 | 12,432 | 4.87 (4.30) | 13.33 (13.10) | 31.41 (30.75) | 0.908 | 11.6 GB |
 
-No option reaches a return level sooner than the default beyond the seeds' spread. `remat` keeps the training and its
-times and takes 9.2 instead of 20.5 GB; the options that change the training take less time per update and more updates
-to each level, and with `targets.steps=1` no seed reaches 0.90 within the hour. These are times to the target, not
-engineered paths; [its page](../../docs/algorithms/nablapo.md#5-where-an-updates-time-goes) splits an update's time by
-phase.
+No option reaches a return level sooner than the default beyond the seeds' spread. `remat` keeps the training, its times
+are within the seeds' spread (25.78 ± 2.71 against 23.40 ± 2.10 min to 0.90), and it takes 9.2 instead of 20.5 GB; the
+options that change the training take less time per update, and with `targets.steps=1` no seed reaches 0.90 within the
+hour. These are times to the target, not engineered paths;
+[its page](../../docs/algorithms/nablapo.md#5-where-an-updates-time-goes) splits an update's time by phase.
 
 **Beside this library's fastest configurations.** On one A100 40GB SXM4, SuperTrack reaches return 0.82 after
-4.13 ± 0.18 min and SuperMimic after 3.52 ± 0.30 min ([Training speed](#training-speed), seeds 0-2; minutes from
-iteration 50 to the first checkpoint at 0.82 or above, one every 100 iterations). NablaPO's rows above are on one A100
-80GB SXM4: 4.56 ± 1.05 min from update 50 to the first checkpoint at 0.82 or above, one every 250 updates. They stand
-beside these numbers and are not ranked with them, for the reasons of the NablaMimic section: the
-evaluator and its simulator, the G1's colliders, the anchor body and the checkpoint interval differ
+4.13 ± 0.18 min and SuperMimic after 3.52 ± 0.30 min ([Training speed](#training-speed), seeds 0-2). NablaPO's rows, on
+one A100 80GB SXM4, stand beside these numbers and are not ranked with them, for the reasons of the NablaMimic section:
+the evaluator and its simulator, the G1's colliders, the anchor body and the checkpoint interval differ
 ([side by side](../../docs/algorithms/nablamimic.md#4-its-evaluation-beside-this-librarys)), and no checkpoint is scored
 by both evaluators.
 
