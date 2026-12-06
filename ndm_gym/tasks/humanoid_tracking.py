@@ -343,9 +343,18 @@ class HumanoidTask:
             "root_ori": rot_angle_sq(ref.R[f], fk[1][..., 0, :, :]),
         }
 
-    def reward(self, S, fk, f: torch.Tensor, a: torch.Tensor, a_prev: torch.Tensor, vel=None) -> torch.Tensor:
-        """The tracking reward of reaching ``S`` at frame ``f`` with action ``a`` after ``a_prev`` (already times dt)."""
-        c, e, q = self.cfg, self.reward_terms(S, fk, f, vel), S[0][..., 7:]
+    def penalties(self, S, a: torch.Tensor, a_prev: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        """The reward's two penalty terms before their weights: the squared change of the action, summed over the joints,
+        and the joints' distance beyond their soft limits, summed over the joints."""
+        q = S[0][..., 7:]
+        return (a - a_prev).pow(2).sum(-1), (torch.relu(q - self.soft_hi) + torch.relu(self.soft_lo - q)).sum(-1)
+
+    def reward(self, S, fk, f: torch.Tensor, a: torch.Tensor, a_prev: torch.Tensor, vel=None, penalty_w: tuple[float, float] = (1.0, 1.0)) -> torch.Tensor:
+        """The tracking reward of reaching ``S`` at frame ``f`` with action ``a`` after ``a_prev`` (already times dt).
+        ``penalty_w``: the action-rate and soft joint-limit terms' weights as multiples of the configuration's (training's
+        ``--action_rate_w`` and ``--joint_limit_w`` in SuperMimic's objective; the reward itself has them at 1)."""
+        c, e = self.cfg, self.reward_terms(S, fk, f, vel)
+        rate, limit = self.penalties(S, a, a_prev)
         r = (
             c.w_body_pos * torch.exp(-e["body_pos"] / c.body_pos_std**2)
             + c.w_body_ori * torch.exp(-e["body_ori"] / c.body_ori_std**2)
@@ -353,8 +362,8 @@ class HumanoidTask:
             + c.w_body_angvel * torch.exp(-e["body_angvel"] / c.body_angvel_std**2)
             + c.w_root_pos * torch.exp(-e["root_pos"] / c.root_pos_std**2)
             + c.w_root_ori * torch.exp(-e["root_ori"] / c.root_ori_std**2)
-            + c.w_action_rate * (a - a_prev).pow(2).sum(-1)
-            + c.w_joint_limit * (torch.relu(q - self.soft_hi) + torch.relu(self.soft_lo - q)).sum(-1)
+            + penalty_w[0] * c.w_action_rate * rate
+            + penalty_w[1] * c.w_joint_limit * limit
         )
         return r * CONTROL_DT
 

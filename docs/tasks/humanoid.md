@@ -4,9 +4,11 @@ Contributed by [Jionghao Wang](https://github.com/shanemankiw) ([#12](https://gi
 
 A Unitree H1 tracks LAFAN1 clips retargeted to it, on MuJoCo-Warp directly (no Isaac Lab), with SuperTrack and SuperMimic
 through the library's MLP world model of a robot's generalized coordinates (`worldmodels/mjcf.py`). One policy tracks 34
-of LAFAN1's 40 clips: all but the six `fallAndGetUp` clips, of which the policies complete few rollouts or none
-([results](../../benchmarks/h1_lafan1_tracking/results.md), "All 40 clips"). The rules of the measurements and the
-results are in [`benchmarks/h1_lafan1_tracking`](../../benchmarks/h1_lafan1_tracking/README.md).
+of LAFAN1's 40 clips: all but the six `fallAndGetUp` clips, left out by name. The same configurations trained on all
+40 complete 90 % / 77 % of the rollouts of these six (SuperTrack / SuperMimic, the mean of seeds 9-11; by seed 99.5,
+83 and 88 % / 99, 49 and 83 %; [results](../../benchmarks/h1_lafan1_tracking/results.md), "All 40 clips"). The rules
+of the measurements and the results are in
+[`benchmarks/h1_lafan1_tracking`](../../benchmarks/h1_lafan1_tracking/README.md).
 
 ```bash
 pip install -e '.[hand]'          # MuJoCo-Warp
@@ -71,6 +73,12 @@ its agents `algos/quadruped_algos.py`, its trainer and evaluation, which read th
   0.4 rad, 1 m/s, 3.14 rad/s) and, at half weight, the pelvis' world position and rotation (0.3 m, 0.4 rad); action-rate
   and soft joint-limit penalties. The tracked bodies are the G1's that the H1 has (no wrists): pelvis, hips, knees,
   ankles, torso, shoulders, elbows.
+- **The policy's objective** has the reward's action-rate and soft joint-limit terms with both algorithms:
+  `--action_rate_w` and `--joint_limit_w` are their weights as multiples of the task's, in SuperMimic's imagined
+  reward (1 by default: the reward as it is) and in SuperTrack's loss (0 by default: no such term; with
+  `--st_task_weights`, each at the task's reward weight per imagined step, as the tracked quantities' errors are; with
+  `--st_terms g1`, at the reward's ratio to its tracking weights). The selected configurations have both at 1 for both
+  algorithms. The logged and the evaluated reward are the task's.
 - **Termination:** the library G1's (the pelvis' height 0.25 m off the reference's, or its tilt, the height of its z axis,
   0.8 off). `--term_pos d` adds the pelvis more than `d` m from the reference's (off by default).
 - **Training episodes** (`sim/rigid/humanoid_sim.py`; options of `train_humanoid`, off by default, on in the selected
@@ -82,17 +90,22 @@ its agents `algos/quadruped_algos.py`, its trainer and evaluation, which read th
   offsets), observation noise and history, and its policy's encoder-decoder.
 
 The selected configurations (`ndm_gym/configs.py`, `h1-supertrack` and `h1-supermimic`) are the Go2 task's with the
-options above and 16,000 iterations, the learning rate decaying over them. Every option the two algorithms share has
-one value for both: `--horizon 32` (the library G1's on LAFAN1; the Go2's is 16), `--pi_batch 4096`, `--lr 4e-4`,
-`--start_gamma 0.99` and HOI's optimizer options. Each algorithm's tuning round started from these with Adam and the
-Go2's values of its own options ([results](../../benchmarks/h1_lafan1_tracking/results.md#tuning)); it selected HOI's
-optimizer options for both, and `--gamma 0.99 --bptt_decay 1.0` for SuperMimic (the Go2's are 0.95 and 0.95).
+options above and 16,000 iterations, the learning rate decaying over them. Every option that is not an algorithm's own
+(the ones the trainer refuses for the other algorithm) has one value for both: `--horizon 48` (the imagined window;
+the library G1's on LAFAN1 is 32 and the Go2's 16; the benchmark's rule "The imagined window"), `--pi_batch 4096`,
+`--lr 8e-4`, HOI's optimizer options, `--action_noise 0.2`, `--start_gamma 0.99` and `--action_rate_w 1
+--joint_limit_w 1`. The tuning
+([results](../../benchmarks/h1_lafan1_tracking/results.md#tuning)) started from these with `--lr 4e-4`, Adam and the
+Go2's values of each algorithm's own options. Its shared stage, decided for both algorithms together, selected `--lr
+8e-4` and HOI's optimizer options; its own stage selected no change for SuperTrack (`--st_fail_w 2 --st_imag_noise 0.2
+--st_reg 0.01`) and `--gamma 0.99 --bptt_decay 1.0` for SuperMimic (the Go2's are 0.95 and 0.95).
 
 ## Options kept for comparison
 
 Each is off by default and not in the selected configurations. The results page gives the runs of `--gains`,
 `--kd_scale`, `--foot`, `--ankle_effort_scale` and `--ref_ground`
-([results](../../benchmarks/h1_lafan1_tracking/results.md#earlier-runs)); the other options have no reported run.
+([results](../../benchmarks/h1_lafan1_tracking/results.md#earlier-runs)) and of `--st_terms g1`
+([results](../../benchmarks/h1_lafan1_tracking/results.md#diagnostics)); the other options have no reported run.
 
 | option | what it changes | source |
 |---|---|---|
@@ -103,7 +116,7 @@ Each is off by default and not in the selected configurations. The results page 
 | `--ref_ground clip`, `stance` | a height correction of the reference against the floor (one offset per clip; also a smooth lift where a supporting foot goes into the floor) | |
 | `--reset_noise g1` | the library G1's uniform start perturbation in place of the Gaussian one | `ndm_gym/train.py` |
 | `--goal_anchor reference` | the goal's pelvis offsets from the reference's pelvis (no drift feedback), as the library G1's goal | `ndm_gym/train.py` |
-| `--st_terms g1`, `--st_balance_w` | SuperTrack with the library G1's loss terms | `ndm_gym/algos/supertrack.py` |
+| `--st_terms g1`, `--st_balance_w` | SuperTrack with the library G1's loss terms, each calibrated to the same size; with `--action_rate_w` and `--joint_limit_w` the two penalty terms at the reward's ratio to its tracking weights, outside the calibration ([results](../../benchmarks/h1_lafan1_tracking/results.md#diagnostics)) | `ndm_gym/algos/supertrack.py` |
 | `--utd`, `--wm_lr` | updates per collection step (1 / `utd` collection steps per iteration on average) and the world model's learning rate, as LAFAN1 training's | `ndm_gym/train.py` |
 | `--accel_mean_velocity` | SuperTrack's world model advances the position with the control step's mean velocity | |
 
@@ -144,8 +157,9 @@ MUJOCO_GL=egl python tools/render_humanoid.py --robot h1 --rollout logs/h1_sm/re
 
 ![SuperTrack and SuperMimic on a walk, a run and a dance clip](https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/h1/grid.webp)
 
-*Seed 3 of each algorithm's selected configuration, 8 s of `walk1_subject1`, `run1_subject2` and `dance2_subject3` from
-the unperturbed start, real time; the reference laid over the robot in translucent blue (where the robot's black shows,
+*Seed 9 of each algorithm's selected configuration, 8 s of `walk2_subject3`, `run1_subject2` and `dance1_subject1` from
+the unperturbed start, real time (per kind the first clip by name whose rollout is within the motion check's three
+bounds for both algorithms); the reference laid over the robot in translucent blue (where the robot's black shows,
 it is off the reference). Single animations: [walk](https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/h1/walk_st.webp), [run](https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/h1/run_st.webp),
 [dance](https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/h1/dance_st.webp) (SuperTrack); [walk](https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/h1/walk_sm.webp), [run](https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/h1/run_sm.webp), [dance](https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/h1/dance_sm.webp)
 (SuperMimic). Renders of LAFAN1 motions (© 2018 Ubisoft Entertainment; CC BY-NC-ND 4.0), for non-commercial illustration

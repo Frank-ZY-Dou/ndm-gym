@@ -47,9 +47,19 @@ def table(head: list[str]):
     print("|---" * len(head) + "|")
 
 
+def by_seed(paths: list[str]) -> list[str]:
+    """The runs' paths in the order of their seeds' numbers."""
+    return sorted(paths, key=lambda p: int(re.search(r"seed_(\d+)", p).group(1)))
+
+
+def loaded(root: str, task: str) -> list[dict]:
+    """The Go2 summary's numbers of a task's seeds, in the order of the seeds' numbers."""
+    return sorted(go2.load(root, task), key=lambda s: s["seed"])
+
+
 def seeds_of(root: str, task: str, sub: str = "evaluation") -> list[dict]:
     """The policy's numbers (metrics.json) of a task's seeds in a folder of their runs."""
-    paths = sorted(glob.glob(os.path.join(root, task, "seed_*", sub, "metrics.json")))
+    paths = by_seed(glob.glob(os.path.join(root, task, "seed_*", sub, "metrics.json")))
     return [json.load(open(p))["policy"] for p in paths]
 
 
@@ -85,13 +95,13 @@ def main():
     for task in args.tasks:
         first = True
         for name, root in configs:
-            seeds = go2.load(root, task)
+            seeds = loaded(root, task)
             if not seeds:
                 continue
             ol = seeds[0]["open_loop"]
             if first and ol:  # the same rollouts' starts for every policy
                 print(f"| `{task}` | reference's targets, open loop | | " + " | ".join(go2.cell([ol[k]], d, u) for k, _, u, d in COLUMNS) + " | |")
-            push = [json.load(open(p)).get("push", {}) for p in sorted(glob.glob(os.path.join(root, task, "seed_*", "evaluation", "metrics.json")))]
+            push = [json.load(open(p)).get("push", {}) for p in by_seed(glob.glob(os.path.join(root, task, "seed_*", "evaluation", "metrics.json")))]
             pushed = " / ".join(go2.cell([p[k]["success_rate"] for p in push], 3) for k in ("1", "2") if all(k in p for p in push))
             cells = [go2.cell([s["policy"][k] for s in seeds], d, u) for k, _, u, d in COLUMNS]
             label = "" if ol or not first else f"`{task}`"
@@ -101,7 +111,7 @@ def main():
     if args.each:
         table(["", "seed", "return", "success", "clips with a failed rollout", "clips with no successful rollout"])
         for name, root in configs:
-            for s in go2.load(root, args.each):
+            for s in loaded(root, args.each):
                 p = s["policy"]
                 never = ", ".join(f"`{c}`" for c, v in p["clips"].items() if v["success_rate"] == 0)
                 print(f"| {name} | {s['seed']} | {p['norm_return']:.3f} | {p['success_rate']:.3f} | {p['n_failed']} | {never} |")
@@ -144,7 +154,7 @@ def main():
             print(f"| {clips} | {per[0][0]['n']} | {trained} | " + " | ".join(cells) + " |")
 
     if args.curve:
-        runs = {name: [json.load(open(p))["checkpoints"] for p in sorted(glob.glob(os.path.join(root, args.curve, "seed_*", "checkpoints", "checkpoints.json")))]
+        runs = {name: [json.load(open(p))["checkpoints"] for p in by_seed(glob.glob(os.path.join(root, args.curve, "seed_*", "checkpoints", "checkpoints.json")))]
                 for name, root in configs}  # fmt: skip
         runs = {name: [{ck["iteration"]: ck for ck in seed} for seed in seeds] for name, seeds in runs.items() if seeds}
         table(["iteration", *(f"{name}: {what}" for what in ("return", "success") for name in runs)])
@@ -158,7 +168,7 @@ def main():
         per = {}  # (task, seed) -> per configuration the change
         for name, root in configs:
             for task in args.plateau:
-                for path in sorted(glob.glob(os.path.join(root, task, "seed_*", "checkpoints", "checkpoints.json"))):
+                for path in by_seed(glob.glob(os.path.join(root, task, "seed_*", "checkpoints", "checkpoints.json"))):
                     ck = {c["iteration"]: c["norm_return"] for c in json.load(open(path))["checkpoints"]}
                     seed = path.split(os.sep)[-3].rsplit("_", 1)[1]
                     per.setdefault((task, seed), {})[name] = ck[max(ck)] - ck[max(ck) - 2000]
@@ -169,7 +179,7 @@ def main():
         table(["", "seeds", "jerk ×", "share above 5 Hz ×", "steps at a limit", "of them new", "foot slip (mm per step)", "feet in contact", "check"])
         first, every = True, []
         for name, root in configs:
-            paths = sorted(glob.glob(os.path.join(root, args.motion, "seed_*", "evaluation", "motion.json")))
+            paths = by_seed(glob.glob(os.path.join(root, args.motion, "seed_*", "evaluation", "motion.json")))
             runs = [json.load(open(p)) for p in paths]
             if not runs:
                 continue
@@ -222,7 +232,7 @@ def main():
         for spec in args.time:
             name, root = spec.split("=", 1)
             minutes, its, seeds = [], [], []
-            for run in sorted(glob.glob(os.path.join(root, "seed_*", ""))):  # the runs' directories only
+            for run in by_seed(glob.glob(os.path.join(root, "seed_*", ""))):  # the runs' directories only
                 with open(os.path.join(run, "train_log.csv")) as f:
                     log = list(csv.DictReader(f))
                 seeds.append(run.rstrip(os.sep).rsplit("_", 1)[1])

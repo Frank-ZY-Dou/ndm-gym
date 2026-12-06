@@ -406,8 +406,12 @@ def small(extra: list) -> list:
 
 
 @pytest.mark.parametrize("extra", [[], ["--algo", "supertrack", "--st_fail_w", "2"], ["--algo", "supertrack", "--st_task_weights"],
-                                   ["--algo", "supertrack", "--st_terms", "g1", "--st_balance_w", "2", "--st_fail_w", "1"]],
-                         ids=["supermimic", "supertrack", "supertrack_task_weights", "supertrack_g1_terms"])  # fmt: skip
+                                   ["--algo", "supertrack", "--st_terms", "g1", "--st_balance_w", "2", "--st_fail_w", "1"],
+                                   ["--action_rate_w", "4", "--joint_limit_w", "0"],
+                                   ["--algo", "supertrack", "--st_task_weights", "--action_rate_w", "1", "--joint_limit_w", "4"],
+                                   ["--algo", "supertrack", "--st_terms", "g1", "--st_balance_w", "2", "--action_rate_w", "1", "--joint_limit_w", "4"]],
+                         ids=["supermimic", "supertrack", "supertrack_task_weights", "supertrack_g1_terms", "supermimic_penalties",
+                              "supertrack_penalties", "supertrack_g1_penalties"])  # fmt: skip
 def test_updates(setup, monkeypatch, extra):
     monkeypatch.setattr(torch, "compile", lambda f, **_: f)
     torch.manual_seed(0)
@@ -433,12 +437,48 @@ def test_updates(setup, monkeypatch, extra):
     assert any(not torch.equal(a, b) for a, b in zip(before, algo.pi.parameters(), strict=True))
     if args.algo == "supertrack":
         e = algo._errors(S, kin.forward(S[0]), f)
-        assert e.shape == (8, len(algo.TERMS)) and float(e.abs().max()) < 5e-3  # on the reference: no error (to float32 rounding of the angles)
+        tracked = len(algo.TERMS) - 2 * algo.penalized
+        assert e.shape == (8, tracked) and float(e.abs().max()) < 5e-3  # on the reference: no error (to float32 rounding of the angles)
         if args.st_task_weights:
             assert algo.step_worth == pytest.approx(5.0) and float(algo.bal.w[algo.TERMS.index("joint_pos")]) == 0
-        if args.st_terms == "g1":  # the library G1's terms, calibrated, the balance terms weighted on top
-            assert algo.TERMS == ("lpos", "lvel", "lrot", "lang", "hei", "up", "rpos", "rrot") and algo.step_worth == 8
-            assert algo.term_mult.tolist() == [1, 1, 1, 1, 2, 2, 1, 1] and algo.bal.calibrated
+        # --action_rate_w, --joint_limit_w: off by default; on, the reward's two terms after the tracked ones, each at its
+        # multiple of the task's weight per imagined step
+        assert algo.penalized == (args.action_rate_w is not None) and (tracked == 10 or args.st_terms == "g1")
+        ratio = 8 / 5 if args.st_terms == "g1" else 1.0  # the G1's: on its 8 calibrated terms, against the tracking weights' sum
+        if algo.penalized:
+            assert algo.TERMS[-2:] == ("action_rate", "joint_limit") and algo.penalty_w == (1.0, 4.0)
+            assert algo.bal.w[-2:].tolist() == pytest.approx([0.1 * 1 / args.horizon * ratio, 2.0 * 4 / args.horizon * ratio])
+        if args.st_terms == "g1":  # the library G1's terms, calibrated (the penalties' weights kept), the balance terms weighted on top
+            assert algo.TERMS[:8] == ("lpos", "lvel", "lrot", "lang", "hei", "up", "rpos", "rrot") and algo.step_worth == 8
+            assert algo.term_mult.tolist()[:8] == [1, 1, 1, 1, 2, 2, 1, 1] and algo.bal.calibrated
+            assert all(abs(w - 1 / t) < 1e-4 * w for w, t in zip(algo.bal.w[:8].tolist(), (algo.bal.scale[:8]).tolist(), strict=True))
+    else:
+        assert algo.penalty_w == ((4.0, 0.0) if args.action_rate_w is not None else (1.0, 1.0))
+
+
+def test_penalty_weights(setup):
+    """The reward's action-rate and soft joint-limit terms apart, and their weights in the policy's objective."""
+    model, kin, task = setup
+    torch.manual_seed(0)
+    f = torch.randint(0, task.ref.frames - 1, (8,))
+    qpos = task.ref.qpos[f].clone()
+    qpos[:, 7:] = kin.q_hi  # every joint at its upper limit: beyond the soft one
+    S, a, a_prev = (qpos, task.ref.qvel[f]), 0.3 * torch.randn(8, task.num_joints), torch.zeros(8, task.num_joints)
+    fk = kin.forward(S[0])
+    rate, limit = task.penalties(S, a, a_prev)
+    assert torch.allclose(rate, a.pow(2).sum(-1)) and torch.allclose(limit, (kin.q_hi - task.soft_hi).sum().expand(8)) and float(limit.min()) > 0
+    r = task.reward(S, fk, f, a, a_prev)
+    assert torch.equal(r, task.reward(S, fk, f, a, a_prev, penalty_w=(1.0, 1.0)))
+    c, free = task.cfg, task.reward(S, fk, f, a, a_prev, penalty_w=(0.0, 0.0))
+    assert torch.allclose(r, free + (c.w_action_rate * rate + c.w_joint_limit * limit) * CONTROL_DT, atol=1e-6)
+    scaled = task.reward(S, fk, f, a, a_prev, penalty_w=(4.0, 2.0))
+    assert torch.allclose(scaled, free + (4 * c.w_action_rate * rate + 2 * c.w_joint_limit * limit) * CONTROL_DT, atol=1e-6)
+    for refused in (["--action_rate_w", "-1"], ["--algo", "supertrack", "--action_rate_w", "1"],
+                    ["--algo", "supertrack", "--joint_limit_w", "1"]):  # SuperTrack's: with --st_task_weights or --st_terms g1
+        with pytest.raises(SystemExit):
+            parse_args(refused)
+    assert parse_args(["--algo", "supertrack", "--st_terms", "g1", "--joint_limit_w", "1"]).joint_limit_w == 1
+    assert parse_args(["--algo", "supertrack", "--action_rate_w", "0"]).action_rate_w == 0  # off: as without it
 
 
 @NEEDS_H1
@@ -505,12 +545,12 @@ def test_training_arguments(toy):
     assert (h1.no_sync, h1.action_bound, h1.bin_starts) == (True, 4.0, True)
     # the start sampling's discount is its own option: the same whatever SuperMimic's --gamma
     assert (h1.start_gamma, parse_args(["--config", "h1-supermimic", "--gamma", "0.9"]).start_gamma) == (0.99, 0.99)
-    # the two selected configurations have one value for every option they share
+    # the two selected configurations differ only in the options the trainer lists as an algorithm's own (train_quadruped.parse_args)
     sm = parse_args(["--config", "h1-supermimic"])
-    shared = ("horizon", "pi_batch", "lr", "pi_opt", "wm_opt", "pi_ema", "pi_lr_mult", "start_gamma", "iterations", "lr_decay_iters", "num_envs",
-              "action_bound", "max_episode_steps", "fail_reset", "target_range", "clips")  # fmt: skip
-    assert [getattr(h1, k) for k in shared] == [getattr(sm, k) for k in shared]
-    assert (h1.horizon, h1.pi_batch, h1.lr, h1.pi_opt, sm.gamma, sm.bptt_decay) == (32, 4096, 4e-4, "muon", 0.99, 1.0)
+    own = {"st_task_weights", "st_reg", "st_imag_noise", "st_fail_w", "bptt_decay", "gamma", "lam", "critic_epochs", "critic_minibatches"}
+    assert {k for k in vars(h1) if getattr(h1, k) != getattr(sm, k)} <= own | {"algo", "config"}
+    assert (h1.horizon, h1.pi_batch, h1.lr, h1.pi_opt, h1.action_noise, h1.action_rate_w, h1.joint_limit_w) == (48, 4096, 8e-4, "muon", 0.2, 1.0, 1.0)
+    assert (h1.st_fail_w, h1.st_imag_noise, h1.st_reg, sm.gamma, sm.bptt_decay, sm.lam) == (2.0, 0.2, 0.01, 0.99, 1.0, 0.95)
     model = load_scene(toy.spec)
     wm = world_model(model, "accel", hidden=(16,), mean_velocity=True)  # --accel_mean_velocity
     assert float(wm.pos_lead) == pytest.approx(11 / 20) and not hasattr(world_model(model, "increment", hidden=(16,), mean_velocity=True), "pos_lead")

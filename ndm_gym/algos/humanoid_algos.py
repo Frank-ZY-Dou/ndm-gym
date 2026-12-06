@@ -10,13 +10,53 @@ import torch
 
 from ..core.rotations import rot_angle_sq, so3_log
 from .quadruped_algos import QuadrupedSuperMimic, QuadrupedSuperTrack
-from .supertrack import LOCAL_TERMS, local_features
+from .supertrack import LOCAL_TERMS, LossBalancer, local_features
 
 G1_TERMS = LOCAL_TERMS + ("rpos", "rrot")  # algos.supertrack.TRACK_TERMS
 
 
+def penalty_weights(args, default: float) -> tuple[float, float]:
+    """``--action_rate_w`` and ``--joint_limit_w``: the weights of the reward's action-rate and soft joint-limit terms in the
+    policy's objective, as multiples of the task's (None: the algorithm's ``default``)."""
+    w = tuple(default if x is None else float(x) for x in (getattr(args, "action_rate_w", None), getattr(args, "joint_limit_w", None)))
+    if min(w) < 0:
+        raise ValueError(f"--action_rate_w >= 0 and --joint_limit_w >= 0, got {w}")
+    return w
+
+
+class PenaltyBalancer(LossBalancer):
+    """LossBalancer whose last ``fixed`` terms (the penalties) keep the weights set before the calibration."""
+
+    def __init__(self, n: int, fixed: int):
+        super().__init__(n)
+        self.fixed = fixed
+
+    @torch.no_grad()
+    def calibrate(self, terms: torch.Tensor, n_elements: torch.Tensor):
+        keep = self.w[-self.fixed :].clone()
+        super().calibrate(terms, n_elements)
+        self.w[-self.fixed :] = keep
+
+
 class HumanoidSuperMimic(QuadrupedSuperMimic):
-    """SuperMimic on the humanoid task (QuadrupedSuperMimic's policy and critic updates on its reward)."""
+    """SuperMimic on the humanoid task (QuadrupedSuperMimic's policy and critic updates on its reward). ``--action_rate_w``
+    and ``--joint_limit_w`` weigh the reward's action-rate and soft joint-limit terms in the imagined reward the policy and
+    the critic learn from, as multiples of the task's (1 by default: the reward as it is)."""
+
+    def __init__(self, args, model, kin, task, dev: str):
+        self.penalty_w = penalty_weights(args, 1.0)
+        super().__init__(args, model, kin, task, dev)
+
+    def _imag_step(self, S, fk, f: torch.Tensor, a_prev: torch.Tensor):
+        """QuadrupedSuperMimic's imagined step, the reward with ``penalty_w``."""
+        task = self.task
+        a = self.pi(task.obs(S, fk, a_prev), task.goal(S, fk, f, self.goal_frames))
+        S = self.wm.step(*S, task.setpoint(a, f))
+        if self.bptt_decay != 1.0:  # --bptt_decay: the gradient through the imagined state, scaled at every step
+            S = tuple(self.bptt_decay * x + (1 - self.bptt_decay) * x.detach() for x in S)
+        fk, f = self.kin.forward(S[0]), task.ref.next_frame(f)
+        r = task.reward(S, fk, f, a, a_prev, penalty_w=self.penalty_w)
+        return S, fk, f, a, r, task.soft_termination(S, fk, f), task.critic_features(S, fk, f, a, self.goal_frames)
 
 
 class HumanoidSuperTrack(QuadrupedSuperTrack):
@@ -24,23 +64,41 @@ class HumanoidSuperTrack(QuadrupedSuperTrack):
     tracked bodies about the re-anchored reference (the reward's) and in the world, their rotations, linear and angular
     velocities, the pelvis' position, height and rotation, the joints and their velocities; each term weighted once to 1
     at calibration, or with ``--st_task_weights`` by the task's reward weight over its kernel's width (``task_weights``),
-    plus QuadrupedSuperTrack's failure penalty, action regularizer and imagined action noise.
+    plus QuadrupedSuperTrack's failure penalty, action regularizer and imagined action noise. ``--action_rate_w`` and
+    ``--joint_limit_w`` (0 by default: no such terms; with ``--st_task_weights`` or ``--st_terms g1``) add the task reward's
+    action-rate and soft joint-limit terms (``PENALTIES``; tasks.humanoid_tracking.HumanoidTask.penalties) to the loss, each
+    at that multiple of the task's reward weight, per imagined step as the tracked quantities'.
 
     ``--st_terms g1``: the library G1's terms instead (algos.supertrack, SuperTrack's Eq. 1-7 with the world-space root
     terms of its §4.2): every body's position, velocity, rotation (6D) and angular velocity in the pelvis' frame, every
     body's height and the pelvis' up vector, and the pelvis' world position and rotation (its rotation vector against the
     reference's), each summed over its elements and calibrated to 1; ``--st_balance_w`` weighs the heights and the up
-    vector on top, as the G1's."""
+    vector on top, as the G1's. The penalties then weigh as the library G1's do (algos.supertrack): the task's reward
+    weight at the reward's ratio to its full tracking score, on the calibrated terms' count."""
 
     TERMS = ("body_pos", "body_world", "body_ori", "body_lin_vel", "body_ang_vel", "root_pos", "root_height", "root_ori", "joint_pos", "joint_vel")
+    PENALTIES = ("action_rate", "joint_limit")  # the terms --action_rate_w and --joint_limit_w add after TERMS
 
     def __init__(self, args, model, kin, task, dev: str):
         self.g1_terms = getattr(args, "st_terms", "task") == "g1"
+        self.penalty_w = penalty_weights(args, 0.0)
+        self.penalized = max(self.penalty_w) > 0
         if self.g1_terms:
             if getattr(args, "st_task_weights", False):
                 raise ValueError("--st_terms g1 calibrates its terms: not with --st_task_weights")
             self.TERMS = G1_TERMS
+        if self.penalized:
+            if not (self.g1_terms or getattr(args, "st_task_weights", False)):
+                raise ValueError("--action_rate_w and --joint_limit_w weigh the reward's terms by the task's weights: with --st_task_weights or --st_terms g1")
+            self.TERMS = self.TERMS + self.PENALTIES
         super().__init__(args, model, kin, task, dev)
+        if self.penalized:  # per imagined step, the multiple of the task's reward weight (the reward's are negative)
+            w = -torch.tensor([self.penalty_w[0] * task.cfg.w_action_rate, self.penalty_w[1] * task.cfg.w_joint_limit], device=dev) / self.horizon
+            if self.g1_terms:  # the calibrated terms each weigh 1: the penalties at the reward's ratio to its tracking weights' sum
+                self.bal = PenaltyBalancer(len(self.TERMS), len(self.PENALTIES)).to(dev)
+                self.step_worth = float(len(G1_TERMS))
+                w = w * self.step_worth / self.task_weights(task.cfg)[1]
+            self.bal.w[-2:] = w
         if self.g1_terms:
             self.ref_local = self._reference_local(task.ref)
             self.term_mult[[self.TERMS.index("hei"), self.TERMS.index("up")]] = float(getattr(args, "st_balance_w", 1.0))
@@ -100,7 +158,10 @@ class HumanoidSuperTrack(QuadrupedSuperTrack):
         S = self.wm.step(*S, task.setpoint(a + noise, f))
         fk, f = self.kin.forward(S[0]), task.ref.next_frame(f)
         vel = self.kin.velocities(fk, S[1])
-        return S, fk, f, a, self._errors(S, fk, f, vel), task.soft_termination(S, fk, f), task.reward(S, fk, f, a, a_prev, vel)
+        e = self._errors(S, fk, f, vel)
+        if self.penalized:
+            e = torch.cat((e, torch.stack(task.penalties(S, a, a_prev), -1)), -1)
+        return S, fk, f, a, e, task.soft_termination(S, fk, f), task.reward(S, fk, f, a, a_prev, vel)
 
 
 HUMANOID_ALGOS = {"supertrack": HumanoidSuperTrack, "supermimic": HumanoidSuperMimic}

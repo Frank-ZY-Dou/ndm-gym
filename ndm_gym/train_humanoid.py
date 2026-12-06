@@ -72,6 +72,12 @@ def add_humanoid_args(parser: argparse.ArgumentParser):
     parser.add_argument("--st_terms", choices=("task", "g1"), default="task",
                         help="supertrack: the task's tracked quantities (algos.humanoid_algos.HumanoidSuperTrack.TERMS) or the library "
                         "G1's SuperTrack terms (G1_TERMS, calibrated; --st_balance_w on the heights and the up vector)")  # fmt: skip
+    parser.add_argument("--action_rate_w", type=float, default=None,
+                        help="the weight of the reward's action-rate term in the policy's objective, as a multiple of the task's: in "
+                        "SuperMimic's imagined reward (default 1: the reward as it is), in SuperTrack's loss (default 0: no such term; "
+                        "with --st_task_weights or --st_terms g1). The logged and the evaluated reward are the task's")  # fmt: skip
+    parser.add_argument("--joint_limit_w", type=float, default=None,
+                        help="the same of the reward's soft joint-limit term")
     parser.add_argument("--accel_mean_velocity", action="store_true",
                         help="supertrack: the world model's position advances with the mean velocity of the control step's physics steps "
                         "(worldmodels.mjcf.mean_velocity_lead), not its last")  # fmt: skip
@@ -98,6 +104,12 @@ def parse_args(argv: list[str] | None = None):
         raise SystemExit("train_humanoid: --utd must be positive")
     if args.action_bound <= 0 or args.term_pos <= 0 or args.kp_scale <= 0 or args.kd_scale <= 0:
         raise SystemExit("train_humanoid: --action_bound, --term_pos, --kp_scale and --kd_scale must be positive")
+    penalty = [w for w in (args.action_rate_w, args.joint_limit_w) if w is not None]
+    if any(w < 0 for w in penalty):
+        raise SystemExit("train_humanoid: --action_rate_w and --joint_limit_w are 0 or more")
+    if args.algo == "supertrack" and any(w > 0 for w in penalty) and not (args.st_terms == "g1" or args.st_task_weights):
+        raise SystemExit("train_humanoid: supertrack's --action_rate_w and --joint_limit_w weigh the reward's terms by the task's weights "
+                         "(--st_task_weights or --st_terms g1)")
     if not 0 < args.start_gamma < 1:
         raise SystemExit("train_humanoid: --start_gamma is a discount in (0, 1)")
     if args.max_episode_steps < 0 or not 0 <= args.fail_reset <= 1:
