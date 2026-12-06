@@ -35,6 +35,15 @@ SM_RF = (f"--algo supermimic --reward_std_scale 0.7 --action_noise 0.3 --imag_st
 # (the arguments the runs recorded: tests/test_configs.py); SuperMimic's with action noise 0.1 in place of 0.3
 CONFIRMED_3H = "--max_hours 3 --iterations 1000000 --ckpt_every 2000 --lr_decay_hours 3"
 SM_CONFIRMED = f"{SM_FAST} --pi_encode_once {LEAN}".replace("--action_noise 0.3", "--action_noise 0.1")
+# the accurate RigidFormer configurations' own options: the fused blocks' q/k/v/gate products kept in the policy's BPTT and the
+# gradient's product inside the norm's backward pass, the fit's read-out through the heads' product with its output projection (each
+# equal up to rounding, fewer ms per iteration), the two of the MLP's lean options the RigidFormer takes, and a third of the
+# collection noise (SuperTrack-RF 0.035 from 0.1, SuperMimic-RF 0.1 from 0.3)
+RF_BPTT = "--rf_bptt_keep_qkvg --rf_bwd_fuse_norm"
+RF_FOLD = "--rf_readout_fold_heads"
+RF_LEAN = "--eprobe_lean --gc_freeze"
+# SuperTrack-RF's read-out: per token, at width 128 (a different model from the default read-out)
+RF_PER_TOKEN = "--rf_readout_hidden 128 --rf_readout_per_token"
 PAIRED = "--motions interhuman --paired"  # with --motion_dir: a two-person clip (tools/convert_interhuman.py)
 ENCODE_ONCE = "--goal_table --pi_encode_once"  # the policy's goal encoded once per update from every frame's goal (equal up to rounding)
 TWO_G1_ST = (f"--algo supertrack --st_fail_w 5 --st_balance_w 4 --st_com {RECIPE} --pi_batch 4096 {ENCODE_ONCE} {SYSTEMS} {PAIRED} "
@@ -107,16 +116,34 @@ HUMANOID = "--action_bound 4 --max_episode_steps 500 --bin_starts --fail_reset 0
 # the H1's clips: LAFAN1 without its six fallAndGetUp clips, by the benchmark's rule (benchmarks/h1_lafan1_tracking: "Clips")
 H1_CLIPS = "--clips dance*,fight*,jumps*,run*,sprint*,walk*"
 H1_SM = f"--algo supermimic {H1_SHARED} --gamma 0.99 --bptt_decay 1.0"
+# HDMI's human-object interaction tasks (benchmarks/hdmi_hoi): each algorithm's configuration of the reported runs, one line for
+# every task (add --task) and for two tasks each the additions of HOI_TASK_EXTRA: BlinkMimic's recipe and the systems options as HOI
+# training implements them, the simulator with contact manifolds and first-frame resets, the world model's object term, a cap of
+# 9,000 iterations with a checkpoint every 250; --sim_solid_props changes topple_wood_board_and_cross's scene only
+HOI_RECIPE = "--pi_ema 0.995 --pi_opt muon --wm_opt muon --lr 4e-4 --pi_lr_mult 2 --lr_decay_by 1400 --lr_decay_len 300 --fail_reset 0.3 --bin_fix"
+HOI_SYSTEMS = "--no_sync --fused_adam --update_graphs --graph_early --collect_graph --reset_masked --ckpt_light --last_every_min 10"
+HOI_RUN = "--priv_obs --horizon 64 --reset_frame0 0.2 --wm_obj_rel_w 0.1 --sim_contact_manifold --iterations 9000 --ckpt_every 250"
+HOI_ST = (f"--algo supertrack --st_fail_w 2 --st_contact_force --st_imag_noise 0.2 --st_ref_replay 0.4 --st_fail_instant --st_vel_terms "
+          f"--st_fail_run_long --st_fail_contact_soft --st_task_weights --st_task_penalties --st_contact_w 2 --sim_solid_props {HOI_RECIPE} "
+          f"{HOI_SYSTEMS} {HOI_RUN}")  # fmt: skip
+HOI_SM = f"--algo supermimic --action_noise 0.3 --gamma 0.995 --bptt_decay 0.95 {HOI_RECIPE} {HOI_SYSTEMS} {HOI_RUN}"
+# what each configuration adds on two tasks (the results page's configurations)
+HOI_TASK_EXTRA = {
+    "hoi-supertrack": {"roll_ball-hand": "--st_contact_all",
+                       "traverse_door": "--st_contact_lead 32 --st_obj_w 4 --st_obj_tail 64 --st_fail_contact_frc 5 --st_explore_shift 0.3 "
+                                        "--st_explore_dir object"},  # fmt: skip
+    "hoi-supermimic": {"traverse_door": "--rew_contact_w 8", "topple_wood_board_and_cross": "--sim_solid_props"},
+}
 
 # trainer -> name -> (options, what the README measured with them)
 CONFIGS = {
     "train": {
         "lafan1-supertrack-accurate": (f"{ST_FAST} {LEAN} {CONFIRMED_3H}",
-                                       "LAFAN1, 40 clips, 3 h on an A100 40GB SXM4 with the cosine over the 3 h (about 63,310 iterations): "
-                                       "return 0.898 +- 0.002, MPJPE 10.8 +- 0.0 mm (seeds 7-9)"),
+                                       "LAFAN1, 40 clips, 3 h on an A100 40GB SXM4 with the cosine over the 3 h (about 63,320 iterations): "
+                                       "return 0.899 +- 0.003, MPJPE-local 10.8 +- 0.2 mm (seeds 12-14)"),
         "lafan1-supermimic-accurate": (f"{SM_CONFIRMED} {CONFIRMED_3H}",
-                                       "LAFAN1, 40 clips, 3 h on an A100 40GB SXM4 with the cosine over the 3 h (about 67,030 iterations): "
-                                       "return 0.915 +- 0.005, MPJPE 16.7 +- 0.1 mm (seeds 7-9)"),
+                                       "LAFAN1, 40 clips, 3 h on an A100 40GB SXM4 with the cosine over the 3 h (about 66,930 iterations): "
+                                       "return 0.913 +- 0.002, MPJPE-local 16.4 +- 0.3 mm (seeds 12-14)"),
         "lafan1-supertrack-fast": (f"{ST_FAST} {LEAN}",
                                    "LAFAN1: return 0.82 after 4.13 +- 0.18 min on an A100 40GB SXM4 (seeds 0-2, one run at a time; 3.96 +- 0.03 min "
                                    "without the lean options in the same set of runs, level within the seeds' spread)"),
@@ -128,12 +155,12 @@ CONFIGS = {
         "lafan1-supermimic-fast-4gpu": (f"{SM_FAST} --pi_encode_once {AWL4} --fk_fused",
                                         "LAFAN1 on four A100 40GB SXM4 (CUDA_VISIBLE_DEVICES of four GPUs): return 0.82 after 1.42 +- 0.09 min, 5.7 GPU-minutes "
                                         "(seeds 3-5; 1.49 +- 0.05 without --fk_fused in the same session)"),
-        "lafan1-supertrack-rf-accurate": (f"{ST_RF} {CONFIRMED_3H}",
+        "lafan1-supertrack-rf-accurate": (f"{ST_RF} {RF_BPTT} {RF_PER_TOKEN} {RF_FOLD} {RF_LEAN} --action_noise 0.035 {CONFIRMED_3H}",
                                           "LAFAN1, small RigidFormer world model, 40 clips, 3 h on an A100 40GB SXM4 with the cosine over the 3 h "
-                                          "(about 36,060 iterations): return 0.886 +- 0.003, MPJPE 11.9 +- 0.3 mm (seeds 7-9)"),
-        "lafan1-supermimic-rf-accurate": (f"{SM_RF} {CONFIRMED_3H}",
+                                          "(about 44,260 iterations): return 0.890 +- 0.003, MPJPE-local 11.4 +- 0.1 mm (seeds 12-14)"),
+        "lafan1-supermimic-rf-accurate": (f"{SM_RF} {RF_BPTT} {RF_FOLD} {RF_LEAN} {CONFIRMED_3H}".replace("--action_noise 0.3", "--action_noise 0.1"),
                                           "LAFAN1, small RigidFormer world model, 40 clips, 3 h on an A100 40GB SXM4 with the cosine over the 3 h "
-                                          "(about 24,620 iterations): return 0.892 +- 0.004, MPJPE 18.1 +- 0.5 mm (seeds 7-9)"),
+                                          "(about 26,230 iterations): return 0.904 +- 0.002, MPJPE-local 17.4 +- 0.3 mm (seeds 12-14)"),
         "two-g1-supertrack": (TWO_G1_ST_FAST,
                               "two G1s, InterHuman clip 1566 (add --motion_dir); its world-model loss as fused kernels (--st_wm_fused) and its "
                               "policy batch halved (--pi_batch 2048): return 0.88 after 3.48 +- 0.49 min, root-relative MPJPE there 16.8 mm, "
@@ -240,6 +267,14 @@ CONFIGS = {
                                  "(stop_rule.py): smooth targets (--target_rate_w 64), success 100 / 100 / 89.2 %, object 1.01 / 2.55 / 4.50 mm on "
                                  "Lift / Square / Transport; the target in 1.11 / 4.53 min, Transport not reached (seeds 10-12, 256 perturbed "
                                  "rollouts, A100 40GB SXM4)"),
+    },
+    "train_hoi": {
+        "hoi-supertrack": (HOI_ST, "HDMI's 13 tasks (add --task; roll_ball-hand also --st_contact_all, traverse_door also --st_contact_lead 32 "
+                           "--st_obj_w 4 --st_obj_tail 64 --st_fail_contact_frc 5 --st_explore_shift 0.3 --st_explore_dir object): keypoint error "
+                           "26.8-87.0 mm over the 13 tasks, mean success 0.9984 on the twelve tasks that can succeed (seeds 6-8, H100 80GB)"),
+        "hoi-supermimic": (HOI_SM, "HDMI's 13 tasks (add --task; traverse_door also --rew_contact_w 8, topple_wood_board_and_cross also "
+                           "--sim_solid_props): keypoint error 67.5-152.1 mm over the 13 tasks, mean success 0.9977 on the twelve tasks that can "
+                           "succeed (seeds 6-8, H100 80GB)"),
     },
     "train_animal": {
         f"{animal}-{algo}": (f"{opts} --animal {animal} {ANIMAL_REF} --iterations {ANIMAL_ITERS[animal]} --lr_decay_iters {ANIMAL_ITERS[animal]} "

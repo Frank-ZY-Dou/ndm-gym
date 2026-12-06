@@ -27,6 +27,21 @@ collision would make those contacts: in topple_wood_board_and_cross wall0 stands
 then accelerated platform0 away from what stood on it (it carried no load) and left some worlds at the solver's
 iteration limit. Collision filter pairs keep each prop out of contact with the other props and the ground
 (exclude_prop_contacts); the robot and the object collide with the props as before.
+
+Contact points: PhysX gives a pair of convex shapes a manifold of several contact points. MuJoCo-Warp gives a pair it
+tests by GJK/EPA (a convex mesh against a box, a cylinder, a capsule or another mesh) one point, unless its multiccd is
+on, which makes a manifold for a mesh against a box, a cylinder or a mesh (a capsule keeps one point). HDMI's objects
+are convex meshes. Its wood board, 1 cm thick, rests on one point per platform: it lies on a line, tilts about it under
+a foot and passes through the 4 cm platforms. The box feet of HDMI's G1 variant for the stair and the stool stand on
+those objects on one point each. ``make_hdmi_sim``'s ``contact_manifold`` (train_hoi's --sim_contact_manifold, off by
+default) turns multiccd on.
+
+Thin props: HDMI's scene has PhysX's continuous collision detection on, which keeps a fast body from passing through
+its kinematic plates. MuJoCo-Warp tests contacts once per 5 ms step: the wood board's end, falling at 4 m/s onto a
+platform 4 cm thick, and a foot stamping on one are past the plate's middle within a step and leave it downwards.
+``HDMISim``'s ``solid_props`` (train_hoi's --sim_solid_props, off by default) gives the boxes of the props a task
+names (``HDMITaskCfg.solid_props``: topple's two platforms) a depth of SOLID_PROP_DEPTH below their top faces, which
+stay where they are (solid_prop_boxes); the other props and tasks are unchanged.
 """
 
 from __future__ import annotations
@@ -44,7 +59,7 @@ import torch
 import warp as wp
 
 import isaaclab.sim as sim_utils
-from isaaclab.actuators import ImplicitActuatorCfg
+from isaaclab.actuators import ImplicitActuator, ImplicitActuatorCfg
 from isaaclab.assets import ArticulationCfg, AssetBaseCfg, RigidObjectCfg
 from isaaclab.physics import PhysicsEvent
 from isaaclab.scene import InteractiveSceneCfg
@@ -52,7 +67,7 @@ from isaaclab.sensors import ContactSensorCfg
 from isaaclab.sim import SimulationContext
 from isaaclab.utils import configclass, instantiate
 from isaaclab_newton.physics import MJWarpSolverCfg, NewtonBuilderCfg, NewtonCfg
-from newton import BodyFlags, ModelFlags, ShapeFlags, eval_fk
+from newton import BodyFlags, GeoType, ModelFlags, ShapeFlags, eval_fk
 
 from ...core.rotations import mat_to_quat, quat_to_mat
 from ...robots.g1 import DEFAULT_JOINT_POS, G1_JOINT_NAMES, kd, kp, motor_of
@@ -60,11 +75,13 @@ from ...state import OBJ_DIM, STATE_DIM, flatten_object
 from ...tasks.hdmi import (DECIMATION, FUTURE_STEPS, JOINT_NAMES, KEYPOINT_NAMES, NUM_ACTIONS, PHYSICS_DT, HDMIClip, HDMIInput,
                            HDMIState, action_pipeline, reference_window)  # fmt: skip
 from ...tasks.hdmi_tasks import HDMITaskCfg
-from .isaaclab_mjwarp import after_replay, before_replay, capture_step, flatten_states, on_capture_stream
+from .isaaclab_mjwarp import after_replay, before_replay, capture_step, flatten_states, lazy_now, on_capture_stream
+from .reset_stats import FailureResets
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 HDMI_DIR = os.path.join(REPO, "data", "hdmi")
 GROUND_FRICTION = 0.3  # the lowest friction of the robot's feet and hands (§7) and of every task's object
+SOLID_PROP_DEPTH = 1.0  # m: a solid prop's box below its top face (solid_prop_boxes; the platforms' tops are 0.99 m up)
 WRISTS = ("left_wrist_roll_joint", "right_wrist_roll_joint", "left_wrist_pitch_joint", "right_wrist_pitch_joint", "left_wrist_yaw_joint",
           "right_wrist_yaw_joint")  # fmt: skip
 ACTION_SCALE = {"hip_yaw": 0.55, "hip_roll": 0.35, "hip_pitch": 0.55, "knee": 0.35, "ankle_pitch": 0.44, "ankle_roll": 0.44,
@@ -72,11 +89,13 @@ ACTION_SCALE = {"hip_yaw": 0.55, "hip_roll": 0.35, "hip_pitch": 0.55, "knee": 0.
                 "shoulder_yaw": 0.44, "elbow": 0.44}  # Y:27-43  # fmt: skip
 
 
-def make_hdmi_sim(device: str, substeps: int = 1) -> sim_utils.SimulationCfg:
+def make_hdmi_sim(device: str, substeps: int = 1, contact_manifold: bool = False) -> sim_utils.SimulationCfg:
     """5 ms physics steps. HDMISim needs ``substeps`` 1: the control step's four substeps are stepped one by one, each
     with its own PD targets (§0). ``substeps`` 4 runs a whole control step in one call with fixed targets, which only
-    the throughput benchmark uses (wmbench/speed_hoi.py)."""
-    physics = NewtonCfg(solver_cfg=MJWarpSolverCfg(njmax=500, nconmax=192, cone="pyramidal", integrator="implicitfast", use_mujoco_contacts=True),
+    the throughput benchmark uses (wmbench/speed_hoi.py). ``contact_manifold``: several contact points for a convex pair
+    in the place of one (MuJoCo-Warp's multiccd; module docstring)."""
+    physics = NewtonCfg(solver_cfg=MJWarpSolverCfg(njmax=500, nconmax=192, cone="pyramidal", integrator="implicitfast", use_mujoco_contacts=True,
+                                                    enable_multiccd=contact_manifold),
                         num_substeps=substeps)  # fmt: skip
     return sim_utils.SimulationCfg(dt=PHYSICS_DT * substeps, device=device, physics=physics)
 
@@ -227,6 +246,78 @@ def exclude_prop_contacts(sim: SimulationContext, scene, cfg: HDMITaskCfg):
     handle = sim.backend_manager.register_callback(add_pairs, PhysicsEvent.MODEL_INIT, name=f"hdmi_prop_filters_{cfg.name}")
 
 
+def solid_prop_boxes(builder, patterns: dict[str, str], depth: float = SOLID_PROP_DEPTH) -> list[int]:
+    """Give the named props' boxes ``depth`` below their top faces, which stay where they are (module docstring): in
+    every world each colliding box of a named prop gets the half height depth / 2 and moves down by the difference.
+    ``builder``: the scene's Newton ModelBuilder; ``patterns``: each named prop's prim path as a regular expression, as
+    prop_filter_pairs'. Returns the changed shapes. Raises unless every named prop body is kinematic and upright, every
+    world has a colliding box of each, upright in its body, and no box is deeper than ``depth`` already."""
+    collide = [bool(f & ShapeFlags.COLLIDE_SHAPES) for f in builder.shape_flags]
+    upright = lambda t: all(abs(float(v)) < 1e-6 for v in list(t)[3:6])  # noqa: E731  no rotation: the quaternion's vector part is zero
+    changed, per_world = [], {w: {n: 0 for n in patterns} for w in sorted({w for w in builder.body_world if w >= 0})}
+    for name, pattern in patterns.items():
+        rx = re.compile(f"{pattern}(/.*)?")
+        for b, label in enumerate(builder.body_label):
+            if not rx.fullmatch(label):
+                continue
+            if not builder.body_flags[b] & BodyFlags.KINEMATIC:
+                raise RuntimeError(f"the prop {label} is not a kinematic body")
+            for s in builder.body_shapes[b]:
+                if not collide[s] or int(builder.shape_type[s]) != int(GeoType.BOX):
+                    continue
+                if not upright(builder.body_q[b]) or not upright(builder.shape_transform[s]):
+                    raise RuntimeError(f"the prop {label}'s box is not upright: no direction to give it depth in")
+                hx, hy, hz = (float(v) for v in builder.shape_scale[s])
+                if 2 * hz > depth:
+                    raise RuntimeError(f"the prop {label}'s box is {2 * hz:g} m deep, more than the {depth:g} m asked for")
+                t = [float(v) for v in builder.shape_transform[s]]
+                builder.shape_scale[s] = (hx, hy, depth / 2)
+                builder.shape_transform[s] = wp.transform((t[0], t[1], t[2] - (depth / 2 - hz)), tuple(t[3:7]))
+                changed.append(s)
+                per_world[builder.body_world[b]][name] += 1
+    for w, counts in per_world.items():
+        missing = [n for n, c in counts.items() if c == 0]
+        if missing:
+            raise RuntimeError(f"world {w} has no colliding box of the props {missing} (prim paths {list(patterns.values())})")
+    return changed
+
+
+def make_props_solid(sim: SimulationContext, scene, cfg: HDMITaskCfg):
+    """solid_prop_boxes for the task's ``solid_props`` on the Newton builder before the model is built (a one-shot
+    MODEL_INIT callback, as exclude_prop_contacts'). Call after the scene's construction and before sim.reset(); nothing
+    for a task that names none."""
+    if not cfg.solid_props:
+        return
+    patterns = {n: p for n, p in _prop_patterns(scene, cfg).items() if n in cfg.solid_props}
+
+    def deepen(_payload):
+        handle.deregister()  # this scene's model only
+        solid_prop_boxes(sim.get_or_create_backend(NewtonBuilderCfg(physics_cfg=sim.cfg.physics)), patterns)
+
+    handle = sim.backend_manager.register_callback(deepen, PhysicsEvent.MODEL_INIT, name=f"hdmi_solid_props_{cfg.name}")
+
+
+def check_solid_props(sim: SimulationContext, scene, cfg: HDMITaskCfg):
+    """Raise unless MuJoCo-Warp's geoms of the task's solid props are boxes SOLID_PROP_DEPTH deep in every world (after
+    sim.reset(), which builds the solver)."""
+    if not cfg.solid_props:
+        return
+    solver, model = sim.backend_manager._solver, sim.backend_manager.get_model()  # the manager has no public solver accessor
+    shape = solver.mjc_geom_to_newton_shape.numpy()[0]
+    body = model.shape_body.numpy()[shape]
+    size = solver.mjw_model.geom_size.numpy()
+    for name, pattern in _prop_patterns(scene, cfg).items():
+        if name not in cfg.solid_props:
+            continue
+        rx = re.compile(f"{pattern}(/.*)?")
+        geoms = [g for g, b in enumerate(body) if b >= 0 and rx.fullmatch(model.body_label[b]) is not None]
+        if not geoms:
+            raise RuntimeError(f"no MuJoCo geom of the solid prop {name} ({pattern})")
+        half = size[:, geoms, 2]
+        if not np.allclose(half, SOLID_PROP_DEPTH / 2, atol=1e-6):
+            raise RuntimeError(f"the solid prop {name}'s MuJoCo geoms have half heights {np.unique(half).tolist()}, not {SOLID_PROP_DEPTH / 2}")
+
+
 def check_prop_contacts(sim: SimulationContext, scene, cfg: HDMITaskCfg):
     """Raise unless MuJoCo-Warp has a geom of every static prop and no collision candidate between two props or a prop
     and a static shape (after sim.reset(), which builds the solver): its candidate geom pairs, by the bodies of world 0's
@@ -351,9 +442,15 @@ class HDMISim:
     noise, §2) from frame 0 unless frames are given. ``randomize``: HDMI's startup randomization of masses, centres of
     mass, friction and the hinge's armature (§7); off only for kinematic checks. ``graph``: each control step as one
     CUDA graph (step; the same values): the frame counter ``t``, ``ep_step``, ``action_buf`` and ``a_filt`` are then
-    tensors the step updates in place, and the physics model must not change after the third step."""
+    tensors the step updates in place, and the physics model must not change after the third step. A caller that
+    captures whole training steps itself (train_hoi --collect_graph) uses ``step_captured``, ``reset_masked`` and
+    ``capture_reads`` instead. ``fail_reset``, ``bin_fix``: train_hoi's options of those names (reset_stats.FailureResets,
+    ``fail_resets``; the training loop records the ended episodes). ``frame0``: train_hoi's --reset_frame0, the share of
+    the training resets that start at the clip's first frame, as evaluation does (``start_frames``). ``solid_props``:
+    train_hoi's --sim_solid_props, the task's solid props given depth (module docstring; nothing for a task without)."""
 
-    def __init__(self, sim_cfg, cfg: HDMITaskCfg, num_envs: int, eval_mode: bool = False, randomize: bool = True, graph: bool = False):
+    def __init__(self, sim_cfg, cfg: HDMITaskCfg, num_envs: int, eval_mode: bool = False, randomize: bool = True, graph: bool = False,
+                 fail_reset: float = 0.0, bin_fix: bool = False, frame0: float = 0.0, solid_props: bool = False):  # fmt: skip
         if abs(sim_cfg.dt - PHYSICS_DT) > 1e-9:
             raise ValueError(f"HDMISim steps {PHYSICS_DT} s substeps itself; got a simulation step of {sim_cfg.dt} s")
         self.cfg, self.N, self.eval_mode, self.device = cfg, num_envs, eval_mode, sim_cfg.device
@@ -363,6 +460,12 @@ class HDMISim:
         self.clip = hdmi_clip(arrays, self.side, self.device)
         self.L = self.clip.body_pos.shape[0]
         dev = self.device
+        if (fail_reset or bin_fix) and (eval_mode or not fail_reset):
+            raise ValueError("fail_reset and bin_fix change training resets, and bin_fix averages fail_reset's statistic (HDMI's reset keeps no other)")
+        if frame0 and (eval_mode or not 0 < frame0 < 1):
+            raise ValueError(f"frame0 is a share of the training resets, in (0, 1) (0: off); got {frame0}{' in evaluation' if eval_mode else ''}")
+        self.fail_resets = FailureResets(self.L - 32, self.L, fail_reset, bin_fix, dev) if fail_reset else None
+        self.frame0 = frame0
         t = lambda k: torch.as_tensor(arrays[k], dtype=torch.float32, device=dev)  # noqa: E731
         self.ref_extra_p = t("extra_pos") if cfg.extra_objects else None  # (T, n, 3)
         self.ref_extra_R = quat_to_mat(t("extra_quat_wxyz")) if cfg.extra_objects else None
@@ -373,8 +476,12 @@ class HDMISim:
         self.sim = SimulationContext(sim_cfg)
         self.scene = instantiate(scene_cfg(cfg, self.side, num_envs))
         exclude_prop_contacts(self.sim, self.scene, cfg)
+        if solid_props:  # train_hoi's --sim_solid_props
+            make_props_solid(self.sim, self.scene, cfg)
         self.sim.reset()
         check_prop_contacts(self.sim, self.scene, cfg)
+        if solid_props:
+            check_solid_props(self.sim, self.scene, cfg)
         self.robot, self.obj = self.scene["robot"], self.scene["obj"]
         self.extras = [self.scene[f"extra_{n}"] for n in cfg.extra_objects]
         self.eef_sensors = [self.scene[f"eef{e}"] for e in range(cfg.num_eefs)]
@@ -442,6 +549,9 @@ class HDMISim:
         self.hinge_tau = torch.zeros(N, device=dev)
         self.graph, self._graph, self._graph_steps = graph, None, 0
         self._graph_action = torch.zeros(N, NUM_ACTIONS, device=dev) if graph else None
+        # train_hoi --collect_graph: the root velocities read by Isaac Lab's own code (lazy_now), which its property refuses
+        # inside a CUDA graph capture; the masked reset's mask in a fixed buffer with its warp view
+        self.capture_reads, self._mask_buf, self._mask_wp = False, None, None
         self.reset(torch.arange(N, device=dev))
 
     def _randomize_startup(self):
@@ -529,7 +639,7 @@ class HDMISim:
         relative to the env origin and its world velocities, joints in G1 (Unitree) order. ``R``: the root's rotation
         matrix if already converted (_states)."""
         d = self.robot.data
-        pose, vel = d.root_link_pose_w.torch, d.root_link_vel_w.torch
+        pose, vel = d.root_link_pose_w.torch, self._root_vel(d)
         q, qd = d.joint_pos.torch[:, self.j_g1], d.joint_vel.torch[:, self.j_g1]  # gathers: fresh tensors
         return (pose[:, :3] - self.scene.env_origins, _rot(pose) if R is None else R, vel[:, :3].clone(), vel[:, 3:6].clone(), q, qd)
 
@@ -539,8 +649,13 @@ class HDMISim:
         d = self.obj.data
         if self.hinged:
             return (d.joint_pos.torch[:, :1].clone(), d.joint_vel.torch[:, :1].clone())
-        pose, vel = d.root_link_pose_w.torch, d.root_link_vel_w.torch
+        pose, vel = d.root_link_pose_w.torch, self._root_vel(d)
         return (pose[:, :3] - self.scene.env_origins, _rot(pose) if R is None else R, vel[:, :3].clone(), vel[:, 3:6].clone())
+
+    def _root_vel(self, data) -> torch.Tensor:
+        """An asset's root link velocity (N, 6); with ``capture_reads`` recomputed now by Isaac Lab's own code (lazy_now:
+        the same kernel, recorded by a capture and run at every replay)."""
+        return lazy_now(data, "root_link_vel_w").torch if self.capture_reads else data.root_link_vel_w.torch
 
     def _states(self, with_context: bool):
         """``robot_state()``, ``object_state()`` and, with ``with_context``, ``context()``, with one rotation conversion
@@ -646,13 +761,23 @@ class HDMISim:
         return HDMIState(bp, bR, blv, bav, q, qd, op, oR, ep, tp, fb, hq, hqd)
 
     # ------------------------------------------------------------------ reset
+    def start_frames(self, n: int) -> torch.Tensor:
+        """n training start frames: uniform in [0, L - 33] (HDMI's reset, §2), or --fail_reset's (FailureResets.sample);
+        with ``frame0`` (--reset_frame0) each one is frame 0, where evaluation starts, with probability frame0, by a draw
+        made only then (without it the random stream is the default's)."""
+        frames = torch.randint(0, self.L - 32, (n,), device=self.device) if self.fail_resets is None else self.fail_resets.sample(n)
+        if self.frame0:
+            frames = torch.where(torch.rand(n, device=self.device) < self.frame0, 0, frames)
+        return frames
+
     def reset(self, env_ids: torch.Tensor, frames: torch.Tensor | None = None):
-        """HDMI's reset (§2) of ``env_ids``: start frames uniform in [0, L - 33] (training) or 0 (evaluation)."""
+        """HDMI's reset (§2) of ``env_ids``: start frames uniform in [0, L - 33] (training, ``start_frames``) or 0
+        (evaluation)."""
         if len(env_ids) == 0:
             return
         n, dev, c, r = len(env_ids), self.device, self.clip, self.cfg.reset
         if frames is None:
-            frames = torch.zeros(n, dtype=torch.long, device=dev) if self.eval_mode else torch.randint(0, self.L - 32, (n,), device=dev)
+            frames = torch.zeros(n, dtype=torch.long, device=dev) if self.eval_mode else self.start_frames(n)
         s = frames
         org = self.scene.env_origins[env_ids]
         if self.eval_mode:
@@ -707,6 +832,86 @@ class HDMISim:
         self.ep_step.index_fill_(0, env_ids, 0)
         self.scene.reset(env_ids)
 
+    def reset_masked(self, mask: torch.Tensor, frames: torch.Tensor | None = None):
+        """``reset`` of the envs where ``mask`` (N,) holds, as fixed-size masked writes of all envs (Isaac Lab's mask writes
+        and resets, no host-side ids), so that it can be captured in a CUDA graph (train_hoi --reset_masked); ``refresh``
+        then propagates the writes. The other envs are left unchanged; the reset ones get the values ``reset`` gives for
+        the same frames and random draws, which are made for all envs in reset's order (another random stream unless
+        every env is reset). ``frames`` (N,): the start frames (a test's), drawn as reset draws them otherwise."""
+        if self.eval_mode:
+            raise ValueError("reset_masked is the training reset")
+        N, dev, c, r = self.N, self.device, self.clip, self.cfg.reset
+        if self._mask_buf is None:
+            self._check_masked_scene_reset()
+            self._mask_buf = torch.zeros(N, dtype=torch.bool, device=dev)
+            self._mask_wp = wp.from_torch(self._mask_buf, dtype=wp.bool)
+        self._mask_buf.copy_(mask)
+        mk, m1 = self._mask_wp, mask.unsqueeze(-1)
+        if frames is None:
+            frames = self.start_frames(N)
+        s = frames
+        org = self.scene.env_origins
+        dp, dr, dv, dw = (_uniform(self._bounds[k], N) for k in "prvw")
+        p = c.body_pos[s, 0] + dp
+        R = c.body_rot[s, 0] @ _euler_xyz(dr)
+        v, w = c.body_lin_vel[s, 0] + dv, c.body_ang_vel[s, 0] + dw
+        jq = self.ref_joint_pos_all[s][:, self.g1_of_robot]
+        jqd = self.ref_joint_vel_all[s][:, self.g1_of_robot]
+        jq = jq + r.joint_pos_noise * (2 * torch.rand_like(jq) - 1)
+        jqd = jqd + r.joint_vel_noise * (2 * torch.rand_like(jqd) - 1)
+        jq = torch.minimum(torch.maximum(jq, self.soft_lo), self.soft_hi)
+        jqd = torch.minimum(torch.maximum(jqd, -self.vel_limit), self.vel_limit)
+        odp, odr = _uniform(self._bounds["op"], N), _uniform(self._bounds["or"], N)
+        dRo = _euler_xyz(odr)
+        zero6 = torch.zeros(N, 6, device=dev)
+        if self.hinged:
+            hq = c.obj_joint_pos[s] + r.object_joint_pos_noise * (2 * torch.rand(N, device=dev) - 1)
+            hqd = self.ref_obj_joint_vel[s] + r.object_joint_vel_noise * (2 * torch.rand(N, device=dev) - 1)
+            hq = hq.clamp(*self.hinge_lim)
+        extras = [(self.ref_extra_p[s, k] + odp + org, self.ref_extra_R[s, k] @ dRo) for k in range(len(self.extras))]
+        robot_pose, obj_pose, *extra_poses = _poses((p + org, R), (c.obj_pos[s] + odp + org, c.obj_rot[s] @ dRo), *extras)
+        self.robot.write_root_link_pose_to_sim_mask(root_pose=robot_pose, env_mask=mk)
+        self.robot.write_root_com_velocity_to_sim_mask(root_velocity=torch.cat((v, w), -1), env_mask=mk)
+        self.robot.write_joint_position_to_sim_mask(position=jq, env_mask=mk)
+        self.robot.write_joint_velocity_to_sim_mask(velocity=jqd, env_mask=mk)
+        self.obj.write_root_link_pose_to_sim_mask(root_pose=obj_pose, env_mask=mk)
+        if self.hinged:
+            self.obj.write_joint_position_to_sim_mask(position=hq.unsqueeze(-1), env_mask=mk)
+            self.obj.write_joint_velocity_to_sim_mask(velocity=hqd.unsqueeze(-1), env_mask=mk)
+        else:
+            self.obj.write_root_com_velocity_to_sim_mask(root_velocity=zero6, env_mask=mk)
+        for ex, pose in zip(self.extras, extra_poses):
+            ex.write_root_link_pose_to_sim_mask(root_pose=pose, env_mask=mk)
+            ex.write_root_com_velocity_to_sim_mask(root_velocity=zero6, env_mask=mk)
+        self.offset.copy_(torch.where(m1, torch.empty(N, 29, device=dev).uniform_(-0.01, 0.01), self.offset))
+        self.delay.copy_(torch.where(mask, torch.randint(2, 7, (N,), device=dev), self.delay))
+        self.alpha.copy_(torch.where(m1, torch.empty(N, 1, device=dev).uniform_(0.8, 1.0), self.alpha))
+        self.action_buf.masked_fill_(mask.view(-1, 1, 1), 0.0)
+        self.a_filt.masked_fill_(m1, 0.0)
+        if self.hinged:
+            rz = self.cfg.randomization
+            self.hinge_f.copy_(torch.where(mask, torch.empty(N, device=dev).uniform_(*rz.hinge_friction_range), self.hinge_f))
+            self.hinge_c.copy_(torch.where(mask, torch.empty(N, device=dev).uniform_(*rz.hinge_damping_range), self.hinge_c))
+        self.robot.actuators.target_command.set_position_mask(value=self.q0.expand(N, -1) + self.offset, env_mask=mk)
+        self.t.copy_(torch.where(mask, s, self.t))
+        self.ep_step.masked_fill_(mask, 0)
+        # scene.reset(env_ids) by mask: the assets' external wrenches (their actuators keep no state) and the sensors
+        for asset in (*self.scene.articulations.values(), *self.scene.rigid_objects.values()):
+            asset._instantaneous_wrench_composer.reset(env_mask=mk)
+            asset._permanent_wrench_composer.reset(env_mask=mk)
+        for sensor in self.scene.sensors.values():
+            sensor.reset(env_mask=mk)
+
+    def _check_masked_scene_reset(self):
+        """reset_masked resets the scene's assets and sensors by mask as scene.reset does by index, without the
+        articulations' actuator resets, which are no-ops for implicit actuators only: refused for any other scene."""
+        sc = self.scene
+        if sc._cable_objects or sc._deformable_objects or sc._surface_grippers or sc._rigid_object_collections:
+            raise RuntimeError("reset_masked: the scene has entities whose reset it does not mask")
+        for name, art in sc.articulations.items():
+            if art.actuators._control._native_actuator_path_active or not all(isinstance(g, ImplicitActuator) for g in art.actuators._groups.values()):
+                raise RuntimeError(f"reset_masked: {name}'s actuators keep a state (not all implicit)")
+
     def refresh(self):
         """Propagate written states so that read() is consistent right after a reset."""
         self.sim.forward() if hasattr(self.sim, "forward") else None
@@ -720,6 +925,19 @@ class HDMISim:
             return self._step_graph(action, prev)
         o = self._control_step(action)
         self.a_sub, self.action_buf, self.a_filt, self.t, self.ep_step = o["a_sub"], o["buf"], o["filt"], o["t"], o["ep_step"]
+        x = HDMIInput(o["now"], prev, o["ref"], o["ref_next"], o["q_sub"], o["qd_sub"], o["offset"], o["filt"].clone(), o["applied"],
+                      o["buf"].clone(), o["feet"], self.hinge_tau.clone() if self.hinged else None)  # fmt: skip
+        return x, o["trunc"]
+
+    def step_captured(self, action: torch.Tensor, prev: HDMIState) -> tuple[HDMIInput, torch.Tensor]:
+        """``step`` as the body of a caller's CUDA graph (train_hoi --collect_graph; without ``graph``): the frame counter,
+        episode step, action buffer and filtered action updated in place, as graph mode's body updates them (the same
+        values as ``step``)."""
+        if self.graph:
+            raise ValueError("step_captured: HDMISim without its own graph")
+        o = self._control_step(action)
+        self.action_buf.copy_(o["buf"]), self.a_filt.copy_(o["filt"]), self.t.copy_(o["t"]), self.ep_step.copy_(o["ep_step"])
+        self.a_sub = o["a_sub"]
         x = HDMIInput(o["now"], prev, o["ref"], o["ref_next"], o["q_sub"], o["qd_sub"], o["offset"], o["filt"].clone(), o["applied"],
                       o["buf"].clone(), o["feet"], self.hinge_tau.clone() if self.hinged else None)  # fmt: skip
         return x, o["trunc"]
@@ -809,4 +1027,5 @@ class HDMISim:
         return x, c(o["trunc"])
 
 
-__all__ = ["HDMISim", "make_hdmi_sim", "hdmi_clip", "load_clip", "exclude_prop_contacts", "check_prop_contacts", "place_scene", "FUTURE_STEPS"]
+__all__ = ["HDMISim", "make_hdmi_sim", "hdmi_clip", "load_clip", "exclude_prop_contacts", "check_prop_contacts", "solid_prop_boxes", "make_props_solid",
+           "check_solid_props", "place_scene", "FUTURE_STEPS"]  # fmt: skip

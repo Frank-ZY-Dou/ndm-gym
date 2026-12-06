@@ -316,9 +316,30 @@ class RigidFormerNet(nn.Module):
         keep_ops: with fused_train, the fused forward passes whose parameters train (the world-model fit) also keep the
             bf16 operands their backward passes would recompute (``rf_block_train(keep_ops=True)``; about 100 MB more per
             block at 2048 windows); the same function up to float rounding. Off by default.
+        bptt_keep_qkvg: with fused_train, the fused forward passes whose parameters are frozen while their output needs a
+            gradient (the policy's BPTT) also keep the q/k/v/gate products in bf16 (``rf_block_train(keep_z=True)``; 32 MB per
+            block and imagined step at 2048 rollouts), which the backward passes read instead of recomputing them; the same
+            function up to float rounding. Off by default.
+        bwd_fuse_norm: with fused_train, the fused blocks' backward passes (the fit's and the BPTT's) multiply the q/k/v/gate
+            columns' gradient by their weight inside the first norm's backward kernel (``rf_block_train(fuse_norm=True)``)
+            instead of a cuBLAS product with an fp32 output that kernel reads back; the same function up to float rounding.
+            Off by default.
+        readout_fold_heads: the read-out's passes in PyTorch (the world-model fit; the frozen passes without fused_readout)
+            multiply the SwiGLU's activations by the product of its output projection and the root and joint heads (both
+            linear: H (W3 a + b3) + h = (H W3) a + (H b3 + h)), made from the parameters at every pass, as the fused
+            read-out's kernels do: a product to the heads' few outputs (root_out, joint_out) instead of one to the width and
+            the heads after it; the same function up to float rounding. Off by default.
+        readout_hidden, readout_per_token: lighter read-outs, each a different model, off by default (None, False: the
+            read-out above). readout_hidden: the read-out SwiGLU's width (default the blocks', int(ffn_mult * dim)).
+            readout_per_token (merged tokens): the SwiGLU on the tokens' rows instead of the bodies', every body's outputs
+            from its token's read-out through a head of its own (the root its own root head; no read-out embedding); the
+            bodies' heads start at zero, as the shared ones. With readout_fold_heads, the passes in PyTorch multiply a
+            token's activations by the product of the projection and the heads of its bodies (one matrix per token), no
+            gather of the tokens' features to the bodies.
         fused_readout: with fused_train, the read-out's passes under bf16 autocast while its parameters are frozen (the
             policy's BPTT) as the fused kernels of ``ndm_gym.kernels.rf_head`` (the same function up to float rounding;
-            they keep nothing but the read-out's inputs, so "frozen_readout" then recomputes nothing). Off by default.
+            they keep nothing but the read-out's inputs, so "frozen_readout" then recomputes nothing). Off by default. With
+            readout_per_token the kernels of its own (``_head_ptok_fwd_kernel``, ``_head_ptok_bwd_kernel``).
         fused_inputs: ``inputs`` on a GPU as one kernel (``g1_fused.rf_inputs``: the forward kinematics and every
             token's features) with a hand-written backward pass in a second kernel, in place of the compiled kinematics
             and their autograd (hundreds of small kernels per step in the policy's BPTT); the same function up to float
@@ -350,7 +371,9 @@ class RigidFormerNet(nn.Module):
                  rope_detach: bool = False, tree_bias: bool = True, film: bool = True, head_layers: tuple[int, ...] | None = None,
                  ext_wrench: bool = False, checkpoint: str = "frozen", fused_rope: bool = False, fused_train: bool = False, anchors: int = 1,
                  anchor_mode: str = "mean", rope_center: bool = False, keep_ops: bool = False, merge: str = "none",
-                 fused_readout: bool = False, fused_inputs: bool = False):  # fmt: skip
+                 fused_readout: bool = False, fused_inputs: bool = False, bptt_keep_qkvg: bool = False,
+                 bwd_fuse_norm: bool = False, readout_fold_heads: bool = False, readout_hidden: int | None = None,
+                 readout_per_token: bool = False):  # fmt: skip
         super().__init__()
         B = kin.num_bodies
         assert kin.parent[0] == -1 and all(p >= 0 for p in kin.parent[1:]), kin.parent
@@ -375,6 +398,15 @@ class RigidFormerNet(nn.Module):
         self.chunk = 64 if int(ffn_mult * dim) % 64 == 0 else 32  # the fused kernels' SwiGLU columns per step (64 for RF-S)
         if keep_ops and not fused_train:
             raise ValueError("keep_ops keeps the fused blocks' operands: it needs fused_train")
+        if bptt_keep_qkvg and not fused_train:
+            raise ValueError("bptt_keep_qkvg keeps the fused blocks' q/k/v/gate products: it needs fused_train")
+        if bwd_fuse_norm and not fused_train:
+            raise ValueError("bwd_fuse_norm changes the fused blocks' backward pass: it needs fused_train")
+        if readout_hidden is not None and (not isinstance(readout_hidden, int) or readout_hidden < 1):
+            raise ValueError(f"readout_hidden must be a positive integer (the read-out SwiGLU's width), got {readout_hidden!r}")
+        if readout_per_token and merge == "none":
+            raise ValueError("readout_per_token reads the bodies out from their tokens' read-out: it needs merged tokens (merge)")
+        self.readout_per_token = readout_per_token
         if fused_readout and not fused_train:
             raise ValueError("fused_readout runs the read-out's bf16 passes as fused kernels beside the blocks': it needs fused_train")
         self.fused_readout, self._head_tables = fused_readout, None
@@ -383,7 +415,8 @@ class RigidFormerNet(nn.Module):
                              f"anchors {anchors}, ext_wrench {ext_wrench} are not supported")  # fmt: skip
         self.fused_inputs, self._fk = fused_inputs, None
         self.ext_wrench, self.checkpoint, self.rope_detach, self.fused_train = ext_wrench, checkpoint, rope_detach, fused_train
-        self.keep_ops = keep_ops
+        self.keep_ops, self.bptt_keep_qkvg, self.bwd_fuse_norm = keep_ops, bptt_keep_qkvg, bwd_fuse_norm
+        self.readout_fold_heads = readout_fold_heads
         self.tok_dim = TOKEN_DIM + (WRENCH_DIM if ext_wrench else 0)
         if not isinstance(anchors, int) or anchors < 1 or (anchors > 1 and not rope):
             raise ValueError(f"anchors must be an integer >= 1 (more than one needs the rotary positions), got {anchors!r}")
@@ -447,20 +480,49 @@ class RigidFormerNet(nn.Module):
             self.rel_bias = nn.Parameter(torch.zeros(heads, int(hops.max()) + 2))
         self.head_layers = tuple(head_layers) if head_layers is not None else (0, layers)
         assert all(0 <= i <= layers for i in self.head_layers), self.head_layers
-        hidden = int(ffn_mult * dim)
-        self.head_norm = nn.RMSNorm(dim * len(self.head_layers), eps=1e-6)
-        self.head_w12 = nn.Linear(dim * len(self.head_layers), 2 * hidden)
+        hidden = int(ffn_mult * dim) if readout_hidden is None else readout_hidden
+        F_in = dim * len(self.head_layers)
+        self.head_norm = nn.RMSNorm(F_in, eps=1e-6)
+        self.head_w12 = nn.Linear(F_in, 2 * hidden)
         self.head_w3 = nn.Linear(hidden, dim)
-        self.root_head, self.joint_head = nn.Linear(dim, root_out), nn.Linear(dim, joint_out)
-        for m in (self.root_head, self.joint_head):
-            nn.init.zeros_(m.weight)
-            nn.init.zeros_(m.bias)
-        if merge != "none":  # the read-out's embedding of the bodies that share a token
-            self.unmerge_emb = nn.Parameter(0.5 * torch.randn(B, dim * len(self.head_layers)))
+        if readout_per_token:  # the root's head and every other body's own (joint_out, dim) head
+            self.root_head = nn.Linear(dim, root_out)
+            self.body_head_w = nn.Parameter(torch.zeros(B - 1, joint_out, dim))
+            self.body_head_b = nn.Parameter(torch.zeros(B - 1, joint_out))
+            nn.init.zeros_(self.root_head.weight)
+            nn.init.zeros_(self.root_head.bias)
+        else:
+            self.root_head, self.joint_head = nn.Linear(dim, root_out), nn.Linear(dim, joint_out)
+            for m in (self.root_head, self.joint_head):
+                nn.init.zeros_(m.weight)
+                nn.init.zeros_(m.bias)
+        if merge != "none" and not readout_per_token:  # the read-out's embedding of the bodies that share a token
+            self.unmerge_emb = nn.Parameter(0.5 * torch.randn(B, F_in))
+        if readout_per_token and readout_fold_heads:  # the fold's tables: the head's row of every output of a token, and y's columns
+            col, row = self.token_outputs()
+            cols = torch.empty(self.out_dim, dtype=torch.int64)
+            cols[col[col >= 0]] = (col >= 0).flatten().nonzero().squeeze(1)
+            self.register_buffer("fold_row", row, persistent=False)
+            self.register_buffer("fold_col", cols, persistent=False)
 
     @property
     def out_dim(self) -> int:
         return self.root_out + NUM_J * self.joint_out
+
+    def token_outputs(self) -> tuple[torch.Tensor, torch.Tensor]:
+        """readout_per_token, for every token and place among its outputs (as many as the largest token has, a power of two from 16): the
+        column of y it is (``_readout``'s layout), and the row of its head, in the rows of the root's head then of every other body's
+        (``body_head_w`` flattened); -1 where a token has no such output. A token's outputs are those of its bodies, one after
+        the other."""
+        members = [[b for b in range(self.n_body) if int(self.tok_of_body[b]) == t] for t in range(self.n_tok)]
+        count = lambda b: self.root_out if b == 0 else self.joint_out  # noqa: E731
+        NO = max(16, 1 << max(0, max(sum(count(b) for b in m) for m in members) - 1).bit_length())
+        col, row = torch.full((self.n_tok, NO), -1, dtype=torch.int64), torch.full((self.n_tok, NO), -1, dtype=torch.int64)
+        for t, m in enumerate(members):
+            for k, (b, o) in enumerate([(b, o) for b in m for o in range(count(b))]):
+                col[t, k] = o if b == 0 else self.root_out + o * NUM_J + int(self.joint_of_body[b - 1])
+                row[t, k] = o if b == 0 else self.root_out + (b - 1) * self.joint_out + o
+        return col, row
 
     def make_input_norm(self) -> TokenInputNorm:
         return TokenInputNorm(self.in_dim, self.pos_index.clone())
@@ -488,9 +550,9 @@ class RigidFormerNet(nn.Module):
         if dev.type != "cuda":
             return
         if self.fused_readout:
-            from ..kernels.rf_head import head_tables
+            from ..kernels.rf_head import head_tables, ptok_tables
 
-            self._head_tables = head_tables(self)
+            self._head_tables = ptok_tables(self) if self.readout_per_token else head_tables(self)
         if self.fused_inputs:
             from . import g1_fused
 
@@ -588,7 +650,8 @@ class RigidFormerNet(nn.Module):
             from ..kernels.rf_train import rf_block_train
 
             for blk in self.blocks:
-                h = rf_block_train(blk, h, cos, sin, bias, c, chunk=self.chunk, keep_ops=self.keep_ops)
+                h = rf_block_train(blk, h, cos, sin, bias, c, chunk=self.chunk, keep_ops=self.keep_ops, keep_z=self.bptt_keep_qkvg,
+                                   fuse_norm=self.bwd_fuse_norm)
                 hs.append(h)
         else:
             for blk in self.blocks:
@@ -602,19 +665,55 @@ class RigidFormerNet(nn.Module):
         if self._fused_readout_now():
             from ..kernels.rf_head import rf_readout
 
-            if self._head_tables is None or self._head_tables["tob"].device != hs[0].device:
+            if self._head_tables is None or self._head_tables["dest"].device != hs[0].device:
                 raise RuntimeError(f"fused_readout: features on {hs[0].device}, the network's tables on "
-                                   f"{None if self._head_tables is None else self._head_tables['tob'].device} (they are built when the "
+                                   f"{None if self._head_tables is None else self._head_tables['dest'].device} (they are built when the "
                                    f"network is moved)")  # fmt: skip
             return rf_readout(self, hs[0], hs[1], self._head_tables)
+        if self.readout_per_token:  # the SwiGLU on the tokens' rows, each body through its own head
+            u, g = self.head_w12(self.head_norm(torch.cat([h[:, : self.n_tok] for h in hs], -1))).chunk(2, -1)
+            if self.readout_fold_heads:
+                return self._folded_token_heads(u * F.silu(g))
+            return self._body_heads(self.head_w3(u * F.silu(g))[:, self.tok_of_body])
         if self.merge == "none":
             z = torch.cat([h[:, :B] for h in hs], -1)
         else:  # every body its token's features, plus its own embedding where bodies share the token
             z = torch.cat([h[:, : self.n_tok] for h in hs], -1)[:, self.tok_of_body] + self.unmerge_emb * self.shared.to(
                 self.unmerge_emb.dtype)  # the buffer in the embedding's dtype (bf16 in a bf16 inference copy)
         u, g = self.head_w12(self.head_norm(z)).chunk(2, -1)
+        if self.readout_fold_heads:
+            return self._folded_heads(u * F.silu(g))
         z = self.head_w3(u * F.silu(g))
         y_joint = self.joint_head(z[:, 1:]).index_select(1, self.body_of_joint)  # (N, J, joint_out), G1 joint order
+        return torch.cat((self.root_head(z[:, 0]), y_joint.transpose(1, 2).flatten(1)), -1)
+
+    def _folded_heads(self, a):
+        """readout_fold_heads: the root and joint heads of the SwiGLU's activations a (N, B, hidden) through the products of
+        the heads with its output projection (see the class)."""
+        w3, b3 = self.head_w3.weight, self.head_w3.bias
+        hr, hj = self.root_head, self.joint_head
+        y_root = F.linear(a[:, 0], hr.weight @ w3, hr.weight @ b3 + hr.bias)
+        y_joint = F.linear(a[:, 1:], hj.weight @ w3, hj.weight @ b3 + hj.bias).index_select(1, self.body_of_joint)
+        return torch.cat((y_root, y_joint.transpose(1, 2).flatten(1)), -1)
+
+    def _folded_token_heads(self, a):
+        """readout_fold_heads with readout_per_token: the outputs of every token's bodies from its activations a (N, n_tok, hidden)
+        through one matrix per token, the product of the projection and the heads of the bodies (made from the parameters in fp32
+        at every pass; two linear maps in a row: W (W3 a + b3) + b)."""
+        with torch.autocast(a.device.type, enabled=False):
+            rows = torch.cat((self.root_head.weight, self.body_head_w.flatten(0, 1)), 0)
+            at, some = self.fold_row.clamp_min(0), self.fold_row >= 0
+            heads = rows[at] * some.unsqueeze(-1)  # (n_tok, outputs, width)
+            m = (heads @ self.head_w3.weight).transpose(1, 2)  # (n_tok, hidden, outputs)
+            b = torch.cat((self.root_head.bias, self.body_head_b.flatten()))[at] * some + heads @ self.head_w3.bias
+        out = torch.baddbmm(b.unsqueeze(1), a.transpose(0, 1), m)  # (n_tok, N, outputs); under autocast a bf16 product
+        return out.transpose(0, 1).flatten(1).index_select(1, self.fold_col)
+
+    def _body_heads(self, z):
+        """readout_per_token: the outputs of every body's features z (N, B, features) through its own head (the root's root_head,
+        every other body's (joint_out, features) matrix and bias)."""
+        y_joint = torch.einsum("nbf,bof->nbo", z[:, 1:], self.body_head_w)  # under autocast a bf16 product, as nn.Linear's
+        y_joint = (y_joint + self.body_head_b.to(y_joint.dtype)).index_select(1, self.body_of_joint)  # (N, J, joint_out), G1 order
         return torch.cat((self.root_head(z[:, 0]), y_joint.transpose(1, 2).flatten(1)), -1)
 
 
@@ -623,13 +722,13 @@ def rigidformer_kwargs(a: dict) -> dict | None:
     The MLP's own flags must stay at their defaults with this backbone (they would otherwise be silently ignored)."""
     if a["wm_backbone"] == "mlp":
         for flag in ("rf_rope_detach", "rf_fused_rope", "rf_fused_train", "rf_bptt_keep_blocks", "rf_fit_keep_ops", "rf_fused_readout",
-                     "rf_fused_inputs"):
+                     "rf_fused_inputs", "rf_bptt_keep_qkvg", "rf_bwd_fuse_norm", "rf_readout_fold_heads", "rf_readout_per_token"):
             if a.get(flag, False):
                 raise ValueError(f"--{flag} configures the RigidFormer backbone, not the MLP")
         if a.get("rf_anchors", 1) != 1 or a.get("rf_anchor_mode", "mean") != "mean" or a.get("rf_rope_center", False):
             raise ValueError("--rf_anchors/--rf_anchor_mode/--rf_rope_center configure the RigidFormer backbone, not the MLP")
-        if a.get("rf_merge", "none") != "none":
-            raise ValueError("--rf_merge configures the RigidFormer backbone, not the MLP")
+        if a.get("rf_merge", "none") != "none" or a.get("rf_readout_hidden", 0):
+            raise ValueError("--rf_merge/--rf_readout_hidden configure the RigidFormer backbone, not the MLP")
         return None
     if a["wm_backbone"] != "rigidformer":
         raise ValueError(f"unknown world-model backbone {a['wm_backbone']!r}")
@@ -640,6 +739,10 @@ def rigidformer_kwargs(a: dict) -> dict | None:
         raise ValueError("--rf_fused_train fuses the blocks' passes under bf16 autocast (--amp bf16); with --amp none there are none")
     if a.get("rf_fit_keep_ops", False) and not fused_train:
         raise ValueError("--rf_fit_keep_ops keeps the fused blocks' operands in the world-model fit: it needs --rf_fused_train")
+    if a.get("rf_bptt_keep_qkvg", False) and not fused_train:
+        raise ValueError("--rf_bptt_keep_qkvg keeps the fused blocks' q/k/v/gate products in the policy's BPTT: it needs --rf_fused_train")
+    if a.get("rf_bwd_fuse_norm", False) and not fused_train:
+        raise ValueError("--rf_bwd_fuse_norm changes the fused blocks' backward pass: it needs --rf_fused_train")
     if keep_blocks and (not fused_train or a.get("wm_bptt_fp32", False)):
         raise ValueError("--rf_bptt_keep_blocks keeps the fused blocks' tensors through the policy's BPTT: it needs --rf_fused_train, and "
                          "excludes --wm_bptt_fp32, whose fp32 BPTT runs the unfused blocks (their activations do not fit)")  # fmt: skip
@@ -651,5 +754,8 @@ def rigidformer_kwargs(a: dict) -> dict | None:
                 checkpoint="frozen_readout" if keep_blocks else "frozen",
                 anchors=a.get("rf_anchors", 1), anchor_mode=a.get("rf_anchor_mode", "mean"), rope_center=a.get("rf_rope_center", False),
                 keep_ops=a.get("rf_fit_keep_ops", False), merge=a.get("rf_merge", "none"),
-                fused_readout=a.get("rf_fused_readout", False), fused_inputs=a.get("rf_fused_inputs", False))  # fmt: skip
+                fused_readout=a.get("rf_fused_readout", False), fused_inputs=a.get("rf_fused_inputs", False),
+                bptt_keep_qkvg=a.get("rf_bptt_keep_qkvg", False), bwd_fuse_norm=a.get("rf_bwd_fuse_norm", False),
+                readout_fold_heads=a.get("rf_readout_fold_heads", False), readout_hidden=a.get("rf_readout_hidden", 0) or None,
+                readout_per_token=a.get("rf_readout_per_token", False))  # fmt: skip
 

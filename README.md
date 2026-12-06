@@ -40,7 +40,7 @@ jumping) and mbrl-lib's CEM controller (PETS' cart-pole and pusher) score their 
 MuJoCo model.
 
 <p align="center"><img src="docs/media/teaser.webp" alt="Fifty-six tiles in fourteen blocks: six LAFAN1 clips, two G1s boxing, a muscle-actuated character walking and running, twelve of HDMI's human-object interaction tasks, RoboKit's G1 box carrying, G1 climbing and Go2 jumping, the XHand, the Allegro hand and the Inspire hand lifting an apple, a spray bottle, a can, a mustard bottle and a mug, the XHand holding a tube, two of each hand making tea, the Adroit hand opening a door, turning a pen, hammering a nail and relocating a ball, two Wuji hands playing Ode to Joy (two windows of the episode), Panda arms lifting a cube, putting a nut on its peg and handing a hammer over, mbrl-lib's cart-pole and pusher, a racing quadrotor on the race track, the lemniscate and the ellipse and on a pilot's race track, and MIMIC-MJX's stick insect walking" width="100%"/></p>
-<p align="center"><i>SuperTrack on LAFAN1, two G1s, muscles, Adroit, piano, Lift, Square, quadrotor, stick insect and 13 hand cases; SuperMimic on Transport and 3 hand cases.<br>HDMI's tasks trained in the world model; RoboKit and mbrl-lib planning on SuperTrack's world model. Each tile's run, error and speed below.</i></p>
+<p align="center"><i>SuperTrack on LAFAN1, two G1s, muscles, Adroit, piano, Lift, Square, Transport, quadrotor, stick insect and 13 hand cases; SuperMimic on 3 hand cases.<br>HDMI's tasks trained in the world model; RoboKit and mbrl-lib planning on SuperTrack's world model. Each tile's run, error and speed below.</i></p>
 <p align="center"><sub>Renders of LAFAN1 (© 2018 Ubisoft Entertainment; CC BY-NC-ND 4.0), MuscleVAE, InterHuman (CC BY-NC-SA 4.0), SPIDER's hand retargets of HRDexDB, OakInk and DexYCB and of GigaHands (CC BY-NC 4.0), HDMI and RoboKit (with an OMOMO clip), for non-commercial illustration only; of SPIDER's retarget of OakInk2 (CC BY-SA 4.0); and of Race Against the Machine's flights (CC BY 4.0), DAPG's door, pen, hammer and relocate demonstrations in Gymnasium-Robotics' scenes and Eden's <i>Ode to Joy</i> on RoboPianist's keyboard (Apache-2.0) with Wuji Technology's hands (MIT), of robomimic's demonstrations (MIT) in robosuite 1.5.0's scenes (MIT), of mbrl-lib's cart-pole and pusher (MIT), and of MIMIC-MJX's clips (MIT) with vnl-playground's stick insect (BSD-3-Clause); not covered by this repository's MIT license (<a href="NOTICE">see NOTICE</a>).</sub></p>
 
 <details>
@@ -57,7 +57,7 @@ MuJoCo model.
 | Adroit door | SuperTrack's preview in its section: seed 0 of its full-budget study (20,000 iterations in 2,048 worlds on an L40S), the nominal episode from the demonstration's start; at half speed, its last frame held | that study's SuperTrack: return 9.023 ± 0.010, every start open (seeds 0-2) |
 | Adroit pen, hammer, relocate | SuperTrack's runs at 20,000 iterations in 2,048 worlds on an L40S: pen seed 0, hammer seed 1, relocate seed 0, each the lowest tracking error of its task's six runs; the nominal episode at half speed (the hammer from 1 s), last frames held | normalized tracking RMSE 0.049, 0.022 and 0.048; 251, 256 and 256 of 256 native final successes |
 | Wuji piano | `supertrack --horizon 3 --st-reg 0.01`, training seed 0, 20 rounds on an A100 40GB SXM4: its section's animation from the nominal start, the episode's 1-7 s and 5.5-11.5 s, in real time | that start: Eden F1 0.921, 19 of 19 notes; the configuration: Eden F1 0.903 ± 0.015 on 256 starts (seeds 0-2, A100 40GB) |
-| Manipulation | per task the run with the lowest object error among both algorithms' runs whose own unperturbed rollout passes the success test and the motion check, each stopped by the benchmark's rule on an A100 40GB SXM4: `robomimic-supertrack` Lift seed 11 and Square seed 10, `robomimic-supermimic` Transport seed 10; from the unperturbed start, Lift in real time, Square at 1.5 times the speed, Transport at four times over 12-36 s of its demonstration | object 0.25, 0.91 and 3.13 mm at a success of 100, 100 and 98.0 % (each run's 256 perturbed starts) |
+| Manipulation | per task the run with the lowest object error among both algorithms' runs whose own unperturbed rollout passes the success test and the motion check, each at its result checkpoint, on an A100 40GB SXM4: `robomimic-supertrack` Lift seed 11, Square seed 10 and Transport seed 12; from the unperturbed start, Lift in real time, Square at 1.5 times the speed, Transport at four times over 12-36 s of its demonstration | object 0.24, 0.75 and 1.90 mm at a success of 100, 100 and 100 % (each run's 256 perturbed starts) |
 | mbrl-lib planning | its CEM controller planning on SuperTrack's acceleration model, each plan executed in MuJoCo: the cart-pole (planner seed 10) and the pusher (seed 17), recorded again on a CPU in fp32 with the A100 runs' fits; half speed | returns 175.96 and -65.89 (175.77 and -62.53 in the A100 runs) |
 | Racing quadrotor | `quadrotor-supertrack-accurate`, seed 0, 6,000 iterations, trained on an A100 40GB SXM4; from the unperturbed start, in real time: the race track, the lemniscate and the ellipse flown autonomously (its task page's animations) and the piloted race track (its section's grid) | position 1.98, 1.89, 3.06 and 2.75 mm (the configuration's mean of seeds 0-2 on A100 40GB SXM4 GPUs, over 256 perturbed starts) |
 | Stick insect tracking | `stick-supertrack`, seed 14, stopped by the benchmark's rule at 3,500 iterations on an A100 40GB SXM4: clip 3 from its first frame, in real time, its last frame held | bodies 0.255 mm on clips 0-9 (that run; the configuration's mean of seeds 13-15 0.256 mm) |
@@ -116,15 +116,16 @@ re-verified on an A100. Manipulation: Lift / Square / Transport; the target is t
 | Task | Goal | Configuration | Result |
 |---|---|---|---|
 | **[LAFAN1 tracking](#lafan1-motion-tracking)**, 40 clips, MLP world model | 🚀 fastest, one GPU | `lafan1-supertrack-fast` and `lafan1-supermimic-fast` ([BlinkMimic's recipe](#blinkmimics-options), both with the lean options) | return 0.82 after **4.13 ± 0.18** and **3.52 ± 0.30 min**, MPJPE-local there **22.4 ± 0.7** and **27.0 ± 1.0 mm**, on an A100 40GB SXM4 (seeds 0-2) |
-|  | 🎯 lowest pose error | `lafan1-supertrack-accurate`, 3 h on an A100 40GB SXM4 | MPJPE-local **10.8 ± 0.0 mm**, joint angle **2.07 ± 0.03°**, return 0.898 ± 0.002 (seeds 7-9); `lafan1-supermimic-accurate` **16.7 ± 0.1 mm**, **2.96 ± 0.02°** |
-|  | 📈 highest return | `lafan1-supermimic-accurate`, 3 h on an A100 40GB SXM4 | return **0.915 ± 0.005**, MPJPE-local 16.7 ± 0.1 mm (seeds 7-9); `lafan1-supertrack-accurate` **0.898 ± 0.002** |
+|  | 🎯 lowest pose error | `lafan1-supertrack-accurate`, 3 h on an A100 40GB SXM4 | MPJPE-local **10.8 ± 0.2 mm**, joint angle **2.10 ± 0.07°**, return 0.899 ± 0.003 (seeds 12-14); `lafan1-supermimic-accurate` **16.4 ± 0.3 mm**, **2.93 ± 0.04°** |
+|  | 📈 highest return | `lafan1-supermimic-accurate`, 3 h on an A100 40GB SXM4 | return **0.913 ± 0.002**, MPJPE-local 16.4 ± 0.3 mm (seeds 12-14); `lafan1-supertrack-accurate` **0.899 ± 0.003** |
 | **LAFAN1 tracking**, 40 clips, MLP world model, four GPUs | 🚀 fastest | `lafan1-supertrack-fast-4gpu` and `lafan1-supermimic-fast-4gpu` ([XMimic](docs/algorithms/xmimic.md)'s layout AWL: actor, world model, policy and probe sweeps on a GPU each; the kinematics as fused kernels) | return 0.82 after **1.47 ± 0.05** and **1.42 ± 0.09 min**, MPJPE-local there **21.9 ± 0.5** and **26.9 ± 0.4 mm**, on four A100 40GB SXM4 (seeds 3-5); XMimic's own code, run here on the same GPUs with its evaluator: 1.81 ± 0.13 min (not ranked) |
-| **LAFAN1 tracking**, RigidFormer world model | 🎯 lowest pose error | `lafan1-supertrack-rf-accurate` (the small RigidFormer: one token per anatomical joint, width 128, 2 blocks), 3 h on an A100 40GB SXM4 | MPJPE-local **11.9 ± 0.3 mm**, joint angle **2.14 ± 0.03°**, return 0.886 ± 0.003 (seeds 7-9); `lafan1-supermimic-rf-accurate` **18.1 ± 0.5 mm**, **3.30 ± 0.11°** |
-|  | 📈 highest return | `lafan1-supermimic-rf-accurate`, 3 h on an A100 40GB SXM4 | return **0.892 ± 0.004**, MPJPE-local 18.1 ± 0.5 mm (seeds 7-9); `lafan1-supertrack-rf-accurate` **0.886 ± 0.003**, level within the seeds' spread |
+| **LAFAN1 tracking**, RigidFormer world model | 🎯 lowest pose error | `lafan1-supertrack-rf-accurate` (the small RigidFormer: one token per anatomical joint, width 128, 2 blocks), 3 h on an A100 40GB SXM4 | MPJPE-local **11.4 ± 0.1 mm**, joint angle **2.09 ± 0.03°**, return 0.890 ± 0.003 (seeds 12-14); `lafan1-supermimic-rf-accurate` **17.4 ± 0.3 mm**, **3.19 ± 0.01°** |
+|  | 📈 highest return | `lafan1-supermimic-rf-accurate`, 3 h on an A100 40GB SXM4 | return **0.904 ± 0.002**, MPJPE-local 17.4 ± 0.3 mm (seeds 12-14); `lafan1-supertrack-rf-accurate` **0.890 ± 0.003** |
 | **[Two G1s](#two-g1s-one-two-person-clip)**, one two-person clip | 🚀 fastest, one GPU | `two-g1-supertrack` and `two-g1-supermimic` (each algorithm's [fused kernels](#two-g1s-one-two-person-clip) and a halved policy batch) | return 0.88 after **3.48 ± 0.49** and **2.70 ± 0.27 min**, root-relative MPJPE there **16.8 ± 0.9** and **20.5 ± 0.4 mm**, on an A100 40GB SXM4 (MLP world model, seeds 0-3) |
 |  | 🚀 fastest, three GPUs | `two-g1-supertrack-3gpu` and `two-g1-supermimic-3gpu` (the same with layout AWL: actor, world model and policy on a GPU each) | return 0.88 after **1.63 ± 0.15** and **1.48 ± 0.16 min**, level within the seeds' spread; root-relative MPJPE there **16.1 ± 0.3** and **20.6 ± 0.5 mm**, on three A100 40GB SXM4 (seeds 0-2) |
 |  | 🎯 lowest pose error (root-relative) | `two-g1-supertrack` | root-relative MPJPE **14.1 ± 0.2 mm** (MLP world model, seeds 0-2, 9,396 iterations) |
 |  | 📈 highest return | `two-g1-supermimic` | return **0.9055 ± 0.0011** (MLP world model, seeds 0-2, 9,396 iterations) |
+| **[Human-object interaction](#human-object-interaction-hdmis-tasks)**, HDMI's 13 tasks | 🎯 most accurate | `hoi-supertrack`, with `--task` ([two tasks take more options](benchmarks/hdmi_hoi/results.md#configurations)) | keypoint error **26.8-87.0 mm** over the 13 tasks, the lower on every task, at a mean success of **0.9984** on the twelve that can succeed (seeds 6-8, H100 80GB); `hoi-supermimic` **67.5-152.1 mm** at **0.9977**, success level |
 | **[Hand-object tracking](#hand-object-tracking)**, Inspire hand, three clips, smooth targets (`--target_rate_w 12.5`) | 🚀 fastest, one GPU | `hand-supertrack-fast --st_cost_mean --noise_free_frac 0.25` with the [speed options](#hand-object-tracking) | **0.9 / 0.8 / 1.5 min**, every run, mean 1.04 min, object 2.5 mm (an A100 40GB, seeds 0-2; the fastest of four candidates timed per algorithm); `hand-supermimic-accurate` with HOI's optimizer options, `--noise_free_frac 0.25 --bptt_decay 0.95 --ckpt_every 200` 2.09 min, 3.9 mm |
 |  | 🚀 fastest, three GPUs | `hand-supertrack-fast --st_cost_mean --noise_free_frac 0.25` with the speed options and `--layout AWL` | **0.7 / 0.5 / 0.8 min**, every run, mean 0.68 min, object 2.5 mm (three A100 40GB, seeds 0-2; the fastest of four candidates timed per algorithm); `hand-supermimic-fast --lr 2e-4 --action_noise 0.2 --noise_free_frac 0.25 --bptt_decay 1` 1.40 min, 3.7 mm |
 |  | 🎯 most accurate | `hand-supertrack-fast --st_imag_noise 0.1 --st_cost_mean --noise_free_frac 0.25 --iterations 20000` | object position **2.5 / 1.4 / 2.8 mm** at a success of 99.9-100 % (seeds 20-22, A100 40GB); `hand-supermimic-accurate` with [HOI's optimizer options](benchmarks/xhand_tracking/results.md#the-allegro-hand-and-the-inspire-hand-with-the-target-rate-penalty) and `--noise_free_frac 0.25` **4.9 / 2.9 / 3.6 mm** at 100 % |
@@ -142,8 +143,8 @@ re-verified on an A100. Manipulation: Lift / Square / Transport; the target is t
 |  | 🎯 most accurate, Hammer | `train_adroit --method supertrack` | **100.0 ± 0.0 %**, **0.0485 ± 0.0231**; `--method supermimic --nail-tracking-std .001` **73.0 ± 45.0 %**, **0.0762 ± 0.0155**; the demonstration's controls alone 51.2 %, 0.0389 (seeds 0-2, L40S) |
 |  | 🎯 most accurate, Relocate | `train_adroit --method supertrack` | **100.0 ± 0.0 %**, **0.0508 ± 0.0027**; `--method supermimic` **100.0 ± 0.0 %**, **0.2059 ± 0.0255**; the demonstration's controls alone 100.0 %, 0.0316 (seeds 0-2, L40S) |
 | **[Wuji Hand piano](#wuji-hand-piano-playing)**, two hands, Eden's *Ode to Joy* | 🎯 most accurate | `run.sh supertrack --horizon 3 --st-reg 0.01` | Eden F1 **0.903 ± 0.015** on 256 held-out starts, SuperMimic's `--horizon 3 --gamma 0.95 --bptt-decay 0.95` **0.833 ± 0.079** (seeds 0-2, A100 40GB); in an earlier set of finals with the same configurations, seeds and GPU type, 0.804 ± 0.140 and 0.708 ± 0.115, with SuperTrack's horizon-8 configuration the most accurate (0.888 ± 0.092) |
-| **[Manipulation demonstration tracking](#manipulation-demonstration-tracking)**, one or two Pandas, robomimic's Lift / Square / Transport | ⏱ time to the target, not engineered | `robomimic-supertrack` | **1.03 / 2.12 / 15.76 min** on Lift / Square / Transport, every run, at an object error of 0.58 / 5.02 / 3.75 mm there (seeds 10-12, A100 40GB SXM4; `robomimic-supermimic` 1.11 / 4.53 min at 2.68 / 5.34 mm, Transport not reached) |
-|  | 🎯 most accurate | `robomimic-supertrack` | object position **0.26 / 1.48 / 4.24 mm** at a success of 100 / 100 / 99.9 % (seeds 10-12, A100 40GB SXM4; `robomimic-supermimic` 1.01 / 2.55 / 4.50 mm at 100 / 100 / 89.2 %) |
+| **[Manipulation demonstration tracking](#manipulation-demonstration-tracking)**, one or two Pandas, robomimic's Lift / Square / Transport | ⏱ time to the target, not engineered | `robomimic-supertrack` | **1.03 / 2.12 / 7.90 min** on Lift / Square / Transport, every run, at an object error of 0.58 / 5.02 / 4.69 mm there (seeds 10-12, A100 40GB SXM4; `robomimic-supermimic` 1.11 / 4.53 / 21.93 min at 2.68 / 5.34 / 2.73 mm) |
+|  | 🎯 most accurate | `robomimic-supertrack` | object position **0.25 / 0.86 / 2.05 mm** at a success of 100 / 100 / 100 % (seeds 10-12, A100 40GB SXM4; `robomimic-supermimic` 0.58 / 1.97 / 2.68 mm at 100 / 100 / 99.9 %) |
 | **[Animal motion tracking](#animal-motion-tracking)**, MIMIC-MJX's stick insect, ten clips, smooth targets | 🎯 most accurate | `stick-supertrack` | bodies **0.256 mm** with no episode ended, held-out clips 0.552 mm with none ended (seeds 13-15, A100 40GB SXM4); `stick-supermimic` **0.283 mm**, held-out 0.644 mm with 3.3 % ended |
 |  | ⏱ time to the target | not measured | |
 | **[Humanoid motion tracking on MuJoCo-Warp](#humanoid-motion-tracking-on-mujoco-warp-h1)**, a Unitree H1, one policy on 34 LAFAN1 clips; contributed runs on an H200, not re-verified on an A100 | 🎯 most accurate | `h1-supertrack` and `h1-supermimic` | return **0.929 ± 0.003** / **0.929 ± 0.002**, success 0.969 ± 0.022 / 0.975 ± 0.023, MPJPE about the pelvis 16.0 ± 0.4 / 22.9 ± 0.5 mm (SuperTrack / SuperMimic, seeds 9-11, 16,000 iterations, 42.8 / 47.8 min on an H200) |
@@ -166,25 +167,26 @@ with its published configuration on an A100 80GB SXM4, and after 18.48 ± 1.72 m
 
 ## 🧭 Recommended settings
 
-Each training task's best settings, as measured here, are named configurations (on the hands with options beside them);
-both methods are on offer for every task.
+Each training task's best settings, as measured here, are named configurations (on the hands, and on two human-object interaction
+tasks each, with options beside them); both methods are on offer for every task.
 
-- `ndm-train --config NAME` runs one; `train_hand`, `train_muscles`, `train_quadrotor`, `train_quadruped`, `train_robomimic`,
-  `train_animal` and `train_humanoid` take `--config` too;
+- `ndm-train --config NAME` runs one; `train_hoi`, `train_hand`, `train_muscles`, `train_quadrotor`, `train_quadruped`,
+  `train_robomimic`, `train_animal` and `train_humanoid` take `--config` too;
   `train_door_full` and `train_adroit` take the options as given in their rows.
 - Options given beside it take precedence.
 - `--config list` prints the names with what each measured.
 
 | Task | Goal | SuperTrack | SuperMimic |
 |---|---|---|---|
-| **LAFAN1**, MLP world model | lowest pose error, highest return | `lafan1-supertrack-accurate`: MPJPE-local 10.8 mm, joint angle 2.07°, return 0.898 (3 h, A100 40GB SXM4, seeds 7-9) | `lafan1-supermimic-accurate`: 16.7 mm, 2.96°, return 0.915 (the same) |
+| **LAFAN1**, MLP world model | lowest pose error, highest return | `lafan1-supertrack-accurate`: MPJPE-local 10.8 mm, joint angle 2.10°, return 0.899 (3 h, A100 40GB SXM4, seeds 12-14) | `lafan1-supermimic-accurate`: 16.4 mm, 2.93°, return 0.913 (the same) |
 | | fastest, one GPU | `lafan1-supertrack-fast`: return 0.82 in 4.13 min, MPJPE-local there 22.4 mm (A100 40GB SXM4) | `lafan1-supermimic-fast`: 3.52 min, 27.0 mm |
 | | fastest, four GPUs | `lafan1-supertrack-fast-4gpu`: 1.47 min, 21.9 mm (four A100 40GB SXM4) | `lafan1-supermimic-fast-4gpu`: 1.42 min, 26.9 mm |
-| **LAFAN1**, RigidFormer | lowest pose error, highest return | `lafan1-supertrack-rf-accurate`: MPJPE-local 11.9 mm, joint angle 2.14°, return 0.886 (3 h, A100 40GB SXM4, seeds 7-9) | `lafan1-supermimic-rf-accurate`: 18.1 mm, 3.30°, return 0.892 (the same) |
+| **LAFAN1**, RigidFormer | lowest pose error, highest return | `lafan1-supertrack-rf-accurate`: MPJPE-local 11.4 mm, joint angle 2.09°, return 0.890 (3 h, A100 40GB SXM4, seeds 12-14) | `lafan1-supermimic-rf-accurate`: 17.4 mm, 3.19°, return 0.904 (the same) |
 | **Two G1s**, MLP world model (add `--motion_dir`) | lowest pose error, highest return | `two-g1-supertrack`: MPJPE 46.2 / 14.1 mm, return 0.8925 (seeds 0-2, 9,396 iterations) | `two-g1-supermimic`: 45.3 / 16.0 mm, return 0.9055 (the same) |
 | | fastest, one GPU | `two-g1-supertrack`: return 0.88 in 3.48 ± 0.49 min, root-relative MPJPE there 16.8 mm (seeds 0-3, A100 40GB SXM4) | `two-g1-supermimic`: 2.70 ± 0.27 min, 20.5 mm |
 | | fastest, three GPUs (`--layout AWL`) | `two-g1-supertrack-3gpu`: 1.63 ± 0.15 min, 16.1 mm (seeds 0-2, three A100 40GB SXM4) | `two-g1-supermimic-3gpu`: 1.48 ± 0.16 min, 20.6 mm |
 | **Two G1s**, RigidFormer | | `two-g1-supertrack-rf`: 0.894 ± 0.002, 47.2 / 14.7 mm (0.5 h, 4,373 iterations) | `two-g1-supermimic-rf`: 0.904 ± 0.001, 45.8 / 17.0 mm (0.5 h, 5,718 iterations) |
+| **Human-object interaction**, HDMI's 13 tasks (`train_hoi`, add `--task`; two tasks each take [more options](benchmarks/hdmi_hoi/results.md#configurations)) | most accurate | `hoi-supertrack`: keypoint error 26.8-87.0 mm, mean success 0.9984 on the twelve tasks that can succeed (seeds 6-8, H100 80GB) | `hoi-supermimic`: 67.5-152.1 mm, 0.9977 (the same) |
 | **Inspire hand**, smooth targets (`train_hand`, add `--clip`) | most accurate | `hand-supertrack-fast --st_imag_noise 0.1 --target_rate_w 12.5 --st_cost_mean --noise_free_frac 0.25 --iterations 20000`: object 2.5 / 1.4 / 2.8 mm | `hand-supermimic-accurate --pi_opt muon --wm_opt muon --pi_ema 0.995 --pi_lr_mult 2 --lr_decay_ret 0.95 --lr_decay_by 1400 --lr_decay_len 300 --target_rate_w 12.5 --noise_free_frac 0.25`: 4.9 / 2.9 / 3.6 mm |
 | | fastest, one GPU, with the speed options | `hand-supertrack-fast --target_rate_w 12.5 --st_cost_mean --noise_free_frac 0.25 --st_no_imag_r`: the target in 0.9 / 0.8 / 1.5 min (mean 1.04, 18.4 it/s), object 2.5 mm | `hand-supermimic-accurate --pi_opt muon --wm_opt muon --pi_ema 0.995 --pi_lr_mult 2 --lr_decay_ret 0.95 --lr_decay_by 1400 --lr_decay_len 300 --target_rate_w 12.5 --noise_free_frac 0.25 --bptt_decay 0.95 --iterations 6000 --ckpt_every 200 --sm_reuse_input`: 1.5 / 1.1 / 3.6 min (mean 2.09, 15.5 it/s), 3.9 mm |
 | | fastest, three GPUs (`--layout AWL`), with the speed options | `hand-supertrack-fast --target_rate_w 12.5 --st_cost_mean --noise_free_frac 0.25 --st_no_imag_r`: the target in 0.7 / 0.5 / 0.8 min (mean 0.68, 39.8 it/s), object 2.5 mm | `hand-supermimic-fast --lr 2e-4 --action_noise 0.2 --target_rate_w 12.5 --noise_free_frac 0.25 --bptt_decay 1 --sm_reuse_input`: 0.9 / 0.7 / 2.2 min (8 of 9 runs, mean 1.40, 31.1 it/s), 3.7 mm |
@@ -203,7 +205,7 @@ both methods are on offer for every task.
 | **Adroit Pen, Hammer, Relocate** (`train_adroit`; contributed runs on an L40S, not re-verified on an A100) | most accurate, Pen | `--method supertrack`: native final success 96.7 %, normalized tracking RMSE 0.0519 | `--method supermimic`: 79.4 %, 0.2380 |
 | | most accurate, Hammer | `--method supertrack`: 100.0 %, 0.0485 | `--method supermimic --nail-tracking-std .001`: 73.0 %, 0.0762 |
 | | most accurate, Relocate | `--method supertrack`: 100.0 %, 0.0508 | `--method supermimic`: 100.0 %, 0.2059 |
-| **Manipulation**, smooth targets, one demonstration (`train_robomimic`, add `--task`) | most accurate, and time to the target | `robomimic-supertrack`: object 0.26 / 1.48 / 4.24 mm at a success of 100 / 100 / 99.9 % (Lift / Square / Transport); the target in 1.03 / 2.12 / 15.76 min (A100 40GB SXM4) | `robomimic-supermimic`: 1.01 / 2.55 / 4.50 mm at 100 / 100 / 89.2 %; 1.11 / 4.53 min, Transport not reached |
+| **Manipulation**, smooth targets, one demonstration (`train_robomimic`, add `--task`) | most accurate, and time to the target | `robomimic-supertrack`: object 0.25 / 0.86 / 2.05 mm at a success of 100 / 100 / 100 % (Lift / Square / Transport); the target in 1.03 / 2.12 / 7.90 min (A100 40GB SXM4) | `robomimic-supermimic`: 0.58 / 1.97 / 2.68 mm at 100 / 100 / 99.9 %; 1.11 / 4.53 / 21.93 min |
 | **Stick insect**, smooth targets, clips 0-9 (`train_animal`) | most accurate | `stick-supertrack`: bodies 0.256 mm, held-out clips 0.552 mm, no episode ended (seeds 13-15, A100 40GB SXM4) | `stick-supermimic`: 0.283 mm, held-out 0.644 mm with 3.3 % ended |
 | **Wuji piano** (`benchmarks/wuji_piano/run.sh`) | most accurate, horizon 3 | `supertrack --horizon 3 --st-reg 0.01`: Eden F1 0.903 (A100 40GB) | `supermimic --horizon 3 --gamma 0.95 --bptt-decay 0.95`: 0.833 |
 | | horizon 8 | `supertrack --horizon 8 --st-imag-noise 0.1 --st-reg 0.01`: 0.801 | `supermimic --horizon 8 --gamma 0.95 --bptt-decay 0.95 --critic-epochs 10`: 0.820 |
@@ -219,6 +221,20 @@ What the experiments showed (details under [Ablations](#-ablations) and [Trainin
 
 ## 🔥 News
 
+- **[2026-12] Corrections:** the manipulation tracking reads each run at its best checkpoint up to its stop, the same for both
+  algorithms, since a stop can fall on a dip of the run's evaluations
+  ([what moved](benchmarks/robomimic_manipulation_tracking/results.md#results)). On Transport the success is 100.0 and 99.9 %
+  (SuperTrack / SuperMimic; it was 99.9 and 89.2 %), and both algorithms' runs reach the target.
+- **[2026-12] Tasks:** [human-object interaction](#human-object-interaction-hdmis-tasks): results on HDMI's 13 tasks, both
+  algorithms with three training seeds each ([every seed](benchmarks/hdmi_hoi/results.md)). Success is level, 0.9984 and 0.9977
+  (SuperTrack / SuperMimic). SuperTrack's configuration has the lower keypoint error on all 13 tasks, SuperMimic's reaches the
+  target in fewer iterations on two. [LAFAN1 tracking](#lafan1-motion-tracking): the four accurate configurations on fresh
+  seeds 12-14 ([every seed](benchmarks/g1_lafan1_tracking/results.md#the-four-accurate-configurations-seeds-12-14)). In the
+  same 3 h, each RigidFormer configuration scores 0.009 below its MLP in return. Under 2 m/s pushes SuperTrack-RF fails fewer
+  clips than SuperTrack's MLP (14.7 against 21.7 of 40) and is level with SuperMimic-RF.
+- **[2026-12] Contributed** by [Dechen Gao](https://github.com/gaodechen): [NablaPO](https://github.com/sailab-ai/NablaPO)'s
+  own code timed on LAFAN1, its default recipe and five speed options on an A100 80GB SXM4
+  ([results](benchmarks/g1_lafan1_tracking/results.md#nablapos-own-code-timed)).
 - **[2026-11] Corrections:** three fixes to the motion checks and the hand evaluation, each with a test ([what
   moved](benchmarks/xhand_tracking/results.md#corrections)). On the XHand, SuperTrack's timed configurations now exceed the
   motion check's bound on the targets' change, so SuperMimic's rows are the fastest that pass on one GPU and on three; four
@@ -382,11 +398,13 @@ python -m ndm_gym.wmbench.speed_pair --pair data/interhuman/interhuman_1566.npz 
 bash tools/download_hdmi.sh && python tools/convert_hdmi.py    # HDMI's clips and objects into data/hdmi/ (not redistributed)
 MUJOCO_GL=egl python tools/render_hoi.py suitcase.mp4 --task move_suitcase    # a reference clip in HDMI's look; --states: a recorded rollout
 
-# one task (13 in ndm_gym/tasks/hdmi_tasks.py); HDMI's PPO teacher as the model-free baseline
-python -m ndm_gym.train_hoi --task move_suitcase --algo supertrack --st_fail_w 5 --st_contact_force --max_hours 3 --log_dir logs/hoi_st
-python -m ndm_gym.train_hoi --task move_suitcase --algo supermimic --action_noise 0.3 --max_hours 3 --log_dir logs/hoi_sm
+# one task (13 in ndm_gym/tasks/hdmi_tasks.py) with each algorithm's configuration (two tasks each take more options:
+# benchmarks/hdmi_hoi/results.md#configurations); HDMI's PPO teacher as the model-free baseline
+python -m ndm_gym.train_hoi --config hoi-supertrack --task move_suitcase --log_dir logs/hoi_st
+PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True python -m ndm_gym.train_hoi --config hoi-supermimic --task move_suitcase --log_dir logs/hoi_sm
 python -m ndm_gym.train_ppo_hoi --task move_suitcase --max_hours 3 --log_dir logs/hoi_ppo
-python -m ndm_gym.evaluate_hoi --run_dir logs/hoi_st      # every checkpoint; --ckpt for one
+# every checkpoint as it is written (the reported runs stopped at the first checkpoint with success 0.995, at most 9,000 iterations); --ckpt for one
+python -m ndm_gym.evaluate_hoi --run_dir logs/hoi_st --watch
 
 # the NDM as a simulator: transitions, an offline fit with its open-loop errors, throughput against physics
 python -m ndm_gym.wmbench.collect_hoi --task move_suitcase --seed 0 --out hoi_s0.pt
@@ -517,12 +535,12 @@ benchmarks/go2_lifelike_tracking/run.sh all 0 logs/go2_st --config go2-supertrac
 pip install -e '.[hand]'                             # MuJoCo-Warp, h5py
 python tools/download_robomimic.py                   # robomimic's demonstrations and robosuite 1.5.0's assets, pinned and checked
 
-# one demonstration: train (SuperTrack, then SuperMimic), the stop checkpoint by the benchmark's rule, evaluated from
+# one demonstration: train (SuperTrack, then SuperMimic), the result checkpoint by the benchmark's rules, evaluated from
 # perturbed starts beside the reference's targets, rendered
 python -m ndm_gym.train_robomimic --config robomimic-supertrack --task square --log_dir logs/square_st
 python -m ndm_gym.train_robomimic --config robomimic-supermimic --task square --log_dir logs/square_sm
-python benchmarks/robomimic_manipulation_tracking/stop_rule.py logs/square_st     # its stop_ckpt in logs/square_st/stop.json
-python -m ndm_gym.evaluate_robomimic --ckpt logs/square_st/ckpt_<stop>.pt --out logs/square_st/eval
+python benchmarks/robomimic_manipulation_tracking/stop_rule.py logs/square_st     # its result_ckpt in logs/square_st/stop.json
+python -m ndm_gym.evaluate_robomimic --ckpt logs/square_st/ckpt_<result>.pt --out logs/square_st/eval
 MUJOCO_GL=egl python tools/render_robomimic.py --rollout logs/square_st/eval/rollout_0.npz --out square.webp --title SuperTrack
 
 # the benchmark's runs (three tasks, both algorithms, seeds 10-12)
@@ -579,15 +597,14 @@ SuperTrack and SuperMimic share each task's simulator, data, networks and evalua
   sections say so: [training speed](#training-speed), [two G1s](#two-g1s-one-two-person-clip),
   [muscles](#muscle-actuated-character), [quadrotor](#quadrotor-trajectory-tracking), [Adroit door](#adroit-door-tracking),
   [Adroit pen, hammer and relocate](#adroit-pen-hammer-and-relocate-tracking), [Wuji piano](#wuji-hand-piano-playing),
-  [NDMs as simulators](#ndms-as-simulators-hdmis-scenes), [RoboKit](#ndms-in-robokits-planner) and
-  [mbrl-lib](#ndms-in-mbrl-libs-planner). The [fastest configurations](#training-speed) come from rounds of single
-  changes.
+  [human-object interaction](#human-object-interaction-hdmis-tasks), [NDMs as simulators](#ndms-as-simulators-hdmis-scenes),
+  [RoboKit](#ndms-in-robokits-planner) and [mbrl-lib](#ndms-in-mbrl-libs-planner). The
+  [fastest configurations](#training-speed) come from rounds of single changes.
 - **SuperMimic** here is this library's re-implementation, written before its
   [official code](https://github.com/HybridRobotics/supermimic) was released; its numbers may differ from the authors' code.
 - **World models:** MLP for tracking and training speed, apart from the RigidFormer's tracking results on LAFAN1, the two
   G1s and the muscles.
-- **Not reported here:** tracking on HDMI's human-object interaction tasks and on the Go2, and the RigidFormer's time to a
-  target return.
+- **Not reported here:** tracking on the Go2, and the RigidFormer's time to a target return.
 - **Return:** the evaluation's undiscounted reward sum over its maximum. ↑: higher is better; ↓: lower is better.
 
 Each task below opens with its settings table and a one-line conclusion; the results follow.
@@ -598,19 +615,20 @@ One policy on the G1 tracks all 40 LAFAN1 clips, retargeted to the robot; traini
 
 | goal | configuration | result |
 |---|---|---|
-| lowest pose error | `--config lafan1-supertrack-accurate` | MPJPE-local 10.8 ± 0.0 mm, joint angle 2.07 ± 0.03°, return 0.898 ± 0.002 (3 h, A100 40GB SXM4, seeds 7-9); `lafan1-supermimic-accurate` 16.7 ± 0.1 mm, 2.96 ± 0.02° |
-| highest return | `--config lafan1-supermimic-accurate` | return 0.915 ± 0.005, MPJPE-local 16.7 ± 0.1 mm (3 h, A100 40GB SXM4, seeds 7-9); `lafan1-supertrack-accurate` 0.898 ± 0.002 |
-| lowest pose error, RigidFormer world model | `--config lafan1-supertrack-rf-accurate` | MPJPE-local 11.9 ± 0.3 mm, joint angle 2.14 ± 0.03°, return 0.886 ± 0.003 (3 h, A100 40GB SXM4, seeds 7-9); `lafan1-supermimic-rf-accurate` 18.1 ± 0.5 mm, 3.30 ± 0.11° |
-| highest return, RigidFormer world model | `--config lafan1-supermimic-rf-accurate` | return 0.892 ± 0.004, MPJPE-local 18.1 ± 0.5 mm (3 h, A100 40GB SXM4, seeds 7-9); `lafan1-supertrack-rf-accurate` 0.886 ± 0.003, level within the seeds' spread |
-| fewest failed clips under pushes, RigidFormer world model | `--config lafan1-supermimic-rf-accurate` | 2.0 / 11.3 of 40 clips under 1 / 2 m/s pushes (3 h, A100 40GB SXM4, seeds 7-9); `lafan1-supertrack-rf-accurate` 2.0 / 14.0 |
+| lowest pose error | `--config lafan1-supertrack-accurate` | MPJPE-local 10.8 ± 0.2 mm, joint angle 2.10 ± 0.07°, return 0.899 ± 0.003 (3 h, A100 40GB SXM4, seeds 12-14); `lafan1-supermimic-accurate` 16.4 ± 0.3 mm, 2.93 ± 0.04° |
+| highest return | `--config lafan1-supermimic-accurate` | return 0.913 ± 0.002, MPJPE-local 16.4 ± 0.3 mm (3 h, A100 40GB SXM4, seeds 12-14); `lafan1-supertrack-accurate` 0.899 ± 0.003 |
+| lowest pose error, RigidFormer world model | `--config lafan1-supertrack-rf-accurate` | MPJPE-local 11.4 ± 0.1 mm, joint angle 2.09 ± 0.03°, return 0.890 ± 0.003 (3 h, A100 40GB SXM4, seeds 12-14); `lafan1-supermimic-rf-accurate` 17.4 ± 0.3 mm, 3.19 ± 0.01° |
+| highest return, RigidFormer world model | `--config lafan1-supermimic-rf-accurate` | return 0.904 ± 0.002, MPJPE-local 17.4 ± 0.3 mm (3 h, A100 40GB SXM4, seeds 12-14); `lafan1-supertrack-rf-accurate` 0.890 ± 0.003 |
+| fewest failed clips under pushes, RigidFormer world model | `--config lafan1-supermimic-rf-accurate` | 3.0 / 12.3 of 40 clips under 1 / 2 m/s pushes (3 h, A100 40GB SXM4, seeds 12-14); `lafan1-supertrack-rf-accurate` 3.3 / 14.7, level within the seeds' spread |
 | fastest, one GPU | `--config lafan1-supertrack-fast` or `--config lafan1-supermimic-fast` | return 0.82 after 4.13 ± 0.18 and 3.52 ± 0.30 min on an A100 40GB SXM4, MPJPE-local there 22.4 ± 0.7 and 27.0 ± 1.0 mm (seeds 0-2) |
 | fastest, four GPUs | `--config lafan1-supertrack-fast-4gpu` or `--config lafan1-supermimic-fast-4gpu`, with four GPUs visible | return 0.82 after 1.47 ± 0.05 and 1.42 ± 0.09 min on four A100 40GB SXM4, MPJPE-local there 21.9 ± 0.5 and 26.9 ± 0.4 mm (seeds 3-5) |
 
-**In short:** SuperTrack has the lower pose error (10.8 against 16.7 mm) and SuperMimic the higher return (0.915 against
-0.898), both with the MLP. With the RigidFormer the order of the pose errors is the same (11.9 against 18.1 mm) and the
-returns are level (0.886 and 0.892); in the same 3 h it runs 57 and 37 % of the MLP's iterations and scores below it (the
-table below). For speed, the fast configurations: 4.13 and 3.52 min on one GPU, 1.47 and 1.42 min on four; where return
-0.82 is first reached, SuperTrack's MPJPE-local is lower (22.4 against 27.0 mm on one GPU, 21.9 against 26.9 mm on four).
+**In short:** SuperTrack has the lower pose error (10.8 against 16.4 mm) and SuperMimic the higher return (0.913 against
+0.899), both with the MLP. With the RigidFormer the order is the same (11.4 against 17.4 mm, 0.904 against 0.890); in the
+same 3 h it runs 70 and 39 % of the MLP's iterations and scores 0.009 below it in return (the table below). Under 2 m/s
+pushes SuperTrack-RF fails fewer clips than SuperTrack's MLP (14.7 against 21.7 of 40) and is level with SuperMimic-RF. For
+speed, the fast configurations: 4.13 and 3.52 min on one GPU, 1.47 and 1.42 min on four; where return 0.82 is first
+reached, SuperTrack's MPJPE-local is lower (22.4 against 27.0 mm on one GPU, 21.9 against 26.9 mm on four).
 
 <!-- videos:begin -->
 <p align="center"><img src="docs/media/final/grid.webp" alt="SuperTrack tracking six LAFAN1 clips, with the MLP world model and with the RigidFormer" width="773"/></p>
@@ -618,23 +636,24 @@ table below). For speed, the fast configurations: 4.13 and 3.52 min on one GPU, 
 <!-- videos:end -->
 <p align="center"><sub>Renders of LAFAN1 motions (© 2018 Ubisoft Entertainment; CC BY-NC-ND 4.0; <a href="https://github.com/ubisoft/ubisoft-laforge-animation-dataset">https://github.com/ubisoft/ubisoft-laforge-animation-dataset</a>), retargeted to the G1 (LAFAN1 Retargeting Dataset), resampled, cut to 10 s and rendered. For non-commercial illustration only; not covered by this repository's MIT license (see <a href="NOTICE">NOTICE</a>).</sub></p>
 
-The most accurate configurations with the MLP world model: seeds 7-9, 3 h on one A100 40GB SXM4 each. Each is its algorithm's configuration for the
+The most accurate configurations with the MLP world model: seeds 12-14, 3 h on one A100 40GB SXM4 each. Each is its algorithm's configuration for the
 time to return 0.82 (SuperMimic's MLP with action noise 0.1), trained 3 h with the learning rate's cosine over the 3 h
-([how they were chosen](benchmarks/g1_lafan1_tracking/results.md#the-most-accurate-configurations)). Welch 95% intervals of
+([how they were chosen](benchmarks/g1_lafan1_tracking/results.md#the-most-accurate-configurations); every seed:
+[results](benchmarks/g1_lafan1_tracking/results.md#the-four-accurate-configurations-seeds-12-14)). Welch 95% intervals of
 the difference, bold where they exclude 0.
 
 | MLP world model | SuperTrack | SuperMimic | SuperTrack - SuperMimic |
 |---|---|---|---|
-| normalized return | 0.898 ± 0.002 | 0.915 ± 0.005 | **-0.017 [-0.028, -0.006]** |
+| normalized return | 0.899 ± 0.003 | 0.913 ± 0.002 | **-0.015 [-0.020, -0.009]** |
 | failed clips (of 40) | 0.0 ± 0.0 | 0.0 ± 0.0 | 0.0 |
-| MPJPE, root-relative (mm) | 10.8 ± 0.0 | 16.7 ± 0.1 | **-5.9 [-6.2, -5.6]** |
-| joint-angle error (deg) | 2.07 ± 0.03 | 2.96 ± 0.02 | **-0.89 [-0.95, -0.84]** |
-| failed clips under root pushes of 1 m/s every 2 s | 2.0 ± 0.0 | 2.3 ± 0.6 | -0.3 [-1.8, 1.1] |
-| failed clips under root pushes of 2 m/s every 2 s | 15.7 ± 3.5 | 11.7 ± 0.6 | +4.0 [-4.4, 12.4] |
-| iterations in 3 h | 63,200-63,393 | 66,837-67,208 | |
+| MPJPE, root-relative (mm) | 10.8 ± 0.2 | 16.4 ± 0.3 | **-5.6 [-6.2, -5.0]** |
+| joint-angle error (deg) | 2.10 ± 0.07 | 2.93 ± 0.04 | **-0.83 [-0.96, -0.70]** |
+| failed clips under root pushes of 1 m/s every 2 s | 2.7 ± 0.6 | 3.0 ± 1.0 | -0.3 [-2.4, +1.7] |
+| failed clips under root pushes of 2 m/s every 2 s | 21.7 ± 0.6 | 11.7 ± 1.5 | **+10.0 [+6.7, +13.3]** |
+| iterations in 3 h | 63,284-63,381 | 66,912-66,946 | |
 
-Checkpoints of these runs: [Hugging Face](https://huggingface.co/frankzydou/ndm-gym) (`g1_lafan1_tracking/supertrack-mlp-accurate/`,
-`supermimic-mlp-accurate/`; non-commercial use, as LAFAN1).
+Checkpoints of these configurations' runs on seeds 7-9: [Hugging Face](https://huggingface.co/frankzydou/ndm-gym)
+(`g1_lafan1_tracking/supertrack-mlp-accurate/`, `supermimic-mlp-accurate/`; non-commercial use, as LAFAN1).
 
 The table below: the configurations selected by the tuning rounds (SuperMimic's with action noise 0.3), seeds 1-3, 3 h
 on one A100 without the speed options; mean ± std over seeds, each seed the average of three standard evaluations (push
@@ -656,32 +675,34 @@ rows: one push test). H100 results and diagnostics:
 | iterations in 3 h | 12,670 | 13,540 |
 <!-- results:end -->
 
-RigidFormer: the small RigidFormer's configurations, 3 h each on one A100 40GB SXM4, seeds 7-9, beside the MLP's
-([how they were chosen](benchmarks/g1_lafan1_tracking/results.md#the-rigidformers-most-accurate-configurations)).
+RigidFormer: the small RigidFormer's configurations, 3 h each on one A100 40GB SXM4, seeds 12-14, beside the MLP's; the four
+ran at once on one node ([how they were chosen](benchmarks/g1_lafan1_tracking/results.md#the-four-accurate-configurations-seeds-12-14)).
 
-| 3 h, seeds 7-9 | SuperTrack, MLP | SuperMimic, MLP | SuperTrack-RF | SuperMimic-RF |
+| 3 h, seeds 12-14 | SuperTrack, MLP | SuperMimic, MLP | SuperTrack-RF | SuperMimic-RF |
 |---|---|---|---|---|
-| normalized return | 0.898 ± 0.002 | 0.915 ± 0.005 | 0.886 ± 0.003 | 0.892 ± 0.004 |
+| normalized return | 0.899 ± 0.003 | 0.913 ± 0.002 | 0.890 ± 0.003 | 0.904 ± 0.002 |
 | failed clips (of 40) | 0.0 ± 0.0 | 0.0 ± 0.0 | 0.0 ± 0.0 | 0.0 ± 0.0 |
-| MPJPE, root-relative (mm) | 10.8 ± 0.0 | 16.7 ± 0.1 | 11.9 ± 0.3 | 18.1 ± 0.5 |
-| joint-angle error (deg) | 2.07 ± 0.03 | 2.96 ± 0.02 | 2.14 ± 0.03 | 3.30 ± 0.11 |
-| failed clips under root pushes of 1 m/s every 2 s | 2.0 ± 0.0 | 2.3 ± 0.6 | 2.0 ± 1.0 | 2.0 ± 0.0 |
-| failed clips under root pushes of 2 m/s every 2 s | 15.7 ± 3.5 | 11.7 ± 0.6 | 14.0 ± 1.0 | 11.3 ± 0.6 |
-| iterations in 3 h | 63,200-63,393 | 66,837-67,208 | 35,998-36,157 | 24,594-24,660 |
+| MPJPE, root-relative (mm) | 10.8 ± 0.2 | 16.4 ± 0.3 | 11.4 ± 0.1 | 17.4 ± 0.3 |
+| joint-angle error (deg) | 2.10 ± 0.07 | 2.93 ± 0.04 | 2.09 ± 0.03 | 3.19 ± 0.01 |
+| failed clips under root pushes of 1 m/s every 2 s | 2.7 ± 0.6 | 3.0 ± 1.0 | 3.3 ± 2.1 | 3.0 ± 1.0 |
+| failed clips under root pushes of 2 m/s every 2 s | 21.7 ± 0.6 | 11.7 ± 1.5 | 14.7 ± 2.3 | 12.3 ± 2.9 |
+| iterations in 3 h | 63,284-63,381 | 66,912-66,946 | 44,142-44,346 | 26,168-26,282 |
 
-RigidFormer minus MLP: return -0.012 [-0.018, -0.006] (SuperTrack) and -0.022 [-0.033, -0.012] (SuperMimic), MPJPE +1.1 mm
-[+0.5, +1.7] and +1.4 mm [+0.1, +2.7] (Welch 95% intervals); failed clips and pushes level. SuperTrack-RF minus SuperMimic-RF:
-return -0.006 [-0.015, +0.002], MPJPE -6.2 mm [-7.4, -5.1], 2 m/s pushes +2.7 clips [+0.6, +4.7].
+RigidFormer minus MLP (Welch 95% intervals): return -0.009 [-0.016, -0.002] (SuperTrack) and -0.009 [-0.014, -0.004]
+(SuperMimic); MPJPE +0.6 mm [+0.2, +0.9] and +1.0 mm [+0.4, +1.6]. SuperTrack-RF's joint angle is level with its MLP's
+(-0.01° [-0.15, +0.13]). Under 2 m/s pushes SuperTrack-RF fails fewer clips than SuperTrack's MLP: -7.0 [-12.3, -1.7] of 40.
+SuperTrack-RF minus SuperMimic-RF: return -0.014 [-0.021, -0.008], MPJPE -6.0 mm [-6.6, -5.5], 2 m/s pushes +2.3 clips
+[-3.7, +8.4] (level).
 
 ```bash
 # the most accurate configurations: each fastest configuration (Training speed, below) trained 3 h with the learning
 # rate's cosine over the 3 h; SuperMimic's MLP with action noise 0.1 in place of 0.3 (with 0.3 its return falls late)
 H3="--max_hours 3 --iterations 1000000 --ckpt_every 2000 --lr_decay_hours 3"
-ndm-train --config lafan1-supertrack-fast $H3                      # --config lafan1-supertrack-accurate, about 63,310 iterations in 3 h
-ndm-train --config lafan1-supermimic-fast --action_noise 0.1 $H3   # --config lafan1-supermimic-accurate, about 67,030
+ndm-train --config lafan1-supertrack-fast $H3                      # --config lafan1-supertrack-accurate, about 63,320 iterations in 3 h
+ndm-train --config lafan1-supermimic-fast --action_noise 0.1 $H3   # --config lafan1-supermimic-accurate, about 66,930
 # the RigidFormer world model: the small RigidFormer's configurations, 3 h with the cosine over the 3 h (ndm-train --config list prints them)
-ndm-train --config lafan1-supertrack-rf-accurate                  # about 36,060 iterations in 3 h
-ndm-train --config lafan1-supermimic-rf-accurate                  # about 24,620
+ndm-train --config lafan1-supertrack-rf-accurate                  # about 44,260 iterations in 3 h
+ndm-train --config lafan1-supermimic-rf-accurate                  # about 26,230
 ```
 
 ### Training speed
@@ -748,6 +769,17 @@ Its authors report 8 min on an RTX PRO 6000. On the A100 40GB SXM4 it needs abou
 ([why](docs/algorithms/nablamimic.md#4-its-evaluation-beside-this-librarys)). These numbers stand beside the table and
 are not ranked with it: the evaluators, their simulators and the checkpoint intervals differ
 ([details](benchmarks/g1_lafan1_tracking/results.md#nablamimics-own-code-timed), [running it](docs/algorithms/nablamimic.md)).
+
+[NablaPO](https://github.com/sailab-ai/NablaPO) (∇PO), the same authors' library that replaces NablaMimic, runs the same
+way: its authors' code unmodified, its default LAFAN1 recipe, its own evaluation. On an A100 80GB SXM4 (seeds 0-2; the
+first checkpoint at the return or above, one every 250 updates) it reaches return 0.82 after 4.56 ± 1.05 min from update
+50 (500-750 updates at 0.433 s), 0.866 after 8.04 ± 1.06 min on its clock (1,000-1,250 updates), and returns
+0.921 ± 0.004 after the hour, no clip ending in a fall. Read as its authors read theirs (interpolated between
+evaluations, on its clock), 0.866 comes after 7.37 ± 0.14 min here; they report 4.4 min (three seeds) on an RTX PRO 6000 at about
+0.25 s per update. Its speed options, each alone with the same seeds and hour, reach no return level sooner than the
+default beyond the seeds' spread; `learner.window.remat=true` takes 9.2 instead of 20.5 GB, its times within the seeds'
+spread. These numbers stand beside the table in the same way
+([details](benchmarks/g1_lafan1_tracking/results.md#nablapos-own-code-timed), [running it](docs/algorithms/nablapo.md)).
 
 <details>
 <summary><b>What changed the time</b></summary>
@@ -983,8 +1015,9 @@ A floating hand tracks human grasp-and-lift demonstrations on MuJoCo-Warp: the X
 hand, each on an apple, a spray bottle and a can. The reference is [SPIDER](https://github.com/facebookresearch/spider)'s
 kinematic retarget of the captured hand and of the object's pose. Contributed by
 [Dechen Gao](https://github.com/gaodechen) ([#2](https://github.com/Frank-ZY-Dou/ndm-gym/pull/2),
-[#6](https://github.com/Frank-ZY-Dou/ndm-gym/pull/6), [#15](https://github.com/Frank-ZY-Dou/ndm-gym/pull/15)): the task
-with SuperMimic, three hands and eight tasks, one of them with two hands.
+[#6](https://github.com/Frank-ZY-Dou/ndm-gym/pull/6), [#15](https://github.com/Frank-ZY-Dou/ndm-gym/pull/15),
+[#18](https://github.com/Frank-ZY-Dou/ndm-gym/pull/18)): the task with SuperMimic, three hands and eight tasks, one of
+them with two hands, and the five more tasks' results.
 
 | hand | goal | configuration (`train_hand`, add `--clip`) | result: apple / spray bottle / can |
 |---|---|---|---|
@@ -1480,13 +1513,12 @@ grasps with millimetre clearances, and two arms handing a hammer over. Contribut
 
 | goal | configuration (`train_robomimic`, add `--task`) | result: Lift / Square / Transport |
 |---|---|---|
-| most accurate | `--config robomimic-supertrack` | object position 0.26 / 1.48 / 4.24 mm at a success of 100 / 100 / 99.9 % (seeds 10-12, A100 40GB SXM4) |
-| time to the target, not engineered | `--config robomimic-supertrack` | 1.03 / 2.12 / 15.76 min to a success of 0.99 within 10 mm, every run, at an object error of 0.58 / 5.02 / 3.75 mm there (seeds 10-12, A100 40GB SXM4) |
+| most accurate | `--config robomimic-supertrack` | object position 0.25 / 0.86 / 2.05 mm at a success of 100 / 100 / 100 % (seeds 10-12, A100 40GB SXM4) |
+| time to the target, not engineered | `--config robomimic-supertrack` | 1.03 / 2.12 / 7.90 min to a success of 0.99 within 10 mm, every run, at an object error of 0.58 / 5.02 / 4.69 mm there (seeds 10-12, A100 40GB SXM4) |
 
-**In short:** SuperTrack's configuration has the lower object error on all three tasks (SuperMimic's: 1.01 / 2.55 / 4.50 mm)
-and reaches the target sooner on Lift and Square (SuperMimic's: 1.11 / 4.53 min). On Transport, success 99.9 ± 0.2 and
-89.2 ± 15.7 %, object error 4.24 and 4.50 mm, episodes ended 0.1 and 9.9 %; SuperTrack's runs reach the target, SuperMimic's do
-not.
+**In short:** SuperTrack's configuration has the lower object error on all three tasks (SuperMimic's: 0.58 / 1.97 / 2.68 mm)
+and reaches the target sooner on all three (SuperMimic's: 1.11 / 4.53 / 21.93 min); at the target, SuperMimic's object error
+is the lower on Transport (2.73 vs 4.69 mm). On Transport, success 100 and 99.9 ± 0.2 %, object error 2.05 and 2.68 mm.
 
 <p align="center"><img src="docs/media/robomimic/grid.webp" alt="SuperTrack and SuperMimic tracking robomimic's Lift, Square and Transport demonstrations with Panda arms" width="100%"/></p>
 <p align="center"><i>Lift, Square and Transport (4x speed): per case the run with the lowest object error among those that pass the motion check (below), from the unperturbed start.<br>The demonstration's arms and objects are the translucent blue ghost (<a href="docs/tasks/robomimic.md">the task</a>).</i></p>
@@ -1495,21 +1527,24 @@ not.
 **Smooth targets.** A policy's action is an offset about the demonstration's joint position at the next frame. Nothing in
 SuperTrack's loss, and only a weak term in SuperMimic's reward (0.05 times the actions' mean squared change), tied one
 step's offset to the next, so the servos' position targets could jump back and forth at every 50 ms step. Without the
-term the arms' jerk was 1.8 to 10.9 times the demonstration's (seeds 3, 4 and 6, both algorithms on the three tasks) and
-their share of velocity power above 5 Hz 2 to 84 times. The target-rate penalty (`--target_rate_w 64`, in both
+term the arms' jerk was 1.8 to 14.2 times the demonstration's (seeds 3, 4 and 6, both algorithms on the three tasks) and
+their share of velocity power above 5 Hz 2 to 172 times. The target-rate penalty (`--target_rate_w 64`, in both
 configurations) charges each step's change of the policy's targets, each actuator's over its tracking kernel's width,
-squared: a jump costs, following the demonstration does not. With it the jerk is 0.38 to 1.30 times the demonstration's,
-the share 0.04 to 0.98 times and the targets' change per step 1.10 to 1.25 times
-([each row](benchmarks/robomimic_manipulation_tracking/results.md#smooth-motion)). Transport's success, 59.6 ± 42.3 and
-34.4 ± 44.9 % without the term (SuperTrack / SuperMimic, seeds 3, 4 and 6), is 99.9 ± 0.2 and 89.2 ± 15.7 % with it.
+squared: a jump costs, following the demonstration does not. With it the jerk is 0.37 to 1.26 times the demonstration's,
+the share 0.04 to 0.80 times and the targets' change per step 1.09 to 1.22 times
+([each row](benchmarks/robomimic_manipulation_tracking/results.md#smooth-motion)). On Transport, 2 and 7 % of a run's
+checkpoints from 1,750 iterations to the stop reach a success of 99 % without the term (SuperTrack / SuperMimic, seeds 3, 4
+and 6; means over the seeds), 83 and 28 % with it; the runs' results succeed in 97.3 ± 2.3 and 93.4 ± 5.5 % of the
+rollouts without the term, 100 and 99.9 ± 0.2 % with it.
 Every row passes the motion check: the arms' jerk at most 1.5 times, their share above 5 Hz (power over power) at most 2
 times and the targets' change at most 2 times the demonstration's, no arm joint at a limit that the demonstration does
 not reach, a held object's slip at most 1 mm per step more than in the demonstration.
 
 - **Runs:** demonstration 0 of each task, 2,048 worlds, the solver at 20 iterations; each run stops by one rule for both
-  algorithms (the object error flat within 3 % over 1,000 iterations, the success held or flat; a cap of 6,000), and its
-  stop checkpoint plays 256 rollouts of the whole demonstration from perturbed starts. A rollout succeeds if it never
-  terminates and passes robosuite's success test at the demonstration's last frame
+  algorithms (the object error flat within 3 % over 1,000 iterations, the success held or flat; a cap of 6,000). Its result
+  is its best checkpoint up to the stop by the evaluations the stop rule reads (the highest success, then the lowest object
+  error), since a stop can fall on a dip; that checkpoint plays 256 rollouts of the whole demonstration from perturbed
+  starts. A rollout succeeds if it never terminates and passes robosuite's success test at the demonstration's last frame
   ([results](benchmarks/robomimic_manipulation_tracking/results.md), [task](docs/tasks/robomimic.md)).
 - **Configurations:** each algorithm's from five candidates with the same kinds of change from the hand task's accurate
   presets and one weight of the smoothness term, all chosen by the same rules on other seeds: SuperTrack's preset with
@@ -1526,15 +1561,16 @@ not reach, a held object's slip at most 1 mm per step more than in the demonstra
 | | Lift | Square | Transport |
 |---|---|---|---|
 | seeds | 10, 11, 12 | 10, 11, 12 | 10, 11, 12 |
-| success ↑, SuperTrack / SuperMimic | 100 / 100 % | 100 / 100 % | 99.9 / 89.2 % |
+| success ↑, SuperTrack / SuperMimic | 100 / 100 % | 100 / 100 % | 100 / 99.9 % |
 | reference's targets, open loop: success | 0 % | 5.9 % | 0 % |
-| object position ↓, SuperTrack / SuperMimic | 0.26 / 1.01 mm | 1.48 / 2.55 mm | 4.24 / 4.50 mm |
-| episodes ended ↓, SuperTrack / SuperMimic | 0 / 0 % | 0 / 0 % | 0.1 / 9.9 % |
+| object position ↓, SuperTrack / SuperMimic | 0.25 / 0.58 mm | 0.86 / 1.97 mm | 2.05 / 2.68 mm |
+| episodes ended ↓, SuperTrack / SuperMimic | 0 / 0 % | 0 / 0 % | 0 / 0.1 % |
+| checkpoints at a success of 99 % from 1,750 iterations to the stop, SuperTrack / SuperMimic | 100 / 100 % | 100 / 100 % | 83 / 28 % |
 | training to the stop, SuperTrack / SuperMimic | 7.0 / 9.1 min | 15.6 / 20.0 min | 16.2 / 27.9 min |
-| to the target ↓ (object error there), SuperTrack / SuperMimic | 1.03 / 1.11 min (0.58 / 2.68 mm) | 2.12 / 4.53 min (5.02 / 5.34 mm) | 15.76 min / not reached (3.75 mm) |
+| to the target ↓ (object error there), SuperTrack / SuperMimic | 1.03 / 1.11 min (0.58 / 2.68 mm) | 2.12 / 4.53 min (5.02 / 5.34 mm) | 7.90 / 21.93 min (4.69 / 2.73 mm) |
 
-Every seed (10 / 11 / 12): Lift and Square, 100 % in every run of both; Transport, SuperTrack 100 / 100 / 99.6 % and SuperMimic
-98.0 / 98.4 / 71.1 % (its seed 12 ended 26.6 % of its rollouts early).
+Every seed (10 / 11 / 12): Lift and Square, 100 % in every run of both; Transport, SuperTrack 100 % in every run and SuperMimic
+100 / 100 / 99.6 %.
 
 ### Animal motion tracking
 
@@ -1711,12 +1747,40 @@ Before: LAFAN1 and the two G1s already used CUDA graphs for updates (`--wm_cudag
 
 ### Human-object interaction (HDMI's tasks)
 
-The G1 tracks HDMI's 13 human-object interaction tasks; the world model also predicts the contact forces. Tracking
-results on these tasks are not reported here.
+The G1 tracks HDMI's 13 human-object interaction tasks; the world model also predicts the contact forces. An episode
+succeeds when it reaches the end of its clip without a termination.
+
+| goal | configuration | result |
+|---|---|---|
+| most accurate | `--config hoi-supertrack --task <task>` ([two tasks take more options](benchmarks/hdmi_hoi/results.md#configurations)) | keypoint error 26.8-87.0 mm over the 13 tasks, mean success 0.9984 on the twelve tasks that can succeed (seeds 6-8, H100 80GB) |
+
+**In short:** success is level, 0.9984 and 0.9977 on the twelve tasks that can succeed (SuperTrack / SuperMimic), every interval
+containing zero. SuperTrack's configuration has the lower keypoint error on all 13 tasks (26.8-87.0 against 67.5-152.1 mm), and
+the difference's interval excludes zero on 9 of them. SuperMimic's reaches the target success of 0.995 in fewer iterations on
+roll_ball-hand and topple_wood_board_and_cross, SuperTrack's on eight of the other ten.
 
 <p align="center"><img src="docs/media/hoi/policies/grid.webp" alt="One policy per task on twelve of HDMI's human-object interaction tasks" width="100%"/></p>
 <p align="center"><i>One policy per task on twelve of HDMI's thirteen tasks, trained in the world model and run in the simulator (evaluation seed 1). Each episode runs to the end of its clip; 8 s of it are shown.</i></p>
 <p align="center"><sub>Renders of policies tracking HDMI's reference motions, with the robot and object models of HDMI's release (its repository has no license), for non-commercial illustration only; not covered by this repository's MIT license (<a href="NOTICE">see NOTICE</a>).</sub></p>
+
+- **Runs:** both algorithms on every task with training seeds 6, 7 and 8, each run on one H100 80GB. A run trains at most
+  9,000 iterations and stops at the first checkpoint whose success reaches 0.995 at evaluation seed 0; traverse_door trains
+  all 9,000.
+- **Evaluation:** each run's best checkpoint by those evaluations, evaluated again with seed 1 as HDMI evaluates a policy:
+  2,048 environments, each episode from the clip's first frame, deterministic actions. The keypoint error is the 16 keypoints'
+  mean world-frame position error over the episode.
+- **traverse_door:** its clip (1,463 frames) outlasts its 1,000-step episodes, so it cannot succeed. It is read as the share
+  of episodes that reach the limit: 0.9920 and 0.9795 (SuperTrack / SuperMimic), +0.0125 [-0.0114, +0.0364].
+- **Configurations:** `hoi-supertrack` and `hoi-supermimic` (`--config`), each algorithm's own options, with additions on two
+  tasks each: SuperTrack's on roll_ball-hand and traverse_door, SuperMimic's on traverse_door and topple_wood_board_and_cross
+  ([every option, every seed](benchmarks/hdmi_hoi/results.md)). They ran on H100 80GB cards, SuperMimic's with
+  `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True` ([memory on A100 40GB](benchmarks/hdmi_hoi/results.md#configurations)).
+- **Selection:** in the last round of changes before these runs, one rule for both algorithms, SuperTrack had one candidate and
+  SuperMimic six; none joined. The same rule added an exploration offset to SuperTrack's traverse_door configuration and not to
+  SuperMimic's: in a quarter of the training environments the policy reads its robot displaced away from the object and steps
+  towards it, so the world model's data also hold states off the reference. In an earlier round without it (seeds 3-5, A100 40GB
+  SXM4), 0.8250 of SuperTrack's traverse_door episodes reached the limit, against SuperMimic's 0.9857
+  ([details](benchmarks/hdmi_hoi/results.md#selection)).
 
 ### NDMs as simulators (HDMI's scenes)
 
@@ -1861,8 +1925,8 @@ Each task's results are in its section; these are the factors behind them.
    ([diagnostic](benchmarks/g1_lafan1_tracking/results.md#supermimics-late-drop-diagnostic)). With the paper's 0.1 they
    do not drop (0.854 at 3 h; [details](benchmarks/g1_lafan1_tracking/results.md#noise-check-supermimic-with-action-noise-01)).
    In 3 h runs of SuperMimic's fast configuration on the A100, all four with 0.3 dropped late and none of four with 0.1 (a
-   development screen of the noise), so its 3 h configuration takes 0.1: return 0.915 in about 67,030 iterations, no late drop
-   ([details](benchmarks/g1_lafan1_tracking/results.md#the-most-accurate-configurations)).
+   development screen of the noise), so its 3 h configuration takes 0.1: return 0.913 in about 66,930 iterations (seeds 12-14),
+   no late drop ([details](benchmarks/g1_lafan1_tracking/results.md#the-four-accurate-configurations-seeds-12-14)).
    Return 0.82 after 1.25 h (SuperTrack) and 1.48 h (SuperMimic); the paper reports 1.2 h with its own configuration.
 5. **Semi-implicit world models:** SuperTrack's acceleration model (Fussell et al. 2021, §3.4;
    [`accel.py`](ndm_gym/worldmodels/accel.py)) and [BlinkMimic](https://github.com/fuyichen0725/blinkmimic)'s predict
@@ -1870,18 +1934,18 @@ Each task's results are in its section; these are the factors behind them.
    ([`increment.py`](ndm_gym/worldmodels/increment.py)). With its learned position corrections at zero, a step of
    BlinkMimic's model equals one of SuperTrack's with 4 substeps ([details](docs/blinkmimic.md#2-how-the-methods-relate)).
 6. **RigidFormer** (a tenth of the parameters): lower open-loop error offline, level online at equal iterations; in 3 h the
-   small RigidFormer's configurations run 57 % (SuperTrack-RF) and 37 % (SuperMimic-RF) of the MLP's iterations
-   ([results](benchmarks/g1_lafan1_tracking/results.md)).
+   small RigidFormer's configurations run 70 % (SuperTrack-RF) and 39 % (SuperMimic-RF) of the MLP's iterations
+   ([results](benchmarks/g1_lafan1_tracking/results.md#the-four-accurate-configurations-seeds-12-14)).
    - Offline, at a learning rate of 4e-4 picked on the benchmark's test sets: 7-16% lower open-loop error in
      distribution, 11-21% out of it; at the shared default 2e-4, -4% / -11% (SuperTrack's model) and +8% / +0%
      (SuperMimic's).
    - Online, tuned as the MLP was (the RigidFormer after 12 tuning runs, the MLP after 12): no significant difference at
      equal iterations. Its final configurations of that time (the RigidFormer after 21 and 19 tuning runs, SuperTrack-RF's
      and SuperMimic-RF's, the MLP after 12): return 0.832 / 0.804, MPJPE 21.0 / 33.1 mm.
-   - The small RigidFormer's configurations, from the rounds for the time to return 0.82 and then 3 h with the cosine:
-     return 0.886 / 0.892, MPJPE 11.9 / 18.1 mm in about 36,060 / 24,620 iterations, the MLP's 0.898 / 0.915 and 10.8 / 16.7
-     mm in about 63,310 / 67,030 (seeds 7-9, 3 h on an A100 40GB SXM4;
-     [details](benchmarks/g1_lafan1_tracking/results.md#the-rigidformers-most-accurate-configurations)).
+   - The small RigidFormer's configurations, from the rounds for the time to return 0.82, then 3 h with the cosine and their own
+     options: return 0.890 / 0.904, MPJPE 11.4 / 17.4 mm in about 44,260 / 26,230 iterations, the MLP's 0.899 / 0.913 and 10.8 / 16.4
+     mm in about 63,320 / 66,930 (seeds 12-14, 3 h on an A100 40GB SXM4;
+     [details](benchmarks/g1_lafan1_tracking/results.md#the-four-accurate-configurations-seeds-12-14)).
    - In 3 h with the same speed options the MLP runs about 3x more iterations than the earlier RigidFormer configurations;
      the MLP's 3 h configurations of that time:
      return 0.857 (SuperTrack) and 0.872 (SuperMimic, action noise 0.1 with `--sm_residual`; with 0.3 its MLP drops late,
@@ -2007,6 +2071,7 @@ The documentation site: [frank-zy-dou.github.io/ndm-gym](https://frank-zy-dou.gi
 | [`docs/index.md`](docs/index.md) | guides and the API reference, a MkDocs site (`make docs`): [installation](docs/installation.md), [quickstart](docs/quickstart.md), [tasks](docs/tasks.md), [world models](docs/world_models.md), [algorithms](docs/algorithms.md) |
 | [`benchmarks/g1_lafan1_tracking/`](benchmarks/g1_lafan1_tracking/) | the benchmark covering SuperTrack and SuperMimic: results and ablations |
 | [`benchmarks/g1_boxing/`](benchmarks/g1_boxing/) | two G1s tracking a two-person clip: tracking and speed |
+| [`benchmarks/hdmi_hoi/results.md`](benchmarks/hdmi_hoi/results.md) | human-object interaction on HDMI's 13 tasks: setup, results, every seed, the runs' options |
 | [`benchmarks/musclevae/results.md`](benchmarks/musclevae/results.md) | the muscle-actuated character: setup, tuning and results |
 | [`benchmarks/ndm_speed/`](benchmarks/ndm_speed/) | NDMs as simulators: throughput and accuracy against physics on HDMI's scenes; the G1 against differentiable simulators |
 | [`benchmarks/steel/results.md`](benchmarks/steel/results.md) | the G1's world models against Steel and MuJoCo Warp: throughput on one and four GPUs, per-phase time, errors |
@@ -2019,6 +2084,7 @@ The documentation site: [frank-zy-dou.github.io/ndm-gym](https://frank-zy-dou.gi
 | [`docs/blinkmimic.md`](docs/blinkmimic.md) | BlinkMimic: its relation to SuperTrack and SuperMimic, its changes as options |
 | [`docs/algorithms/xmimic.md`](docs/algorithms/xmimic.md) | XMimic: why it is fast, what carries over to this library (measured), and its techniques as options |
 | [`docs/algorithms/nablamimic.md`](docs/algorithms/nablamimic.md) | NablaMimic: running its code, its evaluation beside this library's |
+| [`docs/algorithms/nablapo.md`](docs/algorithms/nablapo.md) | NablaPO: running its code, its evaluation, where an update's time goes |
 | [`docs/hoi_design.md`](docs/hoi_design.md), [`docs/hdmi_task_spec.md`](docs/hdmi_task_spec.md) | human-object interaction: design, and HDMI's task as implemented, with references into HDMI's code |
 | [`docs/musclevae_design.md`](docs/musclevae_design.md) | MuscleVAE: simulator, muscle model, policy port, validation |
 | [`docs/coverage.md`](docs/coverage.md) | everything the library covers, one line each with its link |
@@ -2057,8 +2123,11 @@ python -m pytest tests          # CPU; the equivalence tests compare against thi
 
 Pull requests from outside contributors, each merged with its runs and results:
 
-- [Dechen Gao](https://github.com/gaodechen): the hand-object task with SuperMimic on it, and the Allegro and the Inspire
-  hand ([#2](https://github.com/Frank-ZY-Dou/ndm-gym/pull/2), [#6](https://github.com/Frank-ZY-Dou/ndm-gym/pull/6)).
+- [Dechen Gao](https://github.com/gaodechen): the hand-object task with SuperMimic on it, the Allegro and the Inspire
+  hand, two hands in one state and five more tasks ([#2](https://github.com/Frank-ZY-Dou/ndm-gym/pull/2),
+  [#6](https://github.com/Frank-ZY-Dou/ndm-gym/pull/6), [#15](https://github.com/Frank-ZY-Dou/ndm-gym/pull/15),
+  [#18](https://github.com/Frank-ZY-Dou/ndm-gym/pull/18)); NablaPO's own code timed on LAFAN1
+  ([#20](https://github.com/Frank-ZY-Dou/ndm-gym/pull/20)).
 - [Zhengming Yu](https://github.com/Yzmblog): quadrotor trajectory tracking on Race Against the Machine's flights
   ([#7](https://github.com/Frank-ZY-Dou/ndm-gym/pull/7)).
 - [Yifan Kang](https://github.com/YIFANK): native Adroit Door tracking with SuperTrack and SuperMimic
@@ -2227,6 +2296,9 @@ Simulation and planning:
   LAFAN1): W. Lu, Y. Chen. *∇Mimic: Ultra-Efficient Humanoid Control with Differentiable Simulation.* arXiv preprint, 2026.
   [arXiv:2610.41654](https://arxiv.org/abs/2610.41654) · [code](https://github.com/sailab-ai/NablaMimic) ·
   [NablaEngine](https://github.com/sailab-ai/NablaEngine)
+- **∇PO** (NablaPO; its own code timed on LAFAN1): W. Lu, G. Zhu, W. Lai, Z. Xia, Y. Chen. *∇PO: Ultra-Efficient Policy
+  Optimization Through Environment Gradients.* arXiv preprint, 2026. [arXiv:2611.39503](https://arxiv.org/abs/2611.39503) ·
+  [code](https://github.com/sailab-ai/NablaPO)
 - **Genesis** (timed by NablaEngine's own kit in the differentiable-simulator comparison): Genesis Authors. *Genesis: A
   Generative and Universal Physics Engine for Robotics and Beyond.* 2024. [code](https://github.com/Genesis-Embodied-AI/genesis-world)
 - **RoboKit** (the planner and examples of "NDMs in RoboKit's planner"): J. Ye, X. Peng, C. Mc Gartoll, C. Jing, L. Wei,

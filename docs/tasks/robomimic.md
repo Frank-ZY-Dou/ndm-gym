@@ -18,12 +18,12 @@ at pinned revisions by a script and are not redistributed here; robosuite itself
 pip install -e '.[hand]'                             # MuJoCo-Warp, h5py
 python tools/download_robomimic.py                   # the demonstrations and robosuite 1.5.0's assets, pinned and checked
 
-# one demonstration: train (SuperTrack, then SuperMimic), the stop checkpoint by the benchmark's rule, evaluated from
+# one demonstration: train (SuperTrack, then SuperMimic), the result checkpoint by the benchmark's rules, evaluated from
 # perturbed starts beside the reference's targets, rendered
 python -m ndm_gym.train_robomimic --config robomimic-supertrack --task square --log_dir logs/square_st
 python -m ndm_gym.train_robomimic --config robomimic-supermimic --task square --log_dir logs/square_sm
-python benchmarks/robomimic_manipulation_tracking/stop_rule.py logs/square_st     # its stop_ckpt in logs/square_st/stop.json
-python -m ndm_gym.evaluate_robomimic --ckpt logs/square_st/ckpt_<stop>.pt --out logs/square_st/eval
+python benchmarks/robomimic_manipulation_tracking/stop_rule.py logs/square_st     # its result_ckpt in logs/square_st/stop.json
+python -m ndm_gym.evaluate_robomimic --ckpt logs/square_st/ckpt_<result>.pt --out logs/square_st/eval
 MUJOCO_GL=egl python tools/render_robomimic.py --rollout logs/square_st/eval/rollout_0.npz --out square.webp --title SuperTrack
 ```
 
@@ -88,7 +88,7 @@ demonstration's same frames: the arms' joint acceleration and jerk, the share of
 change of their position targets per step (with `evaluate_robomimic --save_targets`), limit hits, and a held object's slip.
 
 ```bash
-python -m ndm_gym.evaluate_robomimic --ckpt logs/square_st/ckpt_<stop>.pt --out logs/square_st/eval --save_targets
+python -m ndm_gym.evaluate_robomimic --ckpt logs/square_st/ckpt_<result>.pt --out logs/square_st/eval --save_targets
 python benchmarks/robomimic_manipulation_tracking/motion.py st=logs/square_st/eval/rollout_0.npz --json motion.jsonl
 ```
 
@@ -99,13 +99,13 @@ change from the hand task's accurate presets, chosen by the same rules on other 
 `hand-supertrack-accurate`'s options with imagination noise 0 (`--st_imag_noise 0`), `robomimic-supermimic`
 `hand-supermimic-accurate`'s with `--bptt_decay 0.95`; both add the smoothness term at one weight for both
 (`--target_rate_w 64`), `--solver_iterations 20`, a cap of 6,000 iterations with the learning rate's decay over it and a
-checkpoint kept every 250, from which the benchmark's stop rule
-(`benchmarks/robomimic_manipulation_tracking/stop_rule.py`) takes the run's result.
+checkpoint kept every 250. The benchmark's rules (`benchmarks/robomimic_manipulation_tracking/stop_rule.py`) stop a run and
+take its best checkpoint up to the stop as its result.
 
 Results: [benchmarks/robomimic_manipulation_tracking](../../benchmarks/robomimic_manipulation_tracking/results.md). In
-short (seeds 10-12, one A100 40GB SXM4 per run, each run to its stop): SuperTrack a success of 100 / 100 / 99.9 % with
-the object within 0.26 / 1.48 / 4.24 mm on Lift / Square / Transport, the target after 1.03 / 2.12 / 15.76 min;
-SuperMimic 100 / 100 / 89.2 %, 1.01 / 2.55 / 4.50 mm, 1.11 / 4.53 min / not reached (time to the target, not engineered).
+short (seeds 10-12, one A100 40GB SXM4 per run, each run at its result checkpoint): SuperTrack a success of
+100 / 100 / 100 % with the object within 0.25 / 0.86 / 2.05 mm on Lift / Square / Transport, the target after 1.03 / 2.12 /
+7.90 min; SuperMimic 100 / 100 / 99.9 %, 0.58 / 1.97 / 2.68 mm, 1.11 / 4.53 / 21.93 min (time to the target, not engineered).
 Both configurations' motion passes the check of the
 [results' smooth motion](../../benchmarks/robomimic_manipulation_tracking/results.md#smooth-motion). Success is
 robosuite's test at the demonstration's last frame on a rollout that never terminated, a tracking proxy; MuJoCo-Warp's

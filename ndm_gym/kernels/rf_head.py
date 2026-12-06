@@ -30,6 +30,14 @@ token's chunk to its bodies' rows. Inference runs it inside the whole-network ke
 the training passes as their own pair of kernels (``_head_tok_fwd_kernel``, ``_head_tok_bwd_kernel``; ``head_tables``'
 token_rows), whose backward pass sums a token's bodies with the transposed one-hot product and multiplies by the
 transposed weights on the token rows.
+
+The read-out per token (``--rf_readout_per_token``: the SwiGLU on the tokens' rows, every body's outputs from its token's
+activations through a head of its own) has a pair of kernels of its own (``_head_ptok_fwd_kernel``,
+``_head_ptok_bwd_kernel``; ``ptok_tables``, ``pack_ptok_head``). A tile holds E whole environments, its rows token by token
+(token t of environment e at row t E + e). The SwiGLU's output projection and a body's head are two linear maps in a row:
+the product is made once per token, its columns the outputs of the token's bodies side by side, so that the activations
+of a tile's tokens take one batched product, (T, E, chunk) x (T, chunk, outputs), without copying a token's rows to its
+bodies.
 """
 
 from __future__ import annotations
@@ -45,6 +53,7 @@ from .rf_train import _env_cols, _sigmoid
 # forward pass's, then the backward pass's
 HEAD_CFG = ("T", "EB", "BP", "BMB", "D", "HNCH", "HBH", "NO", "STAGES", "num_warps", "maxnreg")
 TOK_CFG = ("T", "E", "BP", "D", "HNCH", "HBH", "NO", "STAGES", "num_warps", "maxnreg")  # the token-row kernels': forward, then backward
+PTOK_CFG = ("T", "E", "D", "HNCH", "HBH", "NO", "STAGES", "num_warps", "maxnreg")  # the per-token read-out's: forward, then backward
 
 
 @triton.jit
@@ -272,6 +281,102 @@ def _head_tok_bwd_kernel(H0, H1, H0R, H1R, DY, DH0, DH1, yd, TOB, UNE, UNT, ENQ,
 
 
 @triton.jit
+def _ptok_rows(H0, H1, HNW, n_env, eps, T: tl.constexpr, E: tl.constexpr, D: tl.constexpr):
+    """The per-token read-out's tile: the tokens' features of its E environments, token by token (row t E + e: token t of
+    the e-th environment), on the two layers (h0, x), as the RMSNorm passes them (xa, xb bf16: v r g), its scale r, and
+    the mask of the rows' environments."""
+    i = tl.arange(0, T * E)
+    env = (tl.program_id(0) * E + i % E).to(tl.int64)
+    live = env < n_env
+    d = tl.arange(0, D)
+    off = (env * T + i // E)[:, None] * D + d[None, :]
+    h0 = tl.load(H0 + off, mask=live[:, None], other=0.0)
+    x = tl.load(H1 + off, mask=live[:, None], other=0.0)
+    r = tl.rsqrt((tl.sum(h0 * h0, 1) + tl.sum(x * x, 1)) / (2 * D) + eps)[:, None]
+    xa = (h0 * r * tl.load(HNW + d)[None, :]).to(tl.bfloat16)
+    xb = (x * r * tl.load(HNW + D + d)[None, :]).to(tl.bfloat16)
+    return h0, x, r, xa, xb, off, live
+
+
+@triton.jit
+def _ptok_weights(HW12, HB12, j, D: tl.constexpr, HBH: tl.constexpr):
+    """Chunk j of the SwiGLU: its value and gate columns on the two halves of the input (bf16) and their biases."""
+    d = tl.arange(0, D)
+    cb = tl.arange(0, HBH)
+    w12 = d[:, None] * HBH + cb[None, :]
+    w, bb = HW12 + j * 4 * D * HBH, HB12 + j * 2 * HBH
+    return (tl.load(w + w12, cache_modifier=".cg"), tl.load(w + D * HBH + w12, cache_modifier=".cg"),
+            tl.load(w + 2 * D * HBH + w12, cache_modifier=".cg"), tl.load(w + 3 * D * HBH + w12, cache_modifier=".cg"),
+            tl.load(bb + cb)[None, :], tl.load(bb + HBH + cb)[None, :])  # fmt: skip
+
+
+@triton.jit
+def _head_ptok_fwd_kernel(H0, H1, Y, yd, HNW, HW12, HB12, HM3, BOUT, DEST, n_env, eps, T: tl.constexpr, E: tl.constexpr, D: tl.constexpr,
+                          HNCH: tl.constexpr, HBH: tl.constexpr, NO: tl.constexpr, STAGES: tl.constexpr):  # fmt: skip
+    """The per-token read-out of the environments [E pid, E pid + E): H0, H1 (N T, D) fp32 the tokens' features on the
+    embedding and the last block; HNW (2 D,) the norm's weight; HW12 (HNCH, 4, D, HBH) bf16 the SwiGLU's value and gate
+    columns on the two halves, HB12 (HNCH, 2, HBH); HM3 (HNCH, T, HBH, NO) bf16 each token's outputs from its
+    activations (the projection times the heads of the token's bodies), BOUT (T, NO) their bias; DEST (T, NO) the column
+    of y of each output (-1: none). Every token row of the tile is computed, the registers' too (their DEST is -1)."""
+    h0, x, r, xa, xb, off, live = _ptok_rows(H0, H1, HNW, n_env, eps, T, E, D)
+    cb = tl.arange(0, HBH)
+    o = tl.arange(0, NO)
+    tt = tl.arange(0, T)
+    out = tl.zeros([T, E, NO], dtype=tl.float32) + tl.load(BOUT + tt[:, None] * NO + o[None, :])[:, None, :]
+    for j in tl.range(HNCH, num_stages=STAGES):
+        wua, wub, wza, wzb, bu, bz = _ptok_weights(HW12, HB12, j, D, HBH)
+        u = tl.dot(xb, wub, tl.dot(xa, wua)) + bu
+        z = tl.dot(xb, wzb, tl.dot(xa, wza)) + bz
+        m3 = tl.load(HM3 + (j * T + tt[:, None, None]) * HBH * NO + cb[None, :, None] * NO + o[None, None, :], cache_modifier=".cg")
+        out = tl.dot(tl.reshape((u * z * _sigmoid(z)).to(tl.bfloat16), [T, E, HBH]), m3, out)
+    e = tl.arange(0, E)
+    env = (tl.program_id(0) * E + e).to(tl.int64)
+    dest = tl.load(DEST + tt[:, None] * NO + o[None, :])
+    tl.store(Y + env[None, :, None] * yd + dest[:, None, :], out, mask=(env < n_env)[None, :, None] & (dest >= 0)[:, None, :])
+
+
+@triton.jit
+def _head_ptok_bwd_kernel(H0, H1, H0R, H1R, DY, DH0, DH1, yd, HNW, HNWR, HW12, HB12, HM3T, DEST, n_env, eps, T: tl.constexpr, E: tl.constexpr,
+                          D: tl.constexpr, HNCH: tl.constexpr, HBH: tl.constexpr, NO: tl.constexpr, STAGES: tl.constexpr):  # fmt: skip
+    """The backward pass of ``_head_ptok_fwd_kernel``: DY (N, out) the outputs' gradient -> DH0, DH1 (N T, D) the gradients
+    of the tokens' features on the two layers (every token row of the tile's environments is written; a register's is
+    zero). The forward pass's products are recomputed chunk by chunk; HM3T (HNCH, T, NO, HBH) bf16 the forward pass's HM3
+    transposed. The norm y = v r g, r = (mean(v^2) + eps)^(-1/2), has dv = r g dy - v r^2 <y, dy> / (2 D) with <y, dy> the
+    sum over the SwiGLU's columns of <u - b_u, du> + <z - b_z, dz>, summed in the loop. H0R, H1R and HNWR are H0, H1 and
+    HNW again: what is read after the loop is read through them, so that it is not held in registers through it."""
+    h0, x, r, xa, xb, off, live = _ptok_rows(H0, H1, HNW, n_env, eps, T, E, D)
+    cb = tl.arange(0, HBH)
+    o = tl.arange(0, NO)
+    tt = tl.arange(0, T)
+    e = tl.arange(0, E)
+    env = (tl.program_id(0) * E + e).to(tl.int64)
+    dest = tl.load(DEST + tt[:, None] * NO + o[None, :])
+    dout = tl.load(DY + env[None, :, None] * yd + dest[:, None, :], mask=(env < n_env)[None, :, None] & (dest >= 0)[:, None, :], other=0.0)
+    dout = dout.to(tl.bfloat16)
+    ydy = tl.zeros([T * E], dtype=tl.float32)
+    acc0 = tl.zeros([T * E, D], dtype=tl.float32)
+    acc1 = tl.zeros([T * E, D], dtype=tl.float32)
+    for j in tl.range(HNCH, num_stages=STAGES):
+        wua, wub, wza, wzb, bu, bz = _ptok_weights(HW12, HB12, j, D, HBH)
+        u = tl.dot(xb, wub, tl.dot(xa, wua)) + bu
+        z = tl.dot(xb, wzb, tl.dot(xa, wza)) + bz
+        sg = _sigmoid(z)
+        m3t = tl.load(HM3T + (j * T + tt[:, None, None]) * NO * HBH + o[None, :, None] * HBH + cb[None, None, :], cache_modifier=".cg")
+        ds = tl.reshape(tl.dot(dout, m3t), [T * E, HBH])
+        du = (ds * z * sg).to(tl.bfloat16)
+        dz = (ds * u * sg * (1.0 + z * (1.0 - sg))).to(tl.bfloat16)
+        ydy += tl.sum((u - bu) * du.to(tl.float32) + (z - bz) * dz.to(tl.float32), 1)
+        acc0 = tl.dot(du, tl.trans(wua), acc0)
+        acc1 = tl.dot(du, tl.trans(wub), acc1)
+        acc0 = tl.dot(dz, tl.trans(wza), acc0)
+        acc1 = tl.dot(dz, tl.trans(wzb), acc1)
+    d = tl.arange(0, D)
+    k = r * r * (ydy / (2 * D))[:, None]
+    tl.store(DH0 + off, r * tl.load(HNWR + d)[None, :] * acc0 - tl.load(H0R + off, mask=live[:, None], other=0.0) * k, mask=live[:, None])
+    tl.store(DH1 + off, r * tl.load(HNWR + D + d)[None, :] * acc1 - tl.load(H1R + off, mask=live[:, None], other=0.0) * k, mask=live[:, None])
+
+
+@triton.jit
 def _deltas(xa, xb, dout, HW12, HB12, HM3T, j, D: tl.constexpr, HBH: tl.constexpr, NO: tl.constexpr):
     """Chunk j of the SwiGLU in the backward pass: the value and gate columns recomputed, their gradients du, dz (bf16)
     from the head outputs' gradient, and <u - b_u, du> + <z - b_z, dz> per row (the norm's scalar, see _head_bwd_kernel)."""
@@ -470,6 +575,61 @@ def _tok_backward(ctx, dy):
 rf_head_tok_fwd.register_autograd(_tok_backward, setup_context=_setup_context)
 
 
+def _ptok_cfg(config, backward: bool = False):
+    n = len(PTOK_CFG)
+    k = dict(zip(PTOK_CFG, config[n:] if backward else config[:n]))
+    return k, k.pop("maxnreg") or None
+
+
+@torch.library.custom_op("ndm_gym::rf_head_ptok_fwd", mutates_args=())
+def rf_head_ptok_fwd(h0: torch.Tensor, h1: torch.Tensor, tensors: list[torch.Tensor], out_size: int, eps: float,
+                     config: list[int]) -> torch.Tensor:  # fmt: skip
+    """The per-token read-out (``_head_ptok_fwd_kernel``) on the tokens' features h0, h1 (N, T, D) fp32 -> y (N, out_size)
+    fp32; tensors: ``pack_ptok_head``'s; config: the forward's PTOK_CFG, then the backward's."""
+    k, maxnreg = _ptok_cfg(config)
+    N = h0.shape[0]
+    y = h0.new_empty(N, out_size)
+    dest, hnw, hw12, hb12, hm3, bout, _ = tensors
+    _head_ptok_fwd_kernel[(triton.cdiv(N, k["E"]),)](h0, h1, y, y.stride(0), hnw, hw12, hb12, hm3, bout, dest, N, eps, **k, maxnreg=maxnreg)
+    return y
+
+
+@rf_head_ptok_fwd.register_fake
+def _(h0, h1, tensors, out_size, eps, config):
+    return h0.new_empty(h0.shape[0], out_size)
+
+
+@torch.library.custom_op("ndm_gym::rf_head_ptok_bwd", mutates_args=())
+def rf_head_ptok_bwd(dy: torch.Tensor, h0: torch.Tensor, h1: torch.Tensor, tensors: list[torch.Tensor], eps: float,
+                     config: list[int]) -> tuple[torch.Tensor, torch.Tensor]:  # fmt: skip
+    """The backward pass of ``rf_head_ptok_fwd`` (``_head_ptok_bwd_kernel``): dy (N, out_size) fp32 -> the gradients of h0
+    and h1."""
+    k, maxnreg = _ptok_cfg(config, backward=True)
+    N = h0.shape[0]
+    dh0, dh1 = torch.empty_like(h0), torch.empty_like(h1)
+    dest, hnw, hw12, hb12, _, _, hm3t = tensors
+    _head_ptok_bwd_kernel[(triton.cdiv(N, k["E"]),)](h0, h1, h0, h1, dy, dh0, dh1, dy.stride(0), hnw, hnw, hw12, hb12, hm3t, dest, N, eps, **k,
+                                                     maxnreg=maxnreg)  # fmt: skip
+    return dh0, dh1
+
+
+@rf_head_ptok_bwd.register_fake
+def _(dy, h0, h1, tensors, eps, config):
+    return torch.empty_like(h0), torch.empty_like(h1)
+
+
+def _ptok_backward(ctx, dy):
+    h0, h1, *tensors = ctx.saved_tensors
+    if dy is None:
+        return None, None, [None] * len(tensors), None, None, None
+    dh0, dh1 = rf_head_ptok_bwd(dy.float().contiguous(), h0, h1, tensors, ctx.eps, ctx.config)
+    ng = ctx.needs_input_grad
+    return dh0 if ng[0] else None, dh1 if ng[1] else None, [None] * len(tensors), None, None, None
+
+
+rf_head_ptok_fwd.register_autograd(_ptok_backward, setup_context=_setup_context)
+
+
 def head_tables(net, block_m: int = 64, chunk: int = 32, bwd_block_m: int = 128, bwd_chunk: int = 32, warps: int | None = None,
                 bwd_warps: int | None = None, maxnreg: int = 0, bwd_maxnreg: int = 0, token_rows: bool | None = None,
                 tok_block_m: int = 128) -> dict:
@@ -484,6 +644,8 @@ def head_tables(net, block_m: int = 64, chunk: int = 32, bwd_block_m: int = 128,
     chunk size, launched with all of a thread's registers: for pointers that are not known to be aligned the assembler
     picked 32 for the backward pass); None: where the shapes allow it (merged tokens, tokens a multiple of 16 and not
     more than the body slots, tiles of whole environments); True or False ask for it or for the kernels per body."""
+    if net.readout_per_token:
+        raise ValueError("the read-out per token has its own tables (ptok_tables)")
     B, D, T = net.n_body, net.embed.weight.shape[0], net.n_tok + net.n_reg
     hid, ro, jo = net.head_w3.in_features, net.root_head.out_features, net.joint_head.out_features
     p2 = lambda n: n > 0 and n & (n - 1) == 0  # noqa: E731
@@ -594,6 +756,64 @@ def pack_token_head(net, tables: dict) -> list[torch.Tensor]:
                 bf(unm), hw12g.transpose(-1, -2).contiguous(), bf(m3.t().reshape(NO, n, c).permute(1, 0, 2))]  # fmt: skip
 
 
+def ptok_tables(net, block_m: int = 64, chunk: int = 16, warps: int | None = None, bwd_warps: int | None = None, maxnreg: int = 255,
+                bwd_maxnreg: int = 255) -> dict:  # fmt: skip
+    """What does not depend on the parameters, for the per-token read-out (``RigidFormerNet(readout_per_token=True)``): the
+    column of y of every output of every token (``dest``; ``net.token_outputs``: the root's outputs, then each joint output o of
+    the J joints at root_out + o J + j; a token's outputs are those of its bodies, one after the other), where its head's row
+    stands (``at``, in the rows of the root's head then of every other body's; ``some``: whether a place has an output), and
+    the two kernels' dimensions and launch options (block_m rows of a tile, whole environments; ``chunk`` the SwiGLU's
+    columns a step of both passes, 16 rows a warp unless warps or bwd_warps say otherwise, maxnreg and bwd_maxnreg a thread's
+    registers, 0 the assembler's choice: 255, all of a thread's, as the token-row kernels); refused shapes raise. The defaults
+    are the fastest measured on an A100 (kernel time of a pass at 2,048 rollouts): tiles of 64 rows of 4
+    environments, 4 warps, chunks of 16 columns, forward 0.08 ms and backward 0.17 ms; tiles of 128 rows and chunks of 32
+    columns, 8 warps, take 0.10 and 0.43 ms (their backward pass spills registers)."""
+    D, T = net.embed.weight.shape[0], net.n_tok + net.n_reg
+    hid = net.head_w3.in_features
+    p2 = lambda n: n > 0 and n & (n - 1) == 0  # noqa: E731
+    E = block_m // T
+    if not (p2(T) and T >= 16 and p2(D) and chunk in (16, 32) and hid % chunk == 0 and block_m % T == 0 and p2(E) and E >= 2
+            and 64 <= block_m <= 128 and tuple(net.head_layers) == (0, len(net.blocks))):  # fmt: skip
+        raise ValueError(f"the fused per-token read-out supports a power of two of tokens (>= 16), a width that is a power of two, a SwiGLU "
+                         f"width that is a multiple of the chunk ({chunk}: 16 or 32 columns), tiles of 64 or 128 rows of whole environments "
+                         f"(a power of two of them, at least 2) and the read-out on the embedding and the last block; got {T} tokens, width "
+                         f"{D}, SwiGLU width {hid}, tiles of {block_m} rows, read-out layers {tuple(net.head_layers)}")  # fmt: skip
+    col, row = net.token_outputs()
+    NO = col.shape[1]
+    dest, idx = torch.full((T, NO), -1, dtype=torch.int32), torch.full((T, NO), -1, dtype=torch.int64)
+    dest[: net.n_tok], idx[: net.n_tok] = col.to(torch.int32), row
+    at, some = idx.clamp_min(0), idx >= 0
+    dev = net.embed.weight.device
+    cfg = lambda w, reg: dict(T=T, E=E, D=D, HNCH=hid // chunk, HBH=chunk, NO=NO, STAGES=2,  # noqa: E731
+                              num_warps=block_m // 16 if w is None else w, maxnreg=reg)  # fmt: skip
+    f, b = cfg(warps, maxnreg), cfg(bwd_warps, bwd_maxnreg)
+    return dict(per_token=True, dest=dest.to(dev), at=at.to(dev), some=some.to(dev), out_size=net.out_dim,
+                config=[f[k] for k in PTOK_CFG] + [b[k] for k in PTOK_CFG])  # fmt: skip
+
+
+def pack_ptok_head(net, tables: dict, work: torch.dtype = torch.float32, out: torch.dtype = torch.bfloat16) -> list[torch.Tensor]:
+    """The per-token read-out's parameters as its kernels read them: DEST, then HNW, HW12, HB12, HM3 and BOUT of the forward
+    pass (as ``pack_head``'s, HM3 and BOUT per token), then HM3T, HM3 transposed; made from the network's current parameters
+    in ``work`` whatever the caller's autocast, the weights of the products in ``out`` (the kernels': fp32 and bf16). A
+    token's outputs are those of its bodies: the rows ``idx`` of the heads (the root's, then every other body's) times the
+    SwiGLU's output projection, two linear maps in a row (the reference rounds the projection's output to bf16 in
+    between)."""
+    k, _ = _ptok_cfg(tables["config"])
+    D, NO, T, c = k["D"], k["NO"], k["T"], k["HBH"]
+    cast = lambda t: t.to(out).contiguous()  # noqa: E731
+    with torch.autocast("cuda", enabled=False):
+        n = net.head_w12.out_features // (2 * c)
+        hw12 = cast(net.head_w12.weight.to(work).view(2, n, c, 2, D).permute(1, 0, 3, 4, 2).reshape(n, 4, D, c))  # chunk, (value or gate, half)
+        hb12 = net.head_w12.bias.to(work).view(2, n, c).permute(1, 0, 2).contiguous()
+        rows = torch.cat((net.root_head.weight.to(work), net.body_head_w.to(work).flatten(0, 1)), 0)  # (root_out + (B - 1) joint_out, D)
+        bias = torch.cat((net.root_head.bias.to(work), net.body_head_b.to(work).flatten()))
+        at, some = tables["at"], tables["some"]
+        heads = rows[at] * some[..., None]  # (T, NO, D): the heads of a token's outputs
+        m3 = (heads @ net.head_w3.weight.to(work)).view(T, NO, n, c).permute(2, 0, 3, 1)  # (HNCH, T, HBH, NO)
+        bout = bias[at] * some + heads @ net.head_w3.bias.to(work)
+        return [tables["dest"], net.head_norm.weight.to(work).contiguous(), hw12, hb12, cast(m3), bout.contiguous(), cast(m3.transpose(-1, -2))]
+
+
 def rf_readout(net, h0: torch.Tensor, h1: torch.Tensor, tables: dict) -> torch.Tensor:
     """``net._readout(h0, h1)`` (a ``RigidFormerNet`` with frozen parameters) by the fused kernels as under bf16 autocast,
     differentiable in h0 and h1 ((N, T, D) fp32, the tokens' features on the embedding and the last block): (N, out_dim)
@@ -602,6 +822,10 @@ def rf_readout(net, h0: torch.Tensor, h1: torch.Tensor, tables: dict) -> torch.T
         raise ValueError(f"the tokens' features must be fp32, got {h0.dtype} and {h1.dtype}")
     if torch.is_autocast_enabled("cuda") and torch.get_autocast_dtype("cuda") != torch.bfloat16:
         raise ValueError(f"the fused kernels compute the read-out as under bf16 autocast, not {torch.get_autocast_dtype('cuda')}")
+    if tables.get("per_token"):  # the read-out per token (readout_per_token)
+        with torch.no_grad():
+            tensors = pack_ptok_head(net, tables)
+        return rf_head_ptok_fwd(h0.contiguous(), h1.contiguous(), tensors, tables["out_size"], net.head_norm.eps, tables["config"])
     if tables["token_rows"]:  # merged tokens, from the tokens' rows
         with torch.no_grad():
             tensors = pack_token_head(net, tables)

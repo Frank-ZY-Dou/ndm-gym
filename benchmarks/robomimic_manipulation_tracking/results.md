@@ -18,12 +18,16 @@ Transport) track robomimic's first proficient-human demonstration of Lift, Squar
   - both: `--task <task> --demo 0 --solver_iterations 20`, 2,048 worlds, a cap of 6,000 iterations with the learning
     rate's cosine decay over it, a checkpoint kept every 250; training seeds 10, 11, 12.
 - **Training:** one run per A100 40GB SXM4, three runs at a time on three GPUs of one machine, nothing else on them. Each
-  kept checkpoint was evaluated as it appeared, on a fourth GPU, for the stop rule; the training ended at the stop.
+  kept checkpoint was evaluated, on a fourth GPU, for the stop rule; the training ended at the stop, or later where those
+  evaluations lagged (nothing after the stop is read).
 - **Stop rule, the same for both algorithms:** each kept checkpoint on 256 perturbed starts (evaluation seed 1). With S(i)
   and E(i) the mean success and object error of the evaluations at i, i - 250 and i - 500, a run stops at the first i where
-  E(i) > 0.97 E(i - 1,000) and either S(i) >= 0.99 or S(i) < S(i - 1,000) + 0.01; otherwise at 6,000. The checkpoint at
-  the stop, not the best one, is the run's result.
-- **Evaluation:** `ndm_gym.evaluate_robomimic` on the stop checkpoint: 256 rollouts of the whole demonstration from
+  E(i) > 0.97 E(i - 1,000) and either S(i) >= 0.99 or S(i) < S(i - 1,000) + 0.01; otherwise at 6,000.
+- **Result, the same for both algorithms:** the checkpoint up to the stop that these evaluations rank best: the highest
+  success; those within 0.01 of it are tied; of them the lowest object error, then the earliest. The stop rule reads a fall as
+  no improvement, so a stop can fall on a dip; the result does not. Earlier versions of this page reported each run's stop
+  checkpoint.
+- **Evaluation:** `ndm_gym.evaluate_robomimic` on the result checkpoint: 256 rollouts of the whole demonstration from
   perturbed starts (0.01 rad on the arms' joints, evaluation seed 5, other starts than the stop rule's), without
   exploration noise. A rollout succeeds if it never terminates and meets robosuite's success test at the demonstration's
   last frame, read from the simulator as robosuite reads it. Errors are means over the frames of the rollouts that do not
@@ -34,7 +38,10 @@ Transport) track robomimic's first proficient-human demonstration of Lift, Squar
   counted an object inside its bin's box as placed; robosuite requires contact with the bin's base (Transport).
 - **Time to the target:** a success of at least 0.99 with the objects within 10 mm (the hand task's target); the training
   clock (from the first iteration, checkpoint writes included) of the first kept checkpoint from which every later one up
-  to the stop meets it on the evaluation's starts. Not engineered: the hand task's systems options, no per-phase table.
+  to the result checkpoint meets it on the evaluation's starts. Not engineered: the hand task's systems options, no per-phase
+  table.
+- **Consistency:** the share of a run's kept checkpoints from 1,750 iterations (the earliest the rule can stop) to its stop
+  whose evaluation for the stop rule succeeds in at least 99 % of its rollouts: how steadily a run holds its success.
 - **Reference's targets, open loop:** the same rollouts with the demonstration's joint positions as the servos' targets
   and no policy.
 - Mean ± sample SD over the three training seeds.
@@ -48,40 +55,44 @@ python benchmarks/robomimic_manipulation_tracking/time_to.py logs/robomimic_form
 
 | | Lift | Square | Transport |
 |---|---|---|---|
-| success ↑, SuperTrack / SuperMimic | 100 / 100 % | 100 / 100 % | 99.9 ± 0.2 / 89.2 ± 15.7 % |
-| object position ↓, SuperTrack / SuperMimic | 0.26 ± 0.01 / 1.01 ± 0.24 mm | 1.48 ± 0.70 / 2.55 ± 0.48 mm | 4.24 ± 0.61 / 4.50 ± 1.50 mm |
-| object position at the last frame ↓ | 0.1 ± 0.1 / 3.1 ± 1.1 mm | 4.3 ± 1.4 / 4.2 ± 1.2 mm | 10.1 ± 1.5 / 39.5 ± 48.7 mm |
-| object rotation ↓ | 0.23 ± 0.02 / 0.54 ± 0.12° | 0.77 ± 0.10 / 1.86 ± 0.65° | 9.92 ± 11.26 / 5.80 ± 5.96° |
-| grippers' keypoints ↓ | 1.18 ± 0.06 / 3.79 ± 1.72 mm | 1.68 ± 0.33 / 6.46 ± 0.67 mm | 3.34 ± 0.53 / 9.46 ± 1.51 mm |
-| episodes ended ↓ | 0 / 0 % | 0 / 0 % | 0.1 ± 0.2 / 9.9 ± 14.4 % |
+| success ↑, SuperTrack / SuperMimic | 100 / 100 % | 100 / 100 % | 100 / 99.9 ± 0.2 % |
+| object position ↓, SuperTrack / SuperMimic | 0.25 ± 0.00 / 0.58 ± 0.07 mm | 0.86 ± 0.13 / 1.97 ± 0.32 mm | 2.05 ± 0.14 / 2.68 ± 0.52 mm |
+| object position at the last frame ↓ | 0.2 ± 0.1 / 1.0 ± 0.4 mm | 3.0 ± 0.9 / 2.9 ± 1.3 mm | 3.4 ± 1.2 / 6.7 ± 3.7 mm |
+| object rotation ↓ | 0.29 ± 0.09 / 0.84 ± 0.34° | 0.96 ± 0.26 / 1.54 ± 0.14° | 1.85 ± 0.59 / 2.35 ± 0.53° |
+| grippers' keypoints ↓ | 1.24 ± 0.11 / 3.32 ± 0.38 mm | 1.69 ± 0.12 / 5.05 ± 1.19 mm | 2.34 ± 0.35 / 8.04 ± 0.40 mm |
+| episodes ended ↓ | 0 / 0 % | 0 / 0 % | 0 / 0.1 ± 0.2 % |
+| checkpoints at a success of 99 % from 1,750 iterations to the stop | 100 / 100 % | 100 / 100 % | 83 ± 19 / 28 ± 6 % |
 | reference's targets, open loop: success | 0 % | 5.9 ± 1.7 % | 0 % |
+| result (iteration) | 1,917 ± 520 / 3,417 ± 1,155 | 2,833 ± 946 / 3,917 ± 577 | 1,917 ± 289 / 3,750 ± 1,323 |
 | stop (iteration) | 3,333 ± 382 / 3,917 ± 1,010 | 3,667 ± 764 / 4,417 ± 1,010 | 2,917 ± 804 / 4,667 ± 1,528 |
 | training to the stop (min) | 7.0 ± 0.8 / 9.1 ± 2.4 | 15.6 ± 3.3 / 20.0 ± 4.5 | 16.2 ± 4.5 / 27.9 ± 9.2 |
 | iterations / s (301 to the stop) | 7.83 / 7.06 | 3.89 / 3.64 | 2.98 / 2.76 |
 
-- **Lift and Square:** both algorithms succeed in every rollout of every seed. SuperTrack's object error is the lower: 0.26
-  against 1.01 mm on Lift, 1.48 against 2.55 mm on Square. The reference's joint positions alone succeed in 0 and 6 % of the
+- **Lift and Square:** both algorithms succeed in every rollout of every seed. SuperTrack's object error is the lower: 0.25
+  against 0.58 mm on Lift, 0.86 against 1.97 mm on Square. The reference's joint positions alone succeed in 0 and 6 % of the
   rollouts.
-- **Transport:** success 99.9 ± 0.2 % for SuperTrack and 89.2 ± 15.7 % for SuperMimic (seeds 10, 11, 12: 100, 100 and 99.6 %
-  against 98.0, 98.4 and 71.1 %), object error 4.24 and 4.50 mm, episodes ended 0.1 and 9.9 %. SuperTrack's runs reach the
-  target, SuperMimic's do not (below).
-- **The arms:** the grippers' keypoints stay closer to the demonstration's with SuperTrack on every task (1.18 / 1.68 /
-  3.34 mm against 3.79 / 6.46 / 9.46 mm).
+- **Transport:** success 100 % for SuperTrack and 99.9 ± 0.2 % for SuperMimic (seeds 10, 11, 12: 100 / 100 / 100 % against
+  100 / 100 / 99.6 %), object error 2.05 and 2.68 mm, episodes ended 0 and 0.1 %. Both algorithms' runs reach the target
+  (below). From 1,750 iterations to the stop, 83 ± 19 % of a SuperTrack run's checkpoints and 28 ± 6 % of a SuperMimic
+  run's reach a success of 99 %: SuperTrack's runs hold it more steadily.
+- **The arms:** the grippers' keypoints stay closer to the demonstration's with SuperTrack on every task (1.24 / 1.69 /
+  2.34 mm against 3.32 / 5.05 / 8.04 mm).
 
 Every seed (10 / 11 / 12):
 
 | task | | SuperTrack | SuperMimic |
 |---|---|---|---|
-| Lift | stop | 3,250 / 3,750 / 3,000 | 3,000 / 5,000 / 3,750 |
-| | success; object | 100 / 100 / 100 %; 0.26 / 0.25 / 0.27 mm | 100 / 100 / 100 %; 1.14 / 0.73 / 1.16 mm |
-| Square | stop | 4,500 / 3,500 / 3,000 | 3,250 / 5,000 / 5,000 |
-| | success; object | 100 / 100 / 100 %; 0.91 / 2.26 / 1.27 mm | 100 / 100 / 100 %; 2.33 / 3.11 / 2.22 mm |
-| Transport | stop | 2,000 / 3,250 / 3,500 | 6,000 / 3,000 / 5,000 |
-| | success; object | 100 / 100 / 99.6 %; 3.55 / 4.70 / 4.46 mm | 98.0 / 98.4 / 71.1 %; 3.13 / 4.25 / 6.11 mm |
-| | episodes ended | 0 / 0 / 0.4 % | 2.0 / 1.2 / 26.6 % |
+| Lift | stop; result | 3,250 / 3,750 / 3,000; 2,500 / 1,500 / 1,750 | 3,000 / 5,000 / 3,750; 2,750 / 4,750 / 2,750 |
+| | success; object | 100 / 100 / 100 %; 0.25 / 0.24 / 0.25 mm | 100 / 100 / 100 %; 0.65 / 0.52 / 0.56 mm |
+| Square | stop; result | 4,500 / 3,500 / 3,000; 3,500 / 3,250 / 1,750 | 3,250 / 5,000 / 5,000; 3,250 / 4,250 / 4,250 |
+| | success; object | 100 / 100 / 100 %; 0.75 / 0.83 / 1.00 mm | 100 / 100 / 100 %; 2.33 / 1.83 / 1.74 mm |
+| Transport | stop; result | 2,000 / 3,250 / 3,500; 1,750 / 1,750 / 2,250 | 6,000 / 3,000 / 5,000; 5,250 / 2,750 / 3,250 |
+| | success; object | 100 / 100 / 100 %; 2.08 / 2.18 / 1.90 mm | 100 / 100 / 99.6 %; 2.46 / 2.31 / 3.27 mm |
+| | episodes ended | 0 / 0 / 0 % | 0 / 0 / 0.4 % |
+| | checkpoints at a success of 99 % from 1,750 to the stop | 2 of 2 / 6 of 7 / 5 of 8 | 5 of 18 / 2 of 6 / 3 of 14 |
 
-SuperMimic's Transport seed 12 stopped at 5,000 with a success of 71.1 % (26.6 % of its rollouts ended early); its seed 10
-stopped at 6,000, the last kept checkpoint, by the rule.
+A stop can fall on a dip: SuperMimic's Transport seed 12 stopped at 5,000, where its evaluation for the stop rule had fallen to
+71.1 % after 100 % at 3,750; its result is its checkpoint at 3,250 (99.6 %, above).
 
 ## Smooth motion
 
@@ -111,40 +122,38 @@ the means over the three seeds. A row passes if:
 - no arm joint comes to a limit (within 1 % of its range) that the demonstration does not reach;
 - a held object's slip in its gripper is at most 1 mm per step more than in the demonstration.
 
-Every row passes. With the share as the mean over the joints of each joint's own share the same rows pass (0.12 to 0.99
-times).
+Every row passes. With the share as the mean over the joints of each joint's own share the same rows pass (0.15 to
+0.71 times).
 
 Without the term (seeds 3, 4 and 6) and with it (seeds 10, 11 and 12); a ratio is the policy's value over the demonstration's
 over the same frames; the slip in mm per step, in brackets the demonstration's:
 
 | task | algorithm | jerk ×, without / with | share above 5 Hz ×, without / with | targets' change ×, with | slip, without / with |
 |---|---|---|---|---|---|
-| Lift | SuperTrack | 2.85 / 0.41 | 6.7 / 0.07 | 1.11 | 0.93 / 0.02 (0.03) |
-| | SuperMimic | 1.78 / 0.38 | 2.1 / 0.04 | 1.11 | 0.27 / 0.20 (0.03) |
-| Square | SuperTrack | 7.20 / 0.86 | 26.4 / 0.38 | 1.19 | 0.80 / 0.30 (0.30) |
-| | SuperMimic | 7.58 / 0.97 | 23.5 / 0.35 | 1.24 | 0.70 / 0.45 (0.30) |
-| Transport | SuperTrack | 9.58 / 0.97 | 83.8 / 0.73 | 1.10 | 0.60 / 0.28 (0.29) |
-| | SuperMimic | 10.86 / 1.30 | 34.1 / 0.98 | 1.25 | 0.67 / 0.45 (0.27) |
+| Lift | SuperTrack | 1.85 / 0.41 | 3.3 / 0.08 | 1.10 | 0.22 / 0.03 (0.03) |
+| | SuperMimic | 1.76 / 0.37 | 2.2 / 0.04 | 1.12 | 0.35 / 0.20 (0.03) |
+| Square | SuperTrack | 5.78 / 0.81 | 19.5 / 0.31 | 1.16 | 0.67 / 0.30 (0.30) |
+| | SuperMimic | 6.34 / 0.92 | 23.4 / 0.32 | 1.19 | 0.43 / 0.39 (0.30) |
+| Transport | SuperTrack | 9.45 / 0.90 | 86.8 / 0.64 | 1.09 | 0.50 / 0.19 (0.29) |
+| | SuperMimic | 14.21 / 1.26 | 171.7 / 0.80 | 1.22 | 0.51 / 0.39 (0.29) |
 
-SuperMimic's Transport seeds 11 and 12 have an unperturbed rollout that does not pass the success test (seed 11 plays to the
-end, seed 12 ends at 590 of 724 frames); both are in the rows. The largest jerk ratio is 1.30 (SuperMimic's Transport).
-
-The share weighs a one-sided spectrum's last bin once when the velocity has an even number of samples; an earlier reading
-weighed that bin twice against the others. Four shares without the term moved: Lift 8.1 → 6.7 (SuperTrack) and 2.2 → 2.1
-(SuperMimic), Square 31.0 → 26.4 and 24.6 → 23.5; every row passes or fails as before.
+Every run's rollout from the unperturbed start plays the whole demonstration and passes the success test. The largest jerk ratio
+is 1.26 (SuperMimic's Transport).
 
 Against the same configurations without the term, on other seeds (3, 4 and 6):
 
-- **Object error.** SuperTrack: from 0.37 to 0.26 mm on Lift, from 1.30 to 1.48 mm on Square, from 2.99 to 4.24 mm on Transport.
-  SuperMimic: from 0.89 to 1.01 mm, from 8.33 to 2.55 mm, from 4.14 (2 of 3 runs) to 4.50 mm.
-- **Success.** Transport: from 59.6 ± 42.3 to 99.9 ± 0.2 % (SuperTrack) and from 34.4 ± 44.9 to 89.2 ± 15.7 % (SuperMimic).
-  Square: from 77.5 ± 39.0 to 100 % (SuperMimic). Every other row is 100 % with and without.
-- We have not separated what in the term does this; it also lowers a held object's slip in its gripper (above).
+- **Object error.** SuperTrack: from 0.31 to 0.25 mm on Lift, from 1.04 to 0.86 mm on Square, from 6.91 to 2.05 mm on
+  Transport. SuperMimic: from 0.53 to 0.58 mm, from 3.70 to 1.97 mm, from 3.92 to 2.68 mm.
+- **Success.** Transport, at the runs' results: from 97.3 ± 2.3 to 100 % (SuperTrack) and from 93.4 ± 5.5 to 99.9 ± 0.2 %
+  (SuperMimic); a run's checkpoints from 1,750 iterations to the stop at a success of 99 %: from 2 to 83 % and from 7 to
+  28 % (means over the seeds).
+  Square: from 99.9 ± 0.2 to 100 % (SuperMimic). Every other row is 100 % with and without.
+- We have not separated what in the term does this. It also lowers a held object's slip in its gripper (above).
 
 ## Time to the target
 
-Per run, the training time at which the target holds from then on (above), with the object error at that checkpoint
-beside it.
+Per run, the training time at which the target holds from then on up to the run's result (above), with the object error at
+that checkpoint beside it.
 
 | task | algorithm | minutes to the target ↓ | iteration | object error there | seeds 10 / 11 / 12 (min) |
 |---|---|---|---|---|---|
@@ -152,12 +161,12 @@ beside it.
 | | SuperMimic | 1.11 ± 0.01 | 500 / 500 / 500 | 2.68 ± 1.66 mm | 1.11 / 1.11 / 1.10 |
 | Square | SuperTrack | 2.12 ± 0.01 | 500 / 500 / 500 | 5.02 ± 2.09 mm | 2.13 / 2.12 / 2.12 |
 | | SuperMimic | 4.53 ± 3.08 | 1,750 / 500 / 750 | 5.34 ± 3.81 mm | 8.02 / 2.22 / 3.34 |
-| Transport | SuperTrack | 15.76 ± 5.24 | 1,750 / 3,250 / 3,500 | 3.75 ± 1.45 mm | 9.76 / 18.04 / 19.48 |
-| | SuperMimic | not reached | | | |
+| Transport | SuperTrack | 7.90 ± 4.45 | 1,750 / 500 / 2,000 | 4.69 ± 4.52 mm | 9.76 / 2.82 / 11.12 |
+| | SuperMimic | 21.93 ± 7.10 | 5,000 / 2,750 / 3,250 | 2.73 ± 0.49 mm | 29.96 / 16.47 / 19.36 |
 
 SuperTrack reaches the target at the second kept checkpoint (500 iterations) in every Lift and Square run, SuperMimic at
-the same on Lift and at 1,750, 500 and 750 on Square. On Transport SuperTrack's three runs reach it after 9.8, 18.0 and 19.5 min
-(iterations 1,750, 3,250 and 3,500; in seeds 11 and 12 at the stop's own checkpoint), SuperMimic's do not.
+the same on Lift and at 1,750, 500 and 750 on Square. On Transport SuperTrack's three runs reach it after 9.76, 2.82 and 11.12
+min (iterations 1,750, 500 and 2,000), SuperMimic's after 29.96, 16.47 and 19.36 min (iterations 5,000, 2,750 and 3,250).
 
 ## The world model as the simulator
 
@@ -216,7 +225,8 @@ serve the selection only (one seed per configuration; -: every rollout terminate
 | SuperMimic, `--bptt_decay 0.95` (a finalist) | 100 %, 0.66 mm, 4,000 | 100 %, 2.38 mm, 3,500 | 61.3 %, 4.45 mm, 4,500 | 87.1 % | 2.49 mm |
 
 **The finalists.** The four finalists ran on A100 40GB SXM4 GPUs, training seeds 0, 1 and 2, 256 test starts of evaluation seed
-0 (the mean ± sample SD over the seeds). Each algorithm keeps the one with the higher success averaged over the three tasks,
+0, each run read at its stop checkpoint as the choice was made (the mean ± sample SD over the seeds). Each algorithm keeps the
+one with the higher success averaged over the three tasks,
 and a tie within one point would go to the lower mean object error:
 
 | configuration | Lift: success; object | Square | Transport | mean success | mean object |
@@ -246,14 +256,16 @@ The arms' jerk over the demonstration's, SuperTrack / SuperMimic (Lift's is at m
 Below 64 the jerk is over 1.5 times on Transport for at least one algorithm. At 64 every row passes the check, also with the share as
 the mean over the joints of each joint's own share.
 
-**Without the term**, the two kept configurations on fresh seeds (3, 4 and 6; 256 starts of evaluation seed 3, A100 40GB SXM4).
+**Without the term**, the two kept configurations on fresh seeds (3, 4 and 6; each run at its result checkpoint, 256 starts of
+evaluation seed 3, A100 40GB SXM4).
 The published configurations are these two with the smoothness term; their rows above are on seeds 10, 11 and 12.
 
 | | Lift | Square | Transport |
 |---|---|---|---|
-| success ↑, SuperTrack / SuperMimic | 100 / 100 % | 100 / 77.5 ± 39.0 % | 59.6 ± 42.3 / 34.4 ± 44.9 % |
-| object position ↓ | 0.37 ± 0.05 / 0.89 ± 0.28 mm | 1.30 ± 0.11 / 8.33 ± 7.39 mm | 2.99 ± 1.03 / 4.14 ± 1.64 mm (SuperMimic: 2 of 3 runs) |
-| to the target ↓ | 1.04 / 1.11 min | 2.86 / 14.99 min (SuperMimic: 2 of 3 runs) | not reached / not reached |
+| success ↑, SuperTrack / SuperMimic | 100 / 100 % | 100 / 99.9 ± 0.2 % | 97.3 ± 2.3 / 93.4 ± 5.5 % |
+| object position ↓ | 0.31 ± 0.05 / 0.53 ± 0.09 mm | 1.04 ± 0.16 / 3.70 ± 2.63 mm | 6.91 ± 5.06 / 3.92 ± 0.03 mm |
+| checkpoints at a success of 99 % from 1,750 iterations to the stop | 100 / 100 % | 100 / 62 ± 54 % | 2 ± 3 / 7 ± 12 % |
+| to the target ↓ | 1.04 / 1.11 min | 2.86 / 7.68 min | 19.88 (1 of 3 runs) / not reached |
 
 ## The contributed runs
 
@@ -318,7 +330,7 @@ grid of their renders, per case the seed with the highest success, then the lowe
 
 `tools/render_robomimic.py` renders a rollout recorded by `evaluate_robomimic`. `docs/media/robomimic/` holds, per task and
 algorithm, the run with the lowest object error among those whose own rollout from the unperturbed start plays the whole
-demonstration, passes the success test and passes the motion check (SuperTrack: Lift seed 11, Square seed 10, Transport
-seed 10; SuperMimic: Lift seed 11, Square seed 12, Transport seed 10; SuperMimic's Transport seeds 11 and 12 do not pass the
-success test), Transport at four times real time, and the grid of the six (`tools/make_grid.py`). The teaser's tiles are, per
-task, the lowest object error among both algorithms' runs of that kind.
+demonstration, passes the success test and passes the motion check (SuperTrack: Lift seed 11, Square seed 10, Transport seed
+12; SuperMimic: Lift seed 11, Square seed 12, Transport seed 11), each at its result checkpoint, Transport at four times real
+time, and the grid of the six (`tools/make_grid.py`). The teaser's tiles are, per task, the lowest object error among both
+algorithms' runs of that kind.

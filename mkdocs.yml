@@ -118,6 +118,7 @@ nav:
       - BlinkMimic: blinkmimic.md
       - XMimic: algorithms/xmimic.md
       - NablaMimic: algorithms/nablamimic.md
+      - NablaPO: algorithms/nablapo.md
   - World models:
       - world_models.md
       - RigidFormer backbone: rigidformer_backbone.md
@@ -128,6 +129,7 @@ nav:
       - LAFAN1: https://github.com/Frank-ZY-Dou/ndm-gym/blob/main/benchmarks/g1_lafan1_tracking/results.md
       - Ablations: https://github.com/Frank-ZY-Dou/ndm-gym/blob/main/benchmarks/g1_lafan1_tracking/ablations.md
       - Two G1s: https://github.com/Frank-ZY-Dou/ndm-gym/blob/main/benchmarks/g1_boxing/results.md
+      - Human-object interaction: https://github.com/Frank-ZY-Dou/ndm-gym/blob/main/benchmarks/hdmi_hoi/results.md
       - Hands: https://github.com/Frank-ZY-Dou/ndm-gym/blob/main/benchmarks/xhand_tracking/results.md
       - Muscles: https://github.com/Frank-ZY-Dou/ndm-gym/blob/main/benchmarks/musclevae/results.md
       - Quadrotor: https://github.com/Frank-ZY-Dou/ndm-gym/blob/main/benchmarks/quadrotor_racing_tracking/results.md

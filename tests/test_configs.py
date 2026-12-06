@@ -23,7 +23,7 @@ def parse(trainer, argv):
 
 
 EXTRA = {"train": [], "train_hand": ["--clip", "clip"], "train_muscles": [], "train_quadrotor": ["--flight", "flight"], "train_quadruped": [],
-         "train_robomimic": ["--task", "lift"], "train_animal": [], "train_humanoid": []}  # fmt: skip
+         "train_robomimic": ["--task", "lift"], "train_hoi": ["--task", "move_suitcase"], "train_animal": [], "train_humanoid": []}  # fmt: skip
 
 
 @pytest.mark.parametrize("trainer, name", [(t, n) for t, names in configs.CONFIGS.items() for n in names])
@@ -84,10 +84,10 @@ NOT_HERE = {"rf_bptt_keep_readout": False, "rwm_init_std": 1.0, "rwm_mix_real": 
 @pytest.mark.parametrize("name", ["lafan1-supertrack-accurate", "lafan1-supermimic-accurate", "lafan1-supertrack-rf-accurate",
                                   "lafan1-supermimic-rf-accurate"])
 def test_the_lafan1_accurate_configurations_are_their_3h_runs(name):
-    """lafan1-supertrack-accurate, lafan1-supermimic-accurate and their RigidFormer versions parse to the arguments their 3 h runs recorded (seed 7's,
-    tests/data/configs/<name>.args.json, kept without the run's configuration name and log directory): every recorded
-    argument but the seed and the motion directory; the options added after the runs are at their defaults here, and the
-    recorded options this trainer does not have (NOT_HERE) were off."""
+    """lafan1-supertrack-accurate, lafan1-supermimic-accurate and their RigidFormer versions parse to the arguments their 3 h runs recorded
+    (seed 12's, tests/data/configs/<name>.args.json, kept without the run's configuration name and log directory, and without the runs'
+    other options this trainer does not have, each of them off): every recorded argument but the seed and the motion directory; the
+    options added after the runs are at their defaults here, and the recorded options this trainer does not have (NOT_HERE) were off."""
     import json
     import os
 
@@ -135,7 +135,7 @@ def test_the_manipulation_configurations_are_their_runs(name):
     assert {k: v for k, v in got.items() if k in rec and k != "seed"} == {k: v for k, v in rec.items() if k != "seed"}
     added = set(got) - set(rec) - {"config", "log_dir", "data_dir", "motion_dir"}  # options added after the runs: off here
     plain = vars(parse("train_robomimic", ["--task", rec["task"]]))
-    assert added == {"st_no_imag_r"} and all(got[k] == plain[k] for k in added)
+    assert added == {"st_no_imag_r", "rf_readout_hidden", "rf_readout_per_token"} and all(got[k] == plain[k] for k in added)
     if name == "robomimic-supertrack":
         plain = vars(parse("train_robomimic", ["--algo", "supertrack", "--task", "lift"]))
         assert (got["st_imag_noise"], plain["st_imag_noise"]) == (0.0, 0.1)
@@ -146,7 +146,7 @@ def test_the_stick_insect_configurations_are_their_runs(name):
     """Each of the stick insect's configurations parses to the arguments a run of its results recorded (seed 13's,
     tests/data/configs/<name>.args.json, kept without the configuration's name, the run's directories and the options this
     code does not have, each of those off in the runs): every recorded argument but the seed, none of them unknown to the
-    trainer, and the option added after the runs at its default."""
+    trainer, and the options added after the runs at their defaults."""
     import json
     import os
 
@@ -156,5 +156,65 @@ def test_the_stick_insect_configurations_are_their_runs(name):
     assert {k: v for k, v in got.items() if k in rec and k != "seed"} == {k: v for k, v in rec.items() if k != "seed"}
     added = set(got) - set(rec) - {"config", "log_dir", "data_dir", "motion_dir"}  # options added after the runs: off here
     plain = vars(parse("train_animal", ["--animal", "stick", "--clip_ids", "0"]))
-    assert added == {"st_no_imag_r"} and all(got[k] == plain[k] for k in added)
+    assert added == {"st_no_imag_r", "rf_readout_hidden", "rf_readout_per_token"} and all(got[k] == plain[k] for k in added)
 
+
+# the HOI runs' options (benchmarks/hdmi_hoi/results.md), training seed 6's lines without the seed: each configuration's on truman
+# and on the tasks with additions (configs.HOI_TASK_EXTRA)
+HOI_RUNS = {
+    ("hoi-supertrack", "truman"): (
+        "--task truman --algo supertrack --st_fail_w 2 --st_contact_force --st_imag_noise 0.2 --priv_obs --st_ref_replay 0.4 "
+        "--st_fail_instant --lr 4e-4 --iterations 9000 --ckpt_every 250 --no_sync --fused_adam --update_graphs --graph_early "
+        "--collect_graph --reset_masked --ckpt_light --pi_ema 0.995 --pi_opt muon --wm_opt muon --pi_lr_mult 2 --lr_decay_by 1400 "
+        "--lr_decay_len 300 --fail_reset 0.3 --bin_fix --last_every_min 10 --horizon 64 --st_vel_terms --st_fail_run_long "
+        "--st_fail_contact_soft --reset_frame0 0.2 --st_task_weights --wm_obj_rel_w 0.1 --sim_contact_manifold --sim_solid_props "
+        "--st_task_penalties --st_contact_w 2"
+    ),
+    ("hoi-supertrack", "roll_ball-hand"): (
+        "--task roll_ball-hand --algo supertrack --st_fail_w 2 --st_contact_force --st_imag_noise 0.2 --priv_obs --st_ref_replay 0.4 "
+        "--st_fail_instant --lr 4e-4 --iterations 9000 --ckpt_every 250 --no_sync --fused_adam --update_graphs --graph_early "
+        "--collect_graph --reset_masked --ckpt_light --pi_ema 0.995 --pi_opt muon --wm_opt muon --pi_lr_mult 2 --lr_decay_by 1400 "
+        "--lr_decay_len 300 --fail_reset 0.3 --bin_fix --last_every_min 10 --horizon 64 --st_vel_terms --st_fail_run_long "
+        "--st_fail_contact_soft --reset_frame0 0.2 --st_task_weights --wm_obj_rel_w 0.1 --sim_contact_manifold --sim_solid_props "
+        "--st_contact_all --st_task_penalties --st_contact_w 2"
+    ),
+    ("hoi-supertrack", "traverse_door"): (
+        "--task traverse_door --algo supertrack --st_fail_w 2 --st_contact_force --st_imag_noise 0.2 --priv_obs --st_ref_replay 0.4 "
+        "--st_fail_instant --lr 4e-4 --iterations 9000 --ckpt_every 250 --no_sync --fused_adam --update_graphs --graph_early "
+        "--collect_graph --reset_masked --ckpt_light --pi_ema 0.995 --pi_opt muon --wm_opt muon --pi_lr_mult 2 --lr_decay_by 1400 "
+        "--lr_decay_len 300 --fail_reset 0.3 --bin_fix --last_every_min 10 --horizon 64 --st_vel_terms --st_fail_run_long "
+        "--st_fail_contact_soft --reset_frame0 0.2 --st_task_weights --wm_obj_rel_w 0.1 --sim_contact_manifold --sim_solid_props "
+        "--st_task_penalties --st_contact_w 2 --st_contact_lead 32 --st_obj_w 4 --st_obj_tail 64 --st_fail_contact_frc 5 "
+        "--st_explore_shift 0.3 --st_explore_dir object"
+    ),
+    ("hoi-supermimic", "truman"): (
+        "--task truman --algo supermimic --action_noise 0.3 --gamma 0.995 --priv_obs --iterations 9000 --ckpt_every 250 --no_sync "
+        "--fused_adam --update_graphs --graph_early --collect_graph --reset_masked --ckpt_light --pi_ema 0.995 --pi_opt muon --wm_opt "
+        "muon --lr 4e-4 --pi_lr_mult 2 --lr_decay_by 1400 --lr_decay_len 300 --fail_reset 0.3 --bin_fix --last_every_min 10 --horizon 64 "
+        "--bptt_decay 0.95 --reset_frame0 0.2 --wm_obj_rel_w 0.1 --sim_contact_manifold"
+    ),
+    ("hoi-supermimic", "traverse_door"): (
+        "--task traverse_door --algo supermimic --action_noise 0.3 --gamma 0.995 --priv_obs --iterations 9000 --ckpt_every 250 --no_sync "
+        "--fused_adam --update_graphs --graph_early --collect_graph --reset_masked --ckpt_light --pi_ema 0.995 --pi_opt muon --wm_opt "
+        "muon --lr 4e-4 --pi_lr_mult 2 --lr_decay_by 1400 --lr_decay_len 300 --fail_reset 0.3 --bin_fix --last_every_min 10 --horizon 64 "
+        "--bptt_decay 0.95 --reset_frame0 0.2 --wm_obj_rel_w 0.1 --sim_contact_manifold --rew_contact_w 8"
+    ),
+    ("hoi-supermimic", "topple_wood_board_and_cross"): (
+        "--task topple_wood_board_and_cross --algo supermimic --action_noise 0.3 --gamma 0.995 --priv_obs --iterations 9000 --ckpt_every "
+        "250 --no_sync --fused_adam --update_graphs --graph_early --collect_graph --reset_masked --ckpt_light --pi_ema 0.995 --pi_opt "
+        "muon --wm_opt muon --lr 4e-4 --pi_lr_mult 2 --lr_decay_by 1400 --lr_decay_len 300 --fail_reset 0.3 --bin_fix --last_every_min 10 "
+        "--horizon 64 --bptt_decay 0.95 --reset_frame0 0.2 --wm_obj_rel_w 0.1 --sim_contact_manifold --sim_solid_props"
+    ),
+}
+
+
+@pytest.mark.parametrize("name, task", list(HOI_RUNS))
+def test_the_hoi_configurations_are_their_runs(name, task):
+    """hoi-supertrack and hoi-supermimic, with --task and the task's additions (configs.HOI_TASK_EXTRA), parse to the arguments of
+    the HOI runs' lines (seed 6's, without the seed); a task without additions takes the configuration alone, and every task with
+    additions is here."""
+    extra = configs.HOI_TASK_EXTRA[name].get(task, "").split()
+    got, want = vars(parse("train_hoi", ["--config", name, "--task", task, *extra])), vars(parse("train_hoi", HOI_RUNS[name, task].split()))
+    assert got.pop("config") == name and want.pop("config") is None
+    assert got == want
+    assert set(configs.HOI_TASK_EXTRA[name]) <= {t for n, t in HOI_RUNS if n == name}

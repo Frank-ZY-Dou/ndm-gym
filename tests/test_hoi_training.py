@@ -16,7 +16,7 @@ import sys
 import pytest
 import torch
 from test_hdmi_task import at_reference, make_task
-from test_hoi_imagination import collect, fake_env, small_agent
+from test_hoi_imagination import HINGES, collect, fake_env, small_agent
 
 from ndm_gym.algos.hoi_guard import FORCE_BOUND, VEL_BOUND, NonfiniteMonitor, SkippedUpdates, check, guard_terms, nonfinite, record_layout
 from ndm_gym.core.normalizer import RunningNorm
@@ -179,6 +179,25 @@ def test_checks_stop_training():
     assert s.take() == (1, 4)  # the run of 3 continued into the new window
 
 
+@pytest.mark.parametrize("algo", ["supertrack", "supermimic"])
+def test_wm_obj_rel_w_reaches_the_model_loss(algo):
+    """--wm_obj_rel_w (both algorithms): the agent's world model carries the weight, and its window loss on replay windows is
+    the default agent's plus the weight times the object's relative error; without the option the model has no such term."""
+    env = fake_env(4)
+    plain, agent = small_agent(env, algo), small_agent(env, algo, wm_obj_rel_w=0.3)
+    assert plain.wm.obj_rel_w == 0.0 and agent.wm.obj_rel_w == 0.3
+    agent.wm.load_state_dict(plain.wm.state_dict())
+    buf, _ = collect(env, plain, 12)
+    buf.window_keys = WINDOW_KEYS
+    w = buf.windows_at(torch.tensor([1, 2]), torch.tensor([0, 3]), 4)
+    w["mask"], w["bad"] = torch.ones_like(w["mask"]), torch.zeros_like(w["bad"])  # every step of the windows counts
+    preds = agent.wm.rollout(*[f(w[k][:, 0]) for f, k in ((agent_state, "s"), (agent.obj, "o"))], w["u"], w["ctx"])
+    trues = [(agent_state(w["s1"][:, j]), agent.obj(w["o1"][:, j]), (w["f_eef"][:, j], w["f_feet"][:, j])) for j in range(4)]
+    rel = agent.wm.object_relative_error(preds, trues, w["mask"]).detach()
+    assert float(rel) > 0
+    torch.testing.assert_close(agent._wm_window(w), plain._wm_window(w) + 0.3 * rel, rtol=1e-5, atol=0.0)
+
+
 def test_window_mask_leaves_out_flagged_steps():
     """A flagged step and the window's steps after it are out of the model's loss; its sanitized values keep the loss
     finite, and so does the mask on its own (window_loss leaves masked steps out even when their error is NaN)."""
@@ -264,6 +283,72 @@ def test_supertrack_contact_force_column():
     assert out.pop("skipped") is False and all(torch.isfinite(v) for v in out.values())
 
 
+def test_supertrack_contact_all_column():
+    """--st_contact_all changes only SuperTrack's contact column, and only where the task's contact reward counts the best
+    end effector (roll_ball-hand): there the column is contact_error's mean over the end effectors. On a task whose reward
+    counts every flagged end effector the errors are the same bit for bit. It needs --st_contact_force."""
+    from ndm_gym.tasks.hdmi import contact_error, contact_reward
+
+    for task, acts in (("roll_ball-hand", True), ("move_suitcase", False)):
+        torch.manual_seed(0)
+        env = fake_env(4, task=task)
+        force, both = small_agent(env, contact_force=True), small_agent(env, contact_force=True, st_contact_all=True)
+        assert both.contact_every is acts and force.contact_every is False
+        x = at_reference(make_task(task))
+        g = torch.Generator().manual_seed(5)
+        now = x.now._replace(eef_pos=x.now.target_pos + 0.6 * torch.randn(x.now.eef_pos.shape, generator=g, dtype=x.now.eef_pos.dtype),
+                             eef_force=8.0 * torch.randn(x.now.eef_force.shape, generator=g, dtype=x.now.eef_force.dtype))  # fmt: skip
+        x = x._replace(now=now)
+        e0, e1 = force._errors(x), both._errors(x)
+        assert torch.equal(e0[:, :-1], e1[:, :-1])
+        if not acts:
+            assert torch.equal(e0, e1)
+            continue
+        kind, kw = contact_reward(env.cfg)
+        flag = x.ref.contact[:, 0].double()
+        torch.testing.assert_close(e1[:, -1], contact_error(x.now, flag, kind, **kw, every=True))
+        assert (e1[:, -1] >= e0[:, -1]).all() and (e1[:, -1] > e0[:, -1]).any()
+    with pytest.raises(ValueError, match="st_contact_all"):
+        small_agent(fake_env(4), st_contact_all=True)
+
+
+def test_supertrack_contact_lead_column():
+    """--st_contact_lead n adds, to SuperTrack's contact column alone, contact_error's distance part over the frames before a
+    contact phase: where the flag is off and one of the reference's future flags up to n frames ahead is on. During a phase,
+    and where no phase is near, the errors are the default ones bit for bit. It needs --st_contact_force and one of the
+    reference's future frames."""
+    from ndm_gym.tasks.hdmi import FUTURE_STEPS, contact_error, contact_reward
+
+    for task in ("roll_ball-hand", "move_suitcase"):
+        torch.manual_seed(0)
+        env = fake_env(4, task=task)
+        force, lead = small_agent(env, contact_force=True), small_agent(env, contact_force=True, st_contact_lead=16)
+        assert force.contact_lead is None and [FUTURE_STEPS[i] for i in lead.contact_lead] == [2, 8, 16]
+        x = at_reference(make_task(task))
+        g = torch.Generator().manual_seed(6)
+        now = x.now._replace(eef_pos=x.now.target_pos + 0.6 * torch.randn(x.now.eef_pos.shape, generator=g, dtype=x.now.eef_pos.dtype),
+                             eef_force=8.0 * torch.randn(x.now.eef_force.shape, generator=g, dtype=x.now.eef_force.dtype))  # fmt: skip
+        C = x.ref.contact.shape[-1]
+        flags = torch.zeros_like(x.ref.contact)  # (N, F, C): env 0 in a phase, env 1 eight frames before one, env 2 thirty-two, env 3 none
+        flags[0] = True
+        flags[1, FUTURE_STEPS.index(8):] = True
+        flags[2, FUTURE_STEPS.index(32):] = True
+        x = x._replace(now=now, ref=x.ref._replace(contact=flags))
+        e0, e1 = force._errors(x), lead._errors(x)
+        assert torch.equal(e0[:, :-1], e1[:, :-1]) and torch.equal(e0[[0, 2, 3], -1], e1[[0, 2, 3], -1])
+        assert e0[1, -1] == 0 and e1[1, -1] > 0
+        kind, kw = contact_reward(env.cfg)
+        soon = torch.zeros(len(e0), C, dtype=torch.float64)
+        soon[1] = 1.0
+        torch.testing.assert_close(e1[:, -1] - e0[:, -1], contact_error(x.now, soon, kind, **kw, force=False).to(e1.dtype))
+        assert (contact_error(x.now, soon, kind, **kw, force=False) <= contact_error(x.now, soon, kind, **kw)).all()
+        assert small_agent(env, contact_force=True, st_contact_lead=32).contact_lead == [1, 2, 3, 4]
+    with pytest.raises(ValueError, match="st_contact_lead"):
+        small_agent(fake_env(4), st_contact_lead=16)
+    with pytest.raises(ValueError, match="future frames"):
+        small_agent(fake_env(4), contact_force=True, st_contact_lead=5)
+
+
 def test_supertrack_object_weight_and_noise():
     """--st_obj_w scales the object's three terms in SuperTrack's loss after calibration (1: the default code path, the same
     loss bit for bit); --st_obj_imag_noise perturbs the imagined object's velocities (0: no noise drawn, the same rollout)."""
@@ -290,6 +375,166 @@ def test_supertrack_object_weight_and_noise():
     assert not torch.equal(losses["plain"], losses["noise"])  # the object's velocities were perturbed in imagination
     w = agents["w3"].bal.w * agents["w3"].term_scale
     torch.testing.assert_close(w[4:], 3 * agents["plain"].bal.w[4:])
+
+
+def test_supertrack_object_tail():
+    """--st_obj_tail n: past the imagined window the world model predicts the object n more steps with the robot on its
+    reference (HOISuperTrack._tail_step) and the object's pose errors of those steps join the policy loss at a window step's
+    weights, on one rollout in TAIL_SHARE (_tail_loss). 0, the default, builds none of it; the window's own records are the
+    same with it; steps past the clip's last frame count nothing; the tail's gradient reaches the policy."""
+    from ndm_gym.tasks.hdmi import DECIMATION, relative_rot, rot_angle
+
+    for task in ("move_suitcase",):
+        env = fake_env(4, task=task)
+        agents = {}
+        for key, kw in {"plain": {}, "tail": {"st_obj_tail": 3}}.items():
+            torch.manual_seed(0)
+            a = small_agent(env, B=16, **kw)
+            a.wm_window, a.imag_step, a.imag_start = a._wm_window, a._imag_step, a._imag_start
+            for q in a.wm.parameters():  # a model whose object moves with the actions (its output layer starts at zero)
+                q.data.add_(0.05 * torch.randn_like(q))
+            agents[key] = a
+        plain, tail = agents["plain"], agents["tail"]
+        tail.tail_step = tail._tail_step
+        assert plain.obj_tail == 0 and not hasattr(plain, "tail_step") and tail.obj_tail == 3 and tail.tail_rollouts == 16 // tail.TAIL_SHARE
+        buf, _ = collect(env, plain, 12)
+        buf.window_keys = WINDOW_KEYS
+        recs, end = {}, []
+        for key, a in agents.items():
+            a.bal.calibrate(torch.ones(len(a.TERMS)), torch.ones(len(a.TERMS)))
+            torch.manual_seed(1)
+            st = a.starts(buf)
+            torch.manual_seed(2)
+            _, steps = a.imagine(st, None, end if key == "tail" else None)
+            recs[key] = torch.stack([x[0] for x in steps])
+        assert torch.equal(recs["plain"], recs["tail"]) and len(end) == 1  # the window is the same
+        So, t, ctx, kp = end[0]
+        n = tail.tail_rollouts
+        loss = tail._tail_loss(So, t, ctx, kp)
+        w, i, j = tail.bal.w, tail.terms.index("object_pos"), tail.terms.index("object_ori")
+        So_m, total = tuple(x[:n] for x in So), torch.zeros(n)
+        for k in range(3):
+            Sr, _ = tail.reference_state((t[:n] + k - 1).clamp(min=0), kp[:n])
+            u = tail.base_action(t[:n] + k).unsqueeze(1).expand(-1, DECIMATION, -1)
+            _, So_m, _ = tail.wm.step(Sr, So_m, u, ctx[:n])
+            f = (t[:n] + k).clamp(max=tail.L - 1)
+            if tail.hinged:
+                total = total + w[i] * (So_m[0].squeeze(-1) - tail.clip.obj_joint_pos[f]).abs()
+            else:
+                total = total + w[i] * (So_m[0] - tail.clip.obj_pos[f]).abs().sum(-1) + w[j] * rot_angle(relative_rot(tail.clip.obj_rot[f], So_m[1]))
+        torch.testing.assert_close(loss, total.mean())
+        assert loss > 0
+        grads = torch.autograd.grad(loss, list(tail.pi.parameters()), allow_unused=True)
+        assert any(g is not None and bool((g != 0).any()) for g in grads)  # through the object's state at the window's end
+        past = torch.full_like(t[:n], tail.L + 5)
+        _, e_op, e_oo = tail._tail_step(tuple(x[:n] for x in So), past, ctx[:n], kp[:n])
+        assert not e_op.any() and not e_oo.any()
+        out = tail.policy_update(buf)
+        assert not out["skipped"] and bool(torch.isfinite(out["pi_loss"]))
+    # a hinged object: the tail's step reads the hinge's angle against the clip's, and no orientation error
+    door = fake_env(4, task="open_door-feet")
+    door.hinged, door.hinge_frames, door.hinge_lim, door.ref_obj_joint_vel = True, (lambda: HINGES["open_door-feet"][0]), (-2.6, 0.0), torch.zeros(door.L)
+    door.clip = door.clip._replace(obj_joint_pos=-torch.rand(door.L, generator=torch.Generator().manual_seed(4)))
+    torch.manual_seed(0)
+    hinged = small_agent(door, B=16, st_obj_tail=2)
+    for q in hinged.wm.parameters():
+        q.data.add_(0.05 * torch.randn_like(q))
+    g = torch.Generator().manual_seed(5)
+    So = (-torch.rand(2, 1, generator=g), torch.randn(2, 1, generator=g))
+    t, ctx, kp = torch.tensor([7, door.L + 3]), torch.zeros(2, hinged.layout.dim), hinged.kp_com_b[:2]
+    So1, e_op, e_oo = hinged._tail_step(So, t, ctx, kp)
+    Sr, _ = hinged.reference_state(t - 1, kp)
+    _, want, _ = hinged.wm.step(Sr, So, hinged.base_action(t).unsqueeze(1).expand(-1, DECIMATION, -1), ctx)
+    assert torch.equal(So1[0], want[0]) and torch.equal(So1[1], want[1]) and not e_oo.any()
+    torch.testing.assert_close(e_op[0], (want[0][0, 0] - door.clip.obj_joint_pos[7]).abs())
+    assert e_op[0] > 0 and e_op[1] == 0  # the second starts past the clip's last frame
+    with pytest.raises(ValueError, match="st_obj_tail"):
+        small_agent(fake_env(4), st_obj_tail=-1)
+
+
+def test_supertrack_contact_weight():
+    """--st_contact_w scales the contact term in SuperTrack's loss after calibration, on top of --st_obj_w (1: the default
+    code path); refused at 0 or below."""
+    env = fake_env(4)
+    assert small_agent(env, st_contact_w=1.0).term_scale is None
+    assert torch.equal(small_agent(env, st_contact_w=3.0).term_scale, torch.tensor([1.0] * 6 + [3.0]))
+    both = small_agent(env, st_contact_w=3.0, obj_w=2.0, vel_terms=True)
+    assert torch.equal(both.term_scale, torch.tensor([1.0] * 4 + [2.0, 2.0, 6.0] + [1.0] * 3))
+    with pytest.raises(ValueError, match="st_contact_w"):
+        small_agent(env, st_contact_w=0.0)
+
+
+def test_supertrack_task_weights():
+    """--st_task_weights: no calibration. Each term's weight per imagined step is the slope at zero error of the task's own
+    rewards on its quantity, here by hand from HDMI's reward table (exp(-error / sigma): weight / sigma; the root's world
+    position 0.5 / 0.5, the local positions 2 x 0.5 / 0.5, the orientations 0.5 / 0.5 + 2 x 0.5 / 1, the joints 0.5 / 0.25,
+    the object's 1 / 0.5 each, the contact reward's weight x gain 1 x 5 (eef_contact_exp; roll_ball-hand's eef_contact_exp_max
+    has none; on the distance alone also / pos_sigma 0.3), the velocities 0.5 / 0.5, 0.5 / 2.5 and 0.5 / 2.5), over the
+    horizon; a hinged object's angle as its position term (1 / 0.5) and no orientation term; --st_obj_w and --st_contact_w on
+    top; the failure penalty's step worth the task's full tracking score (12, 8, 11). Off: calibration and the number of
+    terms, the default code path. Refused with --st_late_w, which sets weights itself."""
+    H = 4
+    base = [1.0, 2.0, 2.0, 2.0, 2.0, 2.0]  # keypoint_pos, keypoint_pos_local, keypoint_ori, joint_pos, object_pos, object_ori
+    vel = [1.0, 0.2, 0.2]
+    for task, contact, worth in (("move_suitcase", 5.0, 12.0), ("truman", 5.0, 12.0), ("roll_ball-hand", 1.0, 8.0)):
+        env = fake_env(4, task=task)
+        plain = small_agent(env, horizon=H, contact_force=True, vel_terms=True)
+        assert not bool(plain.bal.ready) and plain.step_worth == len(plain.terms) == 10
+        agent = small_agent(env, horizon=H, contact_force=True, vel_terms=True, st_task_weights=True)
+        assert bool(agent.bal.ready) and agent.step_worth == worth
+        torch.testing.assert_close(agent.bal.w, torch.tensor(base + [contact] + vel) / H)
+        dist = small_agent(env, horizon=H, st_task_weights=True)  # the contact term on the distance alone
+        torch.testing.assert_close(dist.bal.w, torch.tensor(base + [contact / 0.3]) / H)
+        both = small_agent(env, horizon=H, contact_force=True, st_task_weights=True, obj_w=2.0, st_contact_w=0.5)
+        torch.testing.assert_close(both.bal.w * both.term_scale, torch.tensor([1.0, 2.0, 2.0, 2.0, 4.0, 4.0, contact]) / H)
+    door = fake_env(4, task="open_door-feet")
+    door.hinged = True
+    door.hinge_frames = lambda: HINGES["open_door-feet"][0]
+    door.clip = door.clip._replace(obj_joint_pos=torch.zeros(door.L))
+    hinged = small_agent(door, horizon=H, contact_force=True, st_task_weights=True)
+    assert hinged.step_worth == 11.0
+    torch.testing.assert_close(hinged.bal.w, torch.tensor([1.0, 2.0, 2.0, 2.0, 2.0, 0.0, 5.0]) / H)
+    with pytest.raises(ValueError, match="st_task_weights"):
+        small_agent(fake_env(4), st_task_weights=True, st_late_w=1.0)
+
+
+def test_supertrack_task_weights_with_task_penalties():
+    """--st_task_weights with --st_task_penalties: the terms are in the reward's units, so the penalties cost HDMI's own
+    weights (w_pen 1) where the calibrated terms take n / the full tracking score; the terms' weights and a failed step's
+    worth are --st_task_weights' unchanged, and the loss is the loss without the penalties plus their mean over the
+    imagined steps and rollouts."""
+    env = fake_env(8, task="truman")
+    kw = dict(horizon=3, contact_force=True, st_task_weights=True)
+    plain, pen = small_agent(env, **kw), small_agent(env, **kw, task_penalties=True)
+    assert plain.w_pen == 0.0 and plain.penalties == [] and pen.w_pen == 1.0 and len(pen.penalties) > 2
+    assert torch.equal(pen.bal.w, plain.bal.w) and pen.step_worth == plain.step_worth == 12.0
+    assert small_agent(env, task_penalties=True).w_pen == 7 / 12  # without --st_task_weights: as before
+    g = torch.Generator().manual_seed(0)
+    E, d, A = torch.rand(3, 8, len(plain.terms), generator=g), torch.zeros(3, 8), torch.zeros(3, 8, NUM_ACTIONS)
+    c = torch.rand(3, 8, generator=g)  # the steps' penalty costs (minus HDMI's weighted penalties)
+    survive = lambda x: torch.cumprod(1 - x, 0)  # noqa: E731
+    base, _ = plain._loss([(E[h], d[h], A[h]) for h in range(3)], survive)
+    loss, _ = pen._loss([(E[h], d[h], A[h], c[h]) for h in range(3)], survive)
+    torch.testing.assert_close(loss, base + c.mean())
+
+
+def test_supertrack_task_weights_loss_and_penalty():
+    """With --st_task_weights the loss is the weights times the terms' sums over the window, and a failed imagined step adds
+    st_fail_w x the full tracking score / H per rollout; the first loss leaves the weights as they are (no calibration)."""
+    env = fake_env(8, task="move_suitcase")
+    agent = small_agent(env, horizon=3, contact_force=True, st_task_weights=True)
+    agent.args.st_fail_w = 2.0  # small_agent's runs have none
+    w0 = agent.bal.w.clone()
+    E = torch.rand(3, 8, len(agent.terms))
+    d = torch.zeros(3, 8)
+    d[1, :4] = 1.0  # half the rollouts fail at their second step
+    A = torch.zeros(3, 8, NUM_ACTIONS)
+    steps = [(E[h], d[h], A[h]) for h in range(3)]
+    loss, alive = agent._loss(steps, lambda x: torch.cumprod(1 - x, 0))
+    assert torch.equal(agent.bal.w, w0)
+    fail = 2.0 * (12.0 / 3) * (1 - alive).sum(0).mean()  # two failed steps in half the rollouts: 2 x 4 x 1
+    torch.testing.assert_close(loss, (w0 * E.sum(0).mean(0)).sum() + fail)
+    torch.testing.assert_close(fail, torch.tensor(8.0))
 
 
 def test_supertrack_velocity_terms_and_task_penalties():
@@ -352,6 +597,100 @@ def test_supertrack_velocity_terms_and_task_penalties():
     out = both.policy_update(buf)  # st_fail_w and st_reg are 0
     assert out.pop("skipped") is False and all(torch.isfinite(v) for v in out.values())
     torch.testing.assert_close(out["pi_loss"], expected.detach())
+
+
+def test_train_hoi_explore_options(capsys):
+    """train_hoi's --st_explore_shift (0: off) with --st_explore_share, --st_explore_tau and --st_explore_dir: either algorithm's
+    collection; the share, the correlation time and the direction only with the shift, each in its range."""
+    from ndm_gym import train_hoi
+
+    base = ["--algo", "supertrack", "--task", "traverse_door"]
+    a = train_hoi.parse_args(base)
+    assert a.st_explore_shift == 0 and a.st_explore_share == 0.25 and a.st_explore_tau == 50
+    a = train_hoi.parse_args(base + ["--st_explore_shift", "0.3", "--st_explore_share", "0.5", "--st_explore_tau", "25"])
+    assert (a.st_explore_shift, a.st_explore_share, a.st_explore_tau) == (0.3, 0.5, 25) and a.st_explore_dir == "random"
+    sm = ["--algo", "supermimic", "--task", "traverse_door"]
+    a = train_hoi.parse_args(sm + ["--st_explore_shift", "0.3", "--st_explore_dir", "object"])
+    assert a.st_explore_shift == 0.3 and a.st_explore_dir == "object"
+    assert train_hoi.parse_args(base + ["--st_explore_shift", "0.3", "--st_explore_dir", "object"]).st_explore_dir == "object"
+    for argv, msg in ((base + ["--st_explore_share", "0.5"], "needs --st_explore_shift"), (base + ["--st_explore_tau", "20"], "needs --st_explore_shift"),
+                      (sm + ["--st_explore_dir", "object"], "needs --st_explore_shift"),
+                      (base + ["--st_explore_shift", "-0.1"], "must be >= 0"), (base + ["--st_explore_shift", "0.3", "--st_explore_share", "0"], "(0, 1]"),
+                      (base + ["--st_explore_shift", "0.3", "--st_explore_share", "1.5"], "(0, 1]"),
+                      (base + ["--st_explore_shift", "0.3", "--st_explore_tau", "0.5"], ">= 1")):  # fmt: skip
+        with pytest.raises(SystemExit):
+            train_hoi.parse_args(argv)
+        assert msg in capsys.readouterr().err, msg
+
+
+def test_observation_shift_toward_object():
+    """ObservationShift with toward_object (--st_explore_dir object): the same random state and so the same offset sizes, gate
+    and cap as the random direction, each shift planar and pointed from the reference root towards the object (``toward``)."""
+    from ndm_gym.train_hoi import ObservationShift
+
+    N = 400
+    toward = torch.randn(N, 3)
+    toward[:, 2] = 5.0  # height is not a direction
+    ahead = torch.arange(N) < 50
+    torch.manual_seed(1)
+    rand = ObservationShift(N, 0.3, 0.5, 50.0, "cpu")
+    a = [rand.advance(ahead if t > 30 else torch.zeros(N, dtype=torch.bool)) for t in range(60)]
+    torch.manual_seed(1)
+    obj = ObservationShift(N, 0.3, 0.5, 50.0, "cpu", toward_object=True)
+    b = [obj.advance(ahead if t > 30 else torch.zeros(N, dtype=torch.bool), toward) for t in range(60)]
+    u = toward[:, :2] / toward[:, :2].norm(dim=-1, keepdim=True)
+    for sa, sb in zip(a, b):
+        torch.testing.assert_close(sb.norm(dim=-1), sa.norm(dim=-1), atol=1e-6, rtol=1e-6)  # the same sizes
+        assert (sb[:, 2] == 0).all() and (sb[N // 2 :] == 0).all()
+        on = sb.norm(dim=-1) > 0
+        torch.testing.assert_close(sb[on, :2] / sb[on, :2].norm(dim=-1, keepdim=True), u[on], atol=1e-5, rtol=0)  # towards the object
+
+
+def test_observation_shift():
+    """train_hoi's ObservationShift (--st_explore_shift): the first round(share N) environments get a planar offset of the
+    given RMS size and correlation time, the others none; the gate opens over 16 steps, closes over 16 while a contact is
+    ahead, and an ended episode starts again at zero; ``deviation`` averages the planar distance from the reference root."""
+    from types import SimpleNamespace
+
+    from ndm_gym.train_hoi import ObservationShift
+
+    torch.manual_seed(0)
+    N, size, tau = 800, 0.3, 50.0
+    sh = ObservationShift(N, size, 0.25, tau, "cpu")
+    assert sh.n_on == 200
+    none = torch.zeros(N, dtype=torch.bool)
+    out, raw = [], []
+    for _ in range(3000):
+        out.append(sh.advance(none))
+        raw.append(sh.d.clone())
+    out, raw = torch.stack(out), torch.stack(raw)  # (T, N, 3): the shifts, and the offsets before the gate and the cap
+    assert (out[:, 200:] == 0).all() and (out[..., 2] == 0).all()
+    assert (out[0, :200, :2] != 0).all()  # the first step: a fresh offset at a gate of 1/16
+    assert out.norm(dim=-1).max() <= ObservationShift.CAP + 1e-6  # shortened to 0.4 m
+    D = raw[500:, :200, :2]
+    rms = D.pow(2).sum(-1).mean().sqrt().item()
+    assert abs(rms - size) < 0.02, rms
+    lag = int(tau)
+    corr = ((D[lag:] * D[:-lag]).sum(-1).mean() / D.pow(2).sum(-1).mean()).item()
+    assert abs(corr - torch.exp(torch.tensor(-1.0)).item()) < 0.05, corr  # exp(-lag / tau)
+    frac = (out[500:, :200, :2].norm(dim=-1) > ObservationShift.CAP - 1e-6).float().mean().item()
+    assert abs(frac - torch.exp(torch.tensor(-((ObservationShift.CAP / size) ** 2))).item()) < 0.03, frac  # Rayleigh: P(|d| > cap)
+    torch.testing.assert_close(sh.g, torch.ones(N), atol=0, rtol=0)  # opened by 1/16 a step from zero
+    ahead = torch.arange(N) < 100  # a contact ahead for the first 100 environments
+    for _ in range(16):
+        s = sh.advance(ahead)
+    assert (s[:100] == 0).all() and (s[100:200, :2] != 0).all()
+    torch.testing.assert_close(sh.g[:100], torch.zeros(100), atol=0, rtol=0)
+    done = (torch.arange(N) >= 150) & (torch.arange(N) < 175)
+    sh.reset(done)
+    assert (sh.d[done] == 0).all() and (sh.g[done] == 0).all() and (sh.d[175:200, :2] != 0).all()
+    sh.advance(none)
+    torch.testing.assert_close(sh.g[done], torch.full((25,), 1 / 16), atol=0, rtol=0)  # the gate reopens from zero
+    root = torch.zeros(N, 3)
+    root[:200, 0] = 0.4
+    x = SimpleNamespace(now=SimpleNamespace(root_pos=root), ref=SimpleNamespace(body_pos=torch.zeros(N, 5, 16, 3)))
+    dev, dev0 = sh.deviation(x)
+    assert abs(dev.item() - 0.4) < 1e-6 and dev0.item() == 0
 
 
 def eager(agent):
@@ -675,25 +1014,55 @@ def test_train_hoi_refuses_the_options_it_does_not_implement():
                    "wm_hidden", "wm_act", "wm_no_ln", "wm_backbone", "rf_dim", "rf_layers", "rf_heads", "rf_registers", "wm_batches", "wm_batch",
                    "pi_batch", "lr", "wm_lr", "gamma", "lam", "action_noise", "critic_epochs", "critic_minibatches", "warmup_steps",
                    "wm_only_iters", "lr_decay_iters", "lr_decay_hours", "ckpt_every", "max_hours", "ckpt_hours", "log_every", "log_dir", "seed",
-                   "resume", "amp", "st_late_w", "pi_rollout_clip", "wm_input_noise", "wm_smooth_w", "wm_smooth_eps", "wm_smooth_dirs"}  # fmt: skip
+                   "resume", "amp", "st_late_w", "pi_rollout_clip", "wm_input_noise", "wm_smooth_w", "wm_smooth_eps", "wm_smooth_dirs",
+                   "bptt_decay"}  # fmt: skip
     refused = set(train_hoi.UNSUPPORTED) | {"clips"}
-    assert len(train_hoi.UNSUPPORTED) == 35 and not implemented & refused and implemented | refused == set(actions)
+    assert len(train_hoi.UNSUPPORTED) == 36 and not implemented & refused and implemented | refused == set(actions)
     base = ["--algo", "supertrack", "--task", "move_suitcase"]
     assert not train_hoi.parse_args(base).st_contact_force and train_hoi.parse_args(base + ["--st_contact_force"]).st_contact_force
     for extra in (["--st_contact_force"], ["--st_obj_w", "3"], ["--st_obj_imag_noise", "0.1"], ["--st_vel_terms"], ["--st_task_penalties"],
-                  ["--st_late_w", "1"], ["--st_ref_replay", "0.4"]):  # fmt: skip
+                  ["--st_late_w", "1"], ["--st_ref_replay", "0.4"], ["--st_contact_w", "3"], ["--st_task_weights"],
+                  ["--st_contact_force", "--st_contact_all"], ["--st_contact_force", "--st_contact_lead", "16"], ["--st_obj_tail", "8"]):  # fmt: skip
         with pytest.raises(SystemExit):
             train_hoi.parse_args(["--algo", "supermimic", "--task", "move_suitcase"] + extra)
+    assert train_hoi.parse_args(base + ["--st_task_weights", "--st_vel_terms", "--st_obj_w", "2"]).st_task_weights
+    with pytest.raises(SystemExit):  # it sets the terms' weights itself
+        train_hoi.parse_args(base + ["--st_task_weights", "--st_late_w", "1"])
+    a = train_hoi.parse_args(["--algo", "supertrack", "--task", "truman", "--st_task_weights", "--st_task_penalties"])
+    assert a.st_task_weights and a.st_task_penalties
+    assert train_hoi.parse_args(base).st_contact_w == 1 and train_hoi.parse_args(base + ["--st_contact_w", "3"]).st_contact_w == 3
+    assert not train_hoi.parse_args(base).st_contact_all and train_hoi.parse_args(base + ["--st_contact_force", "--st_contact_all"]).st_contact_all
+    with pytest.raises(SystemExit):  # the option sets --st_contact_force's term
+        train_hoi.parse_args(base + ["--st_contact_all"])
+    assert train_hoi.parse_args(base).st_contact_lead == 0 and train_hoi.parse_args(base + ["--st_contact_force", "--st_contact_lead", "16"]).st_contact_lead == 16
+    assert train_hoi.parse_args(base).st_obj_tail == 0 and train_hoi.parse_args(base + ["--st_obj_tail", "128"]).st_obj_tail == 128
+    with pytest.raises(SystemExit):  # no negative tail
+        train_hoi.parse_args(base + ["--st_obj_tail", "-1"])
+    for extra in (["--st_contact_lead", "16"], ["--st_contact_force", "--st_contact_lead", "5"]):  # its term, and the reference's frames
+        with pytest.raises(SystemExit):
+            train_hoi.parse_args(base + extra)
+    sm = ["--algo", "supermimic", "--task", "traverse_door"]  # the training reward's contact term: supermimic's option
+    assert train_hoi.parse_args(sm).rew_contact_w == 1 and train_hoi.parse_args(sm + ["--rew_contact_w", "8"]).rew_contact_w == 8
+    for bad in (base + ["--rew_contact_w", "2"], sm + ["--rew_contact_w", "0"]):  # supermimic's, and positive
+        with pytest.raises(SystemExit):
+            train_hoi.parse_args(bad)
     a = train_hoi.parse_args(base + ["--st_obj_w", "3", "--st_obj_imag_noise", "0.1"])
     assert a.st_obj_w == 3 and a.st_obj_imag_noise == 0.1 and not a.st_vel_terms and not a.st_task_penalties and a.st_ref_replay == 0
     a = train_hoi.parse_args(base + ["--st_vel_terms", "--st_task_penalties", "--st_ref_replay", "0.4", "--st_late_w", "1"])
     assert a.st_vel_terms and a.st_task_penalties and a.st_ref_replay == 0.4 and a.st_late_w == 1
     assert not a.priv_obs and train_hoi.parse_args(base + ["--priv_obs"]).priv_obs
+    assert a.wm_obj_rel_w == 0 and train_hoi.parse_args(base + ["--wm_obj_rel_w", "0.3"]).wm_obj_rel_w == 0.3  # both algorithms' option
+    assert train_hoi.parse_args(["--algo", "supermimic", "--task", "move_suitcase", "--wm_obj_rel_w", "1"]).wm_obj_rel_w == 1
+    with pytest.raises(SystemExit):
+        train_hoi.parse_args(base + ["--wm_obj_rel_w", "-0.1"])
     assert train_hoi.parse_args(["--algo", "supermimic", "--task", "move_suitcase", "--priv_obs"]).priv_obs
     sm = ["--algo", "supermimic", "--task", "move_suitcase"]
     a = train_hoi.parse_args(sm + ["--pi_rollout_clip", "3", "--wm_input_noise", "0.1", "--wm_smooth_w", "1"])  # both algorithms' options
     assert a.pi_rollout_clip == 3 and a.wm_input_noise == 0.1 and a.wm_smooth_w == 1
-    for bad in (["--st_obj_w", "0"], ["--st_obj_imag_noise", "-1"], ["--st_ref_replay", "-0.1"]):
+    assert train_hoi.parse_args(sm).bptt_decay == 1 and train_hoi.parse_args(sm + ["--bptt_decay", "0.95"]).bptt_decay == 0.95  # both algorithms'
+    assert train_hoi.parse_args(base + ["--bptt_decay", "0.95"]).bptt_decay == 0.95
+    for bad in (["--st_obj_w", "0"], ["--st_obj_imag_noise", "-1"], ["--st_ref_replay", "-0.1"], ["--st_contact_w", "0"], ["--bptt_decay", "0"],
+                ["--bptt_decay", "1.5"]):  # fmt: skip
         with pytest.raises(SystemExit):
             train_hoi.parse_args(base + bad)
     for name in refused:

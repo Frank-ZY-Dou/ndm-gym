@@ -15,8 +15,8 @@ import pytest
 import torch
 
 from ndm_gym.core.rotations import axis_angle_to_mat, so3_exp
-from ndm_gym.evaluate_hoi import (DEBUG_TERMS, EvalTerms, accumulate, check_ckpt, csv_columns, csv_row, feet_after_step, load_run_args, new_stats,
-                                  reward_keys, run_algo, summarize)  # fmt: skip
+from ndm_gym.evaluate_hoi import (DEBUG_TERMS, EvalTerms, accumulate, check_ckpt, contact_manifold, csv_columns, csv_row, feet_after_step,
+                                  load_run_args, new_stats, reward_keys, run_algo, solid_props, summarize)  # fmt: skip
 from ndm_gym.tasks import hdmi_tasks
 from ndm_gym.tasks.hdmi import DECIMATION, GROUPS, JOINT_NAMES, KEYPOINT_NAMES, NUM_ACTIONS, FeetContact, HDMIInput, HDMIRef, HDMIState, HDMITask
 
@@ -339,6 +339,23 @@ def test_run_algo_and_checks(tmp_path):
     check_ckpt({"args": dict(p), "agent": {}}, p, "ckpt")
     with pytest.raises(ValueError):
         check_ckpt({"args": {**p, "phase": "train"}, "agent": {}}, p, "ckpt")
+
+
+def test_contact_manifold_is_the_runs_unless_chosen():
+    """The evaluation's simulator: the run's --sim_contact_manifold (a run from before the option and a PPO run trained
+    without it), or the one chosen."""
+    old, off, on = {"task": "push_box", "algo": "supertrack"}, {"task": "push_box", "sim_contact_manifold": False}, {"task": "push_box", "sim_contact_manifold": True}
+    assert not contact_manifold(old) and not contact_manifold(off) and contact_manifold(on)
+    assert not contact_manifold({"task": "push_box", "phase": "train"}, "run")
+    for a in (old, off, on):
+        assert contact_manifold(a, "on") and not contact_manifold(a, "off")
+    with pytest.raises(ValueError):
+        contact_manifold(on, "yes")
+    solid = {"task": "topple_wood_board_and_cross", "sim_solid_props": True}  # the solid props: the same rule, their own key
+    assert not solid_props(old) and not solid_props(on) and solid_props(solid) and not contact_manifold(solid)
+    assert solid_props(old, "on") and not solid_props(solid, "off")
+    with pytest.raises(ValueError):
+        solid_props(solid, "yes")
 
 
 HAVE_SIM = torch.cuda.is_available() and importlib.util.find_spec("isaaclab") is not None

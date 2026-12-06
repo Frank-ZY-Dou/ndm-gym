@@ -64,6 +64,65 @@ def test_prop_filter_pairs():
         prop_filter_pairs(builder, {**patterns, "pc": "/World/envs/env_[^/]+/pc"})
 
 
+@needs_isaaclab
+def test_solid_prop_boxes():
+    """A named prop's colliding boxes get the depth below their top faces in every world (the top stays, the other props,
+    shapes and bodies are untouched); refused for a dynamic prop, a tilted one, a world without the prop's box, a box
+    deeper than the depth."""
+    import warp as wp
+    from newton import BodyFlags, GeoType, ShapeFlags
+
+    from ndm_gym.sim.rigid.hdmi_sim import SOLID_PROP_DEPTH, solid_prop_boxes
+
+    K, D, C = int(BodyFlags.KINEMATIC), int(BodyFlags.DYNAMIC), int(ShapeFlags.COLLIDE_SHAPES)
+    ident = (0.0, 0.0, 0.0, 1.0)
+
+    def make():
+        bodies = [(w, f"/World/envs/env_{w}/{n}/{n}_link", K if n.startswith("p") else D) for w in range(2) for n in ("robot", "pa", "pb")]
+        shapes = [(-1, C, GeoType.PLANE, (0.0, 0.0, 0.0), (0.0, 0.0, 0.0))]
+        for b, (_, label, _) in enumerate(bodies):
+            if "/pa/" in label:  # a plate 4 cm thick, a visual copy of it and a sphere on the same body
+                shapes += [(b, C, GeoType.BOX, (1.0, 1.0, 0.02), (0.1, 0.2, 0.3)), (b, 0, GeoType.BOX, (1.0, 1.0, 0.02), (0.1, 0.2, 0.3)),
+                           (b, C, GeoType.SPHERE, (0.1, 0.0, 0.0), (0.0, 0.0, 0.5))]
+            else:
+                shapes += [(b, C, GeoType.BOX, (0.1, 0.1, 0.02), (0.0, 0.0, 0.0))]
+        return SimpleNamespace(body_world=[w for w, _, _ in bodies], body_label=[lab for _, lab, _ in bodies], body_flags=[f for _, _, f in bodies],
+                               body_q=[wp.transform((float(b), 0.0, 0.97), ident) for b in range(len(bodies))],
+                               shape_body=[b for b, *_ in shapes], shape_flags=[f for _, f, *_ in shapes], shape_type=[int(t) for _, _, t, *_ in shapes],
+                               shape_scale=[sc for *_, sc, _ in shapes], shape_transform=[wp.transform(pos, ident) for *_, pos in shapes],
+                               body_shapes={b: [s for s, (sb, *_) in enumerate(shapes) if sb == b] for b in range(-1, len(bodies))})  # fmt: skip
+
+    pa = {"pa": "/World/envs/env_[^/]+/pa"}
+    b0, b1 = make(), make()
+    changed = solid_prop_boxes(b1, pa)
+    boxes = [s for s, b in enumerate(b0.shape_body) if b >= 0 and "/pa/" in b0.body_label[b] and b0.shape_flags[s] and b0.shape_type[s] == int(GeoType.BOX)]
+    assert sorted(changed) == boxes and len(boxes) == 2
+    half = SOLID_PROP_DEPTH / 2
+    for s in range(len(b0.shape_body)):
+        t0, t1 = [float(v) for v in b0.shape_transform[s]], [float(v) for v in b1.shape_transform[s]]
+        if s in boxes:
+            assert tuple(b1.shape_scale[s]) == (1.0, 1.0, half)
+            assert t1[:2] == t0[:2] and t1[3:] == t0[3:] and t1[2] + half == pytest.approx(t0[2] + 0.02)  # the top face stays
+        else:
+            assert tuple(b1.shape_scale[s]) == tuple(b0.shape_scale[s]) and t1 == t0
+    assert solid_prop_boxes(make(), {}) == []
+    assert tuple(make().shape_scale[1]) != (1.0, 1.0, half) and len(solid_prop_boxes(make(), pa, depth=0.5)) == 2
+    with pytest.raises(RuntimeError, match="not a kinematic body"):
+        solid_prop_boxes(make(), {"robot": "/World/envs/env_[^/]+/robot"})
+    with pytest.raises(RuntimeError, match="no colliding box"):
+        solid_prop_boxes(make(), {**pa, "pc": "/World/envs/env_[^/]+/pc"})
+    with pytest.raises(RuntimeError, match="more than the"):
+        solid_prop_boxes(make(), pa, depth=0.03)
+    tilted = make()
+    tilted.body_q[1] = wp.transform((1.0, 0.0, 0.97), (0.0, 0.3826834, 0.0, 0.9238795))
+    with pytest.raises(RuntimeError, match="not upright"):
+        solid_prop_boxes(tilted, pa)
+    turned = make()
+    turned.shape_transform[boxes[0]] = wp.transform((0.1, 0.2, 0.3), (0.3826834, 0.0, 0.0, 0.9238795))
+    with pytest.raises(RuntimeError, match="not upright"):
+        solid_prop_boxes(turned, pa)
+
+
 def place_worker(task: str, out: str):
     """speed_hoi's physics scene of ``task`` (4 envs, four substeps per step) after place_scene, before any step: the
     largest differences of the robot's root pose and joints, the object's root position or hinge angle and the props'

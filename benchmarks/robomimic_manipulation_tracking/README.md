@@ -76,15 +76,21 @@ two arms handing an object over.
   seed 1 (other starts than the results'). With S(i) and E(i) the mean success and object error of the evaluations at i,
   i - 250 and i - 500, a run stops at the first i where E(i) > 0.97 E(i - 1,000) and either S(i) >= 0.99 or
   S(i) < S(i - 1,000) + 0.01: the error improved by less than 3 % over 1,000 iterations, and the success holds or stopped
-  improving. Otherwise it runs to the cap. The checkpoint at the stop, not the best one, is the run's result.
-- **Evaluation:** `evaluate_robomimic` on the stop checkpoint: 256 rollouts of the whole demonstration from perturbed
+  improving. Otherwise it runs to the cap.
+- **Result, the same for both algorithms:** the checkpoint up to the stop that these evaluations rank best: the highest
+  success; those within 0.01 of it are tied; of them the lowest object error, then the earliest; never one in which every
+  rollout terminated. The rule above reads a fall as no improvement, so a stop can fall on a dip; the result does not.
+- **Evaluation:** `evaluate_robomimic` on the result checkpoint: 256 rollouts of the whole demonstration from perturbed
   starts (0.01 rad on the arms' joints, evaluation seed 5), without exploration noise. Per task and configuration: the
   success; the share of episodes ended early; the tracked objects' position (mm) and rotation errors against the
   demonstration (means over the frames of the rollouts that do not terminate) and at the last frame; the grippers'
   keypoints. MuJoCo-Warp's contact order is not deterministic, so two evaluations of one checkpoint on the same starts
   differ a little; each number is one evaluation.
 - **Time to the target:** a success of at least 0.99 with the objects within 10 mm (the hand task's target): the training
-  clock of the first kept checkpoint from which every later one up to the stop meets it on the evaluation's starts.
+  clock of the first kept checkpoint from which every later one up to the result checkpoint meets it on the evaluation's
+  starts.
+- **Consistency:** the share of a run's kept checkpoints from 1,750 iterations (the earliest the rule can stop) to its stop
+  whose evaluation for the stop rule succeeds in at least 99 % of its rollouts.
 - **Reference:** the same rollouts with the demonstration's joint positions as the servos' targets, without a policy.
 - **Motion:** each run's rollout from the unperturbed start beside the demonstration's same frames (`motion.py`): the
   arms' joint acceleration and jerk, the share of their velocity above 5 Hz (power over power, and the mean over the joints of
@@ -96,7 +102,7 @@ two arms handing an object over.
 
 ```bash
 python tools/download_robomimic.py                                                          # the data and assets, pinned and checked
-benchmarks/robomimic_manipulation_tracking/run_formal.sh                                    # 18 runs, each evaluated at its stop
+benchmarks/robomimic_manipulation_tracking/run_formal.sh                                    # 18 runs, each evaluated at its result checkpoint
 python benchmarks/robomimic_manipulation_tracking/time_to.py logs/robomimic_formal/*_s??    # the time to the target
 python benchmarks/robomimic_manipulation_tracking/motion.py SuperTrack=<run>/eval/rollout_0.npz   # its motion beside the demonstration's
 ```

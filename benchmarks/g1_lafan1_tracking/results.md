@@ -24,12 +24,69 @@ of 0.1, imagination kicks 0.3, reward kernels ×0.7). Its most accurate configur
 0.1 and SuperTrack's offsets about the reference pose; how the named configurations were chosen after the tuning rounds:
 [below](#the-most-accurate-configurations).
 
+## The four accurate configurations, seeds 12-14
+
+The four named accurate configurations on fresh seeds 12-14: 3 h of training each on one A100 40GB SXM4, the four at once on one
+node, scored as the main comparison (the last checkpoint's three standard evaluations and its pushes of 1 and 2 m/s); mean ± sd
+over the seeds. No run failed a clip in the standard evaluations or dropped late (an evaluation during training below 0.60 after
+its first at or above 0.82).
+
+| 3 h on one A100 40GB SXM4, seeds 12-14 | SuperTrack, MLP | SuperMimic, MLP | SuperTrack-RF | SuperMimic-RF |
+|---|---|---|---|---|
+| return | 0.899 ± 0.003 | 0.913 ± 0.002 | 0.890 ± 0.003 | 0.904 ± 0.002 |
+| failed clips | 0.00 ± 0.00 | 0.00 ± 0.00 | 0.00 ± 0.00 | 0.00 ± 0.00 |
+| MPJPE-local (mm) | 10.8 ± 0.2 | 16.4 ± 0.3 | 11.4 ± 0.1 | 17.4 ± 0.3 |
+| joint angle (deg) | 2.10 ± 0.07 | 2.93 ± 0.04 | 2.09 ± 0.03 | 3.19 ± 0.01 |
+| failed at 1 m/s pushes | 2.7 ± 0.6 | 3.0 ± 1.0 | 3.3 ± 2.1 | 3.0 ± 1.0 |
+| failed at 2 m/s pushes | 21.7 ± 0.6 | 11.7 ± 1.5 | 14.7 ± 2.3 | 12.3 ± 2.9 |
+| iterations in 3 h | 63,284, 63,300, 63,381 | 66,912, 66,940, 66,946 | 44,300, 44,142, 44,346 | 26,250, 26,282, 26,168 |
+
+| per seed (12 / 13 / 14) | return | MPJPE-local (mm) | joint angle (deg) | failed at 1 m/s pushes | failed at 2 m/s pushes |
+|---|---|---|---|---|---|
+| SuperTrack, MLP | 0.8957 / 0.9003 / 0.9007 | 11.02 / 10.69 / 10.73 | 2.17 / 2.04 / 2.08 | 2 / 3 / 3 | 22 / 22 / 21 |
+| SuperMimic, MLP | 0.9146 / 0.9108 / 0.9150 | 16.16 / 16.41 / 16.73 | 2.91 / 2.89 / 2.97 | 4 / 3 / 2 | 13 / 10 / 12 |
+| SuperTrack-RF | 0.8916 / 0.8861 / 0.8918 | 11.24 / 11.46 / 11.44 | 2.06 / 2.08 / 2.12 | 1 / 4 / 5 | 12 / 16 / 16 |
+| SuperMimic-RF | 0.9041 / 0.9026 / 0.9061 | 17.21 / 17.70 / 17.32 | 3.20 / 3.19 / 3.18 | 4 / 2 / 3 | 14 / 14 / 9 |
+
+| Welch 95 % intervals | return | MPJPE-local (mm) | joint angle (deg) | failed at 1 m/s pushes | failed at 2 m/s pushes |
+|---|---|---|---|---|---|
+| SuperTrack-RF - SuperTrack MLP | **-0.009 [-0.016, -0.002]** | **+0.6 [+0.2, +0.9]** | -0.01 [-0.15, +0.13] | +0.7 [-4.1, +5.4] | **-7.0 [-12.3, -1.7]** |
+| SuperMimic-RF - SuperMimic MLP | **-0.009 [-0.014, -0.004]** | **+1.0 [+0.4, +1.6]** | **+0.26 [+0.16, +0.36]** | +0.0 [-2.3, +2.3] | +0.7 [-5.3, +6.6] |
+| SuperTrack MLP - SuperMimic MLP | **-0.015 [-0.020, -0.009]** | **-5.6 [-6.2, -5.0]** | **-0.83 [-0.96, -0.70]** | -0.3 [-2.4, +1.7] | **+10.0 [+6.7, +13.3]** |
+| SuperTrack-RF - SuperMimic-RF | **-0.014 [-0.021, -0.008]** | **-6.0 [-6.6, -5.5]** | **-1.10 [-1.17, -1.03]** | +0.3 [-4.0, +4.7] | +2.3 [-3.7, +8.4] |
+
+Bold where an interval excludes 0. With no failed clip in any run, every difference in failed clips is +0.00 [+0.00, +0.00].
+
+- **Each algorithm's strengths.** SuperMimic has the higher return with both world models. SuperTrack has the lower MPJPE-local
+  and joint angle with both. Under 2 m/s pushes SuperTrack-RF fails fewer clips than SuperTrack's MLP and is level with
+  SuperMimic-RF. SuperMimic's MLP fails fewer than SuperTrack's.
+- **Same budget, fewer iterations.** SuperTrack-RF runs 70 % and SuperMimic-RF 39 % of the MLP's iterations in the 3 h. Each
+  scores 0.009 below its MLP in return. SuperTrack-RF's joint angle is level with its MLP's.
+
+What the RigidFormer configurations carry beyond [their starting point](#the-rigidformers-most-accurate-configurations):
+
+| option | configurations | what it changes |
+|---|---|---|
+| `--rf_bptt_keep_qkvg` | both | the fused blocks keep their q/k/v/gate products for the policy's backward pass instead of recomputing them |
+| `--rf_bwd_fuse_norm` | both | the blocks' backward pass multiplies the gradient by the q/k/v/gate weight inside the norm's kernel |
+| `--rf_readout_fold_heads` | both | the world-model fit's read-out goes through the heads' product with the output projection |
+| `--eprobe_lean --gc_freeze` | both | a probe sweep computes only what it reads; Python's garbage collector is frozen after setup |
+| `--action_noise` 0.035 / 0.1 | SuperTrack-RF / SuperMimic-RF | a third of the earlier collection noise, the values the MLP configurations were screened at |
+| `--rf_readout_hidden 128 --rf_readout_per_token` | SuperTrack-RF | the read-out runs once per token instead of once per body, at width 128: a lighter read-out and a different model |
+
+- **Why.** The first four shorten an iteration and change nothing but rounding, so the 3 h hold more iterations. With the lower
+  noise SuperMimic-RF's return no longer falls back late in a run; SuperTrack-RF's return and pose error are level with the
+  earlier noise's. The per-token read-out does fewer operations a step, and its 3 h scores were level with the default
+  read-out's.
+- **The read-out.** Both RigidFormer configurations were screened with the same lighter read-outs. SuperMimic-RF keeps its own,
+  which scored higher than each lighter one.
+
 ## The most accurate configurations
 
 The named most accurate configurations with the MLP world model: 3 h of training each on one A100 40GB SXM4, seeds
-7-9, scored as the main comparison (the last checkpoint's three standard evaluations and its pushes of 1 and 2 m/s);
-mean ± sd over the seeds. No run dropped late (an evaluation during training below 0.60 after its first at or above
-0.82).
+7-9 (seeds 12-14: [above](#the-four-accurate-configurations-seeds-12-14)), scored as the main comparison (the last
+checkpoint's three standard evaluations and its pushes of 1 and 2 m/s); mean ± sd over the seeds. No run dropped late (an
+evaluation during training below 0.60 after its first at or above 0.82).
 
 | MLP world model | `lafan1-supertrack-accurate` | `lafan1-supermimic-accurate` | SuperTrack - SuperMimic |
 |---|---|---|---|
@@ -67,8 +124,9 @@ exclude 0.
 
 ## The RigidFormer's most accurate configurations
 
-The named most accurate configurations with the small RigidFormer world model (`--rf_merge joints --rf_dim 128 --rf_layers 2`:
-one token per anatomical joint, width 128, 2 blocks): 3 h of training each on one A100 40GB SXM4, seeds 7-9, scored as the
+The small RigidFormer world model's accurate configurations (`--rf_merge joints --rf_dim 128 --rf_layers 2`: one token per
+anatomical joint, width 128, 2 blocks) before the options they now carry ([above](#the-four-accurate-configurations-seeds-12-14)):
+3 h of training each on one A100 40GB SXM4, seeds 7-9, scored as the
 main comparison (the last checkpoint's three standard evaluations and its pushes of 1 and 2 m/s); mean ± sd over the seeds, beside
 the MLP's rows. No run dropped late (an evaluation during training below 0.60 after its first at or above 0.82).
 
@@ -100,9 +158,9 @@ the MLP's rows. No run dropped late (an evaluation during training below 0.60 af
   trained 3 h in two arms, its schedule as it was and the learning rate's cosine over the 3 h (`--lr_decay_hours 3`), one run each
   with seed 0, and the better arm, the cosine for both, trained on seeds 7-9 (SuperTrack-RF: return 0.889 against 0.875,
   MPJPE-local 11.7 against 13.0 mm; SuperMimic-RF: 0.901 against 0.701, 17.3 against 26.5 mm).
-- **What was not tuned.** At 3 h only the schedule was compared for the RigidFormer. The MLP's rows had further options tried at
-  3 h (the lean options, SuperMimic's action noise of 0.1 in place of 0.3). SuperMimic-RF keeps an action noise of 0.3; its three
-  runs did not drop late.
+- **What was tuned later.** At 3 h only the schedule was compared for these rows. Both configurations then took the leaner probe
+  sweeps and a third of their action noise, and SuperTrack-RF the per-token read-out
+  ([above](#the-four-accurate-configurations-seeds-12-14)).
 
 ## The 3 h configurations at one budget
 
@@ -409,6 +467,99 @@ evaluator and its simulator, the G1's colliders and self-collisions, the anchor 
 per checkpoint against four, and a checkpoint every 250 updates against one every 100 iterations
 ([side by side](../../docs/algorithms/nablamimic.md#4-its-evaluation-beside-this-librarys)). No checkpoint is scored by
 both evaluators.
+
+## NablaPO's own code, timed
+
+[NablaPO](https://github.com/sailab-ai/NablaPO) (∇PO) is the same authors' library that replaces NablaMimic: a
+first-order policy optimization that backpropagates the return through a differentiable simulator (NablaEngine),
+without a world model. Its code at `e5ff5c1` (version 0.1.1) runs here unmodified, with its own entry points and
+evaluation (MuJoCo Warp, its G1 model; the full-clip normalized return of the actor it evaluates, protocol
+`lafan1_nominal_origin`, the one its README reports): its default LAFAN1 recipe (`configs/lafan1_tracking.toml`), seeds
+0-2, one hour of training each (its own `run.hours=1`, a budget on its clock), each run on its own GPU.
+[`nablapo/run.sh`](nablapo/run.sh) starts a run, [`nablapo/npo_table.py`](nablapo/npo_table.py) writes the tables, and
+[its page](../../docs/algorithms/nablapo.md) says how it trains, how to run it and where an update's time goes. For
+this recipe its authors report return 0.721 after 1.2 min, 0.866 after 4.4 min and 0.890 after 8.3 min (three seeds, one
+RTX PRO 6000, about 0.25 s per update); for the paper configuration it builds on, 0.866 after 6.0 ± 0.5 min and 0.90
+after 25.1 ± 1.9 min (three seeds, one H100 80GB, 0.26-0.27 s per update). Its authors read each crossing interpolated
+linearly between the two evaluations around it, on its clock; the column "crossing, min (interpolated)" below reads these
+runs the same way.
+
+Columns as in the NablaMimic section: the first evaluated checkpoint at the return or above (update / minutes on its own
+clock / minutes from update 50); that crossing interpolated linearly between the two evaluations around it; the first of
+three evaluations in a row at the return or above without a fall. Its checkpoints come every 250 updates, about 1.8
+minutes here, so its times are read on that grid. Its clock starts at the first update: the start-up compilation and the
+evaluation are outside it (each training process ran 3,625-3,629 s; each evaluation, after the training, took about
+35 min). Memory is the peak of JAX's allocator, of its limit.
+
+**Its default recipe on one A100 80GB SXM4**, return 0.82:
+
+| run | s per update | first ≥ 0.82: update / min on its clock / min from update 50 | crossing, min (interpolated) | ≥ 0.82 without a fall, 3 in a row | best return (update) | last evaluation: return, clips with a fall (update) | peak GPU memory |
+|---|---|---|---|---|---|---|---|
+| `base_a100_80gb_s0` | 0.433 | 750 / 5.56 / 5.17 | 4.38 | 750 / 5.56 / 5.17 | 0.921 (8000) | 0.921, 0 of 40 (8139) | 20.5 of 63.8 GB |
+| `base_a100_80gb_s1` | 0.434 | 500 / 3.73 / 3.35 | 3.65 | 1000 / 7.44 / 7.05 | 0.925 (8127) | 0.925, 0 of 40 (8127) | 20.4 of 63.8 GB |
+| `base_a100_80gb_s2` | 0.433 | 750 / 5.57 / 5.17 | 3.94 | 750 / 5.57 / 5.17 | 0.918 (8000) | 0.917, 0 of 40 (8133) | 20.5 of 63.8 GB |
+| mean ± sd | 0.433 ± 0.000 | 667 / 4.96 ± 1.06 / 4.56 ± 1.05 | 3.99 ± 0.37 | | 0.921 ± 0.004 | 0.921 ± 0.004, 0 of 40 | |
+
+The same runs at its authors' return levels:
+
+| return | first ≥ it: min on its clock, per seed | mean ± sd | crossing, min (interpolated), per seed | mean ± sd | updates |
+|---|---|---|---|---|---|
+| 0.866 | 9.27 / 7.44 / 7.42 | 8.04 ± 1.06 | 7.47 / 7.21 / 7.41 | 7.37 ± 0.14 | 1,250, 1,000, 1,000 |
+| 0.90 | 25.83 / 22.22 / 22.16 | 23.40 ± 2.10 | 24.93 / 22.11 / 21.67 | 22.90 ± 1.77 | 3,500, 3,000, 3,000 |
+
+Seeds in the order 0 / 1 / 2. Means and sds here and below are of the unrounded times, so they can differ by 0.01 from
+those of the rounded per-seed values.
+
+**Its speed options, each alone beside the default**, on the same A100 80GB SXM4, seeds 0-2, one hour each, its headline
+protocol, read the same way: minutes on its clock to the first checkpoint at the return or above, mean ± sd over the
+seeds, the interpolated crossing in parentheses. Every run's last evaluation has no clip with a fall. Each run's s per
+update is the median of its updates from update 50 on, and its peak GPU memory the highest peak of JAX's allocator in
+its log; a row gives the mean of the three seeds' medians and of their peaks, the fewest and the most updates of the
+three, and the mean ± sd of their last evaluations' returns. Each seed's values follow the table.
+
+| option | changes the training | s per update | updates in the hour | to 0.82 | to 0.866 | to 0.90 | return after the hour | peak GPU memory |
+|---|---|---|---|---|---|---|---|---|
+| default | | 0.433 | 8,127-8,139 | 4.96 ± 1.06 (3.99 ± 0.37) | 8.04 ± 1.06 (7.37 ± 0.14) | 23.40 ± 2.10 (22.90 ± 1.77) | 0.921 ± 0.004 | 20.5 GB |
+| `learner.window.remat=true` | no | 0.422 | 8,335-8,390 | 5.43 ± 0.03 (4.04 ± 0.28) | 7.84 ± 1.08 (7.45 ± 1.00) | 25.78 ± 2.71 (24.87 ± 2.79) | 0.922 ± 0.001 | 9.2 GB |
+| `learner.critic.epochs=1` | yes | 0.423 | 8,334-8,358 | 5.45 ± 0.01 (4.25 ± 0.13) | 10.25 ± 1.01 (9.33 ± 0.36) | 30.61 ± 0.03 (29.59 ± 0.47) | 0.918 ± 0.004 | 20.5 GB |
+| `learner.num_envs=1024` | yes | 0.334 | 10,559-10,640 | 4.77 ± 0.77 (4.34 ± 0.40) | 9.49 ± 0.74 (8.99 ± 0.57) | 26.91 ± 2.68 (25.94 ± 2.65) | 0.917 ± 0.001 | 10.8 GB |
+| `learner.targets.steps=1` | yes | 0.334 | 10,489-10,501 | 9.56 ± 0.84 (8.72 ± 0.82) | 29.56 ± 9.49 (29.29 ± 9.38) | no seed in the hour | 0.886 ± 0.005 | 21.0 GB |
+| `learner.window.horizon=32` | yes | 0.281 | 12,386-12,432 | 4.47 ± 0.71 (4.12 ± 0.43) | 13.75 ± 0.73 (13.22 ± 0.19) | 35.07 ± 3.21 (34.49 ± 3.26) | 0.909 ± 0.001 | 11.6 GB |
+
+Per seed (the default's are in the tables above): minutes on its clock to the first checkpoint at the return or above,
+the interpolated crossing in parentheses; the return of the last evaluation; the peak of JAX's allocator, of its limit
+of 63.8 GB.
+
+| option | seed | s per update | updates in the hour | to 0.82 | to 0.866 | to 0.90 | return after the hour | peak GPU memory |
+|---|---|---|---|---|---|---|---|---|
+| `learner.window.remat=true` | 0 | 0.425 | 8,335 | 5.46 (4.02) | 9.09 (8.59) | 23.49 (23.09) | 0.922 | 9.2 GB |
+| | 1 | 0.420 | 8,390 | 5.40 (3.77) | 7.20 (6.75) | 25.07 (23.44) | 0.921 | 9.2 GB |
+| | 2 | 0.421 | 8,366 | 5.42 (4.33) | 7.23 (6.99) | 28.78 (28.08) | 0.923 | 9.2 GB |
+| `learner.critic.epochs=1` | 0 | 0.423 | 8,334 | 5.45 (4.10) | 9.08 (9.06) | 30.60 (29.31) | 0.918 | 20.6 GB |
+| | 1 | 0.422 | 8,358 | 5.43 (4.29) | 10.82 (9.18) | 30.60 (30.13) | 0.914 | 20.5 GB |
+| | 2 | 0.425 | 8,343 | 5.46 (4.35) | 10.85 (9.74) | 30.64 (29.31) | 0.921 | 20.5 GB |
+| `learner.num_envs=1024` | 0 | 0.332 | 10,640 | 5.66 (4.81) | 9.88 (9.28) | 29.54 (28.27) | 0.918 | 10.8 GB |
+| | 1 | 0.336 | 10,559 | 4.27 (4.16) | 9.95 (9.35) | 24.19 (23.06) | 0.917 | 10.8 GB |
+| | 2 | 0.333 | 10,591 | 4.38 (4.07) | 8.63 (8.33) | 26.99 (26.48) | 0.916 | 10.8 GB |
+| `learner.targets.steps=1` | 0 | 0.334 | 10,489 | 10.06 (9.59) | 21.48 (21.24) | not in the hour | 0.891 | 21.0 GB |
+| | 1 | 0.334 | 10,501 | 8.59 (7.96) | 40.01 (39.60) | not in the hour | 0.882 | 21.0 GB |
+| | 2 | 0.334 | 10,492 | 10.02 (8.62) | 27.19 (27.04) | not in the hour | 0.885 | 21.0 GB |
+| `learner.window.horizon=32` | 0 | 0.283 | 12,386 | 4.90 (4.44) | 14.59 (13.44) | 36.38 (36.03) | 0.909 | 11.6 GB |
+| | 1 | 0.280 | 12,431 | 3.65 (3.63) | 13.32 (13.12) | 37.42 (36.69) | 0.909 | 11.7 GB |
+| | 2 | 0.280 | 12,432 | 4.87 (4.30) | 13.33 (13.10) | 31.41 (30.75) | 0.908 | 11.6 GB |
+
+No option reaches a return level sooner than the default beyond the seeds' spread. `remat` keeps the training, its times
+are within the seeds' spread (25.78 ± 2.71 against 23.40 ± 2.10 min to 0.90), and it takes 9.2 instead of 20.5 GB; the
+options that change the training take less time per update, and with `targets.steps=1` no seed reaches 0.90 within the
+hour. These are times to the target, not engineered paths;
+[its page](../../docs/algorithms/nablapo.md#5-where-an-updates-time-goes) splits an update's time by phase.
+
+**Beside this library's fastest configurations.** On one A100 40GB SXM4, SuperTrack reaches return 0.82 after
+4.13 ± 0.18 min and SuperMimic after 3.52 ± 0.30 min ([Training speed](#training-speed), seeds 0-2). NablaPO's rows, on
+one A100 80GB SXM4, stand beside these numbers and are not ranked with them, for the reasons of the NablaMimic section:
+the evaluator and its simulator, the G1's colliders, the anchor body and the checkpoint interval differ
+([side by side](../../docs/algorithms/nablamimic.md#4-its-evaluation-beside-this-librarys)), and no checkpoint is scored
+by both evaluators.
 
 ## H100 supplement
 

@@ -197,6 +197,114 @@ def test_keep_ops_only_for_the_fit():
     assert shapes and all(s.numel() == 0 for s in shapes[0][2:]), shapes
 
 
+def _bptt_grads(fn, inputs, dy):
+    """fn(x, cos, sin, bias, c) and the gradients of <fn, dy> to x, cos and sin, the bias and FiLM's context without
+    gradients and the parameters frozen, as in the policy's BPTT."""
+    x, cos, sin, b, c = inputs
+    ins = [t.detach().clone().requires_grad_(True) for t in (x, cos, sin)]
+    y = fn(*ins, b, c)
+    y.backward(dy)
+    return y.detach().float(), [t.grad for t in ins]
+
+
+@GPU
+@pytest.mark.parametrize("T,N", [(32, 1), (32, 37), (32, 1000), (16, 50), (64, 21)])
+def test_block_keep_z_in_the_bptt(T, N):
+    """--rf_bptt_keep_qkvg (keep_z): with the parameters frozen the forward pass also keeps the q/k/v/gate products and
+    the backward pass reads them instead of the row kernel and cuBLAS's product: the output is the default fused path's
+    bit for bit (the same forward kernel; the stores change nothing), the input gradients as close to the fp32 block as
+    the bf16-autocast block's, as the default fused path's are, which they equal up to float rounding (the products of
+    the forward kernel in place of cuBLAS's)."""
+    from ndm_gym.kernels.rf_train import rf_block_train
+
+    blk, inputs = _block(T, N, seed=T + N + 2)
+    for p in blk.parameters():
+        p.requires_grad_(False)
+    kw = dict(block_m=(128, 64, 64), warps=(8, 8, 8)) if T == 64 else {}
+    dy = torch.randn_like(inputs[0])
+    y32, g32 = _fp32(lambda: _bptt_grads(blk, inputs, dy))
+    with torch.autocast("cuda", dtype=torch.bfloat16):
+        y16, g16 = _bptt_grads(blk, inputs, dy)
+        yd, gd = _bptt_grads(lambda *a: rf_block_train(blk, *a, **kw), inputs, dy)
+        yk, gk = _bptt_grads(lambda *a: rf_block_train(blk, *a, keep_z=True, **kw), inputs, dy)
+    assert torch.equal(yk, yd)
+    for n, a, b, c, d in zip(("x", "cos", "sin"), g16, gk, g32, gd):
+        _assert_at_bf16_rounding(b, a, c, f"keep_z T={T} N={N}: gradient of {n}")
+        _assert_at_bf16_rounding(d, a, c, f"default T={T} N={N}: gradient of {n}")
+
+
+@GPU
+def test_keep_z_only_for_the_bptt():
+    """keep_z keeps the products only when the parameters are frozen: while they train (the fit) the forward and
+    backward passes are the default fused path's, bit for bit, and nothing is kept; with keep_ops beside it the fit
+    keeps its three operands as without keep_z. In the BPTT it keeps z alone, and its passes are deterministic."""
+    from ndm_gym.kernels import rf_train
+    from ndm_gym.kernels.rf_train import rf_block_train
+
+    blk, inputs = _block(32, 45, seed=6)
+    dy = torch.randn_like(inputs[0])
+    with torch.autocast("cuda", dtype=torch.bfloat16):
+        a = _grads(lambda *t: rf_block_train(blk, *t), blk, inputs, dy)
+        b = _grads(lambda *t: rf_block_train(blk, *t, keep_z=True), blk, inputs, dy)
+    assert torch.equal(a[0], b[0]) and all(torch.equal(u, v) for u, v in zip(a[1] + a[2], b[1] + b[2]) if u is not None)
+    shapes, fwd = [], rf_train.rf_train_fwd
+    rf_train.rf_train_fwd = lambda *t: shapes.append([u.shape for u in fwd(*t)]) or fwd(*t)
+    try:
+        rf_block_train(blk, inputs[0].clone().requires_grad_(True), *inputs[1:], keep_z=True)  # the parameters train
+        rf_block_train(blk, inputs[0].clone().requires_grad_(True), *inputs[1:], keep_ops=True, keep_z=True)
+        for p in blk.parameters():
+            p.requires_grad_(False)
+        rf_block_train(blk, inputs[0].clone().requires_grad_(True), *inputs[1:], keep_z=True)  # the BPTT
+    finally:
+        rf_train.rf_train_fwd = fwd
+    M = 45 * 32
+    assert [s[2:] for s in shapes] == [[(0,), (0,), (0,)], [(M, 136), (M, 512), (M, 136)], [(0,), (M, 512), (0,)]], shapes
+    with torch.autocast("cuda", dtype=torch.bfloat16):
+        fn = lambda *t: rf_block_train(blk, *t, keep_z=True)  # noqa: E731
+        u, v = _bptt_grads(fn, inputs, dy), _bptt_grads(fn, inputs, dy)
+    assert torch.equal(u[0], v[0]) and all(torch.equal(x, y) for x, y in zip(u[1], v[1]))
+
+
+@GPU
+@pytest.mark.parametrize("mode", ["fit", "fit_keep_ops", "bptt", "bptt_keep_z"])
+@pytest.mark.parametrize("T,N", [(32, 1), (32, 37), (32, 1000), (16, 50), (64, 21)])
+def test_block_fuse_norm(T, N, mode):
+    """--rf_bwd_fuse_norm (fuse_norm): the backward pass multiplies the q/k/v/gate columns' gradient by qkvg's weight
+    inside the first norm's row kernel instead of cuBLAS: the output is the default fused path's bit for bit; every
+    gradient is as close to the fp32 block as the bf16-autocast block's, and equal to the fused path's without the
+    option up to the product's fp32 sums in another order (relative error of the norm below 1e-5); in the fit (with and
+    without keep_ops) and in the BPTT (with and without keep_z); twice the same bits."""
+    from ndm_gym.kernels.rf_train import rf_block_train
+
+    blk, inputs = _block(T, N, seed=T + N + 5)
+    kw = dict(block_m=(128, 64, 64), warps=(8, 8, 8)) if T == 64 else {}
+    kw |= {"keep_ops": mode == "fit_keep_ops", "keep_z": mode == "bptt_keep_z"}
+    bptt = mode.startswith("bptt")
+    if bptt:
+        for p in blk.parameters():
+            p.requires_grad_(False)
+    dy = torch.randn_like(inputs[0])
+
+    def run(fn):
+        if bptt:
+            y, g = _bptt_grads(fn, inputs, dy)
+            return y, g
+        y, gi, gp = _grads(fn, blk, inputs, dy)
+        return y, [g for g in gi + gp if g is not None]
+
+    y32, g32 = _fp32(lambda: run(blk))
+    with torch.autocast("cuda", dtype=torch.bfloat16):
+        y16, g16 = run(blk)
+        yd, gd = run(lambda *a: rf_block_train(blk, *a, **kw))
+        yf, gf = run(lambda *a: rf_block_train(blk, *a, fuse_norm=True, **kw))
+        yf2, gf2 = run(lambda *a: rf_block_train(blk, *a, fuse_norm=True, **kw))
+    assert torch.equal(yf, yd) and torch.equal(yf2, yf) and all(torch.equal(a, b) for a, b in zip(gf, gf2))
+    assert len(gf) == len(gd) == len(g16) == len(g32)
+    for i, (a, b, c, d) in enumerate(zip(g16, gf, g32, gd)):
+        _assert_at_bf16_rounding(b, a, c, f"fuse_norm {mode} T={T} N={N}: gradient {i}")
+        assert _errors(b, d)[1] < 1e-5, f"fuse_norm {mode} T={T} N={N}: gradient {i} against the default fused path {_errors(b, d)}"
+
+
 def _net(fused_train, checkpoint="frozen", seed=0, **kw):  # kw: RigidFormerNet's (anchors, keep_ops, ...)
     from ndm_gym.robots.g1 import kinematics
     from ndm_gym.worldmodels.rigidformer import RigidFormerNet
@@ -219,18 +327,21 @@ def _net_input(net, n, g=None):
 
 
 @GPU
-@pytest.mark.parametrize("arope", [{}, OFFICIAL, CONCAT, {"keep_ops": True}, {**OFFICIAL, "keep_ops": True}],
-                         ids=["link_origin", "official", "concat", "keep_ops", "official_keep_ops"])  # fmt: skip
+@pytest.mark.parametrize("arope", [{}, OFFICIAL, CONCAT, {"keep_ops": True}, {**OFFICIAL, "keep_ops": True}, {"bptt_keep_qkvg": True},
+                                   {"keep_ops": True, "bwd_fuse_norm": True}, {"bptt_keep_qkvg": True, "bwd_fuse_norm": True}],
+                         ids=["link_origin", "official", "concat", "keep_ops", "official_keep_ops", "bptt_keep_qkvg", "keep_ops_fuse_norm",
+                              "bptt_keep_qkvg_fuse_norm"])  # fmt: skip
 @pytest.mark.parametrize("frozen", [False, True])
 @pytest.mark.parametrize("compiled", [False, True])
 def test_network_matches_reference(frozen, compiled, arope):
     """RigidFormerNet with the fused blocks (fused_train) against the same network's default path in fp32 and under
     autocast: the output and the gradients of the input and (trained) of every parameter, eager and compiled; with frozen
     parameters the trunk is recomputed in the backward pass (checkpoint="frozen"), as in the policy's BPTT; one rotary
-    point per body, and the anchor RoPE (the official configuration, and concat); --rf_fit_keep_ops. The embedding, the
+    point per body, and the anchor RoPE (the official configuration, and concat); --rf_fit_keep_ops; --rf_bptt_keep_qkvg (in
+    the frozen passes; the passes that train are the default's); --rf_bwd_fuse_norm beside them. The embedding, the
     context network and the read-out run under autocast in both, compiled or not, so their roundings are common and
     either can come out ahead (factor 1.5 on the relative error)."""
-    ref, fused = _net(False, **{k: v for k, v in arope.items() if k != "keep_ops"}), _net(True, **arope)
+    ref, fused = _net(False, **{k: v for k, v in arope.items() if k not in ("keep_ops", "bptt_keep_qkvg", "bwd_fuse_norm")}), _net(True, **arope)
     fused.load_state_dict(ref.state_dict())
     n = 333
     x = _net_input(ref, n)
