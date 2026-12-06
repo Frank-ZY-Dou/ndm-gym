@@ -4,8 +4,9 @@ Hugging Face that the list names, at the revision it pins.
     python tools/download_hand_clips.py [--tasks benchmarks/xhand_tracking/tool_tasks.json] [--out data/spider] [--robots xhand allegro]
 
 Per task and hand: the scene and its kinematic reference, the object's meshes (the folder of the task's name, or the
-task's ``object``), and the hand's meshes of that source dataset. Every file is checked against the checksum the pinned
-revision lists for it (the SHA-256 sum of a large file, the Git blob hash of a small one); a mismatch raises an error.
+task's ``object``), and the hand's meshes of that source dataset. Every file, including an existing local copy, is checked
+against the checksum the pinned revision lists for it (the SHA-256 sum of a large file, the Git blob hash of a small one);
+a mismatch raises an error.
 The clips keep their terms (the dataset card at the pinned revision, Apache-2.0, and their source datasets' and assets' own;
 SPIDER's code, github.com/facebookresearch/spider, is CC BY-NC 4.0) and stay out of Git.
 """
@@ -57,15 +58,20 @@ def main():
         return [x for x in tree(path, True) if x["type"] == "file" and not x["path"].endswith((".mp4", ".viser"))]
 
     def fetch(entry: dict, dest: str) -> None:
-        if not os.path.exists(dest):
-            os.makedirs(os.path.dirname(dest), exist_ok=True)
-            with urllib.request.urlopen(f"{HUB}/datasets/{repo}/resolve/{rev}/{urllib.parse.quote(entry['path'])}") as r:
-                content = r.read()
+        if os.path.exists(dest):
+            with open(dest, "rb") as f:
+                content = f.read()
             if checksum(content, entry) != listed_checksum(entry):
-                raise ValueError(f"{entry['path']}: the download does not match the checksum listed at revision {rev}")
-            with open(dest + ".part", "wb") as f:
-                f.write(content)
-            os.replace(dest + ".part", dest)
+                raise ValueError(f"{dest}: the cached file does not match the checksum listed at revision {rev}; remove it and rerun to download it again")
+            return
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        with urllib.request.urlopen(f"{HUB}/datasets/{repo}/resolve/{rev}/{urllib.parse.quote(entry['path'])}") as r:
+            content = r.read()
+        if checksum(content, entry) != listed_checksum(entry):
+            raise ValueError(f"{entry['path']}: the download does not match the checksum listed at revision {rev}")
+        with open(dest + ".part", "wb") as f:
+            f.write(content)
+        os.replace(dest + ".part", dest)
 
     def robots_folder(root: str) -> str:
         """The dataset's folder of hand meshes; a dataset may store it as a link to another dataset's."""
