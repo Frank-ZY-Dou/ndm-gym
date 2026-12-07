@@ -40,9 +40,11 @@ Fixed before the runs they govern.
 - **Clips not seen in training:** LAFAN1's own split (`benchmarks/g1_lafan1_tracking/splits`): training on the clips of
   subjects 1 to 4 (28 of the 34), subject 5's (6) held out.
 - **Algorithms:** SuperTrack and SuperMimic through one trainer. An algorithm's own options are the ones the trainer
-  refuses for the other (`ndm_gym/train_quadruped.py`): SuperTrack's `--st_task_weights`, `--st_fail_w`,
-  `--st_imag_noise` and `--st_reg`; SuperMimic's `--gamma`, `--lam`, `--bptt_decay`, `--critic_epochs` and
-  `--critic_minibatches`. Every other option is shared and has one value for both, in every run: the clips, the budget,
+  refuses for the other: SuperTrack's `--st_task_weights`, `--st_fail_w`, `--st_imag_noise` and `--st_reg`
+  (`ndm_gym/train_quadruped.py`) and `--st_terms`, `--st_balance_w` and `--accel_mean_velocity`
+  (`ndm_gym/train_humanoid.py`; these three at their defaults in every run but the diagnostic with the library G1's
+  loss terms); SuperMimic's `--gamma`, `--lam`, `--bptt_decay`, `--critic_epochs` and `--critic_minibatches`. Every
+  other option is shared and has one value for both, in every run: the clips, the budget,
   the episodes, the action bound and the accepted position targets; the imagined window and the rollout's length,
   `--horizon 48` (below, "The imagined window"); the policy batch, the learning rate and
   the optimizer; the exploration noise (`--action_noise`); the start sampling's discount (`--start_gamma 0.99`, its own
@@ -91,16 +93,18 @@ Fixed before the runs they govern.
   against 0.911 / 0.921: gains of +0.022 / +0.008, a mean of +0.015, below the 0.02 that the tuning asks of a shared
   option. The change was decided on those runs, for both algorithms, and not by the tuning's rule; so every run of this
   round is new and the results are on seeds no run had used. Not tuned further: both selected configurations are also
-  run with `--horizon 32` on seed 0 and reported beside their run with 48; no choice follows from these runs, and no
-  other window was run. `--horizon` is the imagined window only: runs with 32 and with 48 collect the same number of
-  simulation steps.
+  run with `--horizon 32` on seed 0 and reported beside their run with 48; no choice follows from these runs or from
+  the diagnostics with 32 steps below, and no other window was run in this round. `--horizon` is the imagined window
+  only: runs with 32 and with 48 collect the same number of simulation steps.
 - **Diagnostics,** reported only (results, "Diagnostics"): no selected option and no reported result follows from
   them. Each is one change of a selected configuration: on all 40 clips the imagined window at 32 steps (seeds 9, 10,
   11, beside the results' runs with 48) and twice the budget (`--iterations 32000`, seed 9), each with both
   algorithms; and SuperTrack with the library G1's loss terms (`--st_terms g1 --st_balance_w 2` in place of
   `--st_task_weights`) on the 34 clips (seed 0) and on all 40 (seed 9). They share their seeds with the tuning or the
   results and are single runs but for the window's three seeds. The same diagnostics of the round before (seed 6) are
-  under "Earlier runs".
+  under "Earlier runs". Fixed after this round's results and before its own runs: the imagined window at 32 steps on
+  the 34 clips, with both algorithms on seeds 9, 10 and 11, beside the results' runs with 48, so that both windows are
+  reported on the same seeds.
 - **Budget:** 16,000 iterations for both algorithms, the learning rate decaying over them; the last checkpoint is
   evaluated. Plateau check, reported for every run: the return of the 4-rollout evaluation of the checkpoints at 14,000
   and 16,000 iterations; a change below 0.01 is a plateau, and a run that fails the check is reported as still changing.

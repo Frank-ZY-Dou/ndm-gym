@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import fnmatch
+import math
 
 NCONMAX, NJMAX = 64, 320  # MuJoCo-Warp's contacts and constraint rows per world
 # ndm_gym.train's options that train_humanoid implements beyond the quadruped trainer's: LAFAN1 training's collection steps
@@ -75,7 +76,8 @@ def add_humanoid_args(parser: argparse.ArgumentParser):
     parser.add_argument("--action_rate_w", type=float, default=None,
                         help="the weight of the reward's action-rate term in the policy's objective, as a multiple of the task's: in "
                         "SuperMimic's imagined reward (default 1: the reward as it is), in SuperTrack's loss (default 0: no such term; "
-                        "with --st_task_weights or --st_terms g1). The logged and the evaluated reward are the task's")  # fmt: skip
+                        "with --st_task_weights or --st_terms g1). The simulated reward (the log's sim_r) and the evaluated one are the "
+                        "task's, as is SuperTrack's logged imagined reward; SuperMimic's (imag_r) is its objective's, with these weights")  # fmt: skip
     parser.add_argument("--joint_limit_w", type=float, default=None,
                         help="the same of the reward's soft joint-limit term")
     parser.add_argument("--accel_mean_velocity", action="store_true",
@@ -105,8 +107,8 @@ def parse_args(argv: list[str] | None = None):
     if args.action_bound <= 0 or args.term_pos <= 0 or args.kp_scale <= 0 or args.kd_scale <= 0:
         raise SystemExit("train_humanoid: --action_bound, --term_pos, --kp_scale and --kd_scale must be positive")
     penalty = [w for w in (args.action_rate_w, args.joint_limit_w) if w is not None]
-    if any(w < 0 for w in penalty):
-        raise SystemExit("train_humanoid: --action_rate_w and --joint_limit_w are 0 or more")
+    if not all(math.isfinite(w) and w >= 0 for w in penalty):
+        raise SystemExit("train_humanoid: --action_rate_w and --joint_limit_w are finite and 0 or more")
     if args.algo == "supertrack" and any(w > 0 for w in penalty) and not (args.st_terms == "g1" or args.st_task_weights):
         raise SystemExit("train_humanoid: supertrack's --action_rate_w and --joint_limit_w weigh the reward's terms by the task's weights "
                          "(--st_task_weights or --st_terms g1)")

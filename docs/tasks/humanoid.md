@@ -78,7 +78,8 @@ its agents `algos/quadruped_algos.py`, its trainer and evaluation, which read th
   reward (1 by default: the reward as it is) and in SuperTrack's loss (0 by default: no such term; with
   `--st_task_weights`, each at the task's reward weight per imagined step, as the tracked quantities' errors are; with
   `--st_terms g1`, at the reward's ratio to its tracking weights). The selected configurations have both at 1 for both
-  algorithms. The logged and the evaluated reward are the task's.
+  algorithms. The simulated reward (the log's `sim_r`) and the evaluated one are the task's, as is SuperTrack's
+  logged imagined reward; SuperMimic's (`imag_r`) is its objective's, with these weights.
 - **Termination:** the library G1's (the pelvis' height 0.25 m off the reference's, or its tilt, the height of its z axis,
   0.8 off). `--term_pos d` adds the pelvis more than `d` m from the reference's (off by default).
 - **Training episodes** (`sim/rigid/humanoid_sim.py`; options of `train_humanoid`, off by default, on in the selected
@@ -99,6 +100,22 @@ the library G1's on LAFAN1 is 32 and the Go2's 16; the benchmark's rule "The ima
 Go2's values of each algorithm's own options. Its shared stage, decided for both algorithms together, selected `--lr
 8e-4` and HOI's optimizer options; its own stage selected no change for SuperTrack (`--st_fail_w 2 --st_imag_noise 0.2
 --st_reg 0.01`) and `--gamma 0.99 --bptt_decay 1.0` for SuperMimic (the Go2's are 0.95 and 0.95).
+
+The imagined window's 48 steps were set for both algorithms after the round with 32 steps was complete, on that
+round's runs and not by the tuning's rule. The two algorithms respond to the window differently: on the 34 clips both
+returns are higher with 48 steps, and on all 40 clips SuperTrack's is higher and SuperMimic's lower (SuperTrack /
+SuperMimic, mean ± sample SD of three seeds; [results](../../benchmarks/h1_lafan1_tracking/results.md)):
+
+| SuperTrack / SuperMimic | 32 steps | 48 steps |
+|---|---|---|
+| 34 clips, return (seeds 9-11) | 0.907 ± 0.002 / 0.919 ± 0.002 | 0.929 ± 0.003 / 0.929 ± 0.002 |
+| 34 clips, success (seeds 9-11) | 0.922 ± 0.011 / 0.975 ± 0.017 | 0.969 ± 0.022 / 0.975 ± 0.023 |
+| subject 5's clips, held out, return | 0.765 ± 0.006 / 0.760 ± 0.076 (seeds 6-8) | 0.818 ± 0.041 / 0.742 ± 0.024 (seeds 9-11) |
+| all 40 clips, return (seeds 9-11) | 0.832 ± 0.005 / 0.895 ± 0.008 | 0.907 ± 0.005 / 0.881 ± 0.014 |
+| all 40 clips, success (seeds 9-11) | 0.820 ± 0.017 / 0.989 ± 0.012 | 0.956 ± 0.019 / 0.932 ± 0.033 |
+
+The round with 32 steps itself, on the 34 clips and seeds 6-8: return 0.908 ± 0.002 / 0.920 ± 0.002, success 0.925 ±
+0.007 / 0.979 ± 0.017.
 
 ## Options kept for comparison
 

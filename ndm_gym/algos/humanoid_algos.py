@@ -6,6 +6,8 @@ the critic's inputs); SuperTrack's minimizes the L1 errors of the quantities the
 
 from __future__ import annotations
 
+import math
+
 import torch
 
 from ..core.rotations import rot_angle_sq, so3_log
@@ -19,8 +21,8 @@ def penalty_weights(args, default: float) -> tuple[float, float]:
     """``--action_rate_w`` and ``--joint_limit_w``: the weights of the reward's action-rate and soft joint-limit terms in the
     policy's objective, as multiples of the task's (None: the algorithm's ``default``)."""
     w = tuple(default if x is None else float(x) for x in (getattr(args, "action_rate_w", None), getattr(args, "joint_limit_w", None)))
-    if min(w) < 0:
-        raise ValueError(f"--action_rate_w >= 0 and --joint_limit_w >= 0, got {w}")
+    if not all(math.isfinite(x) and x >= 0 for x in w):
+        raise ValueError(f"--action_rate_w and --joint_limit_w are finite and 0 or more, got {w}")
     return w
 
 

@@ -1648,7 +1648,24 @@ of generalized coordinates. Contributed by
 Before a termination the tracked bodies are within 16.0 / 22.9 mm of the reference's about the pelvis, and the pelvis
 within 58 / 45 mm of the reference's. Every run of both algorithms passes the motion check. Trained on all 40 clips,
 the six `fallAndGetUp` clips among them, the return is 0.907 ± 0.005 / 0.881 ± 0.014 and the success 0.956 ± 0.019 /
-0.932 ± 0.033 on the same three seeds.
+0.932 ± 0.033 on the same three seeds; one of these six runs is still changing at 16,000 iterations (SuperMimic's of
+seed 9, by +0.016 over the last 2,000), and with twice the budget on that seed the return is 0.922 / 0.922.
+
+The imagined window is 48 steps for both algorithms. It was set for both after the round with 32 steps was complete,
+on that round's runs and not by the tuning's rule. The two algorithms respond to it differently: on the 34 clips both
+returns are higher with 48 steps, and on all 40 clips SuperTrack's is higher and SuperMimic's lower
+(SuperTrack / SuperMimic, mean ± sample SD of three seeds):
+
+| SuperTrack / SuperMimic | 32 steps | 48 steps |
+|---|---|---|
+| 34 clips, return (seeds 9-11) | 0.907 ± 0.002 / 0.919 ± 0.002 | 0.929 ± 0.003 / 0.929 ± 0.002 |
+| 34 clips, success (seeds 9-11) | 0.922 ± 0.011 / 0.975 ± 0.017 | 0.969 ± 0.022 / 0.975 ± 0.023 |
+| subject 5's clips, held out, return | 0.765 ± 0.006 / 0.760 ± 0.076 (seeds 6-8) | 0.818 ± 0.041 / 0.742 ± 0.024 (seeds 9-11) |
+| all 40 clips, return (seeds 9-11) | 0.832 ± 0.005 / 0.895 ± 0.008 | 0.907 ± 0.005 / 0.881 ± 0.014 |
+| all 40 clips, success (seeds 9-11) | 0.820 ± 0.017 / 0.989 ± 0.012 | 0.956 ± 0.019 / 0.932 ± 0.033 |
+
+The round with 32 steps itself, on the 34 clips and seeds 6-8: return 0.908 ± 0.002 / 0.920 ± 0.002, success 0.925 ±
+0.007 / 0.979 ± 0.017.
 
 <p align="center"><img src="docs/media/h1/grid.webp" alt="SuperTrack and SuperMimic tracking three LAFAN1 clips with a Unitree H1" width="100%"/></p>
 <p align="center"><i>8 s of a walk, a run and a dance clip (<code>walk2_subject3</code>, <code>run1_subject2</code>, <code>dance1_subject1</code>: per kind the first clip by name within the motion check's bounds for both algorithms) with SuperTrack and SuperMimic; seed 9, real time, rollouts from the unperturbed start.<br>The retargeted reference laid over the robot in translucent blue: where the robot's black shows, it is off the reference (<a href="docs/tasks/humanoid.md">the task</a>).</i></p>
@@ -1662,7 +1679,8 @@ the six `fallAndGetUp` clips among them, the return is 0.907 ± 0.005 / 0.881 ±
   [rules](benchmarks/h1_lafan1_tracking/README.md), [task](docs/tasks/humanoid.md)).
 - **Selection:** both start from the Go2 task's options with the library G1's episodes, its termination and position
   targets that are not clamped to the joints' ranges. Every option that is not an algorithm's own has one value for
-  both: an imagined window of 48 steps (the library G1's on LAFAN1 is 32; set for both before the tuning and not tuned),
+  both: an imagined window of 48 steps (the library G1's on LAFAN1 is 32; set for both after the round with 32 steps
+  was complete, on its runs and not by the tuning's rule; this round's tuning ran with 48),
   the policy batch, the learning rate, the optimizer, the exploration noise, the start sampling's discount and the
   reward's action-rate and soft joint-limit terms in the policy's objective. The tuning, on seed 0 at the budget, has
   two stages under rules whose bounds are set from the measured run-to-run difference: the shared options, decided for
@@ -1677,8 +1695,10 @@ the six `fallAndGetUp` clips among them, the return is 0.907 ± 0.005 / 0.881 ±
   lying on the floor); there the success is 0.885 / 0.880, in the other 27 clips 0.991 / 1.000.
 - **All 40 clips,** the six `fallAndGetUp` clips among them (the same configurations and seeds): return 0.907 ± 0.005 /
   0.881 ± 0.014, success 0.956 ± 0.019 / 0.932 ± 0.033; on the six clips the success is 0.902 ± 0.084 / 0.772 ± 0.254
-  (by seed 0.995, 0.831, 0.880 / 0.990, 0.492, 0.833). With twice the budget (seed 9, one run each) both complete every
-  rollout of the six ([diagnostics](benchmarks/h1_lafan1_tracking/results.md#diagnostics)).
+  (by seed 0.995, 0.831, 0.880 / 0.990, 0.492, 0.833). One of the six runs is still changing at 16,000 iterations
+  (SuperMimic's of seed 9, by +0.016). With twice the budget (seed 9, one run each) the return is 0.922 / 0.922
+  against 0.912 / 0.894 and both complete every rollout of the six
+  ([diagnostics](benchmarks/h1_lafan1_tracking/results.md#diagnostics)).
 - **Clips not seen in training** (LAFAN1's split, subject 5 held out): return 0.818 / 0.742, success 0.852 / 0.630;
   on subjects 1 to 4's 28 training clips 0.932 / 0.928 and 0.988 / 0.981.
 - **Pushes,** not trained for: at 1 m/s every 2 s the success is 0.673 / 0.585, at 2 m/s 0.072 / 0.034.
@@ -1687,10 +1707,13 @@ the six `fallAndGetUp` clips among them, the return is 0.907 ± 0.005 / 0.881 ±
   are at a limit in 0.35 / 0.18 % of the steps, fewer than the reference (0.48 to 0.49 %). Every run of both algorithms
   passes the check. On the 12 walking clips alone the share above 5 Hz is 2.22 / 1.92 times the reference's
   ([by kind and by seed](benchmarks/h1_lafan1_tracking/results.md#motion-check)).
-- **The imagined window,** 48 steps for both and not tuned: with 32 steps the return on the 34 clips (seed 0) is
-  0.909 / 0.916 (34.1 / 37.6 min of training), against 0.933 / 0.929 with 48. On all 40 clips (seeds 9-11) it is 0.832
-  ± 0.005 / 0.895 ± 0.008 with 32 steps against 0.907 ± 0.005 / 0.881 ± 0.014 with 48: with 48 steps SuperTrack's is
-  higher on each seed and SuperMimic's lower on each seed.
+- **The imagined window,** 48 steps for both, set after the round with 32 steps was complete and not by the tuning's
+  rule. On the 34 clips (seeds 9-11) the return is 0.907 ± 0.002 / 0.919 ± 0.002 with 32 steps (31.7 / 35.3 min of
+  training) against 0.929 ± 0.003 / 0.929 ± 0.002 with 48, both higher with 48 on each seed; the success is 0.922 ±
+  0.011 / 0.975 ± 0.017 against 0.969 ± 0.022 / 0.975 ± 0.023. On all 40 clips (seeds 9-11) the return is 0.832 ±
+  0.005 / 0.895 ± 0.008 with 32 steps against 0.907 ± 0.005 / 0.881 ± 0.014 with 48: with 48 steps SuperTrack's is
+  higher on each seed and SuperMimic's lower on each seed
+  ([diagnostics](benchmarks/h1_lafan1_tracking/results.md#diagnostics)).
 
 | | 34 clips | subject 5's clips, held out | all 40 clips |
 |---|---|---|---|

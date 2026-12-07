@@ -11,6 +11,7 @@ the ankle's 40 N m) and the GPU's need the H1's files."""
 
 from __future__ import annotations
 
+import argparse
 import importlib.util
 import math
 import os
@@ -22,7 +23,7 @@ import numpy as np
 import pytest
 import torch
 
-from ndm_gym.algos.humanoid_algos import HUMANOID_ALGOS
+from ndm_gym.algos.humanoid_algos import HUMANOID_ALGOS, penalty_weights
 from ndm_gym.algos.quadruped_algos import WINDOW_KEYS, replay_fields, world_model
 from ndm_gym.buffer import ReplayBuffer
 from ndm_gym.core.normalizer import RunningNorm
@@ -473,12 +474,54 @@ def test_penalty_weights(setup):
     assert torch.allclose(r, free + (c.w_action_rate * rate + c.w_joint_limit * limit) * CONTROL_DT, atol=1e-6)
     scaled = task.reward(S, fk, f, a, a_prev, penalty_w=(4.0, 2.0))
     assert torch.allclose(scaled, free + (4 * c.w_action_rate * rate + 2 * c.w_joint_limit * limit) * CONTROL_DT, atol=1e-6)
-    for refused in (["--action_rate_w", "-1"], ["--algo", "supertrack", "--action_rate_w", "1"],
+    for refused in (["--action_rate_w", "-1"], ["--action_rate_w", "nan"], ["--joint_limit_w", "inf"],  # finite, 0 or more
+                    ["--algo", "supertrack", "--action_rate_w", "1"],
                     ["--algo", "supertrack", "--joint_limit_w", "1"]):  # SuperTrack's: with --st_task_weights or --st_terms g1
         with pytest.raises(SystemExit):
             parse_args(refused)
     assert parse_args(["--algo", "supertrack", "--st_terms", "g1", "--joint_limit_w", "1"]).joint_limit_w == 1
     assert parse_args(["--algo", "supertrack", "--action_rate_w", "0"]).action_rate_w == 0  # off: as without it
+    for w in (float("nan"), float("inf"), -1.0):
+        with pytest.raises(ValueError):
+            penalty_weights(argparse.Namespace(action_rate_w=w, joint_limit_w=None), 1.0)
+
+
+@pytest.mark.parametrize("extra", [[], ["--algo", "supertrack", "--st_task_weights"], ["--algo", "supertrack", "--st_terms", "g1"]],
+                         ids=["supermimic", "supertrack_task_weights", "supertrack_g1_terms"])  # fmt: skip
+def test_objective_follows_the_penalty_weights(setup, monkeypatch, extra):
+    """Each objective's value changes with --action_rate_w and --joint_limit_w: the policy's loss rises in proportion to
+    either weight, with the same imagined rollouts; SuperMimic's imagined reward falls with it, and SuperTrack's logged
+    one, the task's, stays."""
+    monkeypatch.setattr(torch, "compile", lambda f, **_: f)
+    model, kin, task = setup
+
+    def objective(rate: float, limit: float) -> tuple[float, float]:
+        torch.manual_seed(0)
+        args = parse_args(small(extra + ["--action_rate_w", str(rate), "--joint_limit_w", str(limit)]))
+        algo = HUMANOID_ALGOS[args.algo](args, model, kin, task, "cpu")
+        buffer = ReplayBuffer(16, 8, "cpu", fields=replay_fields(task), priorities=False)
+        buffer.window_keys = WINDOW_KEYS
+        f = torch.randint(0, task.ref.frames - 1, (8,))
+        a_prev = torch.zeros(8, task.num_joints)
+        for _ in range(16):  # the joints at their upper limits, beyond the soft ones: both terms are above 0 in the imagined rollouts
+            qpos = task.ref.qpos[f].clone()
+            qpos[:, 7:] = kin.q_hi
+            S, a, f1 = (qpos, task.ref.qvel[f]), algo.act((qpos, task.ref.qvel[f]), a_prev, f, noise=0.1), task.ref.next_frame(f)
+            u, S1 = task.setpoint(a, f), (task.ref.qpos[f1], task.ref.qvel[f1])
+            algo.update_wm_norms(S, S1, u)
+            buffer.add({"s": torch.cat(S, -1), "s1": torch.cat(S1, -1), "u": u, "a_prev": a_prev, "f": f, "done": torch.zeros(8, dtype=torch.bool)})
+            f, a_prev = f1, a
+        out = algo.policy_update(buffer)
+        return float(out[0]), float(out[2])
+
+    (loss0, r0), (loss1, r1), (loss4, r4) = objective(0, 0), objective(1, 0), objective(4, 0)
+    (lim1, q1), (lim4, q4) = objective(0, 1), objective(0, 4)
+    for one, four, r_one, r_four in ((loss1, loss4, r1, r4), (lim1, lim4, q1, q4)):
+        assert one > loss0 + 1e-6 and four - loss0 == pytest.approx(4 * (one - loss0), rel=1e-3)
+        if "supertrack" in extra:  # the logged imagined reward is the task's
+            assert r_one == pytest.approx(r0, abs=1e-7) and r_four == pytest.approx(r0, abs=1e-7)
+        else:  # SuperMimic's follows the weights
+            assert r_one < r0 - 1e-7 and r_four - r0 == pytest.approx(4 * (r_one - r0), rel=1e-3)
 
 
 @NEEDS_H1
@@ -545,9 +588,11 @@ def test_training_arguments(toy):
     assert (h1.no_sync, h1.action_bound, h1.bin_starts) == (True, 4.0, True)
     # the start sampling's discount is its own option: the same whatever SuperMimic's --gamma
     assert (h1.start_gamma, parse_args(["--config", "h1-supermimic", "--gamma", "0.9"]).start_gamma) == (0.99, 0.99)
-    # the two selected configurations differ only in the options the trainer lists as an algorithm's own (train_quadruped.parse_args)
+    # the two selected configurations differ only in the options the trainer refuses for the other algorithm
+    # (train_quadruped.parse_args; train_humanoid.parse_args: --st_terms, --st_balance_w, --accel_mean_velocity)
     sm = parse_args(["--config", "h1-supermimic"])
-    own = {"st_task_weights", "st_reg", "st_imag_noise", "st_fail_w", "bptt_decay", "gamma", "lam", "critic_epochs", "critic_minibatches"}
+    own = {"st_task_weights", "st_reg", "st_imag_noise", "st_fail_w", "st_terms", "st_balance_w", "accel_mean_velocity",
+           "bptt_decay", "gamma", "lam", "critic_epochs", "critic_minibatches"}  # fmt: skip
     assert {k for k in vars(h1) if getattr(h1, k) != getattr(sm, k)} <= own | {"algo", "config"}
     assert (h1.horizon, h1.pi_batch, h1.lr, h1.pi_opt, h1.action_noise, h1.action_rate_w, h1.joint_limit_w) == (48, 4096, 8e-4, "muon", 0.2, 1.0, 1.0)
     assert (h1.st_fail_w, h1.st_imag_noise, h1.st_reg, sm.gamma, sm.bptt_decay, sm.lam) == (2.0, 0.2, 0.01, 0.99, 1.0, 0.95)
