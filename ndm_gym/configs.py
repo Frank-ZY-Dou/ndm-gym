@@ -100,6 +100,22 @@ STICK_ST = f"--algo supertrack --lr 4e-4 --st_fail_w 2 --st_imag_noise 0.2 --st_
            f"--wm_pos_lead 0.8 --target_rate_w 0.5 {HOI_OPT} {HAND_SYSTEMS} {ANIMAL_SPEED}"
 STICK_SM = f"--algo supermimic --lr 4e-4 --action_noise 0.3 --gamma 0.95 --horizon 32 --bptt_decay 0.9 --pi_rollout_clip 10 --wm_batches 8 " \
            f"--target_rate_w 0.5 {HOI_OPT} {HAND_SYSTEMS} {ANIMAL_SPEED}"
+# the H1's configurations (train_humanoid; benchmarks/h1_lafan1_tracking). Every option the two algorithms share has one
+# value: the Go2's shared options with --horizon 48 (the benchmark's rule, "The imagined window"; the library G1's on LAFAN1 is
+# 32), --action_noise 0.2 (the mean of the Go2's two values) and the reward's action-rate and soft joint-limit terms in both
+# objectives at the task's weights (--action_rate_w 1 --joint_limit_w 1), and what the tuning's shared stage at 16,000
+# iterations selected for both: HOI's optimizer options (from Adam) and --lr 8e-4 (from 4e-4). Each algorithm's own options
+# are the Go2's with what its own stage selected: no change for SuperTrack, --gamma 0.99 and --bptt_decay 1.0 for SuperMimic
+# (from 0.95 and 0.95)
+H1_SHARED = f"{HAND_SYSTEMS} --lr 8e-4 {HOI_OPT} --horizon 48 --action_noise 0.2 --action_rate_w 1 --joint_limit_w 1"
+H1_ST = f"--algo supertrack {H1_SHARED} --st_fail_w 2 --st_imag_noise 0.2 --st_task_weights"
+# the H1's training options, as the library G1's training has them: its termination (the default), episodes of 10 s started
+# in 1 s bins by return and before failures, position-target offsets of up to 4 action scales, and the servos' position
+# targets unclamped (--target_range free: sim.rigid.isaaclab_mjwarp.TrackingSim.step sends the G1's targets unclamped)
+HUMANOID = "--action_bound 4 --max_episode_steps 500 --bin_starts --fail_reset 0.3 --target_range free"
+# the H1's clips: LAFAN1 without its six fallAndGetUp clips, by the benchmark's rule (benchmarks/h1_lafan1_tracking: "Clips")
+H1_CLIPS = "--clips dance*,fight*,jumps*,run*,sprint*,walk*"
+H1_SM = f"--algo supermimic {H1_SHARED} --gamma 0.99 --bptt_decay 1.0"
 # HDMI's human-object interaction tasks (benchmarks/hdmi_hoi): each algorithm's configuration of the reported runs, one line for
 # every task (add --task) and for two tasks each the additions of HOI_TASK_EXTRA: BlinkMimic's recipe and the systems options as HOI
 # training implements them, the simulator with contact manifolds and first-frame resets, the world model's object term, a cap of
@@ -273,6 +289,13 @@ CONFIGS = {
             *((animal, body, algo, opts, f"at most {ANIMAL_ITERS[animal]:,} iterations (the benchmark's runs stop by its rule): in progress")
               for animal, body in (("fly", "fruit fly"), ("rat", "rat")) for algo, opts in (("supertrack", ANIMAL_ST), ("supermimic", ANIMAL_SM))),
         )
+    },
+    # benchmarks/h1_lafan1_tracking: the Go2's selected settings as the starting points, 16,000 iterations as the budget
+    "train_humanoid": {
+        "h1-supertrack": (f"--robot h1 {H1_ST} {HUMANOID} {H1_CLIPS} --iterations 16000 --lr_decay_iters 16000 {GO2_TIMED}",
+                          "H1, one policy on 34 LAFAN1 clips (all but fallAndGetUp), 16,000 iterations: benchmarks/h1_lafan1_tracking"),
+        "h1-supermimic": (f"--robot h1 {H1_SM} {HUMANOID} {H1_CLIPS} --iterations 16000 --lr_decay_iters 16000 {GO2_TIMED}",
+                          "H1, one policy on 34 LAFAN1 clips (all but fallAndGetUp), 16,000 iterations: benchmarks/h1_lafan1_tracking"),
     },
 }
 

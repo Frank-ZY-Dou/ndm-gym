@@ -49,6 +49,9 @@ The README's grids, from the repository's root:
       --col_labels SuperTrack SuperMimic --clip $M/animals/stick_st.webp --clip $M/animals/stick_sm.webp
       (tools/render_animal.py's renders, 640 x 360 at 20 fps, of each algorithm's run with the lowest bodies' error on clips
       0-9, seed 14 for both: clip 3 from its first frame, --world 3 --distance 2 --title SuperTrack / SuperMimic)
+  python tools/make_grid.py $M/h1/grid.webp --columns 3 --tile 320 180 --quality 50 --hold 0.8 --max_mb 6 --col_labels walk run dance \\
+      --row_labels SuperTrack SuperMimic $(for r in st sm; do for t in walk run dance; do echo --clip $M/h1/${t}_$r.webp; done; done)
+      (tools/render_humanoid.py's renders of seed 9's rollouts, 8 s windows of walk2_subject3, run1_subject2, dance1_subject1 (--start 16, 59, 56), 640 x 360, --quality 55)
 The teaser: 6 s of the README's own animations in docs/media, fourteen blocks in five rows of 256 x 192 cells, each tile a box
 that leaves the render's labels and mark out (one mark drawn, --mark). Per hand and object, the run of the hand grids from the
 algorithm whose configuration has the lower mean object error (the README's table of the teaser's runs). HDMI's tasks and
