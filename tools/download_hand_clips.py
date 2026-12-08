@@ -62,7 +62,9 @@ def main():
             with open(dest, "rb") as f:
                 content = f.read()
             if checksum(content, entry) != listed_checksum(entry):
-                raise ValueError(f"{dest}: the cached file does not match the checksum listed at revision {rev}; remove it and rerun to download it again")
+                raise ValueError(
+                    f"{dest}: the cached file does not match the checksum listed at revision {rev}; remove it and rerun to download it again"
+                )
             return
         os.makedirs(os.path.dirname(dest), exist_ok=True)
         with urllib.request.urlopen(f"{HUB}/datasets/{repo}/resolve/{rev}/{urllib.parse.quote(entry['path'])}") as r:
