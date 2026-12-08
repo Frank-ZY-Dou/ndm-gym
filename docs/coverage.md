@@ -80,7 +80,7 @@ this repository yet.
 | Unitree G1 | humanoid, 29 DoF | [unitreerobotics/unitree_ros](https://github.com/unitreerobotics/unitree_ros) | tracking, two G1s, human-object interaction, RoboKit's G1 tasks |
 | Unitree G1, mjlab's model | humanoid, primitive colliders | [mujocolab/mjlab](https://github.com/mujocolab/mjlab) | the differentiable-simulator comparison |
 | Unitree Go2 | quadruped | [google-deepmind/mujoco_menagerie](https://github.com/google-deepmind/mujoco_menagerie) | RoboKit's Go2 jumping; quadruped motion tracking |
-| Unitree H1 | humanoid, 19 DoF | [unitreerobotics/unitree_ros](https://github.com/unitreerobotics/unitree_ros), through the [LAFAN1 Retargeting Dataset](https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset); gains from [unitree_rl_gym](https://github.com/unitreerobotics/unitree_rl_gym) | humanoid motion tracking on MuJoCo-Warp |
+| Unitree H1 | humanoid, 19 DoF | [unitreerobotics/unitree_ros](https://github.com/unitreerobotics/unitree_ros), through the [LAFAN1 Retargeting Dataset](https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset); gains from [unitree_rl_gym](https://github.com/unitreerobotics/unitree_rl_gym); the foot capsules of `--foot menagerie` from [google-deepmind/mujoco_menagerie](https://github.com/google-deepmind/mujoco_menagerie) | humanoid motion tracking on MuJoCo-Warp ([contributed](https://github.com/Frank-ZY-Dou/ndm-gym/pull/12)) |
 | LimX TRON 1 | wheel-legged biped | [limxdynamics/tron1-robot-description](https://github.com/limxdynamics/tron1-robot-description) | driving and a ramp, planned on world models *(ongoing)* |
 | XHand | dexterous hand | [facebookresearch/spider](https://github.com/facebookresearch/spider) | hand-object tracking |
 | Allegro hand | dexterous hand | [facebookresearch/spider](https://github.com/facebookresearch/spider) | hand-object tracking |
@@ -108,3 +108,4 @@ this repository yet.
 | MASS | [lsw9021/MASS](https://github.com/lsw9021/MASS) | the bone meshes of the muscle renders |
 | supermimic-quadruped (`quadmotion`) | [Houserz/supermimic-quadruped](https://github.com/Houserz/supermimic-quadruped) | retargets the Labrador's motion capture to the Go2, from the user's checkout |
 | unitree_mujoco | [unitreerobotics/unitree_mujoco](https://github.com/unitreerobotics/unitree_mujoco) | the Go2's joint damping; the H1's joint armature and damping |
+| HumanoidVerse, ProtoMotions | [LeCAR-Lab/HumanoidVerse](https://github.com/LeCAR-Lab/HumanoidVerse), [NVlabs/ProtoMotions](https://github.com/NVlabs/ProtoMotions) | the H1's servo gains of `train_humanoid --gains tracking`, values only |

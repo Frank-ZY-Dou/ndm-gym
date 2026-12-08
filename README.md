@@ -232,6 +232,8 @@ What the experiments showed (details under [Ablations](#-ablations) and [Trainin
   seeds 12-14 ([every seed](benchmarks/g1_lafan1_tracking/results.md#the-four-accurate-configurations-seeds-12-14)). In the
   same 3 h, each RigidFormer configuration scores 0.009 below its MLP in return. Under 2 m/s pushes SuperTrack-RF fails fewer
   clips than SuperTrack's MLP (14.7 against 21.7 of 40) and is level with SuperMimic-RF.
+  [Humanoid motion tracking on MuJoCo-Warp](#humanoid-motion-tracking-on-mujoco-warp-h1): one policy on a Unitree H1 tracks
+  34 LAFAN1 clips. Return and success are level, 0.929 and 0.929, 0.969 and 0.975 (SuperTrack / SuperMimic, seeds 9-11, H200).
 - **[2026-12] Contributed** by [Dechen Gao](https://github.com/gaodechen): [NablaPO](https://github.com/sailab-ai/NablaPO)'s
   own code timed on LAFAN1, its default recipe and five speed options on an A100 80GB SXM4
   ([results](benchmarks/g1_lafan1_tracking/results.md#nablapos-own-code-timed)).
@@ -252,8 +254,7 @@ What the experiments showed (details under [Ablations](#-ablations) and [Trainin
   [manipulation demonstration tracking](#manipulation-demonstration-tracking): Panda arms on robomimic's human demonstrations
   (with smooth position targets, the arms' motion checked against the demonstrations),
   [animal motion tracking](#animal-motion-tracking): MIMIC-MJX's stick insect (with smooth targets; the rat and the fruit
-  fly in progress),
-  [humanoid motion tracking on MuJoCo-Warp](#humanoid-motion-tracking-on-mujoco-warp-h1): a Unitree H1 on LAFAN1.
+  fly in progress).
 - **[2026-11] World models:** the small RigidFormer's configurations on LAFAN1, SuperTrack-RF and SuperMimic-RF on seeds
   7-9 ([results](#-results)), with its read-out's and input features' kernels; a body-token RigidFormer on the muscle-actuated
   character, its most accurate configuration ([results](#muscle-actuated-character)); world models of MuJoCo models in
@@ -307,7 +308,7 @@ What the experiments showed (details under [Ablations](#-ablations) and [Trainin
   flown trajectories of up to 21.7 m/s; the Adroit hand opening a door, turning a pen, hammering a nail and relocating a ball, each from one demonstration; a Unitree Go2 tracking a Labrador's walks, runs, jumps and play; two
   Wuji hands playing Eden's *Ode to Joy* with no fingering given; one or two Panda arms tracking robomimic's
   human demonstrations of lifting, nut assembly and a two-arm hand-over; MIMIC-MJX's stick insect tracking its recorded
-  kinematics; RoboKit's G1 box carrying,
+  kinematics; a Unitree H1 tracking 34 LAFAN1 clips on MuJoCo-Warp; RoboKit's G1 box carrying,
   G1 climbing and Go2 jumping, and PETS' cart-pole and
   pusher, planned on world models.
 - **NDMs as simulators:** throughput and open-loop accuracy against physics on HDMI's scenes, with fused Triton inference
@@ -1640,8 +1641,7 @@ of generalized coordinates. Contributed by
 
 | goal | configuration (`train_humanoid`) | result |
 |---|---|---|
-| one policy on 34 LAFAN1 clips, 16,000 iterations | `--config h1-supertrack` | return 0.929 ± 0.003 (by seed 9, 10, 11: 0.927, 0.933, 0.928), success 0.969 ± 0.022 (0.959, 0.994, 0.953), MPJPE about the pelvis 16.0 ± 0.4 mm (16.4, 15.7, 15.9 mm); 42.8 min of training (seeds 9-11, H200) |
-| | `--config h1-supermimic` | return 0.929 ± 0.002 (0.931, 0.928, 0.927), success 0.975 ± 0.023 (1.000, 0.973, 0.954), MPJPE about the pelvis 22.9 ± 0.5 mm (22.5, 23.5, 22.6 mm); 47.8 min of training (seeds 9-11, H200) |
+| most accurate, one policy on 34 LAFAN1 clips | `--config h1-supertrack` and `--config h1-supermimic`, return and success level | return 0.929 ± 0.003 and 0.929 ± 0.002, success 0.969 ± 0.022 and 0.975 ± 0.023, MPJPE about the pelvis 16.0 ± 0.4 and 22.9 ± 0.5 mm (seeds 9-11, 16,000 iterations, 42.8 and 47.8 min on an H200) |
 
 **In short:** on the 34 clips SuperTrack / SuperMimic reach a return of 0.929 ± 0.003 / 0.929 ± 0.002 and complete
 97 % / 98 % of the rollouts of whole clips (2.2 to 4.6 minutes each) after 42.8 / 47.8 min of training on an H200.
@@ -1724,6 +1724,10 @@ The round with 32 steps itself, on the 34 clips and seeds 6-8: return 0.908 ± 0
 | MPJPE about the pelvis ↓, SuperTrack / SuperMimic | 16.0 / 22.9 mm | | 19.2 / 27.1 mm |
 | joints ↓, SuperTrack / SuperMimic | 2.06 / 3.96° | | 2.30 / 4.61° |
 | training, 16,000 iterations on an H200, SuperTrack / SuperMimic | 42.8 / 47.8 min | | 42.7 / 48.9 min |
+
+Every seed (9 / 10 / 11), the 34 clips: return SuperTrack 0.927 / 0.933 / 0.928 and SuperMimic 0.931 / 0.928 / 0.927;
+success 0.959 / 0.994 / 0.953 and 1.000 / 0.973 / 0.954; MPJPE about the pelvis 16.4 / 15.7 / 15.9 and 22.5 / 23.5 /
+22.6 mm.
 
 ```bash
 benchmarks/h1_lafan1_tracking/run.sh selected 9 logs/h1/h1-supertrack --config h1-supertrack   # seeds 9-11; h1-supermimic
@@ -2159,7 +2163,8 @@ Pull requests from outside contributors, each merged with its runs and results:
 - [Anna Mei](https://github.com/annamei1): two Wuji Hand 2 hands playing Eden's *Ode to Joy* on MuJoCo-Warp, with
   SuperTrack and SuperMimic ([#9](https://github.com/Frank-ZY-Dou/ndm-gym/pull/9)).
 - [Jionghao Wang](https://github.com/shanemankiw): quadruped motion tracking: a Unitree Go2 on the Lifelike Labrador motion
-  capture ([#4](https://github.com/Frank-ZY-Dou/ndm-gym/pull/4), [#14](https://github.com/Frank-ZY-Dou/ndm-gym/pull/14)).
+  capture ([#4](https://github.com/Frank-ZY-Dou/ndm-gym/pull/4), [#14](https://github.com/Frank-ZY-Dou/ndm-gym/pull/14));
+  humanoid motion tracking on MuJoCo-Warp: a Unitree H1 on LAFAN1 ([#12](https://github.com/Frank-ZY-Dou/ndm-gym/pull/12)).
 - [Jingdong Zhang](https://github.com/Evergreen0929): manipulation demonstration tracking, Panda arms on robomimic's Lift,
   Square and Transport ([#10](https://github.com/Frank-ZY-Dou/ndm-gym/pull/10)); animal motion tracking on MIMIC-MJX's
   data: a rat, a fruit fly and a stick insect ([#8](https://github.com/Frank-ZY-Dou/ndm-gym/pull/8)).
