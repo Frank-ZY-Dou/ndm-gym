@@ -64,7 +64,9 @@ def humanoid_setup(targs, clips, dev: str, robot: str | None = None, term_pos: f
 def humanoid_options(argv: list[str]) -> tuple[argparse.Namespace, list[str]]:
     """The humanoid's own options taken out of ``argv`` (``--robot``, ``--term_pos``, ``--target_range``, ``--score_ground``,
     as ``--name value`` or ``--name=value``; the last of a repeated one), and the other arguments in their order, for
-    evaluate_quadruped's parser. Only whole names are taken; a missing or malformed value is argparse's usage error."""
+    evaluate_quadruped's parser. Only whole names are taken. A missing value, or a ``--term_pos`` that is not a number, is
+    argparse's usage error; ``main`` then refuses an unknown ``--target_range`` or ``--score_ground`` and a ``--term_pos``
+    not above 0."""
     parser = argparse.ArgumentParser(prog="evaluate_humanoid", add_help=False, allow_abbrev=False)
     parser.add_argument("--robot", default=None)
     parser.add_argument("--term_pos", type=float, default=float("inf"))

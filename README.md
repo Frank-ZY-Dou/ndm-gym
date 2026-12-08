@@ -49,7 +49,7 @@ MuJoCo model.
 | block | runs | tracking error, speed-up |
 |---|---|---|
 | LAFAN1 tracking | SuperTrack's configuration from the tuning rounds, MLP world model, seed 2, 3 h checkpoint: dance1_subject2, fight1_subject2, jumps1_subject1, fallAndGetUp2_subject2, sprint1_subject2 and fightAndSports1_subject1, 6 s of each clip's window in its section | |
-| H1 tracking | seed 9 of `h1-supertrack` on run1_subject2 and of `h1-supermimic` on dance1_subject1, one of each as the two configurations' return and success are level (contributed runs on an H200): the first 6 s of the clip's window in its section (from 59 s and 56 s), the rollout from the unperturbed start, in real time | return 0.929 ± 0.003 and 0.929 ± 0.002, MPJPE about the pelvis 16.0 ± 0.4 and 22.9 ± 0.5 mm (the configurations, seeds 9-11) |
+| H1 tracking | seed 9 of `h1-supertrack` on run1_subject2 and of `h1-supermimic` on dance1_subject1, one of each as the two configurations' return and success are level (contributed runs on an H200): the first 6 s of the clip's window in its section (from 59 s and 56 s), the rollout from the unperturbed start, in real time | return 0.929 ± 0.003 and 0.929 ± 0.002, MPJPE about the pelvis 16.0 ± 0.4 and 22.9 ± 0.5 mm, MPJPE in the world 64 ± 3 and 52 ± 2 mm (the configurations, seeds 9-11) |
 | Two G1s | SuperTrack, MLP world model, seed 0's best checkpoint (iteration 7,000), on InterHuman clip 1566: 2-8 s of its section's animation | MPJPE 37.6 mm in the world frame and 14.2 mm root-relative in that recorded evaluation |
 | Muscles | SuperTrack (MLP world model) on MuscleVAE's walk and run: seed 1, iteration 26,000, from 0.5 s | MPJPE 24.9 mm (walk) and 46.6 mm (run), root frame, over the clips' episodes |
 | Human-object interaction | twelve of HDMI's thirteen tasks (all but traverse_door): one policy per task, trained in the world model and run in the simulator (evaluation seed 1); its section's 8 s at 1.5 times the speed | |
@@ -1642,7 +1642,7 @@ of generalized coordinates. Contributed by
 
 | goal | configuration (`train_humanoid`) | result |
 |---|---|---|
-| most accurate, one policy on 34 LAFAN1 clips | `--config h1-supertrack` and `--config h1-supermimic`, return and success level | return 0.929 ± 0.003 and 0.929 ± 0.002, success 0.969 ± 0.022 and 0.975 ± 0.023, MPJPE about the pelvis 16.0 ± 0.4 and 22.9 ± 0.5 mm (seeds 9-11, 16,000 iterations, 42.8 and 47.8 min on an H200) |
+| most accurate, one policy on 34 LAFAN1 clips | `--config h1-supertrack` and `--config h1-supermimic`, return and success level | return 0.929 ± 0.003 and 0.929 ± 0.002, success 0.969 ± 0.022 and 0.975 ± 0.023, MPJPE about the pelvis 16.0 ± 0.4 and 22.9 ± 0.5 mm, MPJPE in the world 64 ± 3 and 52 ± 2 mm (seeds 9-11, 16,000 iterations, 42.8 and 47.8 min on an H200) |
 
 **In short:** on the 34 clips SuperTrack / SuperMimic reach a return of 0.929 ± 0.003 / 0.929 ± 0.002 and complete
 97 % / 98 % of the rollouts of whole clips (2.2 to 4.6 minutes each) after 42.8 / 47.8 min of training on an H200.

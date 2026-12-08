@@ -21,8 +21,10 @@ time of the runs in a folder (``<dir>/seed_<s>/train_log.csv``) and their iterat
 not the iterations over the training time.
 
 A run's seed is the number of its own folder, the last component of its path that starts with ``seed_``. A table that sets
-the configurations' means side by side takes runs of the same seeds from each and refuses others (a configuration without
-runs of the task is left out of it); the push column needs the pushes of 1 and 2 m/s in every seed's evaluation or in none.
+the configurations' means side by side takes runs of the same seeds from each and refuses others. A configuration without
+runs of the task is left out of the main table, ``--kinds``, ``--tipped``, ``--curve`` and ``--motion``; ``--heldout``
+leaves out a row that a configuration has no runs of, and ``--time`` gives such a configuration a row with empty cells. The
+push column needs the pushes of 1 and 2 m/s in every seed's evaluation or in none.
 """
 
 from __future__ import annotations
@@ -70,7 +72,8 @@ def by_seed(paths: list[str]) -> list[str]:
 
 def same_seeds(what: str, seeds: list) -> None:
     """Refuses a table whose configurations' runs, (name, their seeds) each, are of different seeds: each configuration's
-    mean would be over other runs. A configuration without runs is left out of the table, as before."""
+    mean would be over other runs. A configuration without runs is not compared here; each table treats it as the module's
+    docstring says."""
     have = [(name, sorted(s)) for name, s in seeds if s]
     if len({tuple(s) for _, s in have}) > 1:
         raise SystemExit(f"summarize: {what}: the configurations' runs are of different seeds ("
