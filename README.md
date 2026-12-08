@@ -2149,7 +2149,7 @@ python -m pytest tests          # CPU; the equivalence tests compare against thi
 
 ## 🤝 Contributors
 
-Pull requests from outside contributors, each merged with its runs and results:
+Pull requests from outside contributors, merged with their runs and results where they have them:
 
 - [Dechen Gao](https://github.com/gaodechen): the hand-object task with SuperMimic on it, the Allegro and the Inspire
   hand, two hands in one state and five more tasks ([#2](https://github.com/Frank-ZY-Dou/ndm-gym/pull/2),
@@ -2169,6 +2169,8 @@ Pull requests from outside contributors, each merged with its runs and results:
 - [Jingdong Zhang](https://github.com/Evergreen0929): manipulation demonstration tracking, Panda arms on robomimic's Lift,
   Square and Transport ([#10](https://github.com/Frank-ZY-Dou/ndm-gym/pull/10)); animal motion tracking on MIMIC-MJX's
   data: a rat, a fruit fly and a stick insect ([#8](https://github.com/Frank-ZY-Dou/ndm-gym/pull/8)).
+- [Jiawei Fang](https://github.com/fangjw-0722): the hand clips' download tool checks a cached file against the pinned
+  revision's checksum before reusing it ([#21](https://github.com/Frank-ZY-Dou/ndm-gym/pull/21)).
 
 ## 📄 Papers and repositories
 
