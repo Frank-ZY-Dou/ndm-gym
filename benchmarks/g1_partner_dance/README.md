@@ -1,0 +1,121 @@
+# Partner dancing with a hand hold: two G1s on InterHuman's dances
+
+The plan of a task and the rules of its benchmark, fixed before its runs; no results yet. It extends
+[Two G1s](../../docs/tasks/two_g1s.md), in which two G1s track a retargeted two-person clip in one scene, to dances in
+which the people hold hands for seconds at a time.
+
+## Task
+
+A held hand joins two floating-base bodies, each balancing against the other's pull. In Two G1s each robot's step, in
+the world model and in the policy, is computed from its own state alone, which suits boxing, where contacts are brief.
+The task adds a grip between the held hands and, behind a flag, one state for the pair, and measures how much of the
+reference's holding the robots keep. SuperTrack and SuperMimic train the policy, as in Two G1s.
+
+- **Clips:** [InterHuman](https://github.com/tr3e/InterGen) (CC BY-NC-SA 4.0), converted locally with
+  `tools/convert_interhuman.py` (it needs a licensed SMPL model) and not redistributed, as for Two G1s. Of its clips
+  whose descriptions mention dancing and hands, 21 were retargeted and measured with `tools/pair_hand_gap.py`. The
+  benchmark's are the seven whose most-held pair of hands is within 5 cm for at least 2.5 s (in the other 14, at most
+  2.3 s). 2544 is cut to its hand-in-hand stretch, frames 550-1310 of the converted clip, shifted so that the pair's
+  pelvis midpoint starts at the origin, as the converter places a clip. One policy per clip, as in Two G1s.
+
+  | clip | length | the hold | held pair | held hands within 5 cm | longest unbroken | partings over 0.1 s |
+  |---|---|---|---|---|---|---|
+  | 1922 | 2.6 s | closed | p1's right, p2's left | 2.6 s (99%) | 2.6 s | 0 |
+  | 2203 | 15.5 s | closed, let go after 11.4 s | p1's left, p2's right | 8.8 s (57%) | 4.0 s | 4 |
+  | 2257 | 9.4 s | closed | p1's right, p2's left | 6.8 s (72%) | 3.2 s | 6 |
+  | 6735 | 7.6 s | closed, barely travels | p1's right, p2's left | 5.5 s (72%) | 5.5 s | 0 |
+  | 1995 | 7.2 s | one hand: a brief closed hold, then a twirl at arm's length (4.1-6.3 s) | p1's left, p2's right | 5.1 s (71%) | 2.1 s | 1 |
+  | 2255 | 12.4 s | hand in hand; the partners change places, the first time at 3.46 s | p1's right, p2's left | 10.2 s (83%) | 3.5 s | 5 |
+  | 2544, 11.0-26.2 s | 15.2 s | hand in hand at arm's length, moving slowly | p1's right, p2's left | 14.7 s (97%) | 14.4 s | 1 |
+
+- **Success:** a pair succeeds when neither robot terminates, as in Two G1s.
+- **Simulator and scene:** those of Two G1s: Isaac Lab 3 with MuJoCo-Warp, two G1s per environment, a pair resetting and
+  ending together, 4,096 robots in 2,048 environments.
+
+## What the task adds
+
+- **Grip:** a ball joint (MuJoCo's CONNECT equality) between the held hands, one per world. It is on while the reference
+  holds them (its hold windows, below) and they are within 5 cm, its anchor set where the hands are at that step; it is
+  off past a release cap of 100 N (about 30% of a G1's weight, 327 N in its MJCF) and at resets. A ball joint rather
+  than a weld, because the dances twirl under joined hands and the G1's wrist pitch and yaw motors give 5 N·m. It is
+  switched inside the captured CUDA graph by writing the solver's `eq_active` and `eq_data` in place, or, if the
+  maintainers prefer, it is a capped spring force between the hands through `register_state_force_callback` (the pull
+  request's question 2).
+- **Reference pass**, after `tools/convert_interhuman.py`, which retargets each person on their own: it brings the held
+  hands together where the reference holds them and marks the hold windows that switch the grip. A window is a run of
+  frames with the held pair within 5 cm, joined across partings of at most 0.7 s (2255's and 1995's, 0.66 s at most,
+  are bridged; 2203's and 2257's longest, 1.0-1.1 s, are not); windows under 0.5 s are dropped. The pass also cuts a
+  clip to a stretch (2544's).
+- **One state for the pair**, behind a flag whose default keeps today's behavior: the pair's two G1s as one instance of
+  the world model and of the policy, for both algorithms (the MLP and RigidFormer inputs and the fused kernels), in the
+  G1's code or in a module of the task's own (the pull request's question 1). With the flag off, the SuperTrack golden
+  tests and the SuperMimic equivalence tests pass unchanged.
+- `tools/pair_hand_gap.py` with its CPU test (`tests/test_pair_hand_gap.py`), in this pull request; a CPU test for each
+  new component; a task page in `docs/`, `configs.py` entries and renders from `tools/render.py`.
+
+## Measures
+
+Per evaluation, from the clip's first frame, both robots at once, over the steps before either robot is down:
+
+- **Pair success**, as in Two G1s.
+- **Hold share:** the share of the reference's hold frames in which the held hands are within 5 cm. The held pair is the
+  pair of hands the reference holds most (ties: the lower median gap), and its hold frames are those with that pair
+  within 5 cm. The gaps are `tools/pair_hand_gap.py`'s, on the G1's visual meshes at 500 points per mesh. Also the same
+  share in the turns: 1995's twirl (4.1-6.3 s) and 2255 from its first turn (3.46 s) on.
+- **Tracking:** global and root-relative MPJPE, as in Two G1s, and the pair offset error: the median distance between
+  p2's horizontal position relative to p1 and the reference's.
+- **Grip:** the share of the hold frames gripped, the releases past the cap, and the force while gripped (median and
+  99th percentile).
+- **Time:** the grip's and the shared state's time per iteration beside today's two-G1 path, with the GPU type and the
+  settings.
+
+## Rules
+
+Fixed before the runs, the same for both algorithms.
+
+- **Conditions:** the task's configuration has the grip and the shared state. Beside it, today's two-G1 path (neither)
+  runs on every clip, and each one alone on 1995 and 2255, all at the configuration the round below selects.
+- **Configurations:** for each algorithm, one of five candidates from the Two G1s configurations (`two-g1-supertrack`,
+  `two-g1-supermimic`) with the grip and the shared state: the configuration itself and four single changes of the
+  algorithm's options.
+  - SuperTrack: failure weight 10 instead of 5, balance weight 2 instead of 4, learning rate 2e-4 instead of 4e-4,
+    imagination-start perturbation 0.3 instead of 0.
+  - SuperMimic: reward kernel scale 0.5 instead of 0.7, action noise 0.2 instead of 0.3, learning rate 2e-4 instead of
+    4e-4, imagination-start perturbation 0 instead of 0.3.
+
+  Each runs on 1995 and 2255 with training seed 5, stopped by the rule below on that seed. The rule: among the
+  candidates whose evaluations all succeed, the highest hold share averaged over the two clips; within one point of it,
+  the lower global MPJPE.
+- **Seeds:** training seeds 0-2, which no choice has seen. Per clip and condition: the mean and sample SD over the seeds
+  (each seed the mean of its three evaluations), and every seed; the GPU type stated.
+- **Training:** a cap of 15,000 iterations (the configurations' own is 9,396), a checkpoint kept every 1,000.
+- **Stop rule:** each kept checkpoint is evaluated three times from the clip's first frame, as the simulation is not
+  bit-reproducible. Let H(i) and E(i) be the hold share and the global MPJPE averaged over the seeds and over the
+  evaluations at i, i - 1,000 and i - 2,000. The runs of one algorithm, condition and clip stop at the first i from
+  6,000 on where H(i) < H(i - 3,000) + 3 points and E(i) > 0.97 E(i - 3,000): the hold share rose by less than 3
+  points and the error fell by less than 3% over 3,000 iterations. Otherwise they run to the cap. The checkpoint at the
+  stop, not the best one, is each run's result.
+- **Evaluation:** each run's stop checkpoint, evaluated three more times from the clip's first frame (not the stop
+  rule's evaluations), without exploration noise; the measures above.
+- **Runs:** 20 for the round (five candidates, two algorithms, two clips) and 108 for the results: 84 for the task's
+  configuration and today's path on the seven clips, and 24 for each component alone on two clips.
+
+## Data audit
+
+- Per-person retargeting can leave held hands apart: 2603 is described as hand in hand, but no pair of its hands is
+  within 5 cm for more than 0.5 s of its 4.7 s, so it is not among the clips. The reference pass may recover it.
+- The hand on the partner's shoulder floats 8-25 cm off it in 2257, 6735, 2255 and 1995. Only the held pair is measured
+  and gripped.
+- Outside the cut, 2544 lets go often, and one partner goes down to the floor at the end. Despite the clip's
+  description, the root heights show no lift.
+- InterHuman has little hand holding: 74 s in the seven whole clips, 54 s with 2544 cut. A second source with longer
+  holds is the pull request's question 3: ReMoCap's Lindy Hop (about 48 min with the dancers' hands within 5 cm) or
+  CoMPAS3D's salsa (over 3 h).
+
+```bash
+python tools/pair_hand_gap.py data/interhuman/interhuman_2255.npz      # the reference's hand gaps, frame by frame
+ndm-eval --run_dir logs/<run> --ckpt <ckpt> --motions interhuman --paired --motion_dir data/interhuman/interhuman_2255.npz \
+  --record logs/<run>/eval.npz                                          # a recorded evaluation of both robots
+python tools/pair_hand_gap.py logs/<run>/eval.npz --csv logs/<run>/hand_gaps.csv   # its gaps beside its reference's
+python -m pytest tests/test_pair_hand_gap.py                            # the tool's CPU test
+```
