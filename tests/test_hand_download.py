@@ -75,3 +75,21 @@ def test_a_file_that_differs_from_its_checksum_is_refused(tmp_path, monkeypatch,
     with pytest.raises(ValueError, match="does not match the checksum"):
         run(tmp_path, monkeypatch, {**FILES, path: FILES[path] + b" "})
     assert not os.path.exists(tmp_path / "out" / path)
+
+
+def test_valid_cached_files_are_not_downloaded_again(tmp_path, monkeypatch):
+    run(tmp_path, monkeypatch, FILES)
+    # An empty server still provides listings, but fails on any content request.
+    run(tmp_path, monkeypatch, {})
+    for path, content in FILES.items():
+        assert (tmp_path / "out" / path).read_bytes() == content
+
+
+@pytest.mark.parametrize("path", [LARGE, "processed/source/xhand/right/stir/0/scene.xml"])
+def test_corrupted_cached_files_are_refused(tmp_path, monkeypatch, path):
+    run(tmp_path, monkeypatch, FILES)
+    cached = tmp_path / "out" / path
+    cached.write_bytes(FILES[path] + b" ")
+    with pytest.raises(ValueError, match="does not match the checksum"):
+        run(tmp_path, monkeypatch, {})
+    assert cached.read_bytes() == FILES[path] + b" "
