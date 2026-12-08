@@ -597,8 +597,8 @@ options at the starting values; the second stage's reference):
   evaluations of one last checkpoint differ by 0.01 or more in 8 of the 51 runs, all SuperMimic's, and by up to 0.023
   (its starting configuration; SuperTrack's runs: at most 0.005).
 
-**The imagined window** (seed 0; the selected configurations with `--horizon 32`). The window is not tuned and no
-choice follows from these runs:
+**The imagined window** (seed 0; the selected configurations with `--horizon 32`). The window is not tuned further and
+no choice follows from these runs:
 
 | `--horizon` | return | success | clips with a failed rollout | return's change, 14,000 to 16,000 | training | jerk × | share above 5 Hz × | steps at a limit | check | clips within the three bounds |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -1225,9 +1225,9 @@ one run of all of them, adopted if its return is at least the best single change
   again at the selected own options. The window's 48 steps were set before both stages of this round, after the
   round with 32 steps was complete ("Earlier runs"), and not by the tuning's rule.
 - **Not measured:** the times on an A100; a time to a target (no target was fixed before the runs); more than three
-  seeds; a window above 48 steps, and 16 steps beyond the two runs on seed 0 of "Earlier runs" (the selected options
-  with `--horizon 16`, 34 clips); a budget beyond 16,000 iterations on the 34 clips; domain randomization,
-  observation noise and anything on a robot.
+  seeds; with the selected options, a window other than 32 and 48 steps, except 16 steps in the two runs on seed 0 of
+  "Earlier runs" (34 clips): no other window up to 48 steps (such as 24 or 40) and none above 48; a budget beyond
+  16,000 iterations on the 34 clips; domain randomization, observation noise and anything on a robot.
 - **The 34 clips** are chosen by name. The split by the reference's pelvis ("The clips that fail") changes no number of
   the other sections.
 - **Seeds:** 0, 1 and 2 are the tuning's (the stages ran on seed 0); seeds 3 to 5 and 6 to 8 carried the results of

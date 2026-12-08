@@ -6,8 +6,10 @@ A Unitree H1 tracks LAFAN1 clips retargeted to it, on MuJoCo-Warp directly (no I
 through the library's MLP world model of a robot's generalized coordinates (`worldmodels/mjcf.py`). One policy tracks 34
 of LAFAN1's 40 clips: all but the six `fallAndGetUp` clips, left out by name. The same configurations trained on all
 40 complete 90 % / 77 % of the rollouts of these six (SuperTrack / SuperMimic, the mean of seeds 9-11; by seed 99.5,
-83 and 88 % / 99, 49 and 83 %; [results](../../benchmarks/h1_lafan1_tracking/results.md), "All 40 clips"). The rules
-of the measurements and the results are in
+83 and 88 % / 99, 49 and 83 %; [results](../../benchmarks/h1_lafan1_tracking/results.md), "All 40 clips"). One of these
+runs, SuperMimic's of seed 9, is still changing at 16,000 iterations (by +0.016 over the last 2,000); with twice the
+budget on that seed both algorithms complete every rollout of the six. The rules of the measurements and the results
+are in
 [`benchmarks/h1_lafan1_tracking`](../../benchmarks/h1_lafan1_tracking/README.md).
 
 ```bash
@@ -113,6 +115,9 @@ SuperMimic, mean ± sample SD of three seeds; [results](../../benchmarks/h1_lafa
 | subject 5's clips, held out, return | 0.765 ± 0.006 / 0.760 ± 0.076 (seeds 6-8) | 0.818 ± 0.041 / 0.742 ± 0.024 (seeds 9-11) |
 | all 40 clips, return (seeds 9-11) | 0.832 ± 0.005 / 0.895 ± 0.008 | 0.907 ± 0.005 / 0.881 ± 0.014 |
 | all 40 clips, success (seeds 9-11) | 0.820 ± 0.017 / 0.989 ± 0.012 | 0.956 ± 0.019 / 0.932 ± 0.033 |
+
+On all 40 clips one of the six runs with 48 steps, SuperMimic's of seed 9, is still changing at 16,000 iterations
+(by +0.016 over the last 2,000); with twice the budget on that seed the return is 0.922 / 0.922.
 
 The round with 32 steps itself, on the 34 clips and seeds 6-8: return 0.908 ± 0.002 / 0.920 ± 0.002, success 0.925 ±
 0.007 / 0.979 ± 0.017.
