@@ -10,6 +10,8 @@ clips retargeted to it ([the task](../../docs/tasks/humanoid.md), [the rules](RE
 | one policy on 34 LAFAN1 clips, 16,000 iterations | `--config h1-supertrack` | return 0.929 ± 0.003 (by seed 9, 10, 11: 0.927, 0.933, 0.928), success 0.969 ± 0.022 (0.959, 0.994, 0.953), MPJPE about the pelvis 16.0 ± 0.4 mm (16.4, 15.7, 15.9 mm); 42.8 min of training (seeds 9-11, H200) |
 | | `--config h1-supermimic` | return 0.929 ± 0.002 (0.931, 0.928, 0.927), success 0.975 ± 0.023 (1.000, 0.973, 0.954), MPJPE about the pelvis 22.9 ± 0.5 mm (22.5, 23.5, 22.6 mm); 47.8 min of training (seeds 9-11, H200) |
 
+The table after "In short" gives both configurations with an imagined window of 32 steps beside 48.
+
 **In short:** on the 34 clips SuperTrack / SuperMimic reach a return of 0.929 ± 0.003 / 0.929 ± 0.002 and complete
 97 % / 98 % of the rollouts of whole clips (2.2 to 4.6 minutes each) after 42.8 / 47.8 min of training on an H200.
 Before a termination the tracked bodies are within 16.0 / 22.9 mm of the reference's about the pelvis, and the pelvis
@@ -175,7 +177,7 @@ Every second kept checkpoint (every 1,000 iterations), 4 rollouts per clip, mean
 | 16000 | 0.929 ± 0.003 | 0.929 ± 0.002 | 0.966 ± 0.031 | 0.973 ± 0.026 |
 
 The plateau check, every run of the selected configurations (return at 16,000 iterations minus at 14,000, 4 rollouts
-per clip):
+per clip; a change that rounds to zero is printed +0.000):
 
 | clips | seed | SuperTrack | SuperMimic |
 |---|---|---|---|
@@ -615,10 +617,10 @@ no choice follows from these runs:
 
 ## Diagnostics
 
-Reported only: no selected option and no number of the sections above follows from these runs ([README](README.md),
-"Diagnostics"). Each is one change of a selected configuration. They share their seeds with the results (9, 10, 11) or
-the tuning (0), and all but the window's are single runs, so they show what these runs did and not why. SuperTrack /
-SuperMimic.
+Reported only: no selected option follows from these runs ([README](README.md), "Diagnostics"); the top of the page,
+"Tuning" and "Findings" cite them beside the results, not as results. Each is one change of a selected configuration.
+They share their seeds with the results (9, 10, 11) or the tuning (0), and all but the window's are single runs, so they
+show what these runs did and not why. SuperTrack / SuperMimic.
 
 **The imagined window on the 34 clips:** the selected configurations with `--horizon 32`, seeds 9-11, beside the runs
 of "34 clips" (48 steps). This diagnostic was fixed after this round's results and before its own runs, so that both
@@ -658,8 +660,10 @@ windows are reported on the same seeds. The steps at a limit with the reference'
 - **Training time:** 31.7 ± 0.9 / 35.3 ± 0.4 min with 32 steps, 42.8 ± 1.1 / 47.8 ± 1.5 min with 48.
 - Every one of the six runs with 32 steps passes the motion check and changes by less than 0.01 between 14,000 and
   16,000 iterations (at most +0.007).
-- On all 40 clips the two windows differ otherwise (next): SuperMimic's return and success are lower with 48 steps
-  on each seed.
+- On all 40 clips (next) the two windows differ otherwise: with 48 steps SuperTrack's return is 0.907 ± 0.005 against
+  0.832 ± 0.005 with 32 and its success 0.956 ± 0.019 against 0.820 ± 0.017, both higher on each seed; SuperMimic's
+  return is 0.881 ± 0.014 against 0.895 ± 0.008 and its success 0.932 ± 0.033 against 0.989 ± 0.012, both lower on each
+  seed.
 
 **The imagined window on all 40 clips:** the selected configurations with `--horizon 32`, seeds 9-11, beside the runs
 of "All 40 clips" (48 steps). The six `fallAndGetUp` clips in the order of "All 40 clips".
@@ -772,7 +776,9 @@ termination's bounds are 0.25 m in the pelvis' height and 0.8 in its tilt, both 
 
 ## Earlier runs
 
-None of the runs of this section enters the results above. SuperTrack / SuperMimic.
+The results of the selected configurations use none of the runs of this section; the table of the two windows at the
+top and "Diagnostics" cite the round with 32 steps beside them, and the window of 48 steps was set on that round's runs
+("Its diagnostics"). SuperTrack / SuperMimic.
 
 ### The round with a window of 32 steps
 
@@ -1224,9 +1230,11 @@ one run of all of them, adopted if its return is at least the best single change
   starting values, and each algorithm's own options at the selected shared ones; the shared options were not tuned
   again at the selected own options. The window's 48 steps were set before both stages of this round, after the
   round with 32 steps was complete ("Earlier runs"), and not by the tuning's rule.
-- **Not measured:** the times on an A100; a time to a target (no target was fixed before the runs); more than three
-  seeds; with the selected options, a window other than 32 and 48 steps, except 16 steps in the two runs on seed 0 of
-  "Earlier runs" (34 clips): no other window up to 48 steps (such as 24 or 40) and none above 48; a budget beyond
+- **Not measured:** the times on an A100; a time to a target (no target was fixed before the runs); a mean over more
+  than three seeds (the selected options with 32 steps ran on seven seeds of the 34 clips, each mean over three:
+  return 0.908 ± 0.002 / 0.920 ± 0.002 on seeds 6-8, 0.907 ± 0.002 / 0.919 ± 0.002 on seeds 9-11, and single runs on
+  seed 0); with the selected options, a window other than 32 and 48 steps, except 16 steps in the two runs on seed 0
+  of "Earlier runs" (34 clips): no other window up to 48 steps (such as 24 or 40) and none above 48; a budget beyond
   16,000 iterations on the 34 clips; domain randomization, observation noise and anything on a robot.
 - **The 34 clips** are chosen by name. The split by the reference's pelvis ("The clips that fail") changes no number of
   the other sections.

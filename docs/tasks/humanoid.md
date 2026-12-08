@@ -106,7 +106,7 @@ Go2's values of each algorithm's own options. Its shared stage, decided for both
 The imagined window's 48 steps were set for both algorithms after the round with 32 steps was complete, on that
 round's runs and not by the tuning's rule. The two algorithms respond to the window differently: on the 34 clips both
 returns are higher with 48 steps, and on all 40 clips SuperTrack's is higher and SuperMimic's lower (SuperTrack /
-SuperMimic, mean ± sample SD of three seeds; [results](../../benchmarks/h1_lafan1_tracking/results.md)):
+SuperMimic, mean ± sample SD of three seeds, each run on an H200; [results](../../benchmarks/h1_lafan1_tracking/results.md)):
 
 | SuperTrack / SuperMimic | 32 steps | 48 steps |
 |---|---|---|

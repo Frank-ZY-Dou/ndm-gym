@@ -96,8 +96,9 @@ Fixed before the runs they govern.
   run with `--horizon 32` on seed 0 and reported beside their run with 48; no choice follows from these runs or from
   the diagnostics with 32 steps below, and no other window was run in this round. `--horizon` is the imagined window
   only: runs with 32 and with 48 collect the same number of simulation steps.
-- **Diagnostics,** reported only (results, "Diagnostics"): no selected option and no reported result follows from
-  them. Each is one change of a selected configuration: on all 40 clips the imagined window at 32 steps (seeds 9, 10,
+- **Diagnostics,** reported only (results, "Diagnostics"): no selected option follows from them, and the results page
+  cites them beside its results, not as results (at its top, in "Tuning" and in "Findings").
+  Each is one change of a selected configuration: on all 40 clips the imagined window at 32 steps (seeds 9, 10,
   11, beside the results' runs with 48) and twice the budget (`--iterations 32000`, seed 9), each with both
   algorithms; and SuperTrack with the library G1's loss terms (`--st_terms g1 --st_balance_w 2` in place of
   `--st_task_weights`) on the 34 clips (seed 0) and on all 40 (seed 9). They share their seeds with the tuning or the
