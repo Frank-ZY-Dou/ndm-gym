@@ -68,9 +68,10 @@ assets (from RoboPianist, Copyright 2023 The RoboPianist Authors, Apache-2.0) wi
 (https://github.com/wuji-technology/wuji-description; MIT), and the piano roll of that episode. The sources' notices and
 terms, listed in THIRD_PARTY_NOTICES.md, are not replaced by this repository's LICENSE.
 
-docs/media/teaser.webp puts 6 s of renders from docs/media in fourteen blocks, each tile cut from one of them. The LAFAN1
-tracking block holds docs/media/final renders, under the terms of that paragraph, the Two G1s block the docs/media/boxing
-render, under CC BY-NC-SA 4.0, and the Muscles block the docs/media/musclevae renders, under the terms of that paragraph. The
+docs/media/teaser.webp puts 6 s of renders from docs/media in fifteen blocks, each tile cut from one of them. The LAFAN1
+tracking block holds docs/media/final renders, under the terms of that paragraph, the H1 tracking block docs/media/h1 renders,
+under the terms of that paragraph, the Two G1s block the docs/media/boxing render, under CC BY-NC-SA 4.0, and the Muscles
+block the docs/media/musclevae renders, under the terms of that paragraph. The
 XHand, Allegro hand and Inspire hand blocks hold docs/media/hand renders, under the terms of that paragraph: the pour tube tile
 under CC BY-SA 4.0 and the making tea tiles under CC BY-NC 4.0, as it says. The Human-object interaction block, renders of
 twelve of HDMI's tasks, is under the terms of the docs/media/hoi paragraph, and the RoboKit planning block, the
