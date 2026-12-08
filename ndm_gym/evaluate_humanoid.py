@@ -32,6 +32,7 @@ a policy trained on a corrected reference is also scored against the original on
 
 from __future__ import annotations
 
+import argparse
 import sys
 
 
@@ -60,23 +61,30 @@ def humanoid_setup(targs, clips, dev: str, robot: str | None = None, term_pos: f
     return model, kin, task, names, HUMANOID_ALGOS, lambda worlds, joint_noise=0.05: make_sim(model, task, worlds, dev, joint_noise)
 
 
+def humanoid_options(argv: list[str]) -> tuple[argparse.Namespace, list[str]]:
+    """The humanoid's own options taken out of ``argv`` (``--robot``, ``--term_pos``, ``--target_range``, ``--score_ground``,
+    as ``--name value`` or ``--name=value``; the last of a repeated one), and the other arguments in their order, for
+    evaluate_quadruped's parser. Only whole names are taken; a missing or malformed value is argparse's usage error."""
+    parser = argparse.ArgumentParser(prog="evaluate_humanoid", add_help=False, allow_abbrev=False)
+    parser.add_argument("--robot", default=None)
+    parser.add_argument("--term_pos", type=float, default=float("inf"))
+    parser.add_argument("--target_range", default=None)
+    parser.add_argument("--score_ground", default=None)
+    return parser.parse_known_args(argv)
+
+
 def main():
     from ndm_gym.evaluate_quadruped import main as evaluate
     from ndm_gym.robots.humanoid import TARGET_RANGES
     from ndm_gym.tasks.humanoid_tracking import REF_GROUNDS
 
-    opts = {"--robot": None, "--term_pos": "inf", "--target_range": None, "--score_ground": None}
-    for name in opts:  # taken out before evaluate_quadruped's parser
-        if name in sys.argv:
-            i = sys.argv.index(name)
-            opts[name] = sys.argv[i + 1]
-            del sys.argv[i : i + 2]
-    robot, term_pos, target_range, score_ground = opts["--robot"], float(opts["--term_pos"]), opts["--target_range"], opts["--score_ground"]
+    own, sys.argv[1:] = humanoid_options(sys.argv[1:])  # taken out before evaluate_quadruped's parser
+    robot, term_pos, target_range, score_ground = own.robot, own.term_pos, own.target_range, own.score_ground
     if target_range is not None and target_range not in TARGET_RANGES:
         raise SystemExit(f"evaluate_humanoid: --target_range {target_range!r}: one of {TARGET_RANGES}")
     if score_ground is not None and score_ground not in REF_GROUNDS:
         raise SystemExit(f"evaluate_humanoid: --score_ground {score_ground!r}: one of {REF_GROUNDS}")
-    if term_pos <= 0:
+    if not term_pos > 0:  # nan too; inf, the default, is no such term
         raise SystemExit("evaluate_humanoid: --term_pos must be positive")
     if "--eager" in sys.argv:
         if "--graph" in sys.argv or "--compile" in sys.argv:

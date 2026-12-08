@@ -92,7 +92,7 @@ Configurations (`ndm_gym/configs.py`):
   not tuned further, and its runs with 32 steps are in "Tuning" (34 clips, seed 0) and "Diagnostics" (the 34 and all
   40 clips, seeds 9-11).
 - **Reference's targets, open loop:** the same rollouts with the reference's joint positions as the position targets
-  and no policy.
+  and no policy; each table's row is from its first configuration's first seed's evaluation (SuperTrack's).
 
 ```bash
 benchmarks/h1_lafan1_tracking/run.sh selected <seed> logs/h1/h1-supertrack --config h1-supertrack   # the 34 clips
@@ -131,7 +131,8 @@ Every seed:
 | SuperMimic | 10 | 53 mm | 23.5 mm | 46 mm | 4.13° | 0.567 / 0.019 |
 | SuperMimic | 11 | 50 mm | 22.6 mm | 43 mm | 4.06° | 0.568 / 0.018 |
 
-Training time (each run on its own H200):
+Training time (each run on its own H200). Iterations/s: the mean of the training log's rate after iteration 1,000,
+which leaves out the start's compilation, so not 16,000 over the training time.
 
 |  | seeds | training | iterations/s |
 |---|---|---|---|
@@ -302,7 +303,7 @@ the slip has no bound.
 
 |  | seeds | jerk × | share above 5 Hz × | steps at a limit | of them new | foot slip (mm per step) | feet in contact | check |
 |---|---|---|---|---|---|---|---|---|
-| the reference (its frames of these rollouts) | | 1 | 1 | 0.48 ± 0.00 % |  | 5.45 ± 0.01 | 45.4 ± 0.0 % |  |
+| the reference (its frames of SuperTrack's rollouts) | | 1 | 1 | 0.48 ± 0.00 % |  | 5.45 ± 0.01 | 45.4 ± 0.0 % |  |
 | SuperTrack | 9, 10, 11 | 0.907 ± 0.001 | 1.488 ± 0.008 | 0.35 ± 0.01 % | 0.22 ± 0.01 % | 1.20 ± 0.00 | 63.5 ± 0.1 % | 3 of 3 pass |
 | SuperMimic | 9, 10, 11 | 0.854 ± 0.002 | 1.324 ± 0.016 | 0.18 ± 0.01 % | 0.09 ± 0.01 % | 1.14 ± 0.01 | 61.2 ± 0.1 % | 3 of 3 pass |
 
@@ -391,8 +392,9 @@ its own H200.
   0.35 / 0.18 % of the steps, fewer than the reference (0.48 to 0.49 %). Every run of both algorithms passes the check.
   On the 12 walking clips alone the share above 5 Hz is 2.22 / 1.92 times the reference's, above 2 for SuperTrack.
   The feet slip 1.20 / 1.14 mm per step on the floor.
-- **Training time:** the 16,000 iterations take 42.8 ± 1.1 / 47.8 ± 1.5 min on an H200 (6.56 / 5.84 iterations/s; both
-  with a window of 48 steps), not engineered. At 8,000 iterations the return is 0.924 ± 0.002 / 0.916 ± 0.011.
+- **Training time:** the 16,000 iterations take 42.8 ± 1.1 / 47.8 ± 1.5 min on an H200 (6.56 / 5.84 iterations/s after
+  iteration 1,000; both with a window of 48 steps), not engineered. At 8,000 iterations the return is 0.924 ± 0.002 /
+  0.916 ± 0.011.
 - **The budget:** between 14,000 and 16,000 iterations the return of the twelve runs on the 34 and the 28 clips changes
   by less than 0.01 (at most 0.003), the plateau check; of the six runs on all 40 clips five change by at most 0.005
   and SuperMimic's of seed 9 by +0.016.
@@ -796,7 +798,7 @@ options for both, no change of SuperTrack's own options, `--gamma 0.99 --bptt_de
 
 |  | seeds | jerk × | share above 5 Hz × | steps at a limit | of them new | foot slip (mm per step) | feet in contact | check |
 |---|---|---|---|---|---|---|---|---|
-| the reference (its frames of these rollouts) | | 1 | 1 | 0.44 ± 0.02 % |  | 5.45 ± 0.00 | 45.5 ± 0.1 % |  |
+| the reference (its frames of SuperTrack's rollouts) | | 1 | 1 | 0.44 ± 0.02 % |  | 5.45 ± 0.00 | 45.5 ± 0.1 % |  |
 | SuperTrack | 6, 7, 8 | 0.908 ± 0.002 | 1.488 ± 0.005 | 0.35 ± 0.01 % | 0.23 ± 0.00 % | 1.24 ± 0.01 | 64.2 ± 0.1 % | 3 of 3 pass |
 | SuperMimic | 6, 7, 8 | 0.871 ± 0.001 | 1.365 ± 0.009 | 0.22 ± 0.01 % | 0.12 ± 0.01 % | 1.18 ± 0.02 | 61.3 ± 0.2 % | 3 of 3 pass |
 
@@ -1012,7 +1014,7 @@ HOI's optimizer options, `--horizon 32`, `--pi_batch 4096`, `--start_gamma 0.99`
 
 |  | seeds | jerk × | share above 5 Hz × | steps at a limit | of them new | foot slip (mm per step) | feet in contact | check |
 |---|---|---|---|---|---|---|---|---|
-| the reference (its frames of these rollouts) | | 1 | 1 | 0.48 ± 0.00 % |  | 5.46 ± 0.01 | 45.4 ± 0.0 % |  |
+| the reference (its frames of SuperTrack's rollouts) | | 1 | 1 | 0.48 ± 0.00 % |  | 5.46 ± 0.01 | 45.4 ± 0.0 % |  |
 | SuperTrack | 3, 4, 5 | 1.081 ± 0.005 | 1.784 ± 0.012 | 1.40 ± 0.02 % | 1.03 ± 0.01 % | 1.30 ± 0.01 | 62.9 ± 0.1 % | 0 of 3 pass |
 | SuperMimic | 3, 4, 5 | 0.880 ± 0.004 | 1.396 ± 0.018 | 0.28 ± 0.01 % | 0.18 ± 0.00 % | 1.17 ± 0.00 | 61.3 ± 0.2 % | 3 of 3 pass |
 

@@ -13,8 +13,10 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
+import json
 import math
 import os
+import re
 import sys
 from typing import NamedTuple
 
@@ -603,9 +605,49 @@ def test_training_arguments(toy):
     for refused in (["--robot", "go2"], ["--joint_damping", "0.1"], ["--hist", "4"], ["--st_fail_w", "2"], ["--config", "go2-supertrack"],
                     ["--algo", "supertrack", "--st_balance_w", "2"], ["--fail_reset", "0.3"], ["--st_terms", "g1"], ["--utd", "0"],
                     ["--accel_mean_velocity"], ["--action_bound", "0"], ["--max_episode_steps", "-1"], ["--term_pos", "0"],
-                    ["--bin_starts", "--fail_reset", "1.5"], ["--start_gamma", "1"]):  # fmt: skip
+                    ["--bin_starts", "--fail_reset", "1.5"], ["--start_gamma", "1"],
+                    ["--action_bound", "nan"], ["--action_bound", "inf"], ["--kp_scale", "nan"], ["--kd_scale", "inf"],  # finite, above 0
+                    ["--ankle_effort_scale", "nan"], ["--ankle_effort_scale", "inf"], ["--utd", "nan"], ["--utd", "inf"],
+                    ["--term_pos", "nan"]):  # fmt: skip
         with pytest.raises(SystemExit):
             parse_args(refused)
+    assert parse_args(["--term_pos", "inf"]).term_pos == math.inf and parse_args(["--term_pos", "0.5"]).term_pos == 0.5  # inf: no such term
+
+
+def test_evaluation_arguments(monkeypatch, tmp_path):
+    """evaluate_humanoid takes its own options out of the arguments with argparse, before evaluate_quadruped's parser: as
+    --name value or --name=value, the last of a repeated one, by their whole names only, the other arguments in their order.
+    A missing or malformed value is a usage error, and --term_pos is above 0 (nan refused; inf, the default, no such term)."""
+    import ndm_gym.evaluate_humanoid as evaluate_humanoid
+    import ndm_gym.evaluate_quadruped as evaluate_quadruped
+
+    argv = ["--ckpt", "a.pt", "--robot=h1", "--out", "o", "--push", "1", "2", "--score_ground", "none", "--term_pos", "0.5"]
+    own, rest = evaluate_humanoid.humanoid_options(argv)
+    assert (own.robot, own.term_pos, own.target_range, own.score_ground) == ("h1", 0.5, None, "none")
+    assert rest == ["--ckpt", "a.pt", "--out", "o", "--push", "1", "2"]
+    own, rest = evaluate_humanoid.humanoid_options(["--robot", "g1", "--robot", "h1", "--rob", "x"])
+    assert (own.robot, own.term_pos, rest) == ("h1", math.inf, ["--rob", "x"])
+    for argv in (["--out", "o", "--term_pos"], ["--robot", "--out", "o"], ["--term_pos", "far"]):  # before: an IndexError, or a robot "--out"
+        with pytest.raises(SystemExit) as refused:
+            evaluate_humanoid.humanoid_options(argv)
+        assert refused.value.code == 2
+
+    seen = {}
+
+    def evaluate(setup, description):  # evaluate_quadruped.main: what reaches its parser, and the humanoid's options in the setup
+        seen["argv"] = sys.argv[1:]
+        setup(None, None, "cpu")
+
+    monkeypatch.setattr(evaluate_quadruped, "main", evaluate)
+    monkeypatch.setattr(evaluate_humanoid, "humanoid_setup", lambda *a: seen.setdefault("setup", a))
+    monkeypatch.setattr(sys, "argv", ["evaluate_humanoid", "--open_loop", "--term_pos=1.5", "--out", str(tmp_path), "--target_range", "free"])
+    evaluate_humanoid.main()
+    assert seen["argv"] == ["--open_loop", "--out", str(tmp_path), "--graph", "--compile"]
+    assert seen["setup"] == (None, None, "cpu", None, 1.5, "free", None)
+    for value in ("nan", "0", "-1"):
+        monkeypatch.setattr(sys, "argv", ["evaluate_humanoid", "--open_loop", "--out", str(tmp_path), "--term_pos", value])
+        with pytest.raises(SystemExit, match="--term_pos must be positive"):
+            evaluate_humanoid.main()
 
 
 # ------------------------------------------------- on a GPU: the simulator, the training loop and the evaluation
@@ -1107,3 +1149,135 @@ def test_motion_check(toy):
     out = m.measure({**record, "a/qpos": at}, kin, lo, hi, limited, dt, names=names)
     assert out["policy"]["limit"] == pytest.approx(0.1 / kin.num_joints) and out["policy"]["new_limit"] == pytest.approx(0.1 / kin.num_joints)
     assert out["limit_joints"][names[0]]["policy_low"] == pytest.approx(0.1) and out["reference"]["limit"] == 0.0 and not out["passes"]
+
+
+def _benchmark_script(name: str):
+    """benchmarks/h1_lafan1_tracking/<name>.py as a module."""
+    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "benchmarks", "h1_lafan1_tracking", f"{name}.py")
+    spec = importlib.util.spec_from_file_location(f"h1_{name}", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_motion_check_refuses_a_zero_to_divide_by(toy):
+    """motion.py refuses, with an error, a share above 5 Hz with no velocity power in total (joints at rest, the policy's or
+    the reference's) and a check's ratio to a reference value of 0 (the reference's joints each at one acceleration: no
+    jerk), where it divided by zero or left the check's ratio out before; its own reference passes the check."""
+    m = _benchmark_script("motion")
+    model = load_scene(toy.spec)
+    kin = HumanoidKinematics(model, toy.spec, "cpu")
+    limited, lo, hi = m.joint_limits(model, toy.spec)
+    dt, steps = 0.02, 120
+    moving = np.zeros((steps, 7 + kin.num_joints))
+    moving[:, 2:4] = 1.0  # the pelvis 1 m up, no rotation: the feet off the floor
+    moving[:, 7:] = (lo + hi) / 2 + 0.05 * (hi - lo) * np.sin(2 * np.pi * dt * np.outer(np.arange(steps), 0.5 + 0.1 * np.arange(kin.num_joints)))
+    still, steady = moving.copy(), moving.copy()
+    still[:, 7:] = (lo + hi) / 2
+    steady[:, 7:] = np.arange(steps)[:, None] ** 2 * 2.0**-14  # k^2 / 2^14 rad at step k: third differences exactly 0
+
+    def record(policy, reference):
+        return {"a/qpos": policy, "a/reference_qpos": reference, "a/terminated_at": np.int64(-1)}
+
+    for policy, reference, why in ((moving, still, "the reference's joints have no velocity power"), (still, moving, "the policy's joints"),
+                                   (moving, steady, "the reference's jerk is 0")):  # fmt: skip
+        with pytest.raises(ValueError, match=why):
+            m.measure(record(policy, reference), kin, lo, hi, limited, dt)
+    out = m.measure(record(moving, moving), kin, lo, hi, limited, dt)
+    assert out["passes"] and out["ratio"]["jerk"] == pytest.approx(1.0) and out["ratio"]["high_share"] == pytest.approx(1.0)
+
+
+def test_motion_check_reads_the_runs_robot(toy, monkeypatch, tmp_path):
+    """motion.py builds the run's robot and feet from its saved options (args.json, by default in the folder above the
+    rollout's; a run from before --foot: the mesh) and refuses a rollout without them."""
+    m = _benchmark_script("motion")
+    monkeypatch.setitem(ROBOTS, "toy", toy.spec)
+    saved = tmp_path / "args.json"
+    saved.write_text(json.dumps({"robot": "toy", "seed": 9}))
+    spec, model = m.run_scene(str(saved))
+    assert spec is toy.spec and (model.ngeom, model.nq) == (load_scene(toy.spec).ngeom, load_scene(toy.spec).nq)
+    monkeypatch.setattr(sys, "argv", ["motion.py", str(tmp_path / "run" / "evaluation" / "rollout.npz")])
+    with pytest.raises(SystemExit, match=os.path.join("run", "args.json")):
+        m.main()
+
+
+@NEEDS_H1
+def test_motion_check_reads_the_runs_feet(tmp_path):
+    """An H1 run's --foot: the motion check measures the feet's slip and contact on Menagerie's capsules with --foot
+    menagerie and on the URDF's mesh with --foot mesh, as the run trained."""
+    m = _benchmark_script("motion")
+    for foot, types, radius in (("menagerie", [mujoco.mjtGeom.mjGEOM_CAPSULE] * 3, 0.014), ("mesh", [mujoco.mjtGeom.mjGEOM_MESH], 0.0)):
+        (tmp_path / "args.json").write_text(json.dumps({"robot": "h1", "foot": foot}))
+        spec, model = m.run_scene(str(tmp_path / "args.json"))
+        ankle = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, "left_ankle_link")
+        geoms = [g for g in range(model.ngeom) if model.geom_bodyid[g] == ankle and model.geom_contype[g]]  # the left foot's collision geoms
+        assert spec is H1 and [int(model.geom_type[g]) for g in geoms] == types
+        np.testing.assert_allclose(HumanoidKinematics(model, spec, "cpu").foot_rad.numpy(), radius, atol=1e-7)
+
+
+def _summary_run(run, ret: float, push: dict | None, checkpoints: list, motion: dict | None = None):
+    """One run's files as run.sh leaves them (made-up numbers): the evaluation's metrics.json and motion.json, the training
+    log (it_per_s 2, 4, 6, 8 at iterations 500 to 2,000 in 0.08 h) and the kept checkpoints' returns."""
+    (run / "evaluation").mkdir(parents=True)
+    (run / "checkpoints").mkdir()
+    policy = {"norm_return": ret, "success_rate": 1.0, "n_failed": 0, "mpjpe_g_mm": 50.0, "mpjpe_l_mm": 20.0, "root_mm": 40.0, "joint_deg": 3.0}
+    (run / "evaluation" / "metrics.json").write_text(json.dumps({"policy": policy, "reference_targets": None, **({"push": push} if push else {})}))
+    (run / "train_log.csv").write_text("iteration,wall_h,it_per_s\n500,0.02,2.0\n1000,0.04,4.0\n1500,0.06,6.0\n2000,0.08,8.0\n")
+    (run / "checkpoints" / "checkpoints.json").write_text(json.dumps({"checkpoints": [{"iteration": i, "norm_return": r} for i, r in checkpoints]}))
+    if motion is not None:
+        (run / "evaluation" / "motion.json").write_text(json.dumps(motion))
+
+
+def _summary_motion(clips: list) -> dict:
+    """A run's motion.json with its clips, (name, the reference's velocity power) each."""
+    per_clip = [{"clip": c, "steps": 100, "policy": {"jerk": 1.0, "high": 1.0, "total": 10.0, "limit": 0.002},
+                 "reference": {"jerk": 1.0, "high": 1.0, "total": total, "limit": 0.004}} for c, total in clips]  # fmt: skip
+    return {"reference": {"limit": 0.004, "slip": 0.005, "contact": 0.45}, "ratio": {"jerk": 1.0, "high_share": 1.0}, "passes": True,
+            "policy": {"limit": 0.002, "new_limit": 0.001, "slip": 0.001, "contact": 0.6}, "per_clip": per_clip}  # fmt: skip
+
+
+def test_summary(monkeypatch, capsys, tmp_path):
+    """benchmarks/h1_lafan1_tracking/summarize.py on two configurations' runs of seeds 9 and 10 (below a folder seed_7): a
+    run's seed is its own folder's; a table of runs of other seeds is refused, as are pushes in some seeds only, a plateau
+    without the checkpoint 2,000 iterations before and a motion number with nothing to divide by; the motion table's
+    reference row names the configuration whose rollouts' frames it is over; iterations/s is the log's mean after 1,000."""
+    summary = _benchmark_script("summarize")
+    assert summary.seed_of(os.path.join("logs", "seed_7", "st", "selected", "seed_10", "evaluation", "metrics.json")) == 10
+    assert summary.by_seed(["r/seed_7/x/seed_10/m.json", "r/seed_7/x/seed_9/m.json"]) == ["r/seed_7/x/seed_9/m.json", "r/seed_7/x/seed_10/m.json"]
+    for path in ("r/seed_9_old/evaluation/metrics.json", "r/run/metrics.json"):
+        with pytest.raises(ValueError):
+            summary.seed_of(path)
+    walk_run = [("walk1_subject1", 10.0), ("run1_subject2", 10.0)]
+
+    def layout(name, seeds=(9, 10), push=lambda k, p: p, ckpts=((14000, 0.90), (16000, 0.91)), clips=lambda k: walk_run) -> str:
+        """A configuration's runs of `selected`, the k-th seed's return 0.90 + 0.02 k and success under pushes of 1 and 2 m/s
+        0.5 + 0.2 k and 0.1 + 0.2 k (``push`` may change them), with its kept checkpoints and motion clips."""
+        root = tmp_path / name / "seed_7"
+        for k, seed in enumerate(seeds):
+            pushed = {"1": {"success_rate": 0.5 + 0.2 * k, "failed_clips": 3}, "2": {"success_rate": 0.1 + 0.2 * k, "failed_clips": 9}}
+            _summary_run(root / "selected" / f"seed_{seed}", 0.90 + 0.02 * k, push(k, pushed), list(ckpts), _summary_motion(clips(k)))
+        return str(root)
+
+    def run(*args) -> str:
+        monkeypatch.setattr(sys, "argv", ["summarize.py", *args, "--tasks", "selected"])
+        summary.main()
+        return capsys.readouterr().out
+
+    st, sm = layout("st"), layout("sm", ckpts=((14000, 0.92), (16000, 0.91)))
+    out = run(f"ST={st}", f"SM={sm}", "--plateau", "selected", "--motion", "selected", "--time", f"ST={st}/selected", f"SM={sm}/selected")
+    assert "| `selected` | ST | 9, 10 | 0.910 ± 0.014 |" in out and "| 3.00 ± 0.00° | 0.600 ± 0.141 / 0.200 ± 0.141 |" in out
+    assert "| `selected` | 9 | +0.010 | -0.010 |" in out and "| `selected` | 10 | +0.010 | -0.010 |" in out
+    assert "| the reference (its frames of ST's rollouts) | | 1 | 1 | 0.40 ± 0.00 % |" in out
+    assert "| ST | 9, 10 | 4.8 ± 0.0 min | 7.00 ± 0.00 |" in out  # (6 + 8) / 2 after iteration 1,000 (2,000 iterations in 4.8 min: 6.94/s)
+    assert "| 3.00 ± 0.00° |  |" in run(f"ST={layout('none', push=lambda k, p: None)}")  # no push in any seed: an empty cell
+    refused = (([f"ST={st}", f"SM={layout('d', seeds=(9, 11))}"], "different seeds"),
+               ([f"ST={st}", f"SM={layout('e', push=lambda k, p: {'2': p['2']} if k else p)}"], "pushes of 1 and 2 m/s"),
+               ([f"ST={layout('f', ckpts=((15000, 0.90), (16000, 0.91)))}", "--plateau", "selected"], "no checkpoint at iteration 14000"),
+               ([f"ST={st}", f"SM={layout('g', clips=lambda k: [('walk1_subject1', 0.0 if k else 10.0)])}", "--motion", "selected"],
+                re.escape("SM seed 10, `walk1_subject1`: no velocity power")),
+               ([f"ST={st}", f"SM={layout('h', clips=lambda k: walk_run[: 2 - k])}", "--motion", "selected"],
+                re.escape("SM seed 10, `run`: no measured clip")),
+               ([f"ST={st}", "--time", f"ST={st}/selected", f"SM={layout('i', seeds=(9,))}/selected"], "--time: the configurations"))  # fmt: skip
+    for args, why in refused:
+        with pytest.raises(SystemExit, match=why):
+            run(*args)

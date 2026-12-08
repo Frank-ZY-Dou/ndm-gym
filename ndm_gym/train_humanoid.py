@@ -100,12 +100,14 @@ def parse_args(argv: list[str] | None = None):
         raise SystemExit("train_humanoid: --foot is the H1's option")
     if args.gains != "robot" and args.robot != "h1":
         raise SystemExit("train_humanoid: --gains tracking is the H1's option")
-    if args.ankle_effort_scale <= 0:
-        raise SystemExit("train_humanoid: --ankle_effort_scale must be positive")
-    if args.utd <= 0:
-        raise SystemExit("train_humanoid: --utd must be positive")
-    if args.action_bound <= 0 or args.term_pos <= 0 or args.kp_scale <= 0 or args.kd_scale <= 0:
-        raise SystemExit("train_humanoid: --action_bound, --term_pos, --kp_scale and --kd_scale must be positive")
+    if not (math.isfinite(args.ankle_effort_scale) and args.ankle_effort_scale > 0):
+        raise SystemExit("train_humanoid: --ankle_effort_scale must be positive and finite")
+    if not (math.isfinite(args.utd) and args.utd > 0):
+        raise SystemExit("train_humanoid: --utd must be positive and finite")
+    if not all(math.isfinite(x) and x > 0 for x in (args.action_bound, args.kp_scale, args.kd_scale)):
+        raise SystemExit("train_humanoid: --action_bound, --kp_scale and --kd_scale must be positive and finite")
+    if not args.term_pos > 0:  # nan too; inf, the default, is no such term
+        raise SystemExit("train_humanoid: --term_pos must be positive")
     penalty = [w for w in (args.action_rate_w, args.joint_limit_w) if w is not None]
     if not all(math.isfinite(w) and w >= 0 for w in penalty):
         raise SystemExit("train_humanoid: --action_rate_w and --joint_limit_w are finite and 0 or more")

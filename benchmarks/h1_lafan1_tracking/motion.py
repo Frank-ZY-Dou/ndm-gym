@@ -1,7 +1,7 @@
 """The motion check of an H1 tracking run: its saved rollouts beside the reference's same frames, the same for both
 algorithms (evaluate_humanoid --save_rollout: one rollout per clip from the unperturbed start, rollout.npz).
 
-    python benchmarks/h1_lafan1_tracking/motion.py <rollout.npz> [--robot h1] [--out <json>]
+    python benchmarks/h1_lafan1_tracking/motion.py <rollout.npz> [--args <run>/args.json] [--out <json>]
 
 Per clip, over the rollout's steps before a termination, for the policy and for the reference's frames of the same steps
 (a rollout shorter than ``MIN_STEPS`` is left out and counted), of the robot's joints:
@@ -22,7 +22,11 @@ Per clip, over the rollout's steps before a termination, for the policy and for 
 The run's jerk, acc, limits and slip are their means over the clips, a clip's weight its steps. The check (``CHECK``), the
 same for both algorithms and as the animal task's (benchmarks/mimic_mjx_animal_tracking/motion.py): the jerk at most 1.5
 times the reference's, the share above F_HIGH at most 2 times, the steps at a limit at most the reference's. The slip is
-reported beside the reference's, without a bound.
+reported beside the reference's, without a bound. A share with no velocity power in total, or a check's ratio to a
+reference value of 0, is refused (an error), not given a value.
+
+The robot and its feet are the run's: its saved options' ``--robot`` and ``--foot`` (train_humanoid's args.json, by
+default the run's, in the folder above the rollout's), as evaluate_humanoid builds them for the run's checkpoint.
 """
 
 import argparse
@@ -116,7 +120,10 @@ def measure(record: dict, kin, lo: np.ndarray, hi: np.ndarray, limited: np.ndarr
     out = {"clips": len(rows), "short": short, "steps": int(w.sum()), "f_high": fc}
     for who in ("policy", "reference"):
         out[who] = {k: float(np.average([r[who][k] for r in rows], weights=w)) for k in ("acc", "jerk", "limit", "contact")}
-        out[who]["high_share"] = sum(r[who]["high"] for r in rows) / sum(r[who]["total"] for r in rows)
+        total = sum(r[who]["total"] for r in rows)
+        if not total > 0:
+            raise ValueError(f"the {who}'s joints have no velocity power in these rollouts: no share above {fc} Hz")
+        out[who]["high_share"] = sum(r[who]["high"] for r in rows) / total
         cw = w * np.array([r[who]["contact"] for r in rows])  # a clip's slip weighs by its pairs in contact
         out[who]["slip"] = float(np.average([r[who]["slip"] for r in rows], weights=cw)) if cw.sum() > 0 else 0.0
     out["policy"]["new_limit"] = float(np.average([r["policy"]["new_limit"] for r in rows], weights=w))
@@ -124,6 +131,9 @@ def measure(record: dict, kin, lo: np.ndarray, hi: np.ndarray, limited: np.ndarr
     keys = ("policy_low", "policy_high", "reference_low", "reference_high")
     out["limit_joints"] = {str(n): dict(zip(keys, map(float, x))) for n, x in zip(names if names is not None else range(len(per_joint)), per_joint)}
     p, r = out["policy"], out["reference"]
+    for k in CHECK:  # the check's ratios; acc's and slip's are given where the reference's value is above 0
+        if not r[k] > 0:
+            raise ValueError(f"the reference's {k} is 0 in these rollouts: no ratio to it for the check")
     out["ratio"] = {k: p[k] / r[k] for k in ("acc", "jerk", "high_share", "slip") if r[k] > 0}
     out["passes"] = bool(out["ratio"]["jerk"] <= CHECK["jerk"] and out["ratio"]["high_share"] <= CHECK["high_share"] and p["limit"] <= r["limit"])
     out["per_clip"] = rows
@@ -140,17 +150,32 @@ def joint_limits(model, spec) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     return limited, rng[:, 0], rng[:, 1]
 
 
+def run_scene(args_json: str):
+    """The robot's spec and scene of the run whose saved options are ``args_json`` (train_humanoid's args.json): its
+    ``--robot`` and ``--foot``, the foot collision geoms that the feet's slip and contact are measured with (a run from
+    before ``--foot``: the mesh, as evaluate_humanoid reads such a checkpoint)."""
+    from ndm_gym.robots.humanoid import ROBOTS, load_scene
+
+    with open(args_json) as f:
+        saved = json.load(f)
+    spec = ROBOTS[saved["robot"]]
+    return spec, load_scene(spec, foot=saved.get("foot", "mesh"))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("rollout", help="evaluate_humanoid --save_rollout's rollout.npz")
-    ap.add_argument("--robot", choices=("h1", "g1"), default="h1")
+    ap.add_argument("--args", default=None,
+                    help="the run's saved options, for its robot and feet (default: args.json in the folder above the rollout's)")
     ap.add_argument("--out", default=None, help="the numbers as JSON (default: motion.json beside the record)")
     a = ap.parse_args()
+    saved = a.args or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(a.rollout))), "args.json")
+    if not os.path.isfile(saved):
+        raise SystemExit(f"motion.py: {saved}: no saved options of the run (train_humanoid's args.json); give --args")
     sys.path.insert(0, ROOT)
-    from ndm_gym.robots.humanoid import ROBOTS, HumanoidKinematics, load_scene
+    from ndm_gym.robots.humanoid import HumanoidKinematics
 
-    spec = ROBOTS[a.robot]
-    model = load_scene(spec)
+    spec, model = run_scene(saved)
     record = dict(np.load(a.rollout))
     limited, lo, hi = joint_limits(model, spec)
     out = {"rollout": os.path.abspath(a.rollout), **measure(record, HumanoidKinematics(model, spec, "cpu"), lo, hi, limited, float(record["control_dt"]),
