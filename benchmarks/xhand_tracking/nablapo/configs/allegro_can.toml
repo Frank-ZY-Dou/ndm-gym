@@ -1,0 +1,10 @@
+# DexYCB 002_master_chef_can on the allegro hand (SPIDER's
+# dexycb_lifted/allegro/right/dexycb_01_right_002_master_chef_can_20200709_141754_00, trial 0: 106 frames at 50 Hz),
+# the `can` task of ndm's benchmarks/xhand_tracking. xhand_apple.toml's learner with this clip.
+base = "xhand_apple.toml"
+
+[task]
+clip = "processed/dexycb_lifted/allegro/right/dexycb_01_right_002_master_chef_can_20200709_141754_00/0"
+
+[learner.window]
+max_episode_steps = 105

@@ -1,0 +1,61 @@
+# XHand apple (SPIDER's HRDexDB apple-0, trial 0: 102 frames at 50 Hz, the apple lifted 26 cm): the learner of NablaPO's
+# interaction demo (its configs/demos/hoi_box.toml) on the dexhand task, through NablaEngine's analytic gradients on the
+# forest engine. 2,048 worlds as ndm-gym's hand runs. From that demo: action targets a + eta dJ/da with the cotangent
+# clip, windows from a replay that a collector fills, the critic on the pre-state, the termination penalty,
+# return-weighted resets, an averaged actor for evaluation, Muon / muP / SiLU / LayerNorm networks with bf16 matrix
+# products, the held cosine. Changes from the demo, each named:
+#   - no residual_actions or applied_action_obs technique: the dexhand actions are already offsets about the next
+#     reference pose and its observation is ndm-gym's;
+#   - an MLP actor (the family's);
+#   - termination-penalty offsets of a third of the 0.15 m thresholds (the demo's ratio);
+#   - windows of 32 steps (the paper's h32 ablation) instead of 64: twice the updates a minute;
+#   - no lr_boost technique (the demo's x3 learning rates over the first 500 updates): with it the success over
+#     perturbed starts fell below 0.99 again around updates 400-1,150 on XHand oakink and Allegro can.
+# The task as ndm-gym trains it, each needed for the success over perturbed starts to hold through training on XHand
+# oakink (tuning seeds 11 and 12): every episode from the clip's first frame (HandSim.reset; with starts among the
+# frames before the object leaves its rest pose it fell to 0.62-0.91 around updates 850-1,425), and the target-rate
+# penalty of benchmarks/xhand_tracking/settings.json (--target_rate_w 4; without it, to 0.73 around updates
+# 1,625-1,850).
+# The other dexhand configs take this learner with their clip. Give the clip directory relative to $SPIDER_DIR (or
+# absolute) and the evaluation protocol's path, e.g.
+#   nablapo-train configs/xhand_apple.toml --out runs/xhand_apple_s0 \
+#       --set eval.protocol='"<this repository>/configs/eval/dexhand_nominal.toml"'
+techniques = ["pods_targets", "cotangent_clip", "replay_starts", "critic_pre_state", "termination_penalty",
+              "return_resets", "actor_ema", "muon_actor", "mup_silu_layernorm", "bf16_matmuls", "lr_hold_cosine",
+              "late_lr_drop"]
+
+[task]
+family = "dexhand"
+clip = "processed/hrdexdb_24f/xhand/right/apple-0/0"
+
+[task.reset]
+frames = "first"
+
+[task.reward]
+target_rate = 4.0
+
+[tech.termination_penalty]
+offsets = [0.05, 0.05]
+
+[learner]
+num_envs = 2048
+
+[learner.window]
+horizon = 32
+act_noise = 0.1
+
+[learner.optim]
+lr = 2e-4
+
+[learner.schedule]
+warmup_steps = 100
+
+[run]
+seed = 0
+updates = 3000
+ckpt_every = 250
+log_every = 20
+
+[eval]
+# every 25 updates (about 0.3 s each): the success and return curves
+every = 25

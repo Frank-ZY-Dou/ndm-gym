@@ -1,0 +1,9 @@
+# HRDexDB apple-0 on the allegro hand (SPIDER's hrdexdb_24f/allegro/right/apple-0, trial 0: 102 frames at 50 Hz), the
+# `apple` task of ndm's benchmarks/xhand_tracking. xhand_apple.toml's learner with this clip.
+base = "xhand_apple.toml"
+
+[task]
+clip = "processed/hrdexdb_24f/allegro/right/apple-0/0"
+
+[learner.window]
+max_episode_steps = 101

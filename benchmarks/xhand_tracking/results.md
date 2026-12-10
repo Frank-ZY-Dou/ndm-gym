@@ -878,6 +878,143 @@ seed 1 on `can` ends at a success of 0.988). Iterations/s are with policy update
 --lr_decay_by 1400 --lr_decay_len 300`. On `apple` (seed 0; SuperMimic with HDMI's settings at γ 0.99) the training loop
 without the systems options runs 3.7 (SuperTrack) and 2.7 iterations/s, with them and `--amp bf16` 14.0 and 11.0.
 
+## NablaPO on NablaEngine
+
+[NablaPO](https://github.com/sailab-ai/NablaPO) (∇PO) has no hand task. [`nablapo/`](nablapo/) adds one, `dexhand`, as a task
+family that its unmodified trainer at `e5ff5c1` (version 0.1.1) loads: this study's hand-object tracking task written again for
+NablaEngine's forest engine (version 1.0.5, unmodified), whose analytic gradients of the step the trainer uses.
+[Its page](../../docs/algorithms/nablapo.md#6-the-hand-tasks) sets the task beside `ndm_gym.evaluate_hand` term by term. The
+policies are trained and evaluated in NablaEngine and no checkpoint is scored by both evaluators, so these rows stand beside
+SuperTrack's and SuperMimic's and are not ranked with them.
+
+| goal | configuration | result |
+|---|---|---|
+| a success of 0.99 or more with the object within 10 mm, over 256 perturbed starts | the learner of NablaPO's interaction demo with named changes, one configuration per hand ([`nablapo/configs/`](nablapo/configs/)); seeds 0-2, one GH200 120GB | reached in every one of the 27 runs, the first time after 0.22-1.40 min of training |
+
+With the task written for NablaEngine, NablaPO's unmodified trainer reaches this page's target on all nine hand-task pairs in
+every seed within 1.4 minutes of training; the Allegro hand's `can` does not hold it at every later evaluation, and the
+Inspire hand's targets change more than the motion check allows.
+
+**Setup.** Three hands (XHand, Allegro, Inspire) on `apple`, `oakink_a01002` and `can`; training seeds 0, 1 and 2, every run
+reported; 2,048 worlds; each run alone on one GH200 120GB (an H100-class GPU). A run stops after 0.4 hours on the trainer's clock or 3,000
+updates, whichever comes first (set before the runs); the clock starts at the first update, with that update's compilation and
+the evaluations inside the training outside it. The trainer evaluates every 25 updates with protocol
+[`dexhand_nominal`](nablapo/configs/eval/dexhand_nominal.toml): 256 starts perturbed as training's, evaluation seed 0, the
+deterministic actor over the whole clip, success as `evaluate_hand`'s (no termination and the object within 5 cm of its last
+reference position). The target is this page's: a success of 0.99 or more with the object within 10 mm. The last evaluation is
+the last checkpoint's. Peak GPU memory (JAX's allocator) is 2.7-3.1 GB.
+
+| | XHand | Allegro | Inspire |
+|---|---|---|---|
+| configuration | [`xhand_<task>.toml`](nablapo/configs/) | `allegro_<task>.toml`: the XHand's learner | `inspire_<task>.toml`: three changes |
+| target-rate penalty (this study's [`settings.json`](settings.json)) | 4 | 4 | 12.5 |
+| window action noise | 0.1 | 0.1 | 0.3 |
+| evaluated actor | weight average | weight average | the trained one |
+| window, worlds, learning rate | 32 steps, 2,048, 2e-4 | the same | the same |
+
+The learner is that of NablaPO's interaction demo (`configs/demos/hoi_box.toml`) with the changes
+[`xhand_apple.toml`](nablapo/configs/xhand_apple.toml)'s header names. [`nablapo/table.py`](nablapo/table.py) writes the table,
+[`nablapo/curves.py`](nablapo/curves.py) the charts.
+
+Columns: seconds per update (the median of the log's updates); the first evaluation at the target (update / minutes on the
+trainer's clock); the first of three evaluations in a row at it; the first from which every later one is at it; the evaluations
+after the first at the target with a success below 0.99; the last evaluation.
+
+| run | s per update | first at the target: update / min | 3 in a row at the target: update / min | at the target from then on: update / min | below the success target after the first | last evaluation: success (update) | object, mm | object at the last frame, mm | fingertips, mm | lift, cm |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `xhand_apple_s0` | 0.549 | 50 / 0.25 | 50 / 0.25 | 50 / 0.25 | 0 of 108 | 100.0 % (2,695) | 3.3 | 0.7 | 5.2 | 26.2 |
+| `xhand_apple_s1` | 0.492 | 50 / 0.25 | 50 / 0.25 | 50 / 0.25 | 0 of 120 | 100.0 % (3,000) | 3.3 | 0.5 | 5.2 | 26.2 |
+| `xhand_apple_s2` | 0.579 | 50 / 0.22 | 50 / 0.22 | 50 / 0.22 | 0 of 103 | 100.0 % (2,565) | 3.2 | 0.8 | 5.4 | 26.3 |
+| `xhand_can_s0` | 0.400 | 100 / 0.53 | 100 / 0.53 | 100 / 0.53 | 0 of 120 | 100.0 % (3,000) | 3.2 | 1.4 | 6.6 | 32.7 |
+| `xhand_can_s1` | 0.401 | 100 / 0.69 | 100 / 0.69 | 100 / 0.69 | 0 of 120 | 100.0 % (3,000) | 3.3 | 1.0 | 6.7 | 32.7 |
+| `xhand_can_s2` | 0.382 | 125 / 0.66 | 125 / 0.66 | 125 / 0.66 | 0 of 120 | 100.0 % (3,000) | 3.0 | 1.0 | 6.4 | 32.7 |
+| `xhand_oakink_a01002_s0` | 0.418 | 50 / 0.26 | 50 / 0.26 | 50 / 0.26 | 0 of 120 | 100.0 % (3,000) | 2.6 | 1.8 | 5.9 | 24.3 |
+| `xhand_oakink_a01002_s1` | 0.415 | 50 / 0.26 | 50 / 0.26 | 50 / 0.26 | 0 of 120 | 100.0 % (3,000) | 2.4 | 1.6 | 6.1 | 24.3 |
+| `xhand_oakink_a01002_s2` | 0.409 | 50 / 0.26 | 50 / 0.26 | 50 / 0.26 | 0 of 120 | 100.0 % (3,000) | 2.5 | 1.7 | 6.2 | 24.3 |
+| `allegro_apple_s0` | 0.782 | 50 / 0.32 | 50 / 0.32 | 50 / 0.32 | 0 of 77 | 100.0 % (1,910) | 3.3 | 0.9 | 6.7 | 26.3 |
+| `allegro_apple_s1` | 0.734 | 50 / 0.26 | 50 / 0.26 | 50 / 0.26 | 0 of 82 | 100.0 % (2,036) | 3.4 | 1.3 | 6.8 | 26.3 |
+| `allegro_apple_s2` | 0.747 | 50 / 0.24 | 50 / 0.24 | 50 / 0.24 | 0 of 81 | 100.0 % (2,008) | 3.4 | 1.6 | 6.6 | 26.3 |
+| `allegro_can_s0` | 0.556 | 125 / 0.90 | 425 / 3.59 | 1,500 / 13.86 | 18 of 104 (lowest 98.0 %) | 100.0 % (2,582) | 2.5 | 1.4 | 8.1 | 32.7 |
+| `allegro_can_s1` | 0.540 | 125 / 0.89 | 500 / 4.14 | not reached | 15 of 107 (lowest 98.0 %) | 98.4 % (2,661) | 5.2 | 6.5 | 8.8 | 32.1 |
+| `allegro_can_s2` | 0.661 | 125 / 0.93 | 425 / 3.63 | 425 / 3.63 | 10 of 89 (lowest 97.7 %) | 100.0 % (2,204) | 2.8 | 1.7 | 7.5 | 32.6 |
+| `allegro_oakink_a01002_s0` | 0.425 | 75 / 0.41 | 75 / 0.41 | 75 / 0.41 | 0 of 120 | 100.0 % (3,000) | 2.5 | 1.6 | 6.3 | 24.2 |
+| `allegro_oakink_a01002_s1` | 0.424 | 125 / 0.67 | 125 / 0.67 | 125 / 0.67 | 0 of 120 | 100.0 % (3,000) | 2.7 | 1.8 | 6.8 | 24.3 |
+| `allegro_oakink_a01002_s2` | 0.426 | 75 / 0.38 | 75 / 0.38 | 75 / 0.38 | 0 of 120 | 100.0 % (3,000) | 2.5 | 1.1 | 6.6 | 24.3 |
+| `inspire_apple_s0` | 0.979 | 75 / 0.48 | 75 / 0.48 | 75 / 0.48 | 0 of 63 | 100.0 % (1,575) | 3.0 | 2.7 | 10.5 | 26.2 |
+| `inspire_apple_s1` | 1.042 | 100 / 0.75 | 100 / 0.75 | 100 / 0.75 | 0 of 60 | 100.0 % (1,492) | 3.0 | 2.5 | 10.0 | 26.0 |
+| `inspire_apple_s2` | 0.817 | 75 / 0.47 | 75 / 0.47 | 75 / 0.47 | 0 of 69 | 100.0 % (1,712) | 3.3 | 2.0 | 11.4 | 26.3 |
+| `inspire_can_s0` | 0.518 | 175 / 0.94 | 250 / 1.40 | 250 / 1.40 | 0 of 114 | 100.0 % (2,830) | 4.0 | 8.9 | 12.6 | 32.8 |
+| `inspire_can_s1` | 0.795 | 225 / 1.24 | 225 / 1.24 | 225 / 1.24 | 0 of 83 | 100.0 % (2,073) | 3.3 | 1.8 | 10.3 | 32.5 |
+| `inspire_can_s2` | 0.417 | 250 / 1.40 | 325 / 1.87 | 2,000 / 13.19 | 0 of 120 | 100.0 % (3,000) | 4.5 | 4.3 | 12.7 | 32.7 |
+| `inspire_oakink_a01002_s0` | 0.940 | 50 / 0.47 | 50 / 0.47 | 50 / 0.47 | 0 of 68 | 100.0 % (1,694) | 3.0 | 1.9 | 9.5 | 24.4 |
+| `inspire_oakink_a01002_s1` | 0.875 | 50 / 0.51 | 50 / 0.51 | 50 / 0.51 | 0 of 69 | 100.0 % (1,719) | 3.1 | 2.4 | 10.0 | 24.4 |
+| `inspire_oakink_a01002_s2` | 0.751 | 50 / 0.49 | 50 / 0.49 | 50 / 0.49 | 0 of 79 | 100.0 % (1,956) | 3.0 | 2.3 | 8.8 | 24.3 |
+| xhand_apple: mean ± sd of 3 | 0.540 ± 0.044 | 0.24 ± 0.02 | 0.24 ± 0.02 | 0.24 ± 0.02 | | 100.0 ± 0.0 % | 3.2 ± 0.0 | 0.6 ± 0.2 | 5.2 ± 0.1 | 26.2 ± 0.1 |
+| xhand_can: mean ± sd of 3 | 0.394 ± 0.010 | 0.63 ± 0.08 | 0.63 ± 0.08 | 0.63 ± 0.08 | | 100.0 ± 0.0 % | 3.2 ± 0.2 | 1.1 ± 0.3 | 6.5 ± 0.2 | 32.7 ± 0.0 |
+| xhand_oakink_a01002: mean ± sd of 3 | 0.414 ± 0.004 | 0.26 ± 0.00 | 0.26 ± 0.00 | 0.26 ± 0.00 | | 100.0 ± 0.0 % | 2.5 ± 0.1 | 1.7 ± 0.1 | 6.1 ± 0.2 | 24.3 ± 0.0 |
+| allegro_apple: mean ± sd of 3 | 0.754 ± 0.025 | 0.27 ± 0.04 | 0.27 ± 0.04 | 0.27 ± 0.04 | | 100.0 ± 0.0 % | 3.4 ± 0.0 | 1.2 ± 0.4 | 6.7 ± 0.1 | 26.3 ± 0.0 |
+| allegro_can: mean ± sd of 3 | 0.586 ± 0.066 | 0.91 ± 0.02 | 3.79 ± 0.31 | 8.74 ± 7.23 (2 of 3 runs) | | 99.5 ± 0.9 % | 3.5 ± 1.5 | 3.2 ± 2.8 | 8.1 ± 0.6 | 32.5 ± 0.3 |
+| allegro_oakink_a01002: mean ± sd of 3 | 0.425 ± 0.001 | 0.49 ± 0.16 | 0.49 ± 0.16 | 0.49 ± 0.16 | | 100.0 ± 0.0 % | 2.6 ± 0.1 | 1.5 ± 0.4 | 6.5 ± 0.3 | 24.3 ± 0.0 |
+| inspire_apple: mean ± sd of 3 | 0.946 ± 0.116 | 0.57 ± 0.16 | 0.57 ± 0.16 | 0.57 ± 0.16 | | 100.0 ± 0.0 % | 3.1 ± 0.2 | 2.4 ± 0.3 | 10.6 ± 0.7 | 26.2 ± 0.1 |
+| inspire_can: mean ± sd of 3 | 0.577 ± 0.196 | 1.19 ± 0.23 | 1.50 ± 0.33 | 5.28 ± 6.85 | | 100.0 ± 0.0 % | 3.9 ± 0.6 | 5.0 ± 3.6 | 11.9 ± 1.4 | 32.7 ± 0.2 |
+| inspire_oakink_a01002: mean ± sd of 3 | 0.855 ± 0.096 | 0.49 ± 0.02 | 0.49 ± 0.02 | 0.49 ± 0.02 | | 100.0 ± 0.0 % | 3.0 ± 0.1 | 2.2 ± 0.3 | 9.4 ± 0.6 | 24.4 ± 0.1 |
+
+The mean rows give minutes. Every one of the 27 runs reaches the target, the first time within 0.22-1.40 minutes (50-250
+updates). **These are times to the target, not engineered paths:** nothing here is tuned for the time, and the trainer's clock
+leaves out the start-up (the engine library of a scene builds once, about 3 minutes) and the evaluations.
+
+- *Allegro, `can`.* After the first evaluation at the target, 10-18 later ones read a success below 0.99 (as low as 97.7 %), and seed 1 ends
+  at 98.4 % with the object at 5.2 mm: its last checkpoint is below the target.
+- *Inspire, `can`, seed 2.* One evaluation before the first at the target reads 43.4 % (update 125), and around minutes 11-13
+  the object error rises above 10 mm with the success at 0.99 or more, so "from then on" reads 13.19 min.
+- *Seconds per update* differ between runs of one configuration (Inspire 0.42-1.04) and rise through many runs; each run had
+  its GPU alone, and the cause was not isolated. The times to the target are minutes on the clock and include it.
+
+<p align="center"><img src="../../docs/media/hand/nablapo_curves_xhand.webp" alt="NablaPO on the XHand: evaluation return, success, object error and training reward against training minutes, nine runs" width="100%"/>
+<img src="../../docs/media/hand/nablapo_curves_allegro.webp" alt="The same for the Allegro hand" width="100%"/>
+<img src="../../docs/media/hand/nablapo_curves_inspire.webp" alt="The same for the Inspire hand" width="100%"/></p>
+
+**Motion check.** [`tools/hand_motion_check.py`](../../tools/hand_motion_check.py) on each run's last checkpoint
+([`nablapo/rollout.py`](nablapo/rollout.py) exports the rollout from the unperturbed start), as multiples of the kinematic
+reference's; the bounds are 2 (share), 1.5 (jerk) and 2 (change).
+
+| hand | runs | share, power-weighted (the mean of the joints' shares) | jerk | targets' change | within the bounds |
+|---|---|---|---|---|---|
+| XHand | 9 | 0.13-0.27 | 0.20-0.31 | 1.42-1.72 | 9 of 9 |
+| Allegro | 9 | 0.19-0.58 | 0.28-0.33 | 1.41-1.58 | 9 of 9 |
+| Inspire | 9 | 0.18-0.80 (0.53-3.42) | 0.28-0.62 | 1.74-3.24 | 1 of 9 by the power-weighted share, none with the share read both ways |
+
+On the Inspire hand the targets' change is above the bound of 2 in eight of the nine runs (seeds 0 / 1 / 2: `apple` 3.24 /
+2.52 / 2.39, `oakink_a01002` 2.48 / 2.48 / 1.74, `can` 2.38 / 2.03 / 2.23); the run at 1.74 has the mean of its joints'
+shares at 3.42. The six tuning runs of the same configuration read 2.01-2.64.
+
+<p align="center"><img src="../../docs/media/hand/nablapo.webp" alt="The XHand and the Allegro hand tracking the apple, the spray bottle and the can with NablaPO" width="76%"/></p>
+<p align="center"><i>NablaPO's policies on the XHand and the Allegro hand (half speed, the reference in blue), from the unperturbed start, a tile holding its last frame.</i></p>
+<p align="center"><sub>Renders of policies tracking SPIDER's retargets of HRDexDB, OakInk and DexYCB demonstrations, with their object meshes and SPIDER's models of the XHand and the Allegro hand, for non-commercial illustration only; not covered by this repository's MIT license (see <a href="../../NOTICE">NOTICE</a>).</sub></p>
+
+Per hand and clip the animation shows the run with the lowest object error from the unperturbed start among those within the
+bounds: training seeds 2, 1, 2 (XHand; `apple`, `oakink_a01002`, `can`) and 1, 2, 0 (Allegro). The Inspire hand has none: no run is within the
+bounds with the share read both ways. Rendered by `tools/render_hand.py` with the README's options
+([`docs/tasks/hand.md`](../../docs/tasks/hand.md)), tiled by [`scripts/hand_grid.py`](scripts/hand_grid.py).
+
+**How the configuration was chosen.** Tuning runs used training seeds 11 and 12 and protocol
+[`dexhand_tuning`](nablapo/configs/eval/dexhand_tuning.toml) (other starts than the reported rows'); apart from the Inspire hand's penalty (the last item), the reported seeds were
+not used to choose anything.
+
+- From the demo's learner, on XHand `oakink_a01002`: every episode from the clip's first frame (with starts among the frames
+  before the object leaves its rest pose the success fell to 0.62-0.91 around updates 850-1,425) and the target-rate penalty
+  (without it, to 0.73 around updates 1,625-1,850); no learning-rate boost over the first 500 updates (with it the success
+  fell below 0.99 again around updates 400-1,150 on XHand `oakink_a01002` and Allegro `can`).
+- The Allegro hand takes the XHand's configuration unchanged.
+- The Inspire hand, with the XHand's configuration at this study's penalty for the hand (12.5): the evaluated success dropped
+  for stretches of training; window action noise 0.3 and the trained actor in place of its weight average removed that
+  (seed 11: 0 of 73, 1 of 111 and 0 of 64 evaluations below 0.99 after the first at the target on `apple`, `can` and
+  `oakink_a01002`; seed 12: 0 of 54, 0 of 106 and 0 of 53).
+- The Inspire hand's penalty. At weight 4 (the XHand's), nine runs with seeds 0-2 reached the target with the fingertips at
+  6.4-11.3 mm and their targets' change read 3.03-3.43 times the reference's; the table's runs are at 12.5, the weight of the
+  hand's rows in `settings.json`. At 25 (seed 11) the change read 1.91, 2.46 and 2.01 with the fingertips at
+  15.6, 15.6 and 13.0 mm; 12.5 was kept.
+
 ## How the configurations were chosen
 
 Both algorithms started from the settings selected on HDMI's tasks and were then tuned by the same rule.
