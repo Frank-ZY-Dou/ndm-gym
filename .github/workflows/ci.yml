@@ -1,5 +1,6 @@
 # On every push and pull request: lint and byte-compile; the library without the simulator (the wheel installed on
-# PyTorch's CPU build, imported outside the source tree, tests/test_packaging.py); the documentation site's build. The
+# PyTorch's CPU build, imported outside the source tree, tests/test_packaging.py) and the clip download tool's checks
+# (tests/test_hand_download.py, against a stand-in for the dataset's site); the documentation site's build. The
 # other tests need Isaac Lab, MuJoCo-Warp, a GPU for the simulator tests and the LAFAN1 motions (not redistributed), so
 # they run locally: `make test-fast`.
 name: ci
@@ -35,7 +36,7 @@ jobs:
           python -c "import ndm_gym, ndm_gym.algos, ndm_gym.worldmodels.rigidformer, ndm_gym.wmbench.fit; print(ndm_gym.__file__)"
           if ndm-train --algo supertrack 2> err.txt; then exit 1; fi
           grep "SimulatorNotInstalled: ndm-train needs Isaac Lab 3" err.txt
-      - run: python -m pytest tests/test_packaging.py -v
+      - run: python -m pytest tests/test_packaging.py tests/test_hand_download.py -v
 
   docs:
     runs-on: ubuntu-latest
