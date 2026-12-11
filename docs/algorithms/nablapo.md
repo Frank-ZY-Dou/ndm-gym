@@ -177,7 +177,35 @@ backward: half the window saves 0.16 s), about 0.11 s is seven of the eight regr
 five critic epochs. The default already has the two settings that cost memory for time (`hoist_encoder`, bfloat16 products);
 rematerialized windows are not slower on this GPU and take less than half the memory.
 
-## 6. Licenses
+## 6. The hand tasks
+
+NablaPO has no hand task. [`benchmarks/xhand_tracking/nablapo/`](../../benchmarks/xhand_tracking/nablapo/)
+adds one, `dexhand`, as a task family its unmodified trainer loads through the entry-point group `nablapo.tasks`: this library's hand-object
+tracking task (`ndm_gym.tasks.hand_tracking`) written again for NablaEngine's forest engine, which gives the trainer the analytic gradients of
+the step. Unlike sections 3 to 5, the task's code is this repository's; the trainer, the learner and the simulator are NablaPO's at the same pin.
+
+| | this library (`ndm_gym.evaluate_hand`) | the `dexhand` task on NablaEngine |
+|---|---|---|
+| scene | SPIDER's `scene.xml` of the clip, its contact pairs and solver settings | the same file, without the mocap markers and visual geoms, converted by `nablaengine.envs.convert.to_engine` |
+| reference | the clip at 50 Hz, the last pose held for 25 frames | the same |
+| observation, goal, action | `HandTask.obs`, `.goal`, `.setpoint`: tanh offsets of the position targets about the next reference pose | the same widths and terms (90 and 135 on the XHand; `tests/test_nablapo_dexhand.py`) |
+| reward, termination | the task's | the same terms and thresholds; the target-rate penalty of `settings.json`'s rows for the hand (weight 4; the Inspire hand 12.5) |
+| starts | the first frame, perturbed as training's; 256 of them, evaluation seed 0 | the same distribution drawn by its own generator: not the same 256 starts |
+| success | no termination and the object within 5 cm of its last reference position | the same |
+| actor | the last checkpoint's, without noise | the last checkpoint's, without noise: the weight-averaged actor on the XHand and the Allegro hand, the trained one on the Inspire hand |
+| physics | MuJoCo Warp | NablaEngine's forest engine, 20 solver iterations, float32 |
+
+**The clock.** As in section 4: training time from the first update, the compilation before it and the evaluations inside the training
+outside it. A run stops after 0.4 hours on that clock or 3,000 updates, whichever comes first.
+
+**What a row means.** The policies are trained in NablaEngine and a row is its evaluation there; the times are of another simulator and
+trainer, so its rows stand beside SuperTrack's and SuperMimic's, not in one ranking with them. `warp_eval.py` of that folder scores a run's
+actor with `ndm_gym.evaluate_hand` itself on MuJoCo Warp: all 27 reported runs' last actors read a success of 99.6 % or more there, with the
+object within 4.8 mm ([the rows](../../benchmarks/xhand_tracking/results.md#the-same-actors-on-mujoco-warp)). On the XHand's `apple` the engine's rollout of the reference targets stays
+within 0.0075 mm (object) and 0.0002 mm (palm) of MuJoCo's rollout of the same scene, and the reference targets' evaluation row matches this
+library's (success 100 %, object 19.8 mm against 20.0 mm): `smoke.py` of that folder.
+
+## 7. Licenses
 
 NablaPO and NablaEngine: Apache License 2.0. NablaEngine's G1 model derives from MuJoCo Menagerie's Unitree G1
 (BSD-3-Clause, Unitree Robotics) with mjlab's configuration (Apache-2.0). NablaPO's evaluation uses a fork of MuJoCo Warp

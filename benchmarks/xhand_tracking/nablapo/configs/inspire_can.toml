@@ -1,0 +1,21 @@
+# DexYCB 002_master_chef_can on the inspire hand (SPIDER's
+# dexycb_lifted/inspire/right/dexycb_01_right_002_master_chef_can_20200709_141754_00, trial 0: 106 frames at 50 Hz),
+# the `can` task of ndm's benchmarks/xhand_tracking.
+# The Inspire hand's configuration is xhand_apple.toml's with three changes, the same for its three clips: the target-rate
+# penalty of the hand's rows in benchmarks/xhand_tracking/settings.json (weight 12.5), three times the window action
+# noise (0.3), and the evaluated actor is the trained one, not its weight average (ema.decay 0). With the learner's
+# defaults the evaluated success rate drops for stretches of training on this hand (tuning seeds 11 and 12).
+base = "xhand_apple.toml"
+
+[task]
+clip = "processed/dexycb_lifted/inspire/right/dexycb_01_right_002_master_chef_can_20200709_141754_00/0"
+
+[task.reward]
+target_rate = 12.5
+
+[learner.window]
+act_noise = 0.3
+max_episode_steps = 105
+
+[learner.ema]
+decay = 0.0

@@ -1,0 +1,9 @@
+# OakInk A01002 on the xhand hand (SPIDER's oakink_lifted/xhand/right/oakink_0000_right_A01002_00, trial 0: 86 frames
+# at 50 Hz), the `oakink_a01002` task of ndm's benchmarks/xhand_tracking. xhand_apple.toml's learner with this clip.
+base = "xhand_apple.toml"
+
+[task]
+clip = "processed/oakink_lifted/xhand/right/oakink_0000_right_A01002_00/0"
+
+[learner.window]
+max_episode_steps = 85

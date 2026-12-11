@@ -1,0 +1,10 @@
+name = "dexhand_nominal"
+help = "ndm-gym's evaluate_hand on NablaEngine: one rollout from the unperturbed first frame and 256 from starts perturbed as training's, the deterministic actor over the whole clip with the scene's 20 solver iterations and fp32 matmuls; success: no termination and the object within 5 cm of its last reference position"
+family = "dexhand"
+physics = "engine"
+solver_iterations = 20
+precision = "fp32"
+starts = "first_frame"
+envs = 256
+seed = 0
+reset_noise = true

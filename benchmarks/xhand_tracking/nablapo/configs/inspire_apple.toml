@@ -1,0 +1,20 @@
+# HRDexDB apple-0 on the inspire hand (SPIDER's hrdexdb_24f/inspire/right/apple-0, trial 0: 102 frames at 50 Hz), the
+# `apple` task of ndm's benchmarks/xhand_tracking.
+# The Inspire hand's configuration is xhand_apple.toml's with three changes, the same for its three clips: the target-rate
+# penalty of the hand's rows in benchmarks/xhand_tracking/settings.json (weight 12.5), three times the window action
+# noise (0.3), and the evaluated actor is the trained one, not its weight average (ema.decay 0). With the learner's
+# defaults the evaluated success rate drops for stretches of training on this hand (tuning seeds 11 and 12).
+base = "xhand_apple.toml"
+
+[task]
+clip = "processed/hrdexdb_24f/inspire/right/apple-0/0"
+
+[task.reward]
+target_rate = 12.5
+
+[learner.window]
+act_noise = 0.3
+max_episode_steps = 101
+
+[learner.ema]
+decay = 0.0
