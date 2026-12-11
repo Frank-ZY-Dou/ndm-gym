@@ -1,9 +1,10 @@
 # Hand-object tracking: results
 
 Contributed by [Dechen Gao](https://github.com/gaodechen) ([#2](https://github.com/Frank-ZY-Dou/ndm-gym/pull/2),
-[#6](https://github.com/Frank-ZY-Dou/ndm-gym/pull/6), [#15](https://github.com/Frank-ZY-Dou/ndm-gym/pull/15)): the task
+[#6](https://github.com/Frank-ZY-Dou/ndm-gym/pull/6), [#15](https://github.com/Frank-ZY-Dou/ndm-gym/pull/15),
+[#18](https://github.com/Frank-ZY-Dou/ndm-gym/pull/18), [#23](https://github.com/Frank-ZY-Dou/ndm-gym/pull/23)): the task
 with SuperMimic on it, three hands (the XHand, the Allegro hand and the Inspire hand) and eight tasks, one of them with
-two hands at once.
+two hands at once, the five more tasks' results, and the task for NablaPO on NablaEngine.
 
 SuperTrack and SuperMimic, with MLP world models, track human grasp-and-lift clips with a floating right XHand ([the
 task](../../docs/tasks/hand.md)); both also with the Allegro hand and the Inspire hand ([more hands](#more-hands)), and five more
@@ -890,7 +891,7 @@ and trainer, so these rows stand beside SuperTrack's and SuperMimic's and are no
 
 | goal | configuration | result |
 |---|---|---|
-| a success of 0.99 or more with the object within 10 mm, over 256 perturbed starts | the learner of NablaPO's interaction demo with named changes, one configuration per hand ([`nablapo/configs/`](nablapo/configs/)); seeds 0-2, one GH200 120GB | time to the target (the first evaluation from which every later one stays at it; a run that never stays counts at its whole training time), mean of 3 seeds, `apple` / `oakink_a01002` / `can`: XHand 0.25 / 0.25 / 0.57 min; Allegro 0.27 / 0.48 / 13.75 min (`can`: 13.78 min, not reached, 3.61 min); Inspire† 0.57 / 0.47 / 5.26 min (`can` seed 2: 13.14 min). First time at the target: 0.22-1.40 min in all 27 runs |
+| time to the target, not engineered | the learner of NablaPO's interaction demo with named changes, one configuration per hand ([`nablapo/configs/`](nablapo/configs/)); seeds 0-2, one GH200 120GB | time to a success of 0.99 or more with the object within 10 mm over 256 perturbed starts, read at the first evaluation from which every later one stays at it (a run that never stays counts at its whole training time), mean of 3 seeds, `apple` / `oakink_a01002` / `can`: XHand 0.25 / 0.25 / 0.57 min; Allegro 0.27 / 0.48 / 13.75 min (`can`: 13.78 min, not reached, 3.61 min); Inspire† 0.57 / 0.47 / 5.26 min (`can` seed 2: 13.14 min). First time at the target: 0.22-1.40 min in all 27 runs |
 
 With the task written for NablaEngine, NablaPO's unmodified trainer holds this page's target from 0.22-0.76 minutes of
 training on in every seed of seven of the nine hand-task pairs. On `can` the Allegro hand reaches it first at 0.9 minutes
@@ -976,8 +977,8 @@ leaves out the start-up (the engine library of a scene builds once, about 3 minu
   time (23.86 min) in the mean.
 - *Inspire, `can`, seed 2.* One evaluation before the first at the target reads 43.4 % (update 125), and around minutes 11-13 the object error rises above 10 mm with the success at 0.99 or more, so
   "from then on" reads 13.14 min.
-- *Seconds per update* rise over a run's first few hundred updates and differ between runs of one configuration (Inspire
-  0.42-1.05); each run had its GPU alone. Part of the rise is the engine's step: a 101-step rollout of 2,048 perturbed starts
+- *Seconds per update* rise over a run's first few hundred updates and differ between runs of one configuration by up to 1.91
+  times (Inspire `can`: 0.418-0.799); each run had its GPU alone. Part of the rise is the engine's step: a 101-step rollout of 2,048 perturbed starts
   takes 0.09-0.11 s with an actor that leaves the object on the table and 0.15-0.23 s with the trained ones, which grasp and
   lift it (Inspire `apple` and `can`, the three seeds). The differences between seeds do not follow those rollout times and
   their cause was not isolated. The times to the target are minutes on the clock and include it.
@@ -1105,4 +1106,7 @@ Both algorithms started from the settings selected on HDMI's tasks and were then
 
 The task, its simulator, SuperMimic on it and the evaluation were contributed by Dechen Gao
 ([pull request 2](https://github.com/Frank-ZY-Dou/ndm-gym/pull/2)), the Allegro and the Inspire hand and the reading of a
-hand from its scene by the same author ([pull request 6](https://github.com/Frank-ZY-Dou/ndm-gym/pull/6)).
+hand from its scene by the same author ([pull request 6](https://github.com/Frank-ZY-Dou/ndm-gym/pull/6)). The same author
+contributed two hands in one state and five more tasks ([pull request 15](https://github.com/Frank-ZY-Dou/ndm-gym/pull/15)),
+their results ([pull request 18](https://github.com/Frank-ZY-Dou/ndm-gym/pull/18)) and the task for NablaPO on NablaEngine
+([pull request 23](https://github.com/Frank-ZY-Dou/ndm-gym/pull/23)).

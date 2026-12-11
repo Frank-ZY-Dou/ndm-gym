@@ -222,10 +222,6 @@ What the experiments showed (details under [Ablations](#-ablations) and [Trainin
 
 ## 🔥 News
 
-- **[2026-12] Contributed** by [Dechen Gao](https://github.com/gaodechen): the hand tasks for
-  [NablaPO](https://github.com/sailab-ai/NablaPO) on NablaEngine, a task family its unmodified trainer loads. Three hands on
-  three tasks, seeds 0-2: every run reaches a success of 0.99 with the object within 10 mm, the first time after 0.22-1.40 min
-  of training on a GH200 120GB ([results](benchmarks/xhand_tracking/results.md#nablapo-on-nablaengine)).
 - **[2026-12] Corrections:** the manipulation tracking reads each run at its best checkpoint up to its stop, the same for both
   algorithms, since a stop can fall on a dip of the run's evaluations
   ([what moved](benchmarks/robomimic_manipulation_tracking/results.md#results)). On Transport the success is 100.0 and 99.9 %
@@ -241,7 +237,9 @@ What the experiments showed (details under [Ablations](#-ablations) and [Trainin
   34 LAFAN1 clips. Return and success are level, 0.929 and 0.929, 0.969 and 0.975 (SuperTrack / SuperMimic, seeds 9-11, H200).
 - **[2026-12] Contributed** by [Dechen Gao](https://github.com/gaodechen): [NablaPO](https://github.com/sailab-ai/NablaPO)'s
   own code timed on LAFAN1, its default recipe and five speed options on an A100 80GB SXM4
-  ([results](benchmarks/g1_lafan1_tracking/results.md#nablapos-own-code-timed)).
+  ([results](benchmarks/g1_lafan1_tracking/results.md#nablapos-own-code-timed)); the hand tasks for it on NablaEngine, a
+  task family its unmodified trainer loads: three hands on three tasks, seeds 0-2, on a GH200 120GB
+  ([results](benchmarks/xhand_tracking/results.md#nablapo-on-nablaengine)).
 - **[2026-11] Corrections:** three fixes to the motion checks and the hand evaluation, each with a test ([what
   moved](benchmarks/xhand_tracking/results.md#corrections)). On the XHand, SuperTrack's timed configurations now exceed the
   motion check's bound on the targets' change, so SuperMimic's rows are the fastest that pass on one GPU and on three; four
@@ -1146,20 +1144,16 @@ unmodified trainer loads: this task written again for NablaEngine, whose analyti
 
 | goal | configuration | result |
 |---|---|---|
-| a success of 0.99 or more with the object within 10 mm, over 256 perturbed starts | the learner of NablaPO's interaction demo with named changes, one configuration per hand ([`configs/`](benchmarks/xhand_tracking/nablapo/configs/)); seeds 0-2, one GH200 120GB | time to the target (the first evaluation from which every later one stays at it; a run that never stays counts at its whole training time), mean of 3 seeds, apple / spray bottle / can: XHand 0.25 / 0.25 / 0.57 min; Allegro 0.27 / 0.48 / 13.75 min; Inspire† 0.57 / 0.47 / 5.26 min. First time at the target: 0.22-1.40 min in all 27 runs |
+| time to the target, not engineered | the learner of NablaPO's interaction demo with named changes, one configuration per hand ([`configs/`](benchmarks/xhand_tracking/nablapo/configs/)); seeds 0-2, one GH200 120GB | time to a success of 0.99 or more with the object within 10 mm over 256 perturbed starts, read at the first evaluation from which every later one stays at it (a run that never stays counts at its whole training time), mean of 3 seeds, apple / spray bottle / can: XHand 0.25 / 0.25 / 0.57 min; Allegro 0.27 / 0.48 / 13.75 min; Inspire† 0.57 / 0.47 / 5.26 min. First time at the target: 0.22-1.40 min in all 27 runs |
 
 This is the time on the trainer's clock, from its first update with the evaluations outside it, not an engineered path. On
 the can the target is reached early (mean 0.90 min on the Allegro hand, 1.20 min on the Inspire hand) but not held: the
 Allegro hand's seeds hold it from 13.78 and 3.61 min and one never does (it ends at 98.8 %), and one Inspire seed from
-13.14 min. †The Inspire hand's runs are outside the motion check (their targets change 1.76-3.27 times the reference's),
-so that hand has no animation; the XHand's and the Allegro hand's 18 runs pass it. The policies are trained in NablaEngine,
+13.14 min. †The Inspire hand's runs are outside the motion check (their targets change 1.76-3.27 times the reference's);
+the XHand's and the Allegro hand's 18 runs pass it. The policies are trained in NablaEngine,
 so the minutes stand beside the table and are not ranked with it; scored by `ndm_gym.evaluate_hand` itself on MuJoCo Warp,
 which they never saw, all 27 last actors read a success of 99.6 % or more with the object within 4.8 mm
 ([details](benchmarks/xhand_tracking/results.md#nablapo-on-nablaengine), [the task beside this library's](docs/algorithms/nablapo.md#6-the-hand-tasks)).
-
-<p align="center"><img src="docs/media/hand/nablapo.webp" alt="The XHand and the Allegro hand tracking the apple, the spray bottle and the can with NablaPO" width="76%"/></p>
-<p align="center"><i>NablaPO's policies on the XHand and the Allegro hand (half speed, the reference in blue), from the unperturbed start, a tile holding its last frame.</i></p>
-<p align="center"><sub>Renders of policies tracking SPIDER's retargets of HRDexDB, OakInk and DexYCB demonstrations, with their object meshes and SPIDER's models of the XHand and the Allegro hand, for non-commercial illustration only; not covered by this repository's MIT license (see <a href="NOTICE">NOTICE</a>).</sub></p>
 
 **Why the speed options are fast.** About 90 % of an iteration is the GPU work of two update graphs, the world model's
 and the policy's. Outside their matrix products, that time is the number of kernels, not their arithmetic. The speed
