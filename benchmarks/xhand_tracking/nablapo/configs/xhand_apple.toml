@@ -43,6 +43,7 @@ num_envs = 2048
 [learner.window]
 horizon = 32
 act_noise = 0.1
+max_episode_steps = 101
 
 [learner.optim]
 lr = 2e-4

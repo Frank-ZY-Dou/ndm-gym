@@ -65,6 +65,9 @@ def summarize(env, out, failed, ret):
             "return": float(np.mean(np.asarray(ret)) / ((env.n_frames - 1) * env.max_reward))}
 
 
+PROTOCOL_KEYS = ("physics", "solver_iterations", "precision", "envs", "seed", "reset_noise")
+
+
 class DexHandEvaluator:
     """evaluate(actor_params) -> summary dict (the perturbed rollouts' values at the top level, the nominal rollout's
     under "nominal"), compiled once."""
@@ -74,20 +77,23 @@ class DexHandEvaluator:
 
         from nablapo.nets import actor as actor_net
         assert protocol["family"] == "dexhand", protocol
-        if protocol.get("physics", "engine") != "engine":
+        missing = [k for k in PROTOCOL_KEYS if k not in protocol]
+        if missing:  # no key takes a default: a protocol file states its whole evaluation
+            raise ValueError(f"dexhand evaluation protocol {protocol.get('name')!r}: missing {missing}")
+        if protocol["physics"] != "engine":
             raise ValueError(f"dexhand evaluation: physics {protocol['physics']!r} is not supported (engine)")
         env = task.eval_env(env)
-        it = int(protocol.get("solver_iterations", env.cfg.solver_iterations))
+        it = int(protocol["solver_iterations"])
         if it != env.cfg.solver_iterations:
             env.step_fn = env.make_step_fn(it)
         self.env, self.protocol, self.solver_iterations = env, protocol, it
         self.names = [env.clip_dir]
-        self.n = int(protocol.get("envs", 256))
-        spec = dataclasses.replace(actor_spec, precision=protocol.get("precision", "fp32"))
+        self.n = int(protocol["envs"])
+        spec = dataclasses.replace(actor_spec, precision=protocol["precision"])
         self.act_apply = actor_net.make(spec)[0]
         self.nominal = make_rollout(env, self.act_apply, 1, False)
-        self.perturbed = make_rollout(env, self.act_apply, self.n, bool(protocol.get("reset_noise", True)))
-        self.key = jax.random.PRNGKey(int(protocol.get("seed", 0)))
+        self.perturbed = make_rollout(env, self.act_apply, self.n, bool(protocol["reset_noise"]))
+        self.key = jax.random.PRNGKey(int(protocol["seed"]))
 
     def rollouts(self, actor, zero=False):
         """(nominal outputs, perturbed outputs): each (errors (T, n), failed (n,), return (n,)) on the host."""

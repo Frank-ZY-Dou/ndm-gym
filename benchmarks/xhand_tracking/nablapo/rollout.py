@@ -4,11 +4,9 @@
 
 The checkpoint is RUN_DIR/ckpt/actor_<U>.npz (default: the last), evaluated with the run's protocol (ndm-gym's
 evaluate_hand rows: 256 perturbed starts and the nominal one), and the reference targets' rows from the same starts.
-Writes DIR/rollout_<U>.json (the rows) and DIR/rollout_<U>.npz (qpos (T, nq) of the policy's and of the reference
-targets' nominal rollouts, the reference's qpos, the clip directory, the control timestep) for tools/render.py, and
-DIR/ndm_eval_<U>/ (rollout.npz and metrics.json in the layout of ndm-gym's `ndm_gym.evaluate_hand --save_targets`, for
-its tools/hand_motion_check.py and tools/render_hand.py: the nominal rollouts' qpos, squashed actions and position
-targets, the reference). DIR defaults to RUN_DIR. NablaPO's nablapo-eval builds enc_dec actors from a task library; this task's actor is an mlp.
+Writes DIR/rollout_<U>.json (the rows) and DIR/ndm_eval_<U>/ (rollout.npz and metrics.json in the layout of ndm-gym's
+`ndm_gym.evaluate_hand --save_targets`, for its tools/hand_motion_check.py and tools/render_hand.py: the nominal
+rollouts' qpos, squashed actions and position targets, the reference). DIR defaults to RUN_DIR. NablaPO's nablapo-eval builds enc_dec actors from a task library; this task's actor is an mlp.
 """
 
 import argparse
@@ -51,9 +49,6 @@ def main():
     out = Path(args.out) if args.out else run
     out.mkdir(parents=True, exist_ok=True)
     (out / f"rollout_{u}.json").write_text(json.dumps(rec, indent=1))
-    np.savez_compressed(out / f"rollout_{u}.npz", policy=np.asarray(nom_policy[0]["qpos"])[:, 0],
-                        reference_targets=np.asarray(nom_ref[0]["qpos"])[:, 0], reference=np.asarray(env.ref.qpos),
-                        clip=env.clip_dir, dt=env.dt)
     nu, o, last = env.nu, env.oq, env.n_frames - 1
     ref_q = np.asarray(env.ref.qpos, np.float64)
     nxt = np.minimum(np.arange(last) + 1, last)

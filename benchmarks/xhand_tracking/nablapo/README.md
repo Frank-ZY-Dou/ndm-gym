@@ -12,11 +12,12 @@ what its evaluation measures beside this library's; the results are in [`results
 | | |
 |---|---|
 | `nablapo_dexhand/` | the task family: `scene.py` (the clip's `scene.xml` for NablaEngine's forest engine), `reference.py` (the clip at 50 Hz), `env.py`, `task.py`, `evaluate.py` (the rows of `ndm_gym.evaluate_hand`) |
-| `configs/` | one file per hand and task (`xhand_apple.toml` holds the learner, the others take it with their clip), and `eval/`: the evaluation protocols of the reported runs (evaluation seed 0) and of the tuning runs (seed 1) |
+| `configs/` | one file per hand and task (`xhand_apple.toml` holds the learner, the others take it with their clip), and `eval/`: the evaluation protocols of the reported runs (evaluation seed 0) and of the tuning runs (seed 100) |
 | `run.sh` | one run: the checks, then its `python -m nablapo.cli.train` with the protocol, the seed and the stop on the training clock |
 | `table.py` | a run's `log.jsonl` and `eval_<protocol>.json` as this study's columns: seconds per update, time to the target, the last evaluation |
 | `curves.py` | return, success, object error and training reward against the training clock, as a CSV or a chart |
 | `rollout.py` | one checkpoint's evaluation rollout in the layout of `ndm_gym.evaluate_hand --save_targets`, for `tools/hand_motion_check.py` and `tools/render_hand.py` |
+| `warp_eval.py` | a run's actor in `ndm_gym.evaluate_hand` itself, on MuJoCo Warp: the transfer of a policy trained in NablaEngine to this library's simulator (in this library's environment) |
 | `check_scenes.py`, `smoke.py`, `prebuild.py` | a clip's scene and reference on the CPU; the engine's rollout against MuJoCo's and the gradients through a window; the engine library of a scene built before a run |
 
 ```bash
@@ -34,11 +35,15 @@ python curves.py runs/xhand_apple_s* --plot curves.webp
 python rollout.py runs/xhand_apple_s0 --out export
 python <this repository>/tools/hand_motion_check.py policy=export/ndm_eval_<update>
 python <this repository>/tools/render_hand.py --clip <clip directory> --rollout export/ndm_eval_<update>/rollout.npz --out apple.mp4
+
+# in this library's environment: the same actor in ndm_gym.evaluate_hand on MuJoCo Warp
+SPIDER_DIR=<data> python warp_eval.py runs/xhand_apple_s0 --out warp/xhand_apple_s0
 ```
 
 `run.sh` checks that the checkout is at the pinned commit with no tracked file modified, that its interpreter imports `nablapo_dexhand` from this
 folder and that the GPU is free; its header lists its environment variables. Arguments after the seed are NablaPO's overrides
-(`section.key=value`). `tests/test_nablapo_dexhand_table.py` tests `table.py` on run directories in the format of the trainer's files;
+(`section.key=value`). `tests/test_nablapo_dexhand_table.py` tests `table.py` on run directories in the format of the trainer's files,
+`tests/test_nablapo_dexhand_warp_eval.py` the actor of `warp_eval.py` against the network written out in numpy;
 `tests/test_nablapo_dexhand.py` tests the task on the CPU (the scene, the reference, the kinematics, the reward, the starts) and is skipped
 without NablaPO's environment or the clip.
 

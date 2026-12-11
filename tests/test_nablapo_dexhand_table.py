@@ -76,3 +76,13 @@ def test_arms_mean_over_seeds(tmp_path, capsys):
     assert arm.startswith("| xhand_apple: mean ± sd of 2 | 0.500 ± 0.141 |")
     assert "0.54 ± 0.29" in arm  # first at the target after 20 s and 45 s
     assert "3.0 ± 1.4" in arm  # the object's error of the last evaluations, 4 and 2 mm
+
+
+def test_a_run_that_does_not_hold_the_target_counts_at_its_training_time(tmp_path, capsys):
+    a = make_run(tmp_path, "allegro_can_s0", [(50, 1.0, 4.0), (75, 1.0, 4.0), (100, 1.0, 4.0)], update_s=0.6)  # from 30 s on
+    b = make_run(tmp_path, "allegro_can_s1", [(50, 1.0, 4.0), (75, 1.0, 4.0), (100, 0.98, 4.0)], update_s=0.6)  # never: 60 s of training
+    table.main([str(a), str(b)])
+    arm = capsys.readouterr().out.splitlines()[-1].split("|")
+    assert arm[3].strip() == "0.50 ± 0.00"  # the first evaluation at the target: both runs at 30 s
+    missed = "0.75 ± 0.35 (1 of 2 not reached, at the whole training time)"  # 30 s and the second run's 60 s of training
+    assert arm[4].strip() == missed and arm[5].strip() == missed  # the second run has two in a row only, and does not stay

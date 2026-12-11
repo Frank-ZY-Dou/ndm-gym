@@ -10,9 +10,10 @@
 # Environment:
 #   ENV_SH       a file sourced first (caches, NVCC, DK_CACHE_DIR, modules, ...)
 #   PY, PIN      its interpreter (<checkout>/.venv/bin/python), the commit (e5ff5c1)
+#   ENGINE       NablaEngine's version (1.0.5)
 #   OUT          the runs' directory (./runs)
 #   HOURS        the stop on the training clock (0.4: the reported runs' rule, with the configuration's 3,000 updates)
-#   PROTOCOL     a file of configs/eval without .toml: dexhand_nominal (the reported runs; evaluation seed 0), dexhand_tuning (seed 1)
+#   PROTOCOL     a file of configs/eval without .toml: dexhand_nominal (the reported runs; evaluation seed 0), dexhand_tuning (seed 100)
 #   QUIET=0      start although other GPU processes run on the node (a timed run needs its GPU to itself: refused otherwise)
 # Written beside the run directory OUT/<run>: <run>.launch.txt (the checks and the command) and <run>.train.log. A run is made once.
 set -uo pipefail
@@ -24,6 +25,7 @@ shift 3
 : "${NABLAPO:?set NABLAPO=<its checkout>}" "${SPIDER_DIR:?set SPIDER_DIR=<the data directory of SPIDER>}" "${GPU:?set GPU=<index>}"
 HERE=$(cd "$(dirname "$0")" && pwd)
 PIN=${PIN:-e5ff5c1f5f74b8cc39b2a02d2f85afdd47fa3d6f}
+ENGINE=${ENGINE:-1.0.5}
 NP=$(realpath "$NABLAPO")
 OUT=$(realpath -m "${OUT:-$HERE/runs}")
 PY=${PY:-$NP/.venv/bin/python}
@@ -57,6 +59,7 @@ src=$("$PY" -c 'import os, nablapo_dexhand; print(os.path.realpath(os.path.dirna
   fail "$PY does not import nablapo_dexhand (pip install -e $HERE --no-deps)"
 [ "$src" = "$HERE/nablapo_dexhand" ] || fail "$PY imports nablapo_dexhand from $src, not from $HERE"
 engine=$("$PY" -c 'import importlib.metadata as m; print(m.version("nablaengine"))') || fail "NablaEngine is not installed in $PY's environment"
+[ "$engine" = "$ENGINE" ] || fail "NablaEngine is $engine, not the pinned $ENGINE"
 
 export CUDA_DEVICE_ORDER=PCI_BUS_ID
 q=$(timeout 90 nvidia-smi --query-gpu=name,memory.total,memory.used --format=csv,noheader,nounits -i "$GPU") || fail "nvidia-smi failed or hung"

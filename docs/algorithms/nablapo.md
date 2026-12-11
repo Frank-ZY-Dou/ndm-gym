@@ -179,7 +179,7 @@ rematerialized windows are not slower on this GPU and take less than half the me
 
 ## 6. The hand tasks
 
-NablaPO has no hand task. [`benchmarks/xhand_tracking/nablapo/`](https://github.com/Frank-ZY-Dou/ndm-gym/tree/main/benchmarks/xhand_tracking/nablapo)
+NablaPO has no hand task. [`benchmarks/xhand_tracking/nablapo/`](../../benchmarks/xhand_tracking/nablapo/)
 adds one, `dexhand`, as a task family its unmodified trainer loads through the entry-point group `nablapo.tasks`: this library's hand-object
 tracking task (`ndm_gym.tasks.hand_tracking`) written again for NablaEngine's forest engine, which gives the trainer the analytic gradients of
 the step. Unlike sections 3 to 5, the task's code is this repository's; the trainer, the learner and the simulator are NablaPO's at the same pin.
@@ -198,8 +198,10 @@ the step. Unlike sections 3 to 5, the task's code is this repository's; the trai
 **The clock.** As in section 4: training time from the first update, the compilation before it and the evaluations inside the training
 outside it. A run stops after 0.4 hours on that clock or 3,000 updates, whichever comes first.
 
-**What a row means.** The policies are trained and evaluated in NablaEngine and no checkpoint is scored by both evaluators, so its rows stand
-beside SuperTrack's and SuperMimic's, not in one ranking with them. On the XHand's `apple` the engine's rollout of the reference targets stays
+**What a row means.** The policies are trained in NablaEngine and a row is its evaluation there; the times are of another simulator and
+trainer, so its rows stand beside SuperTrack's and SuperMimic's, not in one ranking with them. `warp_eval.py` of that folder scores a run's
+actor with `ndm_gym.evaluate_hand` itself on MuJoCo Warp: all 27 reported runs' last actors read a success of 99.6 % or more there, with the
+object within 4.8 mm ([the rows](../../benchmarks/xhand_tracking/results.md#the-same-actors-on-mujoco-warp)). On the XHand's `apple` the engine's rollout of the reference targets stays
 within 0.0075 mm (object) and 0.0002 mm (palm) of MuJoCo's rollout of the same scene, and the reference targets' evaluation row matches this
 library's (success 100 %, object 19.8 mm against 20.0 mm): `smoke.py` of that folder.
 

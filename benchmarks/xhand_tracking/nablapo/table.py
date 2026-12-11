@@ -96,7 +96,8 @@ def read_run(run, protocol, success, mm):
     if not (Path(run) / "DONE").exists():
         notes.append("not finished")
     return {"run": Path(run).name, "s_per_update": statistics.median(secs) if secs else None,
-            "updates": max(log) if log else None, "evals": len(ev), "first": first, "held": held(ev, ok),
+            "updates": max(log) if log else None, "train_s": max((x["wall_s"] for x in log.values()), default=None),
+            "evals": len(ev), "first": first, "held": held(ev, ok),
             "steady": steady(ev, ok), "below": (len(below), min(below) if below else None),
             "last": ev[-1] if ev else None, "notes": notes}
 
@@ -126,9 +127,10 @@ def mean_sd(xs, fmt):
 
 
 def arm_row(arm, rows):
-    def minutes(key):
-        got = [r[key][1] / 60 for r in rows if r[key]]
-        return mean_sd(got, "{:.2f}") + ("" if len(got) == len(rows) else f" ({len(got)} of {len(rows)} runs)")
+    def minutes(key):  # a run that does not reach it counts at its whole training time, as this page's time rows do
+        missed = sum(1 for r in rows if not r[key])
+        got = [(r[key][1] if r[key] else r["train_s"]) / 60 for r in rows if r[key] or r["train_s"] is not None]
+        return mean_sd(got, "{:.2f}") + (f" ({missed} of {len(rows)} not reached, at the whole training time)" if missed else "")
 
     last = [r["last"][2] for r in rows if r["last"]]
     col = lambda k, s=1.0: mean_sd([s * x[k] for x in last], "{:.1f}")  # noqa: E731

@@ -14,7 +14,7 @@ this repository yet.
 | InstantTrack | [Huy-Quang-Dao/instantTrack](https://github.com/Huy-Quang-Dao/instantTrack) | BlinkMimic's base |
 | XMimic | [nico-bohlinger/xmimic](https://github.com/nico-bohlinger/xmimic) | its changes as options; its own code timed |
 | ∇Mimic (NablaMimic) | [sailab-ai/NablaMimic](https://github.com/sailab-ai/NablaMimic) | its own code timed |
-| ∇PO (NablaPO) | [sailab-ai/NablaPO](https://github.com/sailab-ai/NablaPO) | its own code timed |
+| ∇PO (NablaPO) | [sailab-ai/NablaPO](https://github.com/sailab-ai/NablaPO) | its own code timed; the hand tasks as a task family for it on NablaEngine ([contributed](https://github.com/Frank-ZY-Dou/ndm-gym/pull/23)) |
 | RWM | [leggedrobotics/rsl_rl_rwm](https://github.com/leggedrobotics/rsl_rl_rwm), [robotic_world_model](https://github.com/leggedrobotics/robotic_world_model), [robotic_world_model_lite](https://github.com/leggedrobotics/robotic_world_model_lite) | its code through `--algo rwm` *(ongoing)* |
 | RigidFormer | [paper](https://arxiv.org/abs/2605.09196) | world-model backbone |
 | DiffMimic | [paper](https://arxiv.org/abs/2304.03274) | its demonstration replay as an option (`--st_ref_replay`) |

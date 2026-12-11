@@ -7,7 +7,7 @@ name = "nablapo-dexhand"
 version = "0.1.0"
 description = "Dexterous-hand object tracking (SPIDER clips) as a NablaPO task family on NablaEngine's forest engine"
 requires-python = ">=3.11"
-license = {text = "Apache-2.0"}
+license = {text = "MIT"}
 # installed into NablaPO's environment (its scripts/setup_env.sh), which has these: pip install -e . --no-deps
 dependencies = ["nablapo>=0.1.1", "nablaengine>=1.0.5", "mujoco", "numpy", "jax"]
 

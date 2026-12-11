@@ -222,6 +222,10 @@ What the experiments showed (details under [Ablations](#-ablations) and [Trainin
 
 ## 🔥 News
 
+- **[2026-12] Contributed** by [Dechen Gao](https://github.com/gaodechen): the hand tasks for
+  [NablaPO](https://github.com/sailab-ai/NablaPO) on NablaEngine, a task family its unmodified trainer loads. Three hands on
+  three tasks, seeds 0-2: every run reaches a success of 0.99 with the object within 10 mm, the first time after 0.22-1.40 min
+  of training on a GH200 120GB ([results](benchmarks/xhand_tracking/results.md#nablapo-on-nablaengine)).
 - **[2026-12] Corrections:** the manipulation tracking reads each run at its best checkpoint up to its stop, the same for both
   algorithms, since a stop can fall on a dip of the run's evaluations
   ([what moved](benchmarks/robomimic_manipulation_tracking/results.md#results)). On Transport the success is 100.0 and 99.9 %
@@ -1018,8 +1022,8 @@ hand, each on an apple, a spray bottle and a can. The reference is [SPIDER](http
 kinematic retarget of the captured hand and of the object's pose. Contributed by
 [Dechen Gao](https://github.com/gaodechen) ([#2](https://github.com/Frank-ZY-Dou/ndm-gym/pull/2),
 [#6](https://github.com/Frank-ZY-Dou/ndm-gym/pull/6), [#15](https://github.com/Frank-ZY-Dou/ndm-gym/pull/15),
-[#18](https://github.com/Frank-ZY-Dou/ndm-gym/pull/18)): the task with SuperMimic, three hands and eight tasks, one of
-them with two hands, and the five more tasks' results.
+[#18](https://github.com/Frank-ZY-Dou/ndm-gym/pull/18), [#23](https://github.com/Frank-ZY-Dou/ndm-gym/pull/23)): the task with SuperMimic, three hands and eight tasks, one of
+them with two hands, the five more tasks' results, and the task for NablaPO on NablaEngine.
 
 | hand | goal | configuration (`train_hand`, add `--clip`) | result: apple / spray bottle / can |
 |---|---|---|---|
@@ -1135,6 +1139,27 @@ XHand's time rows SuperTrack's do not pass (its targets' change 2.01 and 2.03 ti
 - **Inspire:** SuperTrack `hand-supertrack-fast --st_imag_noise 0.1 --target_rate_w 12.5 --st_cost_mean --noise_free_frac 0.25
   --iterations 20000`, SuperMimic `hand-supermimic-accurate --pi_opt muon --wm_opt muon --pi_ema 0.995 --pi_lr_mult 2 --lr_decay_ret 0.95 --lr_decay_by 1400 --lr_decay_len 300 --target_rate_w 12.5 --noise_free_frac 0.25`,
   each run at its stop checkpoint.
+
+**Training through an exact simulator.** [NablaPO](https://github.com/sailab-ai/NablaPO) (∇PO) has no hand task.
+[`benchmarks/xhand_tracking/nablapo/`](benchmarks/xhand_tracking/nablapo/) adds one, `dexhand`, as a task family that its
+unmodified trainer loads: this task written again for NablaEngine, whose analytic gradients of the step the trainer uses.
+
+| goal | configuration | result |
+|---|---|---|
+| a success of 0.99 or more with the object within 10 mm, over 256 perturbed starts | the learner of NablaPO's interaction demo with named changes, one configuration per hand ([`configs/`](benchmarks/xhand_tracking/nablapo/configs/)); seeds 0-2, one GH200 120GB | time to the target (the first evaluation from which every later one stays at it; a run that never stays counts at its whole training time), mean of 3 seeds, apple / spray bottle / can: XHand 0.25 / 0.25 / 0.57 min; Allegro 0.27 / 0.48 / 13.75 min; Inspire† 0.57 / 0.47 / 5.26 min. First time at the target: 0.22-1.40 min in all 27 runs |
+
+This is the time on the trainer's clock, from its first update with the evaluations outside it, not an engineered path. On
+the can the target is reached early (mean 0.90 min on the Allegro hand, 1.20 min on the Inspire hand) but not held: the
+Allegro hand's seeds hold it from 13.78 and 3.61 min and one never does (it ends at 98.8 %), and one Inspire seed from
+13.14 min. †The Inspire hand's runs are outside the motion check (their targets change 1.76-3.27 times the reference's),
+so that hand has no animation; the XHand's and the Allegro hand's 18 runs pass it. The policies are trained in NablaEngine,
+so the minutes stand beside the table and are not ranked with it; scored by `ndm_gym.evaluate_hand` itself on MuJoCo Warp,
+which they never saw, all 27 last actors read a success of 99.6 % or more with the object within 4.8 mm
+([details](benchmarks/xhand_tracking/results.md#nablapo-on-nablaengine), [the task beside this library's](docs/algorithms/nablapo.md#6-the-hand-tasks)).
+
+<p align="center"><img src="docs/media/hand/nablapo.webp" alt="The XHand and the Allegro hand tracking the apple, the spray bottle and the can with NablaPO" width="76%"/></p>
+<p align="center"><i>NablaPO's policies on the XHand and the Allegro hand (half speed, the reference in blue), from the unperturbed start, a tile holding its last frame.</i></p>
+<p align="center"><sub>Renders of policies tracking SPIDER's retargets of HRDexDB, OakInk and DexYCB demonstrations, with their object meshes and SPIDER's models of the XHand and the Allegro hand, for non-commercial illustration only; not covered by this repository's MIT license (see <a href="NOTICE">NOTICE</a>).</sub></p>
 
 **Why the speed options are fast.** About 90 % of an iteration is the GPU work of two update graphs, the world model's
 and the policy's. Outside their matrix products, that time is the number of kernels, not their arithmetic. The speed
@@ -2155,7 +2180,8 @@ Pull requests from outside contributors, merged with their runs and results wher
   hand, two hands in one state and five more tasks ([#2](https://github.com/Frank-ZY-Dou/ndm-gym/pull/2),
   [#6](https://github.com/Frank-ZY-Dou/ndm-gym/pull/6), [#15](https://github.com/Frank-ZY-Dou/ndm-gym/pull/15),
   [#18](https://github.com/Frank-ZY-Dou/ndm-gym/pull/18)); NablaPO's own code timed on LAFAN1
-  ([#20](https://github.com/Frank-ZY-Dou/ndm-gym/pull/20)).
+  ([#20](https://github.com/Frank-ZY-Dou/ndm-gym/pull/20)) and the hand tasks for it on NablaEngine
+  ([#23](https://github.com/Frank-ZY-Dou/ndm-gym/pull/23)).
 - [Zhengming Yu](https://github.com/Yzmblog): quadrotor trajectory tracking on Race Against the Machine's flights
   ([#7](https://github.com/Frank-ZY-Dou/ndm-gym/pull/7)).
 - [Yifan Kang](https://github.com/YIFANK): native Adroit Door tracking with SuperTrack and SuperMimic
