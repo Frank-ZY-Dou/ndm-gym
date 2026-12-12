@@ -891,7 +891,7 @@ and trainer, so these rows stand beside SuperTrack's and SuperMimic's and are no
 
 | goal | configuration | result |
 |---|---|---|
-| time to the target, not engineered | the learner of NablaPO's interaction demo with named changes, one configuration per hand ([`nablapo/configs/`](nablapo/configs/)); seeds 0-2, one GH200 120GB | time to a success of 0.99 or more with the object within 10 mm over 256 perturbed starts, read at the first evaluation from which every later one stays at it (a run that never stays counts at its whole training time), mean of 3 seeds, `apple` / `oakink_a01002` / `can`: XHand 0.25 / 0.25 / 0.57 min; Allegro 0.27 / 0.48 / 13.75 min (`can`: 13.78 min, not reached, 3.61 min); Inspire† 0.57 / 0.47 / 5.26 min (`can` seed 2: 13.14 min). First time at the target: 0.22-1.40 min in all 27 runs |
+| time to the target, not engineered | the learner of NablaPO's interaction demo with named changes, one configuration per hand ([`nablapo/configs/`](nablapo/configs/)); seeds 0-2, one GH200 120GB | time to a success of 0.99 or more with the object within 10 mm over 256 perturbed starts, read at the first evaluation from which every later one stays at it (a run that never stays counts at its whole training time), mean of 3 seeds, `apple` / `oakink_a01002` / `can`: XHand 0.25 / 0.25 / 0.57 min; Allegro 0.27 / 0.48 / 13.80 min (`can`: 13.78 min, not reached, 3.61 min); Inspire† 0.57 / 0.47 / 5.26 min (`can` seed 2: 13.14 min). First time at the target: 0.22-1.40 min in all 27 runs |
 
 With the task written for NablaEngine, NablaPO's unmodified trainer holds this page's target from 0.22-0.76 minutes of
 training on in every seed of seven of the nine hand-task pairs. On `can` the Allegro hand reaches it first at 0.9 minutes
@@ -930,38 +930,38 @@ whole training time in the mean rows; the first time at the target is kept besid
 
 | run | s per update | first at the target: update / min | 3 in a row at the target: update / min | at the target from then on: update / min | below the success target after the first | last evaluation: success (update) | object, mm | object at the last frame, mm | fingertips, mm | lift, cm |
 |---|---|---|---|---|---|---|---|---|---|---|
-| `xhand_apple_s0` | 0.552 | 50 / 0.26 | 50 / 0.26 | 50 / 0.26 | 0 of 109 | 100.0 % (2,707) | 3.3 | 0.6 | 5.2 | 26.2 |
-| `xhand_apple_s1` | 0.497 | 50 / 0.26 | 50 / 0.26 | 50 / 0.26 | 0 of 120 | 100.0 % (3,000) | 3.3 | 0.5 | 5.2 | 26.2 |
-| `xhand_apple_s2` | 0.581 | 50 / 0.22 | 50 / 0.22 | 50 / 0.22 | 0 of 104 | 100.0 % (2,579) | 3.2 | 0.8 | 5.4 | 26.3 |
-| `xhand_can_s0` | 0.402 | 100 / 0.52 | 100 / 0.52 | 100 / 0.52 | 0 of 120 | 100.0 % (3,000) | 3.2 | 1.4 | 6.6 | 32.7 |
-| `xhand_can_s1` | 0.402 | 100 / 0.52 | 100 / 0.52 | 100 / 0.52 | 0 of 120 | 100.0 % (3,000) | 3.3 | 1.0 | 6.7 | 32.7 |
-| `xhand_can_s2` | 0.386 | 125 / 0.66 | 125 / 0.66 | 125 / 0.66 | 0 of 120 | 100.0 % (3,000) | 3.0 | 1.0 | 6.4 | 32.7 |
-| `xhand_oakink_a01002_s0` | 0.422 | 50 / 0.25 | 50 / 0.25 | 50 / 0.25 | 0 of 120 | 100.0 % (3,000) | 2.6 | 1.8 | 5.9 | 24.3 |
-| `xhand_oakink_a01002_s1` | 0.418 | 50 / 0.26 | 50 / 0.26 | 50 / 0.26 | 0 of 120 | 100.0 % (3,000) | 2.4 | 1.6 | 6.1 | 24.3 |
-| `xhand_oakink_a01002_s2` | 0.420 | 50 / 0.24 | 50 / 0.24 | 50 / 0.24 | 0 of 120 | 100.0 % (3,000) | 2.5 | 1.7 | 6.2 | 24.3 |
-| `allegro_apple_s0` | 0.786 | 50 / 0.30 | 50 / 0.30 | 50 / 0.30 | 0 of 77 | 100.0 % (1,914) | 3.3 | 0.9 | 6.7 | 26.3 |
-| `allegro_apple_s1` | 0.737 | 50 / 0.26 | 50 / 0.26 | 50 / 0.26 | 0 of 82 | 100.0 % (2,047) | 3.4 | 1.2 | 6.8 | 26.3 |
-| `allegro_apple_s2` | 0.751 | 50 / 0.25 | 50 / 0.25 | 50 / 0.25 | 0 of 81 | 100.0 % (2,010) | 3.4 | 1.6 | 6.6 | 26.3 |
-| `allegro_can_s0` | 0.560 | 125 / 0.89 | 425 / 3.59 | 1,500 / 13.78 | 18 of 104 (lowest 98.0 %) | 99.6 % (2,600) | 2.9 | 2.9 | 8.1 | 32.5 |
-| `allegro_can_s1` | 0.547 | 125 / 0.89 | 500 / 4.15 | not reached | 15 of 107 (lowest 98.0 %) | 98.8 % (2,656) | 5.1 | 5.2 | 8.8 | 32.2 |
-| `allegro_can_s2` | 0.666 | 125 / 0.93 | 425 / 3.61 | 425 / 3.61 | 10 of 89 (lowest 97.7 %) | 100.0 % (2,222) | 2.8 | 0.8 | 7.2 | 32.7 |
-| `allegro_oakink_a01002_s0` | 0.427 | 75 / 0.39 | 75 / 0.39 | 75 / 0.39 | 0 of 120 | 100.0 % (3,000) | 2.5 | 1.6 | 6.3 | 24.2 |
-| `allegro_oakink_a01002_s1` | 0.425 | 125 / 0.67 | 125 / 0.67 | 125 / 0.67 | 0 of 120 | 100.0 % (3,000) | 2.7 | 1.8 | 6.8 | 24.3 |
-| `allegro_oakink_a01002_s2` | 0.431 | 75 / 0.40 | 75 / 0.40 | 75 / 0.40 | 0 of 120 | 100.0 % (3,000) | 2.5 | 1.1 | 6.6 | 24.3 |
-| † `inspire_apple_s0` | 0.983 | 75 / 0.48 | 75 / 0.48 | 75 / 0.48 | 0 of 64 | 100.0 % (1,581) | 3.0 | 2.6 | 10.6 | 26.2 |
-| † `inspire_apple_s1` | 1.047 | 100 / 0.76 | 100 / 0.76 | 100 / 0.76 | 0 of 60 | 100.0 % (1,496) | 3.0 | 2.7 | 10.3 | 26.0 |
-| † `inspire_apple_s2` | 0.793 | 75 / 0.47 | 75 / 0.47 | 75 / 0.47 | 0 of 69 | 100.0 % (1,708) | 3.3 | 1.9 | 11.5 | 26.3 |
-| † `inspire_can_s0` | 0.522 | 175 / 0.96 | 250 / 1.42 | 250 / 1.42 | 0 of 113 | 100.0 % (2,821) | 4.0 | 6.2 | 12.8 | 32.7 |
-| † `inspire_can_s1` | 0.799 | 225 / 1.23 | 225 / 1.23 | 225 / 1.23 | 0 of 84 | 100.0 % (2,076) | 3.3 | 2.1 | 10.4 | 32.5 |
-| † `inspire_can_s2` | 0.418 | 250 / 1.40 | 325 / 1.87 | 2,000 / 13.14 | 0 of 120 | 100.0 % (3,000) | 4.5 | 4.3 | 12.7 | 32.7 |
-| † `inspire_oakink_a01002_s0` | 0.943 | 50 / 0.47 | 50 / 0.47 | 50 / 0.47 | 0 of 68 | 100.0 % (1,697) | 3.2 | 2.1 | 9.8 | 24.4 |
-| † `inspire_oakink_a01002_s1` | 0.878 | 50 / 0.47 | 50 / 0.47 | 50 / 0.47 | 0 of 69 | 100.0 % (1,723) | 3.0 | 2.3 | 9.8 | 24.4 |
-| † `inspire_oakink_a01002_s2` | 0.756 | 50 / 0.48 | 50 / 0.48 | 50 / 0.48 | 0 of 79 | 100.0 % (1,952) | 3.0 | 2.3 | 8.7 | 24.3 |
+| `xhand_apple_s0` | 0.552 | 50 / 0.26 | 50 / 0.26 | 50 / 0.26 | 0 of 107 | 100.0 % (2,707) | 3.3 | 0.6 | 5.2 | 26.2 |
+| `xhand_apple_s1` | 0.497 | 50 / 0.26 | 50 / 0.26 | 50 / 0.26 | 0 of 118 | 100.0 % (3,000) | 3.3 | 0.5 | 5.2 | 26.2 |
+| `xhand_apple_s2` | 0.581 | 50 / 0.22 | 50 / 0.22 | 50 / 0.22 | 0 of 102 | 100.0 % (2,579) | 3.2 | 0.8 | 5.4 | 26.3 |
+| `xhand_can_s0` | 0.402 | 100 / 0.52 | 100 / 0.52 | 100 / 0.52 | 0 of 116 | 100.0 % (3,000) | 3.2 | 1.4 | 6.6 | 32.7 |
+| `xhand_can_s1` | 0.402 | 100 / 0.52 | 100 / 0.52 | 100 / 0.52 | 0 of 116 | 100.0 % (3,000) | 3.3 | 1.0 | 6.7 | 32.7 |
+| `xhand_can_s2` | 0.386 | 125 / 0.66 | 125 / 0.66 | 125 / 0.66 | 0 of 115 | 100.0 % (3,000) | 3.0 | 1.0 | 6.4 | 32.7 |
+| `xhand_oakink_a01002_s0` | 0.422 | 50 / 0.25 | 50 / 0.25 | 50 / 0.25 | 0 of 118 | 100.0 % (3,000) | 2.6 | 1.8 | 5.9 | 24.3 |
+| `xhand_oakink_a01002_s1` | 0.418 | 50 / 0.26 | 50 / 0.26 | 50 / 0.26 | 0 of 118 | 100.0 % (3,000) | 2.4 | 1.6 | 6.1 | 24.3 |
+| `xhand_oakink_a01002_s2` | 0.420 | 50 / 0.24 | 50 / 0.24 | 50 / 0.24 | 0 of 118 | 100.0 % (3,000) | 2.5 | 1.7 | 6.2 | 24.3 |
+| `allegro_apple_s0` | 0.786 | 50 / 0.30 | 50 / 0.30 | 50 / 0.30 | 0 of 75 | 100.0 % (1,914) | 3.3 | 0.9 | 6.7 | 26.3 |
+| `allegro_apple_s1` | 0.737 | 50 / 0.26 | 50 / 0.26 | 50 / 0.26 | 0 of 80 | 100.0 % (2,047) | 3.4 | 1.2 | 6.8 | 26.3 |
+| `allegro_apple_s2` | 0.751 | 50 / 0.25 | 50 / 0.25 | 50 / 0.25 | 0 of 79 | 100.0 % (2,010) | 3.4 | 1.6 | 6.6 | 26.3 |
+| `allegro_can_s0` | 0.560 | 125 / 0.89 | 425 / 3.59 | 1,500 / 13.78 | 18 of 99 (lowest 98.0 %) | 99.6 % (2,600) | 2.9 | 2.9 | 8.1 | 32.5 |
+| `allegro_can_s1` | 0.547 | 125 / 0.89 | 500 / 4.15 | not reached | 15 of 102 (lowest 98.0 %) | 98.8 % (2,656) | 5.1 | 5.2 | 8.8 | 32.2 |
+| `allegro_can_s2` | 0.666 | 125 / 0.93 | 425 / 3.61 | 425 / 3.61 | 10 of 84 (lowest 97.7 %) | 100.0 % (2,222) | 2.8 | 0.8 | 7.2 | 32.7 |
+| `allegro_oakink_a01002_s0` | 0.427 | 75 / 0.39 | 75 / 0.39 | 75 / 0.39 | 0 of 117 | 100.0 % (3,000) | 2.5 | 1.6 | 6.3 | 24.2 |
+| `allegro_oakink_a01002_s1` | 0.425 | 125 / 0.67 | 125 / 0.67 | 125 / 0.67 | 0 of 115 | 100.0 % (3,000) | 2.7 | 1.8 | 6.8 | 24.3 |
+| `allegro_oakink_a01002_s2` | 0.431 | 75 / 0.40 | 75 / 0.40 | 75 / 0.40 | 0 of 117 | 100.0 % (3,000) | 2.5 | 1.1 | 6.6 | 24.3 |
+| † `inspire_apple_s0` | 0.983 | 75 / 0.48 | 75 / 0.48 | 75 / 0.48 | 0 of 61 | 100.0 % (1,581) | 3.0 | 2.6 | 10.6 | 26.2 |
+| † `inspire_apple_s1` | 1.047 | 100 / 0.76 | 100 / 0.76 | 100 / 0.76 | 0 of 56 | 100.0 % (1,496) | 3.0 | 2.7 | 10.3 | 26.0 |
+| † `inspire_apple_s2` | 0.793 | 75 / 0.47 | 75 / 0.47 | 75 / 0.47 | 0 of 66 | 100.0 % (1,708) | 3.3 | 1.9 | 11.5 | 26.3 |
+| † `inspire_can_s0` | 0.522 | 175 / 0.96 | 250 / 1.42 | 250 / 1.42 | 0 of 106 | 100.0 % (2,821) | 4.0 | 6.2 | 12.8 | 32.7 |
+| † `inspire_can_s1` | 0.799 | 225 / 1.23 | 225 / 1.23 | 225 / 1.23 | 0 of 75 | 100.0 % (2,076) | 3.3 | 2.1 | 10.4 | 32.5 |
+| † `inspire_can_s2` | 0.418 | 250 / 1.40 | 325 / 1.87 | 2,000 / 13.14 | 0 of 110 | 100.0 % (3,000) | 4.5 | 4.3 | 12.7 | 32.7 |
+| † `inspire_oakink_a01002_s0` | 0.943 | 50 / 0.47 | 50 / 0.47 | 50 / 0.47 | 0 of 66 | 100.0 % (1,697) | 3.2 | 2.1 | 9.8 | 24.4 |
+| † `inspire_oakink_a01002_s1` | 0.878 | 50 / 0.47 | 50 / 0.47 | 50 / 0.47 | 0 of 67 | 100.0 % (1,723) | 3.0 | 2.3 | 9.8 | 24.4 |
+| † `inspire_oakink_a01002_s2` | 0.756 | 50 / 0.48 | 50 / 0.48 | 50 / 0.48 | 0 of 77 | 100.0 % (1,952) | 3.0 | 2.3 | 8.7 | 24.3 |
 | xhand_apple: mean ± sd of 3 | 0.543 ± 0.043 | 0.25 ± 0.02 | 0.25 ± 0.02 | 0.25 ± 0.02 | | 100.0 ± 0.0 % | 3.2 ± 0.0 | 0.6 ± 0.2 | 5.2 ± 0.1 | 26.2 ± 0.1 |
 | xhand_can: mean ± sd of 3 | 0.397 ± 0.009 | 0.57 ± 0.08 | 0.57 ± 0.08 | 0.57 ± 0.08 | | 100.0 ± 0.0 % | 3.2 ± 0.2 | 1.1 ± 0.3 | 6.5 ± 0.2 | 32.7 ± 0.0 |
 | xhand_oakink_a01002: mean ± sd of 3 | 0.420 ± 0.002 | 0.25 ± 0.01 | 0.25 ± 0.01 | 0.25 ± 0.01 | | 100.0 ± 0.0 % | 2.5 ± 0.1 | 1.7 ± 0.1 | 6.1 ± 0.2 | 24.3 ± 0.0 |
 | allegro_apple: mean ± sd of 3 | 0.758 ± 0.025 | 0.27 ± 0.03 | 0.27 ± 0.03 | 0.27 ± 0.03 | | 100.0 ± 0.0 % | 3.4 ± 0.0 | 1.2 ± 0.4 | 6.7 ± 0.1 | 26.3 ± 0.0 |
-| allegro_can: mean ± sd of 3 | 0.591 ± 0.065 | 0.90 ± 0.02 | 3.79 ± 0.32 | 13.75 ± 10.12 (1 of 3 not reached, at the whole training time) | | 99.5 ± 0.6 % | 3.6 ± 1.3 | 2.9 ± 2.2 | 8.0 ± 0.8 | 32.5 ± 0.2 |
+| allegro_can: mean ± sd of 3 | 0.591 ± 0.065 | 0.90 ± 0.02 | 3.79 ± 0.32 | 13.80 ± 10.20 (1 of 3 not reached, at the whole training time) | | 99.5 ± 0.6 % | 3.6 ± 1.3 | 2.9 ± 2.2 | 8.0 ± 0.8 | 32.5 ± 0.2 |
 | allegro_oakink_a01002: mean ± sd of 3 | 0.428 ± 0.003 | 0.48 ± 0.16 | 0.48 ± 0.16 | 0.48 ± 0.16 | | 100.0 ± 0.0 % | 2.6 ± 0.1 | 1.5 ± 0.4 | 6.5 ± 0.3 | 24.3 ± 0.0 |
 | † inspire_apple: mean ± sd of 3 | 0.941 ± 0.132 | 0.57 ± 0.16 | 0.57 ± 0.16 | 0.57 ± 0.16 | | 100.0 ± 0.0 % | 3.1 ± 0.1 | 2.4 ± 0.4 | 10.8 ± 0.6 | 26.2 ± 0.1 |
 | † inspire_can: mean ± sd of 3 | 0.580 ± 0.197 | 1.20 ± 0.22 | 1.51 ± 0.33 | 5.26 ± 6.82 | | 100.0 ± 0.0 % | 3.9 ± 0.6 | 4.2 ± 2.0 | 12.0 ± 1.4 | 32.6 ± 0.1 |
@@ -974,7 +974,7 @@ leaves out the start-up (the engine library of a scene builds once, about 3 minu
 
 - *Allegro, `can`.* After the first evaluation at the target, 10-18 later ones read a success below 0.99 (as low as 97.7 %), and seed 1 ends
   at 98.8 % with the object at 5.1 mm: its last checkpoint is below the target, and the run counts at its whole training
-  time (23.86 min) in the mean.
+  time (24.01 min) in the mean.
 - *Inspire, `can`, seed 2.* One evaluation before the first at the target reads 43.4 % (update 125), and around minutes 11-13 the object error rises above 10 mm with the success at 0.99 or more, so
   "from then on" reads 13.14 min.
 - *Seconds per update* rise over a run's first few hundred updates and differ between runs of one configuration by up to 1.91
@@ -1062,8 +1062,8 @@ not used to choose anything.
 - The Allegro hand takes the XHand's configuration unchanged.
 - The Inspire hand, with the XHand's configuration at this study's penalty for the hand (12.5): the evaluated success dropped
   for stretches of training; window action noise 0.3 and the trained actor in place of its weight average removed that
-  (seed 11: 0 of 73, 1 of 111 and 0 of 64 evaluations below 0.99 after the first at the target on `apple`, `can` and
-  `oakink_a01002`; seed 12: 0 of 54, 0 of 106 and 0 of 53).
+  (seed 11: 0 of 72, 0 of 107 and 0 of 65 evaluations below 0.99 among those after the first at the target on `apple`, `can` and
+  `oakink_a01002`; seed 12: 0 of 54, 0 of 103 and 0 of 54).
 - The Inspire hand's penalty. At weight 4 (the XHand's), nine runs with seeds 0-2 reached the target with the fingertips at
   6.4-11.3 mm and their targets' change read 3.03-3.43 times the reference's; the table's runs are at 12.5, the weight of the
   hand's rows in `settings.json`. At 25 (seed 11) the change read 1.91, 2.46 and 2.01 with the fingertips at
@@ -1071,15 +1071,15 @@ not used to choose anything.
 
 | Inspire at weight 4 | s per update | first at the target: update / min | 3 in a row at the target: update / min | at the target from then on: update / min | below the success target after the first | last evaluation: success (update) | object, mm | object at the last frame, mm | fingertips, mm | lift, cm |
 |---|---|---|---|---|---|---|---|---|---|---|
-| `inspire_apple_s0` | 0.763 | 100 / 0.70 | 100 / 0.70 | 100 / 0.70 | 0 of 75 | 100.0 % (1,855) | 3.2 | 2.7 | 8.0 | 26.0 |
-| `inspire_apple_s1` | 0.815 | 100 / 0.75 | 100 / 0.75 | 100 / 0.75 | 0 of 74 | 100.0 % (1,826) | 3.2 | 2.1 | 7.3 | 26.0 |
-| `inspire_apple_s2` | 0.760 | 100 / 0.74 | 100 / 0.74 | 100 / 0.74 | 0 of 79 | 100.0 % (1,972) | 3.1 | 1.2 | 7.8 | 26.2 |
-| `inspire_can_s0` | 0.566 | 175 / 0.97 | 175 / 0.97 | 1,700 / 14.43 | 1 of 104 (lowest 98.4 %) | 100.0 % (2,595) | 4.8 | 4.7 | 11.3 | 32.6 |
-| `inspire_can_s1` | 0.499 | 200 / 1.11 | 200 / 1.11 | 200 / 1.11 | 0 of 116 | 100.0 % (2,898) | 3.5 | 2.2 | 8.5 | 32.6 |
-| `inspire_can_s2` | 0.461 | 225 / 1.26 | 225 / 1.26 | 225 / 1.26 | 0 of 120 | 100.0 % (3,000) | 4.0 | 3.3 | 10.1 | 32.6 |
-| `inspire_oakink_a01002_s0` | 0.742 | 50 / 0.48 | 50 / 0.48 | 50 / 0.48 | 0 of 81 | 100.0 % (2,020) | 2.5 | 2.6 | 6.4 | 24.2 |
-| `inspire_oakink_a01002_s1` | 0.734 | 50 / 0.47 | 50 / 0.47 | 50 / 0.47 | 0 of 81 | 100.0 % (2,011) | 3.0 | 2.9 | 7.3 | 24.3 |
-| `inspire_oakink_a01002_s2` | 0.708 | 50 / 0.50 | 50 / 0.50 | 50 / 0.50 | 0 of 85 | 100.0 % (2,101) | 2.6 | 2.1 | 7.1 | 24.3 |
+| `inspire_apple_s0` | 0.763 | 100 / 0.70 | 100 / 0.70 | 100 / 0.70 | 0 of 71 | 100.0 % (1,855) | 3.2 | 2.7 | 8.0 | 26.0 |
+| `inspire_apple_s1` | 0.815 | 100 / 0.75 | 100 / 0.75 | 100 / 0.75 | 0 of 70 | 100.0 % (1,826) | 3.2 | 2.1 | 7.3 | 26.0 |
+| `inspire_apple_s2` | 0.760 | 100 / 0.74 | 100 / 0.74 | 100 / 0.74 | 0 of 75 | 100.0 % (1,972) | 3.1 | 1.2 | 7.8 | 26.2 |
+| `inspire_can_s0` | 0.566 | 175 / 0.97 | 175 / 0.97 | 1,700 / 14.43 | 1 of 97 (lowest 98.4 %) | 100.0 % (2,595) | 4.8 | 4.7 | 11.3 | 32.6 |
+| `inspire_can_s1` | 0.499 | 200 / 1.11 | 200 / 1.11 | 200 / 1.11 | 0 of 108 | 100.0 % (2,898) | 3.5 | 2.2 | 8.5 | 32.6 |
+| `inspire_can_s2` | 0.461 | 225 / 1.26 | 225 / 1.26 | 225 / 1.26 | 0 of 111 | 100.0 % (3,000) | 4.0 | 3.3 | 10.1 | 32.6 |
+| `inspire_oakink_a01002_s0` | 0.742 | 50 / 0.48 | 50 / 0.48 | 50 / 0.48 | 0 of 79 | 100.0 % (2,020) | 2.5 | 2.6 | 6.4 | 24.2 |
+| `inspire_oakink_a01002_s1` | 0.734 | 50 / 0.47 | 50 / 0.47 | 50 / 0.47 | 0 of 79 | 100.0 % (2,011) | 3.0 | 2.9 | 7.3 | 24.3 |
+| `inspire_oakink_a01002_s2` | 0.708 | 50 / 0.50 | 50 / 0.50 | 50 / 0.50 | 0 of 83 | 100.0 % (2,101) | 2.6 | 2.1 | 7.1 | 24.3 |
 
 These nine are outside the motion check too (targets' change 3.03-3.43 times the reference's) and were launched before
 `run.sh` existed, from the same task code.

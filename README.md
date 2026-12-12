@@ -1144,7 +1144,7 @@ unmodified trainer loads: this task written again for NablaEngine, whose analyti
 
 | goal | configuration | result |
 |---|---|---|
-| time to the target, not engineered | the learner of NablaPO's interaction demo with named changes, one configuration per hand ([`configs/`](benchmarks/xhand_tracking/nablapo/configs/)); seeds 0-2, one GH200 120GB | time to a success of 0.99 or more with the object within 10 mm over 256 perturbed starts, read at the first evaluation from which every later one stays at it (a run that never stays counts at its whole training time), mean of 3 seeds, apple / spray bottle / can: XHand 0.25 / 0.25 / 0.57 min; Allegro 0.27 / 0.48 / 13.75 min; Inspire† 0.57 / 0.47 / 5.26 min. First time at the target: 0.22-1.40 min in all 27 runs |
+| time to the target, not engineered | the learner of NablaPO's interaction demo with named changes, one configuration per hand ([`configs/`](benchmarks/xhand_tracking/nablapo/configs/)); seeds 0-2, one GH200 120GB | time to a success of 0.99 or more with the object within 10 mm over 256 perturbed starts, read at the first evaluation from which every later one stays at it (a run that never stays counts at its whole training time), mean of 3 seeds, apple / spray bottle / can: XHand 0.25 / 0.25 / 0.57 min; Allegro 0.27 / 0.48 / 13.80 min; Inspire† 0.57 / 0.47 / 5.26 min. First time at the target: 0.22-1.40 min in all 27 runs |
 
 This is the time on the trainer's clock, from its first update with the evaluations outside it, not an engineered path. On
 the can the target is reached early (mean 0.90 min on the Allegro hand, 1.20 min on the Inspire hand) but not held: the

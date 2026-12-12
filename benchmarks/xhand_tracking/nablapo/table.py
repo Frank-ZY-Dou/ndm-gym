@@ -9,12 +9,14 @@ evaluation inside training, one record per evaluated checkpoint):
   evaluated checkpoint at it (update / minutes on the training clock), the first of three evaluations in a row at it,
   and the first from which every later evaluation is at it (the time to the target of ndm-gym's
   benchmarks/xhand_tracking/results.md);
-- evaluations below --target-success after the first one at the target, with the lowest success among them;
+- evaluations below --target-success among those after the first one at the target, with the lowest success among them;
 - the last evaluation: success, the object's error over the clip and at its last frame, the fingertips', the lift.
 
 Then per arm (the run's name without _s<seed>) the seeds' mean and sample standard deviation. The training clock starts
-at the first update: the compilation before it and the evaluations are outside it. A run without an evaluation, or with
-a log whose last line is cut, is reported as such, not skipped.
+at the first update: the compilation before it and the evaluations are outside it. A run's whole training time is the
+later of its log's last row and its last evaluation: the log has a row every few updates, and a run stopped on the clock
+writes its last evaluation at the stop. A run without an evaluation, or with a log whose last line is cut, is reported
+as such, not skipped.
 """
 
 import argparse
@@ -89,16 +91,18 @@ def read_run(run, protocol, success, mm):
     ok = lambda r: r["success_rate"] >= success and r["object_pos_mm"] <= mm  # noqa: E731
     secs = [x["update_s"] for u, x in sorted(log.items()) if u >= FROM]
     first = first_at(ev, ok)
-    below = [r["success_rate"] for u, _, r in ev if first and u > first[0] and r["success_rate"] < success]
+    after = [r["success_rate"] for u, _, r in ev if first and u > first[0]]
+    below = [x for x in after if x < success]
+    clocks = [x["wall_s"] for x in log.values()] + [w for _, w, _ in ev]
     notes = []
     if cut:
         notes.append("the log's last line is cut")
     if not (Path(run) / "DONE").exists():
         notes.append("not finished")
     return {"run": Path(run).name, "s_per_update": statistics.median(secs) if secs else None,
-            "updates": max(log) if log else None, "train_s": max((x["wall_s"] for x in log.values()), default=None),
+            "updates": max(log) if log else None, "train_s": max(clocks, default=None),
             "evals": len(ev), "first": first, "held": held(ev, ok),
-            "steady": steady(ev, ok), "below": (len(below), min(below) if below else None),
+            "steady": steady(ev, ok), "below": (len(below), min(below) if below else None, len(after)),
             "last": ev[-1] if ev else None, "notes": notes}
 
 
@@ -110,8 +114,8 @@ def row(r):
     if not r["evals"]:
         return f"| `{r['run']}` | | no evaluation | | | | | | | | | {'; '.join(r['notes'])} |"
     u, _, x = r["last"]
-    n, low = r["below"]
-    below = f"{n} of {r['evals']}" + (f" (lowest {100 * low:.1f} %)" if n else "")
+    n, low, after = r["below"]
+    below = f"{n} of {after}" + (f" (lowest {100 * low:.1f} %)" if n else "") if r["first"] else "not reached"
     spu = f"{r['s_per_update']:.3f}" if r["s_per_update"] is not None else ""
     return (f"| `{r['run']}` | {spu} | {at(r['first'])} | {at(r['held'])} | {at(r['steady'])} | {below} | "
             f"{100 * x['success_rate']:.1f} % ({u:,}) | {x['object_pos_mm']:.1f} | {x['object_pos_final_mm']:.1f} | "
@@ -129,7 +133,10 @@ def mean_sd(xs, fmt):
 def arm_row(arm, rows):
     def minutes(key):  # a run that does not reach it counts at its whole training time, as this page's time rows do
         missed = sum(1 for r in rows if not r[key])
-        got = [(r[key][1] if r[key] else r["train_s"]) / 60 for r in rows if r[key] or r["train_s"] is not None]
+        for r in rows:
+            if not r[key] and r["train_s"] is None:
+                raise SystemExit(f"{r['run']}: not at the target and no training clock (no log.jsonl row, no evaluation)")
+        got = [(r[key][1] if r[key] else r["train_s"]) / 60 for r in rows]
         return mean_sd(got, "{:.2f}") + (f" ({missed} of {len(rows)} not reached, at the whole training time)" if missed else "")
 
     last = [r["last"][2] for r in rows if r["last"]]
