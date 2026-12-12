@@ -112,6 +112,24 @@ Two options kept for comparison, off by default, take values from other projects
 The exclusion of the `fallAndGetUp` clips follows a practice of other humanoid tracking work, cited on the results page:
 H2O (T. He et al., 2024) and GMT (Z. Chen et al., 2025) remove motions that their robot cannot perform.
 
+## NeDO
+
+`ndm_gym/sim/nedo/` and `benchmarks/nedo_interaction/bench_nedo_vbd.py` wrap unmodified upstream NeDO backends
+installed by `scripts/install_nedo.sh` ([zhojyu/nedo](https://github.com/zhojyu/nedo) @ `50b39c71`,
+[Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0), and
+[newton-physics/newton-neural PR #8](https://github.com/newton-physics/newton-neural/pull/8) @ `64911417`, Apache-2.0,
+Copyright (c) 2026 The Newton Developers).
+
+- `ndm_gym/sim/nedo/newton_env.py` adapts the scene geometry, contact parameters, frame-stepping loop, and scripted
+  gripper drive from `newton-neural` @ `64911417` (`examples/nedo_scene.py`, `example_nedo_grasp.py`,
+  `example_nedo_box_on_soft.py`, `example_nedo_cloth_on_boxes.py`, Apache-2.0) and the tetrahedral boundary-face
+  extraction from `zhojyu/nedo` @ `50b39c71` (`nedo/model.py`, Apache-2.0).
+- `benchmarks/nedo_interaction/bench_nedo_vbd.py` adapts the `test_final` pass criteria from the same `newton-neural`
+  examples (Apache-2.0).
+- Optional example scenes downloaded locally by `tools/download_nedo_examples.sh` (never redistributed) incorporate
+  third-party assets from HOOD, ContourCraft, D-LAYERS, Codim-IPC, Gaia, Newton, SMPL body meshes, and AMASS/CMU MoCap
+  under their respective upstream terms.
+
 ## Ported code
 
 The options of `--algo blinkmimic` ([`docs/blinkmimic.md`](docs/blinkmimic.md)) are ported from

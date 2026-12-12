@@ -2340,6 +2340,15 @@ Simulation and planning:
   the differentiable-simulator comparison
 - **Newton:** The Newton Contributors. *Newton: GPU-accelerated physics simulation for robotics and simulation research.*
   2025. [code](https://github.com/newton-physics/newton)
+- **NeDO** (deformable and rigid-soft interaction backends, results ongoing): J. Zhou, C. Zhou, J. Cao, M. Macklin,
+  A. H. Chen. *Neural Deformable Optimizer.* 2026. [paper](https://zhoujingyu.com/nedo.pdf) ·
+  [project page](https://zhoujingyu.com/nedo/) · [code](https://github.com/zhojyu/nedo) ·
+  [Newton `SolverNeDO` PR #8](https://github.com/newton-physics/newton-neural/pull/8)
+- **Vertex Block Descent (VBD)** (Newton's `SolverVBD` alongside `SolverNeDO`): A. H. Chen, Z. Liu, Y. Yang, C. Yuksel.
+  *Vertex Block Descent.* ACM TOG 2024. [arXiv:2403.06321](https://arxiv.org/abs/2403.06321)
+- **Divide and Truncate (DAT)** (collision truncation used by NeDO): A. H. Chen, J. Hsu, Y. Ayman, M. Macklin.
+  *Divide and Truncate: A Penetration and Inversion Free Framework for Coupled Multi-physics Systems.* 2026.
+  [arXiv:2604.15513](https://arxiv.org/abs/2604.15513)
 - **Steel** (timed beside the G1's world models): Skild AI, in collaboration with NVIDIA. *Steel: Scaling Simulation Across
   Robots, Tasks, and Worlds.* 2026. [post](https://www.skild.ai/blogs/steel) · [code](https://github.com/skild-ai/newton)
   (Skild AI's Newton fork, run at `baffc2a`) · [documentation](https://github.com/skild-ai/steel)
