@@ -39,7 +39,8 @@ def test_target_columns(tmp_path):
     assert r["first"] == (50, 25.0)
     assert r["held"] == (175, 87.5)  # 50 and 75 are two in a row only
     assert r["steady"] == (175, 87.5)
-    assert r["below"] == (1, 0.9)  # the 12 mm evaluation has a success of 1: not below the success target
+    assert r["below"] == (1, 0.9, 7)  # of the 7 after the first; the 12 mm one has a success of 1: not below the target
+    assert "| 1 of 7 (lowest 90.0 %) |" in table.row(r)
     assert r["s_per_update"] == 0.5 and r["updates"] == 225 and r["notes"] == []
     assert r["last"][0] == 225
 
@@ -47,7 +48,7 @@ def test_target_columns(tmp_path):
 def test_never_at_the_target_and_unfinished(tmp_path):
     r = table.read_run(make_run(tmp_path, "inspire_can_s1", [(25, 0.2, 40.0), (50, 0.98, 4.0)], done=False, cut=True),
                        "dexhand_nominal", 0.99, 10.0)
-    assert r["first"] is None and r["held"] is None and r["steady"] is None and r["below"] == (0, None)
+    assert r["first"] is None and r["held"] is None and r["steady"] is None and r["below"] == (0, None, 0)
     assert r["notes"] == ["the log's last line is cut", "not finished"]
     assert "not reached" in table.row(r)
 
@@ -86,3 +87,33 @@ def test_a_run_that_does_not_hold_the_target_counts_at_its_training_time(tmp_pat
     assert arm[3].strip() == "0.50 ± 0.00"  # the first evaluation at the target: both runs at 30 s
     missed = "0.75 ± 0.35 (1 of 2 not reached, at the whole training time)"  # 30 s and the second run's 60 s of training
     assert arm[4].strip() == missed and arm[5].strip() == missed  # the second run has two in a row only, and does not stay
+
+
+def test_a_run_stopped_on_the_clock_counts_to_its_last_evaluation(tmp_path, capsys):
+    # log rows every 20 updates; the run stops on the clock at update 2,656, between two rows, and evaluates at the stop
+    def stopped(name, last_success):
+        run = tmp_path / name
+        run.mkdir()
+        rows = [json.dumps({"update": u, "update_s": 0.5, "wall_s": 0.5 * u}) for u in range(0, 2641, 20)]
+        (run / "log.jsonl").write_text("\n".join(rows))
+        evals = [(u, 1.0) for u in range(25, 2651, 25)] + [(2656, last_success)]
+        res = {str(u): {"update": u, "wall_s": 0.5 * u, "success_rate": s, "object_pos_mm": 4.0,
+                        "object_pos_final_mm": 5.0, "fingertip_mm": 6.0, "object_lift_m": 0.25} for u, s in evals}
+        (run / "eval_dexhand_nominal.json").write_text(json.dumps({"results": res}))
+        (run / "DONE").write_text("2656")
+        return run
+
+    a, b = stopped("allegro_can_s0", 1.0), stopped("allegro_can_s1", 0.98)
+    r = table.read_run(b, "dexhand_nominal", 0.99, 10.0)
+    assert r["updates"] == 2640 and r["train_s"] == 1328.0  # the stop's clock, not the last log row's 1,320 s
+    assert r["steady"] is None and r["below"] == (1, 0.98, 106)
+    table.main([str(a), str(b)])
+    arm = capsys.readouterr().out.splitlines()[-1].split("|")
+    assert arm[5].strip() == "11.17 ± 15.50 (1 of 2 not reached, at the whole training time)"  # 12.5 s and 1,328 s
+
+
+def test_a_missed_run_without_a_clock_is_an_error(tmp_path):
+    a = make_run(tmp_path, "inspire_can_s0", [(50, 1.0, 4.0)])
+    r = table.read_run(a, "dexhand_nominal", 0.99, 10.0)
+    with pytest.raises(SystemExit):
+        table.arm_row("inspire_can", [r, {**r, "run": "inspire_can_s1", "steady": None, "train_s": None}])
