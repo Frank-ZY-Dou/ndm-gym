@@ -1,16 +1,21 @@
 """Thin wrapper around unmodified standalone ``zhojyu/nedo`` for human-garment and Franka cloth interaction.
 
+Requires CUDA for standalone inference (upstream ``zhojyu/nedo`` Warp kernels and ``resolve_device`` target CUDA)
+and the optional ``ndm_gym[nedo-standalone]`` dependencies (``trimesh``, ``scipy``, ``PyYAML``, ``warp-lang``).
+
 Supports two workflows without modifying upstream ``nedo`` code:
 1. Running any official ``zhojyu/nedo`` example YAML (e.g. ``two-layers``, ``franka``, ``basketball``, ``squishy-ball``)
    via ``run_example_yaml`` (uses the authors' ``infer.py`` and YAML settings unmodified).
 2. Driving arbitrary cloth/garment meshes with custom human or robot collider mesh trajectories through unmodified
-   ``nedo.solver.Solver`` and ``nedo.solver.JointBody``. Note that ``run_human_garment`` constructs ``SolverConfig``
-   from ``NedoStandaloneConfig`` rather than upstream per-scene ``config.yaml`` files, so timings from that path are
-   not directly comparable to upstream ``infer.py`` timings.
+   ``nedo.solver.Solver`` (default, ``use_joint_body=False``) or ``nedo.solver.JointBody`` (``use_joint_body=True``).
+   Note that ``run_human_garment`` constructs ``SolverConfig`` from ``NedoStandaloneConfig`` rather than upstream
+   per-scene ``config.yaml`` files, so timings from that path are not directly comparable to upstream ``infer.py``
+   timings.
 """
 
 from __future__ import annotations
 
+import hashlib
 import sys
 import time
 from dataclasses import dataclass
@@ -20,6 +25,15 @@ from typing import Any
 import numpy as np
 
 DEFAULT_CHECKPOINT = "checkpoints/2026-12-05.pt"  # documented checkpoint in zhojyu/nedo @ 50b39c71
+STANDALONE_UP_AXIS = "y"  # upstream zhojyu/nedo gravity is along -Y (nedo/solver/solver.py)
+
+
+def _sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
 
 
 @dataclass(frozen=True)
@@ -27,6 +41,9 @@ class NedoStandaloneConfig:
     """Paths and solver settings for unmodified standalone ``zhojyu/nedo``.
 
     Each input trajectory frame spans ``frame_dt = dt * substeps_per_frame`` (default ``10 / 300 = 1/30 s``).
+    When ``use_joint_body=True``, ``reuse_contacts=None`` defaults to ``False`` (upstream ``JointBody`` ignores
+    ``cuda_graph`` and ``reuse_contacts`` and always builds its own joint DAT; passing incompatible explicit
+    settings raises ``ValueError``).
     """
 
     nedo_root: Path
@@ -34,7 +51,7 @@ class NedoStandaloneConfig:
     iterations: int = 30
     dat: bool = True
     cuda_graph: bool = False
-    reuse_contacts: bool = True
+    reuse_contacts: bool | None = None
     dt: float = 1.0 / 300.0
     substeps_per_frame: int = 10
 
@@ -61,7 +78,7 @@ class NedoStandaloneConfig:
 
 @dataclass
 class StandaloneRollout:
-    """Standardized rollout exported from standalone ``zhojyu/nedo``."""
+    """Standardized rollout exported from standalone ``zhojyu/nedo`` (``up_axis='y'``)."""
 
     rest_particles: np.ndarray
     cloth_pos: np.ndarray
@@ -72,6 +89,9 @@ class StandaloneRollout:
     frame_dt: float
     step_ms: np.ndarray
     body_target_rms_mm: np.ndarray
+    up_axis: str = STANDALONE_UP_AXIS
+    checkpoint: str = ""
+    checkpoint_sha256: str = ""
 
 
 def _import_standalone_nedo(nedo_root: Path) -> Any:
@@ -86,7 +106,10 @@ def _import_standalone_nedo(nedo_root: Path) -> Any:
         sys.path.insert(0, root_str)
     import nedo  # type: ignore[import-not-found]
 
-    mod_path = Path(getattr(nedo, "__file__", "")).resolve()
+    mod_file = getattr(nedo, "__file__", None)
+    if not mod_file:
+        raise ImportError(f"Imported nedo has no __file__ (namespace package?), expected checkout under {root}")
+    mod_path = Path(mod_file).resolve()
     if not mod_path.is_relative_to(root):
         raise ImportError(f"Imported nedo from {mod_path}, expected checkout under {root}")
     return nedo
@@ -99,6 +122,7 @@ class NedoStandaloneRunner:
         self.cfg = cfg
         self._nedo = _import_standalone_nedo(cfg.nedo_root)
         self.weights_path = cfg.resolved_weights()
+        self.weights_sha256 = _sha256_file(self.weights_path)
 
     def load_network(self, device: Any) -> Any:
         from nedo.config import NetworkConfig, load_checkpoint  # type: ignore[import-not-found]
@@ -125,15 +149,22 @@ class NedoStandaloneRunner:
         init_positions: np.ndarray | None = None,
         init_velocity: np.ndarray | None = None,
         pin_mask: np.ndarray | None = None,
-        use_joint_body: bool = True,
+        pin_targets: np.ndarray | None = None,
+        use_joint_body: bool = False,
     ) -> StandaloneRollout:
         """Simulate a cloth/garment interacting with an animated human or robot collider mesh sequence.
 
         Args:
-            rest: ``(V_c, 3)`` rest garment vertices [m].
+            rest: ``(V_c, 3)`` rest garment vertices [m] in Y-up coordinates (upstream ``zhojyu/nedo`` gravity is ``-Y``).
             cloth_faces: ``(F_c, 3)`` triangle indices.
             body_verts_seq: ``(T, V_b, 3)`` collider vertex positions per frame (spacing ``cfg.frame_dt``).
             body_faces: ``(F_b, 3)`` collider triangle indices.
+            pin_mask: optional ``(V_c,)`` boolean mask of pinned cloth vertices (normal solver only).
+            pin_targets: optional ``(N_pinned, 3)`` constant or ``(T, N_pinned, 3)`` per-frame target positions for
+                pinned vertices; defaults to their initial positions when ``pin_mask`` has any ``True``.
+            use_joint_body: use upstream ``JointBody`` (only valid without pins, with ``dat=True``,
+                ``cuda_graph=False``, and ``reuse_contacts`` unset or ``False``). Default ``False`` matches every
+                upstream config except ``kick``.
         """
         import torch
         from nedo.collision.joint import JointBodyConfig  # type: ignore[import-not-found]
@@ -141,6 +172,25 @@ class NedoStandaloneRunner:
         from nedo.model import ModelBuilder  # type: ignore[import-not-found]
         from nedo.solver import JointBody, Solver  # type: ignore[import-not-found]
         from nedo.state import Control, State  # type: ignore[import-not-found]
+
+        has_pins = pin_mask is not None and bool(np.asarray(pin_mask, dtype=bool).any())
+        if use_joint_body:
+            if has_pins:
+                raise ValueError(
+                    "use_joint_body=True cannot enforce pinned vertices because upstream JointBody never calls "
+                    "Solver.constrain; pass use_joint_body=False for pinned garments."
+                )
+            if self.cfg.cuda_graph:
+                raise ValueError("cuda_graph=True has no effect when use_joint_body=True; set cuda_graph=False.")
+            if self.cfg.reuse_contacts is True:
+                raise ValueError(
+                    "reuse_contacts=True has no effect when use_joint_body=True; leave reuse_contacts=None or False."
+                )
+            if not self.cfg.dat:
+                raise ValueError(
+                    "dat=False cannot disable the joint DAT when use_joint_body=True (upstream builds it unconditionally)."
+                )
+        reuse_contacts = False if use_joint_body else (True if self.cfg.reuse_contacts is None else bool(self.cfg.reuse_contacts))
 
         device = resolve_device()
         network = self.load_network(device)
@@ -150,21 +200,42 @@ class NedoStandaloneRunner:
         faces_t = torch.as_tensor(np.ascontiguousarray(cloth_faces), dtype=torch.long, device=device)
         body_seq_t = torch.as_tensor(np.ascontiguousarray(body_verts_seq), dtype=torch.float32, device=device)
         body_faces_t = torch.as_tensor(np.ascontiguousarray(body_faces), dtype=torch.long, device=device)
-        pinned_t = None if pin_mask is None else torch.as_tensor(pin_mask, dtype=torch.bool, device=device)
+        pinned_t = None if pin_mask is None else torch.as_tensor(np.asarray(pin_mask, dtype=bool), dtype=torch.bool, device=device)
+
+        pos0 = rest_t.clone() if init_positions is None else torch.as_tensor(init_positions, dtype=torch.float32, device=device)
+        vel0 = torch.zeros_like(pos0) if init_velocity is None else torch.as_tensor(init_velocity, dtype=torch.float32, device=device)
+        state = State(positions=pos0, velocity=vel0)
+
+        pin_targets_const: Any = None
+        pin_targets_seq: Any = None
+        if has_pins:
+            assert pinned_t is not None
+            n_pinned = int(pinned_t.sum().item())
+            if pin_targets is None:
+                pin_targets_const = pos0[pinned_t].detach().clone()
+            else:
+                pt = torch.as_tensor(np.ascontiguousarray(pin_targets), dtype=torch.float32, device=device)
+                if pt.ndim == 2 and pt.shape == (n_pinned, 3):
+                    pin_targets_const = pt
+                elif pt.ndim == 3 and pt.shape == (body_seq_t.shape[0], n_pinned, 3):
+                    pin_targets_seq = pt
+                else:
+                    raise ValueError(
+                        f"pin_targets must have shape ({n_pinned}, 3) or ({body_seq_t.shape[0]}, {n_pinned}, 3), got {tuple(pt.shape)}"
+                    )
+        elif pin_targets is not None:
+            raise ValueError("pin_targets was provided without any True entries in pin_mask")
 
         phys_cfg = PhysicsConfig(dt=self.cfg.dt)
         solver_cfg = SolverConfig(
             iterations=self.cfg.iterations,
             cuda_graph=self.cfg.cuda_graph,
-            reuse_contacts=self.cfg.reuse_contacts,
+            reuse_contacts=reuse_contacts,
             dat=self.cfg.dat,
         )
         model = ModelBuilder(rest_t, faces_t, pinned=pinned_t).build(Material(), phys_cfg)
-        solver = Solver(model, network, body_faces_t, config=solver_cfg)
-
-        pos0 = rest_t.clone() if init_positions is None else torch.as_tensor(init_positions, dtype=torch.float32, device=device)
-        vel0 = torch.zeros_like(pos0) if init_velocity is None else torch.as_tensor(init_velocity, dtype=torch.float32, device=device)
-        state = State(positions=pos0, velocity=vel0)
+        # Follow upstream's convention: prescribe_pins=True for moving per-frame targets (e.g. twist), False for static pins.
+        solver = Solver(model, network, body_faces_t, config=solver_cfg, prescribe_pins=(pin_targets_seq is not None))
 
         joint = JointBody(solver, body_seq_t[0], body_faces_t, JointBodyConfig()) if use_joint_body else None
 
@@ -185,9 +256,14 @@ class NedoStandaloneRunner:
             for s in range(1, sub + 1):
                 alpha = s / sub
                 b_next = torch.lerp(b0, b1, alpha)
+                if pin_targets_seq is not None:
+                    p_target = torch.lerp(pin_targets_seq[t], pin_targets_seq[t + 1], alpha)
+                else:
+                    p_target = pin_targets_const
                 ctrl = Control(
                     body_current=b0 if s == 1 else torch.lerp(b0, b1, (s - 1) / sub),
                     body_next=b_next,
+                    pin_targets=p_target,
                 )
                 if joint is not None:
                     joint.step(state, ctrl, compute_energy=(s == sub))
@@ -215,6 +291,9 @@ class NedoStandaloneRunner:
             frame_dt=self.cfg.frame_dt,
             step_ms=np.asarray(step_ms_list, dtype=np.float32),
             body_target_rms_mm=np.asarray(rms_mm_list, dtype=np.float32),
+            up_axis=STANDALONE_UP_AXIS,
+            checkpoint=self.weights_path.name,
+            checkpoint_sha256=self.weights_sha256,
         )
 
     def run_example_yaml(
@@ -270,8 +349,10 @@ class NedoStandaloneRunner:
 
 
 def export_standalone_npz(rollout: StandaloneRollout, path: str | Path) -> Path:
-    """Save a :class:`StandaloneRollout` to compressed ``.npz``."""
+    """Save a :class:`StandaloneRollout` to compressed ``.npz`` and return the actual written path."""
     out = Path(path)
+    if out.suffix != ".npz":
+        out = Path(f"{out}.npz")
     out.parent.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(
         out,
@@ -284,5 +365,8 @@ def export_standalone_npz(rollout: StandaloneRollout, path: str | Path) -> Path:
         frame_dt=np.array(rollout.frame_dt, dtype=np.float32),
         step_ms=rollout.step_ms,
         body_target_rms_mm=rollout.body_target_rms_mm,
+        up_axis=np.array(rollout.up_axis),
+        checkpoint=np.array(rollout.checkpoint),
+        checkpoint_sha256=np.array(rollout.checkpoint_sha256),
     )
     return out

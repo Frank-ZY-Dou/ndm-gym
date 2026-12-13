@@ -60,6 +60,10 @@ class NedoNewtonConfig:
             raise ValueError(f"iterations must be >= 1, got {self.iterations}")
         if self.sim_dt <= 0.0 or self.frame_dt <= 0.0:
             raise ValueError(f"sim_dt and frame_dt must be positive, got {self.sim_dt}, {self.frame_dt}")
+        if self.solver == "vbd" and (self.precision is not None or self.compile is not None):
+            raise ValueError("precision and compile apply only to solver='nedo', not solver='vbd'")
+        if self.use_cuda_graph and self.device is not None and not str(self.device).startswith("cuda"):
+            raise ValueError(f"use_cuda_graph=True requires a CUDA device, got device={self.device!r}")
         ratio = self.frame_dt / self.sim_dt
         nearest = round(ratio)
         if nearest < 1 or abs(ratio - nearest) > 1e-6 * nearest:
@@ -399,6 +403,8 @@ class NedoNewtonEnv:
         self.cfg = cfg
         self._newton, self._wp, solver_nedo_cls = _import_newton_deps(need_nedo=(cfg.solver == "nedo"))
         self.model, meta = build_newton_scene_model(cfg.scene, device=cfg.device)
+        if cfg.use_cuda_graph and not bool(self.model.device.is_cuda):
+            raise ValueError(f"use_cuda_graph=True requires a CUDA device, got model device {self.model.device!s}")
         self.action_dim: int = int(meta["action_dim"])
         self.default_frames: int = int(meta["default_frames"])
         self.body_box_extents: np.ndarray | None = meta["body_box_extents"]
@@ -434,24 +440,66 @@ class NedoNewtonEnv:
         self.sim_time = 0.0
         self.frame = 0
         self._graph = None
+        self.cuda_graph_captured = False
         self._last_action = np.zeros(self.action_dim, dtype=np.float32)
 
+    def solver_info(self) -> dict[str, Any]:
+        """Return solver formulation, precision, compile, and CUDA-graph telemetry for provenance."""
+        is_nedo = self.cfg.solver == "nedo"
+        if is_nedo:
+            raw_prec = self.solver.precision
+            prec = str(getattr(raw_prec, "value", raw_prec))
+            compiled = bool(self.solver.compiled)
+            init_mode: str | None = str(self.solver.initialization)
+            penalty: str | None = str(self.solver.contact_penalty)
+        else:
+            prec = "fp32"
+            compiled = False
+            init_mode = None
+            penalty = None
+        return {
+            "solver_class": type(self.solver).__name__,
+            "rigid_compliant_alm": bool(self.solver.rigid_compliant_alm),
+            "rigid_contact_history": bool(self.solver.rigid_contact_history),
+            "use_particle_tile_solve": bool(self.solver.use_particle_tile_solve),
+            "initialization": init_mode,
+            "contact_penalty": penalty,
+            "precision": prec,
+            "compiled": compiled,
+            "cuda_graph_requested": bool(self.cfg.use_cuda_graph),
+            "cuda_graph_used": bool(self.cuda_graph_captured),
+            "upstream_defaults_note": (
+                "each solver with its upstream defaults beyond the shared scene options "
+                "(SolverVBD: compliant-ALM rigid model, fp32; "
+                "SolverNeDO: rigid_compliant_alm=False, rigid_contact_history=False, "
+                "use_particle_tile_solve=False, inertia-adaptive init, cubic contact penalties, "
+                "TF32 networks with torch.compile on CUDA / FP32 without compile on CPU)"
+            ),
+        }
+
     def reset(self, *, soft_offset_xy: tuple[float, float] = (0.0, 0.0)) -> dict[str, np.ndarray]:
-        """Reset solver state and clocks, optionally shifting initial soft-body particles in ``(x, y)``."""
+        """Reset solver state and clocks, optionally shifting initial soft-body particles in ``(x, y)``.
+
+        Calls ``solver.reset(state_0)`` first (Newton's ``SolverVBD.reset`` / ``SolverNeDO.reset`` restores
+        ``model.particle_q``/``particle_qd`` into ``state_0``), applies ``soft_offset_xy`` when non-zero, and
+        calls ``solver.rebuild_bvh(state_0)`` when present so self-collision BVHs match the reset pose.
+        """
         self.state_0 = self.model.state()
         self.state_1 = self.model.state()
+        self.control = self.model.control()
+        self.solver.reset(self.state_0)
         if (soft_offset_xy[0] != 0.0 or soft_offset_xy[1] != 0.0) and self.model.particle_count > 0:
             pq = self.state_0.particle_q.numpy().copy()
             pq[:, 0] += float(soft_offset_xy[0])
             pq[:, 1] += float(soft_offset_xy[1])
             self.state_0.particle_q.assign(pq)
             self.state_1.particle_q.assign(pq)
-        self.control = self.model.control()
-        if hasattr(self.solver, "reset"):
-            self.solver.reset(self.state_0)
+        if self.model.particle_count > 0:
+            self.solver.rebuild_bvh(self.state_0)
         self.sim_time = 0.0
         self.frame = 0
         self._graph = None
+        self.cuda_graph_captured = False
         self._last_action = np.zeros(self.action_dim, dtype=np.float32)
         return self.snapshot()
 
@@ -491,6 +539,7 @@ class NedoNewtonEnv:
                 with self._wp.ScopedCapture(device=self.model.device) as cap:
                     self._simulate_frame()
                 self._graph = cap.graph
+                self.cuda_graph_captured = True
             self._wp.capture_launch(self._graph)
         else:
             self._simulate_frame()
@@ -569,8 +618,18 @@ class NedoNewtonEnv:
         *,
         soft_offset_xy: tuple[float, float] = (0.0, 0.0),
     ) -> tuple[dict[str, np.ndarray], list[NedoStepMetrics]]:
-        """Roll out ``num_frames`` and return ``(trajectory_dict, metrics_list)`` for world-model fitting."""
+        """Roll out ``num_frames`` and return ``(trajectory_dict, metrics_list)`` for world-model fitting.
+
+        Indexing convention (length ``T + 1`` for state keys and ``action``):
+        - ``traj[state_key][0]`` is the initial post-reset state; ``traj["action"][0]`` is zeros (no prior action).
+        - For each step ``t = 0 .. T - 1``, ``traj["action"][t + 1]`` is the action applied to transition
+          ``state[t] -> state[t + 1]``. Consumers forming ``(s_t, a_t, s_{t+1})`` tuples pair
+          ``state[t]`` with ``action[t + 1]`` and ``state[t + 1]``.
+        - Coordinates are Z-up (recorded as ``up_axis='z'``).
+        """
         n_frames = self.default_frames if num_frames is None else int(num_frames)
+        if n_frames < 1:
+            raise ValueError(f"num_frames must be >= 1, got {n_frames}")
         obs = self.reset(soft_offset_xy=soft_offset_xy)
         snaps: list[dict[str, np.ndarray]] = [obs]
         metrics: list[NedoStepMetrics] = []
@@ -585,6 +644,7 @@ class NedoNewtonEnv:
             "surface_faces": self.surface_faces(),
             "step_ms": np.array([m.step_ms for m in metrics], dtype=np.float32),
             "frame_dt": np.array(self.cfg.frame_dt, dtype=np.float32),
+            "up_axis": np.array("z"),
         }
         if self.model.particle_count > 0:
             traj["rest_particles"] = np.array(self.model.particle_q.numpy(), copy=True)
