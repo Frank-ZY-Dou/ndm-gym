@@ -10,7 +10,7 @@ readme = "README.md"
 authors = [{ name = "NDM Gym Contributors" }]
 requires-python = ">=3.12"
 license = "MIT"
-license-files = ["LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md"]
+license-files = ["LICENSE", "LICENSE-APACHE-2.0", "NOTICE", "THIRD_PARTY_NOTICES.md"]
 keywords = ["world models", "neural dynamics models", "physical agents", "motion tracking", "pytorch"]
 classifiers = [
     "Intended Audience :: Science/Research",
@@ -33,10 +33,11 @@ sim = [
     "newton @ git+https://github.com/newton-physics/newton.git@71eeba16a717d4dcf0b9dd7056a7b6f863054dc3",
 ]
 hand = ["mujoco==3.15.0", "mujoco-warp==3.15.0", "warp-lang==1.17.0", "h5py>=3.10"]
+nedo-standalone = ["numpy>=2.0", "scipy>=1.14", "pyyaml>=6.0", "trimesh>=5.1", "warp-lang>=1.10"]  # zhojyu/nedo standalone runner (docs/nedo.md)
 render = ["pillow>=10", "matplotlib>=3.8", "imageio-ffmpeg>=0.5"]  # tools/render*.py, plot.py, compare_videos.py (and ffmpeg)
 contacts = ["scipy>=1.11"]  # worldmodels/mjcf.py's contact inputs (fit_mjcf --contacts): the convex hulls of the robot's collision geoms
 docs = ["mkdocs>=1.6,<2", "mkdocs-material>=9.5", "mkdocstrings-python>=1.16"]
-test = ["pytest>=8", "pillow>=10", "pyyaml>=6", "scipy>=1.11", "h5py>=3.10"]
+test = ["pytest>=8", "pillow>=10", "matplotlib>=3.8", "pyyaml>=6", "scipy>=1.11", "h5py>=3.10"]
 dev = ["ndm_gym[test,docs]", "ruff==0.6.9", "pre-commit"]
 
 [project.urls]

@@ -27,7 +27,7 @@ time; they copy none of its files. `ndm_gym/sim/mbrl_envs.py` ports a few functi
   License, Copyright (c) 2016 OpenAI and Copyright (c) 2022 Farama Foundation;
 - `rewards.tolerance` and the cart-pole, cheetah, cup, finger and walker rewards of the DeepMind Control Suite:
   [dm_control](https://github.com/google-deepmind/dm_control), Copyright 2017 The dm_control Authors, under the Apache
-  License 2.0 ([text](https://www.apache.org/licenses/LICENSE-2.0)).
+  License 2.0 ([`LICENSE-APACHE-2.0`](LICENSE-APACHE-2.0)).
 
 ## Quadruped motion tracking
 
@@ -116,9 +116,9 @@ H2O (T. He et al., 2024) and GMT (Z. Chen et al., 2025) remove motions that thei
 
 `ndm_gym/sim/nedo/` and `benchmarks/nedo_interaction/bench_nedo_vbd.py` wrap unmodified upstream NeDO backends
 installed by `scripts/install_nedo.sh` ([zhojyu/nedo](https://github.com/zhojyu/nedo) @ `50b39c71`,
-[Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0), and
-[newton-physics/newton-neural PR #8](https://github.com/newton-physics/newton-neural/pull/8) @ `64911417`, Apache-2.0,
-Copyright (c) 2026 The Newton Developers).
+[Apache-2.0](LICENSE-APACHE-2.0), and
+[newton-physics/newton-neural PR #8](https://github.com/newton-physics/newton-neural/pull/8) @ `64911417`,
+[Apache-2.0](LICENSE-APACHE-2.0), Copyright (c) 2026 The Newton Developers).
 
 - `ndm_gym/sim/nedo/newton_env.py` adapts the scene geometry, contact parameters, frame-stepping loop, and scripted
   gripper drive from `newton-neural` @ `64911417` (`examples/nedo_scene.py`, `example_nedo_grasp.py`,
