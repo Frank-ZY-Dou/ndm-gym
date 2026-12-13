@@ -19,7 +19,7 @@ this repository yet.
 | RigidFormer | [paper](https://arxiv.org/abs/2605.09196) | world-model backbone |
 | DiffMimic | [paper](https://arxiv.org/abs/2304.03274) | its demonstration replay as an option (`--st_ref_replay`) |
 | NeRD | [NVlabs/neural-robot-dynamics](https://github.com/NVlabs/neural-robot-dynamics) | NeRD-style world model *(ongoing)* |
-| NeDO | [paper](https://zhoujingyu.com/nedo.pdf), [zhojyu/nedo](https://github.com/zhojyu/nedo), [newton-neural #8](https://github.com/newton-physics/newton-neural/pull/8) | standalone human-garment / Franka cloth and Newton `SolverNeDO` robot-soft-body backends; results *(ongoing)* |
+| NeDO | [paper](https://zhoujingyu.com/nedo.pdf), [zhojyu/nedo](https://github.com/zhojyu/nedo), [newton-neural #8](https://github.com/newton-physics/newton-neural/pull/8) | standalone human-garment / Franka cloth and Newton `SolverNeDO` robot-soft-body backends ([results](nedo.md)) |
 | MIMIC-MJX | [paper](https://arxiv.org/abs/2511.20532), [talmolab/vnl-playground](https://github.com/talmolab/vnl-playground) | its stick insect's tracking task, its edits and terminations ([contributed](https://github.com/Frank-ZY-Dou/ndm-gym/pull/8)); its rat and fruit fly, results in progress |
 | HDMI | [LeCAR-Lab/HDMI](https://github.com/LeCAR-Lab/HDMI) | its 13 human-object interaction tasks |
 | MuscleVAE | [wangchek/MuscleVAE_](https://github.com/wangchek/MuscleVAE_) | its muscle-actuated character |

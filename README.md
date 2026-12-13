@@ -160,6 +160,9 @@ re-verified on an A100. Manipulation: Lift / Square / Transport; the target is t
 | **[NDM as the simulator](#animal-motion-tracking)**, MIMIC-MJX's stick insect, 4,096 worlds on an A100 40GB SXM4 | ⏱ throughput, not engineered | SuperTrack's acceleration model and SuperMimic's increment model, MLPs as bf16 copies | **15.46 M** and **15.48 M world-steps/s**, 46.0x and 46.1x MuJoCo Warp's 336,357 and 336,223 for a control step of the body (5 physics steps) ([results](benchmarks/mimic_mjx_animal_tracking/results.md#the-world-model-as-the-simulator)) |
 | **[NDM as the simulator](#ndms-against-steel-the-g1)**, the G1 on LAFAN1's replay windows, 4,096 worlds on an A100 40GB SXM4 | 🚀 fastest | SuperTrack's acceleration model and SuperMimic's semi-implicit model (`lafan1-supertrack-accurate`, `lafan1-supermimic-accurate`), MLPs as bf16 copies with the fused step | **14.80 M** and **14.06 M control steps/s**, 16.9x and 16.1x Steel's fastest setting that passes the accuracy criteria (0.875 M), 42.4x and 40.2x MuJoCo Warp in Isaac Lab (0.349 M); body error after 32 steps 19.6 and 22.8 mm, Steel's 30.2 mm; on four GPUs 89.2 M and 87.1 M, Steel's 4.13 M ([results](benchmarks/steel/results.md)) |
 | **[NDM as the simulator](#ndms-as-simulators-hdmis-scenes)**, HDMI's move_suitcase, 4096 worlds on an H100 | ⏱ throughput, not engineered | the MLP world model (acceleration parameterization) as a bf16 copy | **16.28 M env-steps/s**, 45.9x the physics engine's 0.35 M; RigidFormer 2.30 M, 6.5x; the increment parameterization was not timed ([results](benchmarks/ndm_speed/results.md)) |
+| **[Deformable interaction](docs/nedo.md)**, a learned inner-update optimizer (NeDO†) beside Newton's block-descent solver (VBD) on four Newton scenes, and NeDO alone on two standalone cloth scenes, one A100 40GB | ⏱ time to the target, not engineered | lowest 4/4 passing (substeps × iterations) cell per solver: NeDO† 2×5 / 2×5 / 2×5 / 5×8, VBD 5×6 / – / 2×5 / 2×5; standalone `zhojyu/nedo` `infer.py` (`2026-12-05.pt`) | lowest passing ms/frame (`grasp_soft` / `grasp_cloth` / `cloth_on_boxes` / `box_on_soft`; passing cells differ in dt): NeDO† **3.27 / 5.53 / 5.39 / 11.14**, VBD **5.47 / none / 5.58 / 1.30**; at equal settings VBD is lower in 18 of 24 cells; standalone `franka` **2.31×** and `two-layers` **0.91×** real time ([results](docs/nedo.md)) |
+
+*† NeDO's rigid bodies use upstream's experimental learned rigid optimizer.*
 
 [NablaMimic](docs/algorithms/nablamimic.md) (∇Mimic) trains through a differentiable simulator, without a world model.
 Its authors' code, unmodified, with its own evaluation (seeds 0-2), first reaches return 0.82 after 14.48 ± 4.31 min
@@ -235,6 +238,10 @@ What the experiments showed (details under [Ablations](#-ablations) and [Trainin
   clips than SuperTrack's MLP (14.7 against 21.7 of 40) and is level with SuperMimic-RF.
   [Humanoid motion tracking on MuJoCo-Warp](#humanoid-motion-tracking-on-mujoco-warp-h1): one policy on a Unitree H1 tracks
   34 LAFAN1 clips. Return and success are level, 0.929 and 0.929, 0.969 and 0.975 (SuperTrack / SuperMimic, seeds 9-11, H200).
+  [Deformable interaction](docs/nedo.md): a learned inner-update optimizer (NeDO; its rigid bodies use upstream's
+  experimental learned rigid optimizer) beside Newton's block-descent solver (VBD) on four Newton scenes, and NeDO alone on
+  two standalone cloth scenes (1× A100 40GB); neither solver is cheaper everywhere (passing cells differ in dt; VBD is lower
+  in 18 of 24 equal-setting cells).
 - **[2026-12] Contributed** by [Dechen Gao](https://github.com/gaodechen): [NablaPO](https://github.com/sailab-ai/NablaPO)'s
   own code timed on LAFAN1, its default recipe and five speed options on an A100 80GB SXM4
   ([results](benchmarks/g1_lafan1_tracking/results.md#nablapos-own-code-timed)); the hand tasks for it on NablaEngine, a
@@ -2340,7 +2347,7 @@ Simulation and planning:
   the differentiable-simulator comparison
 - **Newton:** The Newton Contributors. *Newton: GPU-accelerated physics simulation for robotics and simulation research.*
   2025. [code](https://github.com/newton-physics/newton)
-- **NeDO** (deformable and rigid-soft interaction backends, results ongoing): J. Zhou, C. Zhou, J. Cao, M. Macklin,
+- **NeDO** (deformable and rigid-soft interaction backends; [results](docs/nedo.md)): J. Zhou, C. Zhou, J. Cao, M. Macklin,
   A. H. Chen. *Neural Deformable Optimizer.* 2026. [paper](https://zhoujingyu.com/nedo.pdf) ·
   [project page](https://zhoujingyu.com/nedo/) · [code](https://github.com/zhojyu/nedo) ·
   [Newton `SolverNeDO` PR #8](https://github.com/newton-physics/newton-neural/pull/8)
