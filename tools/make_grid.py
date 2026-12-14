@@ -52,16 +52,16 @@ The README's grids, from the repository's root:
   python tools/make_grid.py $M/h1/grid.webp --columns 3 --tile 320 180 --quality 50 --hold 0.8 --max_mb 6 --col_labels walk run dance \\
       --row_labels SuperTrack SuperMimic $(for r in st sm; do for t in walk run dance; do echo --clip $M/h1/${t}_$r.webp; done; done)
       (tools/render_humanoid.py's renders of seed 9's rollouts, 8 s windows of walk2_subject3, run1_subject2, dance1_subject1 (--start 16, 59, 56), 640 x 360, --quality 55)
-The teaser: 6 s of the README's own animations in docs/media, sixteen blocks in five rows of 256 x 192 cells, each tile a box
+The teaser: 6 s of the README's own animations in docs/media, sixteen blocks in six rows of 256 x 192 cells, each tile a box
 that leaves the render's labels and mark out (one mark drawn, --mark). Per hand and object, the run of the hand grids from the
 algorithm whose configuration has the lower mean object error (the README's table of the teaser's runs); the H1's run from
 SuperTrack's and its dance from SuperMimic's renders, one of each, as the two configurations' return and success are level.
 HDMI's tasks and Square at 1.5 times their animations' speed, the hands' pour tube and making tea at 2 and 2.5 times (real
 time and 1.25 times), the Adroit animations at half speed (the hammer from 1 s), Transport from 3 s of its animation at four
-times real time, the Wuji piano's episode in two windows, the Newton NeDO grasps at 0.7 times speed beside the standalone
-franka and two-layers renders at 1 times, the piloted race track a box of the quadrotor grid's SuperTrack tile:
+times real time, the Wuji piano's episode in two windows, the piloted race track a box of the quadrotor grid's SuperTrack tile,
+and a dedicated bottom row of four 2 x 2 NeDO deformable-interaction scenes:
   M=docs/media H=docs/media/hand
-  python tools/make_grid.py $M/teaser.webp --light --mark --columns 4 --row_blocks 4 2 3 5 2 --tile 256 192 --seconds 6 --quality 40 --max_mb 15 \\
+  python tools/make_grid.py $M/teaser.webp --light --mark --columns 4 --row_blocks 4 2 3 4 2 1 --tile 256 192 --seconds 6 --quality 37 --max_mb 15 \\
       --block "LAFAN1 tracking" 3 2 --clip $M/final/dance1_subject2.webp 2.33 40 0 281 211 \\
       --clip $M/final/fight1_subject2.webp 3.42 93 13 245 184 --clip $M/final/jumps1_subject1.webp 2 70 20 248 186 \\
       --clip $M/final/fallAndGetUp2_subject2.webp 1.17 55 34 267 200 --clip $M/final/sprint1_subject2.webp 1.5 61 26 260 195 \\
@@ -97,13 +97,13 @@ franka and two-layers renders at 1 times, the piloted race track a box of the qu
       --block Manipulation 2 2 --clip $M/robomimic/lift_st.webp 0 140 14 372 279 \\
       --speed 1.5 --clip $M/robomimic/square_st.webp 0 140 14 372 279 --speed 1 --clip $M/robomimic/transport_st.webp 3 0 68 640 238 1 2 \\
       --block "mbrl-lib planning" 1 2 --clip $M/mbrl/grid.webp 0 0 24 371 278 --clip $M/mbrl/grid.webp 0 410 24 371 278 \\
-      --block "Deformable interaction" 2 2 --speed 0.7 --clip $M/nedo/grasp_soft_nedo.webp 0 58 26 544 408 \\
-      --clip $M/nedo/grasp_cloth_nedo.webp 0 44 28 560 420 \\
-      --speed 1 --clip $M/nedo/franka_nedo.webp 0 72 42 520 390 --clip $M/nedo/two_layers_nedo.webp 0 44 16 576 432 \\
       --block "Racing quadrotor" 5 2 --clip $M/quadrotor/race_track.webp 0 140 40 640 480 2 2 \\
       --clip $M/quadrotor/lemniscate.webp 0 140 40 640 480 2 2 --clip $M/quadrotor/ellipse.webp 0 140 40 640 480 \\
       --clip $M/quadrotor/grid.webp 0 773 392 240 180 \\
-      --block "Stick insect tracking" 3 2 --clip $M/animals/stick_st.webp 0 8 40 592 296 2 3
+      --block "Stick insect tracking" 3 2 --clip $M/animals/stick_st.webp 0 8 40 592 296 2 3 \\
+      --block "Deformable interaction" 8 2 --speed 1 --clip $M/nedo/grasp_soft_nedo.webp 0 52 0 588 442 2 2 \\
+      --clip $M/nedo/grasp_cloth_nedo.webp 0 52 8 588 442 2 2 --clip $M/nedo/franka_nedo.webp 0 44 4 592 445 2 2 \\
+      --clip $M/nedo/two_layers_nedo.webp 0 44 5 592 445 2 2
 """
 
 import argparse

@@ -124,7 +124,7 @@ Target: the rollout completes.
 **Both rollouts complete. `two-layers` shows contact depth at two checks (1.496 mm at step 180, 1.630 mm at step 240)
 and none from step 300.**
 
-| `franka` (6× speed) | `two-layers` (2.4× speed) |
+| `franka` (5.7× speed) | `two-layers` (2.25× speed) |
 |---|---|
 | ![NeDO on franka](https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/nedo/franka_nedo.webp) | ![NeDO on two-layers](https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/nedo/two_layers_nedo.webp) |
 

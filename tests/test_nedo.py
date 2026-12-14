@@ -501,6 +501,7 @@ def test_render_geometry_helpers_without_matplotlib(monkeypatch: pytest.MonkeyPa
     assert cn.shape == (2, 3, 3) and np.allclose(np.linalg.norm(cn, axis=-1), 1.0, atol=1e-6)
     # Orthogonal faces (90 deg > 30 deg crease) keep distinct crisp normals at shared edge vertices.
     assert abs(float(np.dot(cn[0, 0], cn[1, 0]))) < 1e-6
+    assert np.allclose(rmod._zup_to_yup(np.array([[1.0, 2.0, 3.0]])), [[1.0, 3.0, -2.0]])
 
 
 def test_render_rollout_box_sizes_up_axis_and_single_watermark(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
