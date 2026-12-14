@@ -331,6 +331,8 @@ def parse_args():
     parser.add_argument("--motion_dir", type=str, default=os.path.join(REPO, "data", "lafan1_g1"))
     parser.add_argument("--motions", type=str, default="lafan1", choices=["lafan1", "interhuman"], help="the clips' source, as train.py's")
     parser.add_argument("--paired", action="store_true", help="the two-robot scene, as train.py's (two-person clips, both sides at once)")
+    parser.add_argument("--grip", action="store_true",
+                        help="the partner dance's grip, as train.py's (--paired; tools/join_hands.py's clips)")
     parser.add_argument("--every", type=int, default=1, help="evaluate every n-th checkpoint")
     parser.add_argument("--push_mag", type=float, nargs="+", default=None,
                         help="--ckpt mode robustness test: one evaluation per horizontal root-velocity push magnitude (m/s)")  # fmt: skip
@@ -351,7 +353,10 @@ def parse_args():
                         help="--watch and all-checkpoint modes: I/N, only the checkpoints whose index (iteration over the run's "
                              "--ckpt_every) is I modulo N, so that N evaluators on N GPUs share one run's eval.csv")  # fmt: skip
     add_launcher_args(parser)
-    return parser.parse_args()
+    args = parser.parse_args()
+    if args.grip and not args.paired:
+        parser.error("--grip: the grip holds each env's two robots' hands (--paired)")
+    return args
 
 
 def main():
@@ -385,11 +390,12 @@ def main():
         every = json.load(open(os.path.join(args.run_dir, "args.json")))["ckpt_every"]
         shard = (i, n, every)
 
-    sim_cfg = make_sim(dev, args, paired=args.paired)
+    sim_cfg = make_sim(dev, args, paired=args.paired, grip=args.grip)
     with launch_simulation(sim_cfg, args):
         n_worlds = C * args.group * args.repeats if args.group > 1 else C
+        grip = {"grip": True} if args.grip else {}  # --grip: the two-robot scene's (PairedTrackingSim)
         env = (PairedTrackingSim if args.paired else TrackingSim)(sim_cfg, n_worlds, motion, mdp, eval_mode=True, eval_friction=args.friction,
-                                                                  eval_payload=args.payload)  # fmt: skip
+                                                                  eval_payload=args.payload, **grip)  # fmt: skip
         if args.ckpt:
             ck = torch.load(args.ckpt, map_location=dev)
             results = []

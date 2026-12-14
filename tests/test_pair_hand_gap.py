@@ -1,6 +1,7 @@
 """tools/pair_hand_gap.py: the least distance between two point sets and its bound, on made-up points; the G1's hands and the
 gaps between two G1s' hands and bodies, on the G1's MJCF (data/, scripts/setup.sh); the report's spans and shares; and the
-tool on a retargeted two-person clip and on a recorded two-robot evaluation, both written here. CPU, numpy and MuJoCo only."""
+tool on a retargeted two-person clip and on a recorded two-robot evaluation, both written here. CPU, numpy and MuJoCo, and
+ndm_gym (torch) for a recording's joint order."""
 
 import csv
 import json
@@ -287,9 +288,66 @@ def test_tool_refusals(surf, tmp_path, monkeypatch):
         d = dict(f)
     d["dof_names"] = np.array(["wrist_twist_joint", *d["dof_names"][1:]])
     np.savez(clip, **d)
-    with pytest.raises(ValueError, match="lacks the clip's joints"):
+    with pytest.raises(ValueError, match=r"lacks the joints \['wrist_twist_joint'\]"):
         run_tool(monkeypatch, str(clip), "--points", str(POINTS))
     other = tmp_path / "other.npz"
     np.savez(other, x=np.zeros(3))
     with pytest.raises(ValueError, match="neither a retargeted two-person clip"):
         run_tool(monkeypatch, str(other), "--points", str(POINTS))
+
+
+def test_addresses_by_name(surf):
+    """A file's joints are placed by name: reversed names give the reversed addresses; a joint the MJCF lacks, and a joint
+    of the MJCF's that the file lacks (it would stay at the MJCF's default), are refused."""
+    names = list(surf.qadr)
+    assert surf.addresses(names[::-1], "a file") == surf.model_order[::-1]
+    with pytest.raises(ValueError, match=r"lacks the joints \['wrist_twist_joint'\] of a file"):
+        surf.addresses(["wrist_twist_joint", *names], "a file")
+    with pytest.raises(ValueError, match=r"a file lacks the MJCF's joints \['left_hip_pitch_joint'\]"):
+        surf.addresses(names[1:], "a file")
+
+
+def test_tool_refuses_a_clip_lacking_a_joint(surf, tmp_path, monkeypatch):
+    """A clip without one of the G1's joints is refused rather than measured with that joint at the MJCF's default."""
+    clip = tmp_path / "pair_0001.npz"
+    write_clip(clip, surf, [meeting_distance(surf)], permute=False)
+    with np.load(clip) as f:
+        d = dict(f)
+    np.savez(clip, **{**d, "dof": d["dof"][..., 1:], "dof_names": d["dof_names"][1:]})
+    with pytest.raises(ValueError, match=r"lacks the MJCF's joints \['left_hip_pitch_joint'\]"):
+        run_tool(monkeypatch, str(clip), "--points", str(POINTS))
+
+
+def test_recording_is_placed_by_joint_name(surf, tmp_path, monkeypatch):
+    """A recording's joints are placed by ndm_gym's G1 joint names, not by the MJCF's order: written in a permuted order,
+    with the names given in that order, it gives the gaps of the same recording written in the MJCF's order."""
+    a, b = tmp_path / "a.npz", tmp_path / "b.npz"
+    write_recording(a, surf, alive_a2=4, farther_b=0.1)
+    with np.load(a) as f:
+        d = dict(f)
+    perm = np.random.default_rng(3).permutation(len(surf.model_order))
+    np.savez(b, **{**d, "q": d["q"][..., perm], "ref_q": d["ref_q"][..., perm]})
+    names = list(surf.qadr)
+    monkeypatch.setattr(phg, "g1_joint_names", lambda: [names[i] for i in perm])
+    run_tool(monkeypatch, str(b), "--points", str(POINTS), "--csv", str(tmp_path / "b.csv"))
+    monkeypatch.setattr(phg, "g1_joint_names", lambda: names)
+    run_tool(monkeypatch, str(a), "--points", str(POINTS), "--csv", str(tmp_path / "a.csv"))
+    assert read_csv(tmp_path / "b.csv") == read_csv(tmp_path / "a.csv")
+
+
+def test_g1_joint_names_are_the_mjcfs(surf):
+    """ndm_gym's G1 joint order, in which recordings are written, names the MJCF's joints (the same order today)."""
+    pytest.importorskip("torch")
+    assert sorted(phg.g1_joint_names()) == sorted(surf.qadr)
+
+
+def test_csv_keeps_its_columns_after_an_empty_table(surf, tmp_path, monkeypatch):
+    """Pair a's p2 down from the first step: its tables are empty, and the CSV still has every column, with pair b's rows."""
+    path, out = tmp_path / "eval.npz", tmp_path / "gaps.csv"
+    write_recording(path, surf, alive_a2=0, farther_b=0.0)
+    run_tool(monkeypatch, str(path), "--points", str(POINTS), "--csv", str(out))
+    with open(out, newline="") as f:
+        header = next(csv.reader(f))
+    assert header == ["table", "frame", "t_s", *phg.measure(surf, pair_at(surf, 1.0))]
+    tables = read_csv(out)
+    assert list(tables) == ["b, reference", "b, rollout"] and len(tables["b, rollout"]) == 4

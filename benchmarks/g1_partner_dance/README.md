@@ -34,38 +34,66 @@ reference's holding the robots keep. SuperTrack and SuperMimic train the policy,
 
 ## What the task adds
 
-- **Grip:** a ball joint (MuJoCo's CONNECT equality) between the held hands, one per world. It is on while the reference
-  holds them (its hold windows, below) and they are within 5 cm, its anchor set where the hands are at that step; it is
-  off past a release cap of 100 N (about 30% of a G1's weight, 327 N in its MJCF) and at resets. A ball joint rather
-  than a weld, because the dances twirl under joined hands and the G1's wrist pitch and yaw motors give 5 N·m. It is
-  switched inside the captured CUDA graph by writing the solver's `eq_active` and `eq_data` in place, or, if the
-  maintainers prefer, it is a capped spring force between the hands through `register_state_force_callback` (the pull
-  request's question 2).
-- **Reference pass**, after `tools/convert_interhuman.py`, which retargets each person on their own: it brings the held
-  hands together where the reference holds them and marks the hold windows that switch the grip. A window is a run of
-  frames with the held pair within 5 cm, joined across partings of at most 0.7 s (2255's and 1995's, 0.66 s at most,
-  are bridged; 2203's and 2257's longest, 1.0-1.1 s, are not); windows under 0.5 s are dropped. The pass also cuts a
-  clip to a stretch (2544's).
-- **One state for the pair**, behind a flag whose default keeps today's behavior: the pair's two G1s as one instance of
-  the world model and of the policy, for both algorithms (the MLP and RigidFormer inputs and the fused kernels), in the
-  G1's code or in a module of the task's own (the pull request's question 1). With the flag off, the SuperTrack golden
-  tests and the SuperMimic equivalence tests pass unchanged.
-- `tools/pair_hand_gap.py` with its CPU test (`tests/test_pair_hand_gap.py`), in this pull request; a CPU test for each
-  new component; a task page in `docs/`, `configs.py` entries and renders from `tools/render.py`.
+- **Grip** (`--grip`, with `--paired`, in `ndm-train` and `ndm-eval`): a ball joint (MuJoCo's CONNECT equality, at
+  MuJoCo's default `solref` and `solimp`) between the held hands, one per world, the same pair of hands in every clip
+  of a run. At the end of a control step it switches on where the reference holds the hands at the next frame (its hold
+  windows, below) and their surface gap is at most 5 cm, over 64 points of each hand's meshes as
+  `tools/pair_hand_gap.py` takes them; its anchor is the midpoint of the two nearest points, fixed in each hand. It
+  stays on, however far the hands drift, until the window ends, its force passes a release cap of 100 N (about 30% of a
+  G1's weight, 327 N in its MJCF) or the episode resets; after a release it grips again only once the hands have been
+  more than 5 cm apart. Its force, the norm of its three constraint rows' forces at the control step's last substep, is
+  read once per control step. An episode's first step has it off, and in an evaluation a pair's grip is off for good
+  once either robot is done. A ball joint rather than a weld, because the dances twirl under joined hands and the G1's
+  wrist pitch and yaw motors give 5 N·m. It is switched inside the captured CUDA graph by writing the solver's
+  `eq_active` and `eq_data` in place, the only route for the anchor: in the Newton the library pins, a CONNECT's second
+  anchor comes from the two bodies' reference pose. Its three constraint rows are counted in `njmax`. Three guards:
+  - a test of the layout at the installed Newton, MuJoCo-Warp and Isaac Lab, failing if it changes: `eq_active`
+    (worlds × equalities), `eq_data` (a CONNECT's two anchors, each in its body's frame), the grip's row, a CONNECT
+    between bodies (a site-based one ignores `eq_data`) and the buffer the grip's force is read from;
+  - a test that the captured step with the grip matches the same step run eagerly, and that the flag written in place
+    matches Newton's own route (`equality_constraint_enabled`, then `notify_model_changed`) in an eager run;
+  - the buffers set after the last model-change notice before the capture (the captured steps refuse a later one) and
+    again after any notice in the eager path: a notice rewrites both buffers from Newton's arrays, and recomputing
+    MuJoCo's constants resets the second anchor to the reference pose.
+
+  A capped spring force between the hands (`register_state_force_callback`) would change the physics of the hold and
+  add a stiffness to tune; it is a fallback only, if the constraint proves fragile.
+- **Reference pass** (`tools/join_hands.py`), after `tools/convert_interhuman.py`, which retargets each person on
+  their own: it brings the held hands within 1 cm where the reference holds them, moving only the two held arms'
+  shoulder, elbow and wrist joints, and marks the hold windows that switch the grip. Each frame is joined from where the
+  frame before it was, scaled back where that would bring the hands nearer than the clip has them or than 1 cm,
+  whichever is less; a change no longer needed, and the change at a window's edge beyond it, fade out over 0.2 s. A
+  window is a run of frames with the held pair within 5 cm, joined across partings of at most 0.7 s (2255's and 1995's,
+  0.66 s at most, are bridged; 2203's and 2257's longest, 1.0-1.1 s, are not); windows under 0.5 s are dropped. The pass
+  also cuts a clip to a stretch (2544's). Its clips go to `data/interhuman_hold/`, with the windows in each clip's
+  record.
+- **One state for the pair**, behind a flag in the G1's code whose default, off, keeps today's path bit for bit, as
+  [#15](https://github.com/Frank-ZY-Dou/ndm-gym/pull/15) put two hands in one state: the pair's two G1s as one
+  instance of the world model and of the policy, for both algorithms (the MLP and RigidFormer inputs and the fused
+  kernels). With the flag off, the SuperTrack golden tests and the SuperMimic equivalence tests pass unchanged. A fused
+  kernel that does not support the shared state yet refuses it with a clear error rather than falling back to the
+  unfused path.
+- `tools/pair_hand_gap.py` and `tools/join_hands.py` with their CPU tests (`tests/test_pair_hand_gap.py`,
+  `tests/test_join_hands.py`), in this pull request; a CPU test for each new component; a task page in `docs/`,
+  `configs.py` entries and renders from `tools/render.py`.
 
 ## Measures
 
-Per evaluation, from the clip's first frame, both robots at once, over the steps before either robot is down:
+Per evaluation, from the clip's first frame, both robots at once:
 
 - **Pair success**, as in Two G1s.
-- **Hold share:** the share of the reference's hold frames in which the held hands are within 5 cm. The held pair is the
-  pair of hands the reference holds most (ties: the lower median gap), and its hold frames are those with that pair
-  within 5 cm. The gaps are `tools/pair_hand_gap.py`'s, on the G1's visual meshes at 500 points per mesh. Also the same
-  share in the turns: 1995's twirl (4.1-6.3 s) and 2255 from its first turn (3.46 s) on.
-- **Tracking:** global and root-relative MPJPE, as in Two G1s, and the pair offset error: the median distance between
-  p2's horizontal position relative to p1 and the reference's.
-- **Grip:** the share of the hold frames gripped, the releases past the cap, and the force while gripped (median and
-  99th percentile).
+- **Hold share:** the share of the reference's hold frames in which the held hands are within 5 cm, over the whole
+  clip: a hold frame after either robot is down counts as not held, so that a pair that falls before a turn scores
+  nothing in it. The held pair is the pair of hands the reference holds most (ties: the lower median gap), and its hold
+  frames are those with that pair within 5 cm. The gaps are `tools/pair_hand_gap.py`'s, on the G1's visual meshes at
+  500 points per mesh. Also the same share in the turns: 1995's twirl (4.1-6.3 s) and 2255 from its first turn
+  (3.46 s) on.
+- **Tracking:** global and root-relative MPJPE as Two G1s' evaluation computes them: each robot's over its own steps
+  until it ends or fails, the pair's the mean of the two.
+- **Pair offset error:** the median distance between p2's horizontal position relative to p1 and the reference's, over
+  the steps before either robot is down.
+- **Grip:** over the hold share's frames, the share gripped (a frame after either robot is down counts as not gripped);
+  the releases past the cap; and the force while gripped (median and 99th percentile).
 - **Time:** the grip's and the shared state's time per iteration beside today's two-G1 path, with the GPU type and the
   settings.
 
@@ -86,8 +114,10 @@ Fixed before the runs, the same for both algorithms.
   Each runs on 1995 and 2255 with training seed 5, stopped by the rule below on that seed. The rule: among the
   candidates whose evaluations all succeed, the highest hold share averaged over the two clips; within one point of it,
   the lower global MPJPE.
-- **Seeds:** training seeds 0-2, which no choice has seen. Per clip and condition: the mean and sample SD over the seeds
-  (each seed the mean of its three evaluations), and every seed; the GPU type stated.
+- **Seeds:** training seeds 6-8, which no choice has seen: the round uses seed 5, and a trial before this plan, at a
+  fixed budget, used seeds 0-2 and informed the plan (the bridging of the hold windows, for one). Per clip and
+  condition: the mean and sample SD over the seeds (each seed the mean of its three evaluations), and every seed; the
+  GPU type stated.
 - **Training:** a cap of 15,000 iterations (the configurations' own is 9,396), a checkpoint kept every 1,000.
 - **Stop rule:** each kept checkpoint is evaluated three times from the clip's first frame, as the simulation is not
   bit-reproducible. Let H(i) and E(i) be the hold share and the global MPJPE averaged over the seeds and over the
@@ -109,13 +139,23 @@ Fixed before the runs, the same for both algorithms.
 - Outside the cut, 2544 lets go often, and one partner goes down to the floor at the end. Despite the clip's
   description, the root heights show no lift.
 - InterHuman has little hand holding: 74 s in the seven whole clips, 54 s with 2544 cut. A second source with longer
-  holds is the pull request's question 3: ReMoCap's Lindy Hop (about 48 min with the dancers' hands within 5 cm) or
-  CoMPAS3D's salsa (over 3 h).
+  holds follows these clips, which stay the first benchmark so that the results compare with Two G1s': ReMoCap's Lindy
+  Hop (about 48 min with the dancers' hands within 5 cm) or CoMPAS3D's salsa (over 3 h). It is downloaded at a pinned
+  revision with its SHA-256 sums checked and never committed, its license and credit in
+  [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md), and its benchmark's rules are fixed before its runs.
 
 ```bash
 python tools/pair_hand_gap.py data/interhuman/interhuman_2255.npz      # the reference's hand gaps, frame by frame
+python tools/join_hands.py data/interhuman/interhuman_2255.npz --out data/interhuman_hold/interhuman_2255.npz   # the pass
+python tools/join_hands.py data/interhuman/interhuman_2544.npz --frames 550 1310 \
+  --out data/interhuman_hold/interhuman_2544_11to26.npz                 # the pass on 2544's stretch
 ndm-eval --run_dir logs/<run> --ckpt <ckpt> --motions interhuman --paired --motion_dir data/interhuman/interhuman_2255.npz \
   --record logs/<run>/eval.npz                                          # a recorded evaluation of both robots
 python tools/pair_hand_gap.py logs/<run>/eval.npz --csv logs/<run>/hand_gaps.csv   # its gaps beside its reference's
-python -m pytest tests/test_pair_hand_gap.py                            # the tool's CPU test
+python -m pytest tests/test_pair_hand_gap.py tests/test_join_hands.py   # the tools' CPU tests
+ndm-train --config two-g1-supertrack --motion_dir data/interhuman_hold/interhuman_2255.npz --grip \
+  --log_dir logs/<run>                                                  # training with the grip
+ndm-eval --run_dir logs/<run> --ckpt <ckpt> --motions interhuman --paired --grip \
+  --motion_dir data/interhuman_hold/interhuman_2255.npz                 # its evaluation, with the grip
+python -m pytest tests/test_grip.py   # the grip's tests: CPU, and with a GPU and Isaac Lab the scene's (marked slow)
 ```

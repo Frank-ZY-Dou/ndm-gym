@@ -135,7 +135,7 @@ def test_the_manipulation_configurations_are_their_runs(name):
     assert {k: v for k, v in got.items() if k in rec and k != "seed"} == {k: v for k, v in rec.items() if k != "seed"}
     added = set(got) - set(rec) - {"config", "log_dir", "data_dir", "motion_dir"}  # options added after the runs: off here
     plain = vars(parse("train_robomimic", ["--task", rec["task"]]))
-    assert added == {"st_no_imag_r", "rf_readout_hidden", "rf_readout_per_token"} and all(got[k] == plain[k] for k in added)
+    assert added == {"st_no_imag_r", "rf_readout_hidden", "rf_readout_per_token", "grip"} and all(got[k] == plain[k] for k in added)
     if name == "robomimic-supertrack":
         plain = vars(parse("train_robomimic", ["--algo", "supertrack", "--task", "lift"]))
         assert (got["st_imag_noise"], plain["st_imag_noise"]) == (0.0, 0.1)
@@ -156,7 +156,7 @@ def test_the_stick_insect_configurations_are_their_runs(name):
     assert {k: v for k, v in got.items() if k in rec and k != "seed"} == {k: v for k, v in rec.items() if k != "seed"}
     added = set(got) - set(rec) - {"config", "log_dir", "data_dir", "motion_dir"}  # options added after the runs: off here
     plain = vars(parse("train_animal", ["--animal", "stick", "--clip_ids", "0"]))
-    assert added == {"st_no_imag_r", "rf_readout_hidden", "rf_readout_per_token"} and all(got[k] == plain[k] for k in added)
+    assert added == {"st_no_imag_r", "rf_readout_hidden", "rf_readout_per_token", "grip"} and all(got[k] == plain[k] for k in added)
 
 
 # the HOI runs' options (benchmarks/hdmi_hoi/results.md), training seed 6's lines without the seed: each configuration's on truman

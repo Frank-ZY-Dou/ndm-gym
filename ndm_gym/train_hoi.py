@@ -45,7 +45,7 @@ UNSUPPORTED = ("pi_updates", "st_no_root_terms", "st_no_task_regs", "st_substeps
                "imag_fail_starts", "imag_fail_window", "sm_residual", "st_com", "st_quad_w", "st_fail_margin", "goal_frames", "hist",
                "rf_no_tree_bias", "rf_no_rope", "rf_rope_detach", "wm_sample", "wm_prio_alpha", "wm_fail_windows", "wm_fail_window", "st_wm_loss",
                "reward_std_scale", "no_critic", "motion_dir", "rf_fused_rope", "rf_anchors", "rf_anchor_mode", "rf_rope_center",
-               "motions", "paired", "rf_merge", "rf_readout_hidden", "rf_readout_per_token")  # fmt: skip
+               "motions", "paired", "grip", "rf_merge", "rf_readout_hidden", "rf_readout_per_token")  # fmt: skip
 # ndm_gym.train's speed options and BlinkMimic's options that HOI training does not implement, refused unless at their
 # defaults: LAFAN1's CUDA graphs of compiled parts (HOI's model update replays one already; --update_graphs captures whole
 # updates), its compiled kinematics and kernels (HOI's collection and imagination are compiled), the critic's and the world

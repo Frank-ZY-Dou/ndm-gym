@@ -48,7 +48,7 @@ UNSUPPORTED = ("st_no_root_terms", "st_no_task_regs", "st_substeps", "st_balance
                "rf_fused_rope", "rf_anchors", "rf_anchor_mode", "rf_rope_center", "rf_merge", "rf_readout_hidden", "rf_readout_per_token",
                "wm_sample", "wm_prio_alpha", "wm_fail_windows",
                "wm_fail_window", "st_wm_loss", "wm_lr", "no_critic", "pi_updates", "lr_decay_hours", "ckpt_hours", "motion_dir", "motions",
-               "paired", "clips")  # fmt: skip
+               "paired", "grip", "clips")  # fmt: skip
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
