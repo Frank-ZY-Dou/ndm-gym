@@ -13,7 +13,8 @@ two such vertex sets: over the true gap by up to about the points' spacing (prin
 where the surfaces meet or cross, and only a lower bound beyond ``FAR``. Per pair of hands, and per hand against the partner's
 body: the least, 10th-percentile and median gap, the share of frames under ``--touch`` and under ``--near``, and the spans of
 at least ``--min_span`` s under ``--near`` (a pair of hands) or the partner's bodies the hand is nearest to there (a hand).
-Needs numpy and mujoco only, on the CPU.
+A clip's joints are placed by its ``dof_names``, a recording's by ndm_gym's G1 joint names, the order ``evaluate --record``
+writes; either must name every joint of the MJCF. Needs numpy and mujoco on the CPU, and for a recording ndm_gym (torch).
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ import argparse
 import csv
 import json
 import os
+import sys
 from collections import Counter
 
 import mujoco
@@ -37,9 +39,10 @@ HAND_PAIRS = ((0, 0), (0, 1), (1, 0), (1, 1))  # (p1's hand, p2's hand), as indi
 
 class Surface:
     """The G1's visual-mesh vertices on one MjModel, the hands' among them. ``place`` poses one robot and returns its vertices
-    and its two hand centres in the world."""
+    and its two hand centres in the world; ``pose``, ``points`` and ``centre`` do it piece by piece."""
 
     def __init__(self, mjcf: str, points: int):
+        self.mjcf = mjcf
         m = self.m = mujoco.MjModel.from_xml_path(mjcf)
         self.d = mujoco.MjData(m)
         free = [j for j in range(m.njnt) if m.jnt_type[j] == mujoco.mjtJoint.mjJNT_FREE]
@@ -85,19 +88,41 @@ class Surface:
         return False
 
     def _world(self) -> np.ndarray:
-        R = self.d.geom_xmat[self.geom].reshape(-1, 3, 3)
-        return np.einsum("nij,nj->ni", R, self.v) + self.d.geom_xpos[self.geom]
+        return self.points(slice(None))
 
-    def place(self, root_p, root_quat, q, adr) -> tuple[np.ndarray, list[np.ndarray]]:
-        """The robot at ``root_p``, ``root_quat`` (wxyz), its joint positions ``q`` written to the qpos addresses ``adr``: its
-        vertices (N, 3) and its two hand centres in the world."""
+    def points(self, idx) -> np.ndarray:
+        """The world positions of the surface points ``idx`` (indices into ``v``) at the pose last set."""
+        R = self.d.geom_xmat[self.geom[idx]].reshape(-1, 3, 3)
+        return np.einsum("nij,nj->ni", R, self.v[idx]) + self.d.geom_xpos[self.geom[idx]]
+
+    def pose(self, root_p, root_quat, q, adr) -> None:
+        """Poses the robot: its root at ``root_p``, ``root_quat`` (wxyz), its joint positions ``q`` at the qpos addresses ``adr``."""
         d = self.d
         d.qpos[:] = self.m.qpos0
         d.qpos[0:3], d.qpos[3:7] = root_p, root_quat
         d.qpos[adr] = q
         mujoco.mj_kinematics(self.m, d)
-        centres = [d.xpos[w] + d.xmat[w].reshape(3, 3) @ c for w, c in zip(self.wrist, self.offset)]
-        return self._world(), centres
+
+    def centre(self, s: int) -> np.ndarray:
+        """Hand ``s``'s centre (its bounding box's, fixed in its wrist's frame) in the world, at the pose last set."""
+        w = self.wrist[s]
+        return self.d.xpos[w] + self.d.xmat[w].reshape(3, 3) @ self.offset[s]
+
+    def place(self, root_p, root_quat, q, adr) -> tuple[np.ndarray, list[np.ndarray]]:
+        """The robot posed as ``pose`` poses it: its vertices (N, 3) and its two hand centres in the world."""
+        self.pose(root_p, root_quat, q, adr)
+        return self._world(), [self.centre(s) for s in range(2)]
+
+    def addresses(self, names, where: str) -> list[int]:
+        """The qpos addresses of the joints ``names``, in their order, for the file ``where``. A joint the MJCF lacks is refused,
+        and so is a joint of the MJCF's that ``names`` lacks: it would stay at the MJCF's default."""
+        extra = [n for n in names if n not in self.qadr]
+        if extra:
+            raise ValueError(f"{self.mjcf} lacks the joints {extra} of {where}")
+        lacking = [n for n in self.qadr if n not in names]
+        if lacking:
+            raise ValueError(f"{where} lacks the MJCF's joints {lacking}")
+        return [self.qadr[n] for n in names]
 
 
 def gap(A: np.ndarray, ca: np.ndarray, ra: float, B: np.ndarray) -> tuple[float, int]:
@@ -139,6 +164,16 @@ def quat(R: np.ndarray) -> np.ndarray:
     q = np.empty(4)
     mujoco.mju_mat2Quat(q, np.ascontiguousarray(R, dtype=np.float64).reshape(9))
     return q
+
+
+def g1_joint_names() -> list[str]:
+    """ndm_gym's G1 joint order, in which ``evaluate --record`` writes a recording's joints (imports ndm_gym, and so torch)."""
+    root = os.path.abspath(ROOT)
+    if root not in sys.path:
+        sys.path.insert(0, root)
+    from ndm_gym.robots.g1 import G1_JOINT_NAMES
+
+    return list(G1_JOINT_NAMES)
 
 
 def stats(g: np.ndarray, a) -> str:
@@ -202,18 +237,15 @@ def main():
     if "dof" in d:  # a retargeted clip
         if a.pair:
             ap.error("--pair picks a recording's clips; a clip's file holds one pair")
-        names = [str(n) for n in d["dof_names"]]
-        missing = [n for n in names if n not in surf.qadr]
-        if missing:
-            raise ValueError(f"{a.mjcf} lacks the clip's joints {missing}")
-        adr = [surf.qadr[n] for n in names]
+        adr = surf.addresses([str(n) for n in d["dof_names"]], a.npz)
         record = json.loads(str(d["record"])) if "record" in d else {}
         for line in (record.get("annotation") or [])[:3]:
             print(f"  annotation: {line}")
         rows = [measure(surf, [surf.place(d["root_p"][t, s], d["root_quat"][t, s], d["dof"][t, s], adr) for s in (0, 1)])
                 for t in range(len(d["root_p"]))]  # fmt: skip
         tables.append((os.path.splitext(os.path.basename(a.npz))[0], rows, float(d["fps"])))
-    elif "q" in d and "names" in d:  # a recorded two-robot evaluation
+    elif "q" in d and "names" in d:  # a recorded two-robot evaluation, its joints in ndm_gym's G1 order
+        adr = surf.addresses(g1_joint_names(), f"{a.npz}'s joints (ndm_gym's G1 order)")
         names = [str(n) for n in d["names"]]
         for pair in a.pair or sorted({n.rsplit("_p", 1)[0] for n in names}):
             if f"{pair}_p1" not in names or f"{pair}_p2" not in names:
@@ -221,9 +253,9 @@ def main():
             cols = [names.index(f"{pair}_p{s}") for s in (1, 2)]
             up = d["alive"][:, cols].all(1)
             T = len(up) if up.all() else int(np.argmin(up))  # the rows before either robot's end
-            sim = [measure(surf, [surf.place(d["root_p"][t, c], d["root_quat"][t, c], d["q"][t, c], surf.model_order) for c in cols])
+            sim = [measure(surf, [surf.place(d["root_p"][t, c], d["root_quat"][t, c], d["q"][t, c], adr) for c in cols])
                    for t in range(T)]  # fmt: skip
-            ref = [measure(surf, [surf.place(d["ref_root_p"][f], quat(d["ref_root_R"][f]), d["ref_q"][f], surf.model_order)
+            ref = [measure(surf, [surf.place(d["ref_root_p"][f], quat(d["ref_root_R"][f]), d["ref_q"][f], adr)
                                   for f in (int(d["f"][t, c]) for c in cols)]) for t in range(T)]  # fmt: skip
             tables += [(f"{pair}, reference", ref, RECORDED_FPS), (f"{pair}, rollout", sim, RECORDED_FPS)]
     else:
@@ -233,7 +265,7 @@ def main():
     if a.csv:
         with open(a.csv, "w", newline="") as f:
             w = csv.writer(f)
-            keys = list(tables[0][1][0]) if tables[0][1] else []
+            keys = next((list(rows[0]) for _, rows, _ in tables if rows), [])  # the first table with rows
             w.writerow(["table", "frame", "t_s", *keys])
             for title, rows, fps in tables:
                 for t, r in enumerate(rows):

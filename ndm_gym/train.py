@@ -134,6 +134,9 @@ def add_train_args(parser: argparse.ArgumentParser):
     parser.add_argument("--paired", action="store_true",
                         help="the two-robot scene: each env's two G1s track the two sides of a two-person clip "
                         "(--num_envs counts robots)")  # fmt: skip
+    parser.add_argument("--grip", action="store_true",
+                        help="the partner dance's grip (--paired): a CONNECT between each env's held hands in the hold windows of "
+                        "tools/join_hands.py's clips (benchmarks/g1_partner_dance/README.md, Grip)")  # fmt: skip
     parser.add_argument("--clips", type=str, default=None,
                         help="train on the clips listed in this file (one name per line) instead of every clip in --motion_dir")  # fmt: skip
     parser.add_argument("--log_dir", type=str, default=os.path.join(REPO, "logs", "run"))
@@ -301,6 +304,10 @@ def parse_args():
         parser.error("--st_wm_fused: SuperTrack's world-model window loss (--algo supertrack)")
     if args.paired and (args.motions != "interhuman" or args.num_envs % 2):
         parser.error("--paired: two-person clips (--motions interhuman) and an even --num_envs (two robots per env)")
+    if args.grip and not args.paired:
+        parser.error("--grip: the grip holds each env's two robots' hands (--paired)")
+    if args.grip and args.eprobe_share > 0:
+        parser.error("--grip: not with --eprobe_share, whose probe worker builds its scene without the grip")
     return args
 
 
@@ -478,9 +485,10 @@ def main():
         resume_ck = ck
     profile = bool(int(os.environ.get("SM_PROFILE", "0")))
 
-    sim_cfg = make_sim(dev, args, paired=args.paired, njmax=args.njmax or None)  # --njmax (XMimic): the training simulator's rows
+    sim_cfg = make_sim(dev, args, paired=args.paired, njmax=args.njmax or None, grip=args.grip)  # --njmax (XMimic): the training simulator's rows
     with launch_simulation(sim_cfg, args):
-        env = (PairedTrackingSim if args.paired else TrackingSim)(sim_cfg, args.num_envs, motion, mdp, gamma=args.gamma, **reset_kwargs(args))
+        grip = {"grip": True} if args.grip else {}  # --grip: the two-robot scene's (PairedTrackingSim)
+        env = (PairedTrackingSim if args.paired else TrackingSim)(sim_cfg, args.num_envs, motion, mdp, gamma=args.gamma, **reset_kwargs(args), **grip)
         if args.compile_eager:
             env.reward_fn = torch.compile(mdp.reward)
         assert torch.allclose(env.default_q, mdp.default_q), (env.default_q, mdp.default_q)
