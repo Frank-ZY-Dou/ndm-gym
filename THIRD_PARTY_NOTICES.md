@@ -130,6 +130,19 @@ installed by `scripts/install_nedo.sh` ([zhojyu/nedo](https://github.com/zhojyu/
   third-party assets from HOOD, ContourCraft, D-LAYERS, Codim-IPC, Gaia, Newton, SMPL body meshes, and AMASS/CMU MoCap
   under their respective upstream terms.
 
+## libuipc
+
+`ndm_gym/sim/uipc/`, `ndm_gym/worldmodels/uipc_wm.py`, `ndm_gym/worldmodels/uipc_cloth_patches.py`, and
+`benchmarks/libuipc/` wrap unmodified upstream `pyuipc==0.0.30` ([spiriMirror/libuipc](https://github.com/spiriMirror/libuipc),
+[Apache-2.0](LICENSE-APACHE-2.0)) and build scene setups adapted from
+[spiriMirror/libuipc-samples](https://github.com/spiriMirror/libuipc-samples) @ `6f53ba00b4`
+([Apache-2.0](LICENSE-APACHE-2.0)).
+
+- Upstream meshes, URDF files, and tetrahedral assets from `libuipc-samples` are read from the user's own checkout
+  (`UIPC_SAMPLES_DIR`) and are not redistributed in this repository.
+- The `bunny_cloth` animation uses the Stanford Bunny mesh from `libuipc-samples` (`tetmesh/bunny0.msh`, Stanford
+  Computer Graphics Laboratory) for non-commercial illustration only (see [`NOTICE`](NOTICE)).
+
 ## Ported code
 
 The options of `--algo blinkmimic` ([`docs/blinkmimic.md`](docs/blinkmimic.md)) are ported from

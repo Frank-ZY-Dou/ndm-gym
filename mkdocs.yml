@@ -123,6 +123,7 @@ nav:
       - world_models.md
       - RigidFormer backbone: rigidformer_backbone.md
       - NeDO (human-garment and robot-soft-body): nedo.md
+      - Multiphysics IPC (libuipc): libuipc.md
   - Results:
       - Leaderboard: leaderboard.md
       - Coverage: coverage.md

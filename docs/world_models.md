@@ -68,3 +68,7 @@ bf16 parameters and RigidFormer's token attention kernel. `fused` adds Triton ke
   (integrated as MuJoCo's semi-implicit Euler) or "increment"; MLP or a body-token RigidFormer (`MjcfRigidFormerNet`);
   optional contact inputs (`contact_spheres`); `inference_copy` for bf16 throughput. RoboKit's planner runs it through
   `sim.robokit_ndm` ([task](tasks/robokit.md)), mbrl-lib's controller through `sim.mbrl_ndm` ([task](tasks/mbrl.md)).
+- **Multiphysics IPC (`libuipc`)**: `worldmodels.uipc_wm.UipcWorldModel` (elastic rods, ABD + FEM cube stack with optional
+  non-affine `exp_min_y` floor-clearance channel, and 17-link robot hand grasping a free apple) and
+  `worldmodels.uipc_cloth_patches.BunnyClothWorldModel` (geodesic cloth patches via `worldmodels.shell_patches`, `K=32, m=6`),
+  each supporting both flattened MLP and token-level RigidFormer backbones ([results](libuipc.md)).

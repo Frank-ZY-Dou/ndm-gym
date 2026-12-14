@@ -36,14 +36,16 @@ The algorithms share one pipeline within each task:
 - **Unitree H1** (19 DoF): one policy tracking 34 LAFAN1 clips (MuJoCo-Warp, without Isaac Lab).
 - **Deformable interaction:** soft-body and cloth grasping alongside standalone garment folding and stair climbing (Newton
   and standalone NeDO; [results](docs/nedo.md)).
+- **Multiphysics IPC:** elastic rods, rigid-soft cube stacks, a 17-link robot hand grasping a free apple, and cloth
+  draping over a rigid bunny (`libuipc`; [results](docs/libuipc.md)).
 
 World models also stand in for the physics inside planners: RoboKit's sampling MPC (G1 box carrying, G1 climbing, Go2
 jumping) and mbrl-lib's CEM controller (PETS' cart-pole and pusher) score their candidates on a world model of the task's
 MuJoCo model.
 
-<p align="center"><img src="docs/media/teaser.webp" alt="Sixty-two tiles in sixteen blocks: six LAFAN1 clips, a Unitree H1 running and dancing, two G1s boxing, a muscle-actuated character walking and running, twelve of HDMI's human-object interaction tasks, RoboKit's G1 box carrying, G1 climbing and Go2 jumping, the XHand, the Allegro hand and the Inspire hand lifting an apple, a spray bottle, a can, a mustard bottle and a mug, the XHand holding a tube, two of each hand making tea, the Adroit hand opening a door, turning a pen, hammering a nail and relocating a ball, two Wuji hands playing Ode to Joy (two windows of the episode), Panda arms lifting a cube, putting a nut on its peg and handing a hammer over, mbrl-lib's cart-pole and pusher, a racing quadrotor on the race track, the lemniscate and the ellipse and on a pilot's race track, MIMIC-MJX's stick insect walking, and NeDO's soft-cube and cloth grasping, Franka T-shirt folding and two-garment stair climb" width="100%"/></p>
-<p align="center"><i>SuperTrack on LAFAN1, two G1s, muscles, Adroit, piano, Lift, Square, Transport, quadrotor, stick insect, 13 hand cases and the H1's run; SuperMimic on 3 hand cases and the H1's dance.<br>HDMI's tasks trained in the world model; RoboKit and mbrl-lib planning on SuperTrack's world model; NeDO on deformable interaction. Each tile's run, error and speed below.</i></p>
-<p align="center"><sub>Renders of LAFAN1 (© 2018 Ubisoft Entertainment; CC BY-NC-ND 4.0), MuscleVAE, InterHuman (CC BY-NC-SA 4.0), SPIDER's hand retargets of HRDexDB, OakInk and DexYCB and of GigaHands (CC BY-NC 4.0), HDMI and RoboKit (with an OMOMO clip), for non-commercial illustration only; of SPIDER's retarget of OakInk2 (CC BY-SA 4.0); and of Race Against the Machine's flights (CC BY 4.0), DAPG's door, pen, hammer and relocate demonstrations in Gymnasium-Robotics' scenes and Eden's <i>Ode to Joy</i> on RoboPianist's keyboard (Apache-2.0) with Wuji Technology's hands (MIT), of robomimic's demonstrations (MIT) in robosuite 1.5.0's scenes (MIT), of mbrl-lib's cart-pole and pusher (MIT), of MIMIC-MJX's clips (MIT) with vnl-playground's stick insect (BSD-3-Clause), and of NeDO's Newton and standalone scenes (Apache-2.0; two-layers uses D-LAYERS assets for non-commercial illustration only); not covered by this repository's MIT license (<a href="NOTICE">see NOTICE</a>).</sub></p>
+<p align="center"><img src="docs/media/teaser.webp" alt="Sixty-six tiles in seventeen blocks: six LAFAN1 clips, a Unitree H1 running and dancing, two G1s boxing, a muscle-actuated character walking and running, twelve of HDMI's human-object interaction tasks, RoboKit's G1 box carrying, G1 climbing and Go2 jumping, the XHand, the Allegro hand and the Inspire hand lifting an apple, a spray bottle, a can, a mustard bottle and a mug, the XHand holding a tube, two of each hand making tea, the Adroit hand opening a door, turning a pen, hammering a nail and relocating a ball, two Wuji hands playing Ode to Joy (two windows of the episode), Panda arms lifting a cube, putting a nut on its peg and handing a hammer over, mbrl-lib's cart-pole and pusher, a racing quadrotor on the race track, the lemniscate and the ellipse and on a pilot's race track, MIMIC-MJX's stick insect walking, NeDO's soft-cube and cloth grasping, Franka T-shirt folding and two-garment stair climb, and libuipc's elastic rods, rigid-soft cube stack, robot hand grasping an apple and cloth draping over a bunny" width="100%"/></p>
+<p align="center"><i>SuperTrack on LAFAN1, two G1s, muscles, Adroit, piano, Lift, Square, Transport, quadrotor, stick insect, 13 hand cases and the H1's run; SuperMimic on 3 hand cases and the H1's dance.<br>HDMI's tasks trained in the world model; RoboKit and mbrl-lib planning on SuperTrack's world model; NeDO on deformable interaction; libuipc multiphysics IPC modeled by RigidFormer and MLP. Each tile's run, error and speed below.</i></p>
+<p align="center"><sub>Renders of LAFAN1 (© 2018 Ubisoft Entertainment; CC BY-NC-ND 4.0), MuscleVAE, InterHuman (CC BY-NC-SA 4.0), SPIDER's hand retargets of HRDexDB, OakInk and DexYCB and of GigaHands (CC BY-NC 4.0), HDMI and RoboKit (with an OMOMO clip), for non-commercial illustration only; of SPIDER's retarget of OakInk2 (CC BY-SA 4.0); and of Race Against the Machine's flights (CC BY 4.0), DAPG's door, pen, hammer and relocate demonstrations in Gymnasium-Robotics' scenes and Eden's <i>Ode to Joy</i> on RoboPianist's keyboard (Apache-2.0) with Wuji Technology's hands (MIT), of robomimic's demonstrations (MIT) in robosuite 1.5.0's scenes (MIT), of mbrl-lib's cart-pole and pusher (MIT), of MIMIC-MJX's clips (MIT) with vnl-playground's stick insect (BSD-3-Clause), of NeDO's Newton and standalone scenes (Apache-2.0; two-layers uses D-LAYERS assets for non-commercial illustration only), and of libuipc's multiphysics IPC scenes (Apache-2.0; bunny_cloth depicts the Stanford Bunny for non-commercial illustration only); not covered by this repository's MIT license (<a href="NOTICE">see NOTICE</a>).</sub></p>
 
 <details>
 <summary>The teaser's runs and errors</summary>
@@ -65,6 +67,7 @@ MuJoCo model.
 | Racing quadrotor | `quadrotor-supertrack-accurate`, seed 0, 6,000 iterations, trained on an A100 40GB SXM4; from the unperturbed start, in real time: the race track, the lemniscate and the ellipse flown autonomously (its task page's animations) and the piloted race track (its section's grid) | position 1.98, 1.89, 3.06 and 2.75 mm (the configuration's mean of seeds 0-2 on A100 40GB SXM4 GPUs, over 256 perturbed starts) |
 | Stick insect tracking | `stick-supertrack`, seed 14, stopped by the benchmark's rule at 3,500 iterations on an A100 40GB SXM4: clip 3 from its first frame, in real time, its last frame held | bodies 0.255 mm on clips 0-9 (that run; the configuration's mean of seeds 13-15 0.256 mm) |
 | Deformable interaction | NeDO† on Newton's `grasp_soft` and `grasp_cloth` (passing repeat 0 at 5 × 10, 0.67× speed) and standalone `zhojyu/nedo` `infer.py` (`2026-12-05.pt`, 5 iterations, dt 1/300 s) on `franka` (5.7× speed) and `two-layers` (2.25× speed) on an A100 40GB ([results](docs/nedo.md)) | lowest 4/4 passing ms/frame: NeDO† 3.27 and 5.53 (2 × 5); standalone 2.31× and 0.91× real time |
+| Multiphysics IPC | ground-truth `libuipc` (`pyuipc==0.0.30`) trajectories on `kirchhoff_rod_bending`, `abd_fem_cube_stack`, `robot_hand_grasp_apple` and `bunny_cloth` ([results](docs/libuipc.md)) | 32-frame open-loop RMSE, RigidFormer vs MLP (mm, seeds 7-9, A100 40GB): 3.72 vs 28.58, 39.53 vs 68.42, 62.66 vs 65.25 and 38.70 vs 66.37 |
 
 </details>
 
@@ -164,6 +167,7 @@ re-verified on an A100. Manipulation: Lift / Square / Transport; the target is t
 | **[NDM as the simulator](#ndms-against-steel-the-g1)**, the G1 on LAFAN1's replay windows, 4,096 worlds on an A100 40GB SXM4 | 🚀 fastest | SuperTrack's acceleration model and SuperMimic's semi-implicit model (`lafan1-supertrack-accurate`, `lafan1-supermimic-accurate`), MLPs as bf16 copies with the fused step | **14.80 M** and **14.06 M control steps/s**, 16.9x and 16.1x Steel's fastest setting that passes the accuracy criteria (0.875 M), 42.4x and 40.2x MuJoCo Warp in Isaac Lab (0.349 M); body error after 32 steps 19.6 and 22.8 mm, Steel's 30.2 mm; on four GPUs 89.2 M and 87.1 M, Steel's 4.13 M ([results](benchmarks/steel/results.md)) |
 | **[NDM as the simulator](#ndms-as-simulators-hdmis-scenes)**, HDMI's move_suitcase, 4096 worlds on an H100 | ⏱ throughput, not engineered | the MLP world model (acceleration parameterization) as a bf16 copy | **16.28 M env-steps/s**, 45.9x the physics engine's 0.35 M; RigidFormer 2.30 M, 6.5x; the increment parameterization was not timed ([results](benchmarks/ndm_speed/results.md)) |
 | **[Deformable interaction](docs/nedo.md)**, a learned inner-update optimizer (NeDO†) beside Newton's block-descent solver (VBD) on four Newton scenes, and NeDO alone on two standalone cloth scenes, one A100 40GB | ⏱ time to the target, not engineered | lowest 4/4 passing (substeps × iterations) cell per solver: NeDO† 2×5 / 2×5 / 2×5 / 5×8, VBD 5×6 / – / 2×5 / 2×5; standalone `zhojyu/nedo` `infer.py` (`2026-12-05.pt`) | lowest passing ms/frame (`grasp_soft` / `grasp_cloth` / `cloth_on_boxes` / `box_on_soft`; passing cells differ in dt): NeDO† **3.27 / 5.53 / 5.39 / 11.14**, VBD **5.47 / none / 5.58 / 1.30**; at equal settings VBD is lower in 18 of 24 cells; standalone `franka` **2.31×** and `two-layers` **0.91×** real time ([results](docs/nedo.md)) |
+| **[Multiphysics IPC](#multiphysics-ipc-libuipc)**, four `libuipc` scenes (five arms: rods, ABD+FEM stack base and floor channel, robot hand grasping apple, cloth draping on bunny), one A100 40GB | 🎯 most accurate | token-level `RigidFormer` (`UipcWorldModel` and Patch-NDM `BunnyClothWorldModel`, 0.62–1.41M params) beside flattened `MLP` (0.85–6.10M params), converged 12,000-step budget | 32-frame open-loop RMSE (`rods` / `stack base` / `stack floor` / `hand+apple` / `bunny_cloth`, seeds 7–9): RigidFormer **3.72 / 39.53 / 38.82 / 62.66 / 38.70 mm** vs MLP 28.58 / 68.42 / 69.30 / 65.25 / 66.37 mm (8-frame **0.74 / 6.22 / 6.18 / 5.59 / 14.03** vs 5.60 / 13.13 / 13.32 / 6.41 / 16.62 mm; RigidFormer lower on all 15 seed pairs with 1.4–4.3× fewer parameters; [results](docs/libuipc.md)) |
 
 *† NeDO's rigid bodies use upstream's experimental learned rigid optimizer.*
 
@@ -245,6 +249,10 @@ What the experiments showed (details under [Ablations](#-ablations) and [Trainin
   experimental learned rigid optimizer) beside Newton's block-descent solver (VBD) on four Newton scenes, and NeDO alone on
   two standalone cloth scenes (1× A100 40GB); neither solver is cheaper everywhere (passing cells differ in dt; VBD is lower
   in 18 of 24 equal-setting cells).
+  [Multiphysics IPC](docs/libuipc.md): offline world-model benchmark on four `libuipc` scenes (elastic rods, ABD+FEM cube
+  stack with and without a floor-clearance channel, robot hand grasping an apple, and cloth draping over a Stanford Bunny;
+  1× A100 40GB, seeds 7-9); token-level RigidFormer lowers 8-, 16- and 32-frame open-loop RMSE below the flattened MLP on
+  all 15 seed pairs across both training budgets while using 1.4-4.3× fewer parameters.
 - **[2026-12] Contributed** by [Dechen Gao](https://github.com/gaodechen): [NablaPO](https://github.com/sailab-ai/NablaPO)'s
   own code timed on LAFAN1, its default recipe and five speed options on an A100 80GB SXM4
   ([results](benchmarks/g1_lafan1_tracking/results.md#nablapos-own-code-timed)); the hand tasks for it on NablaEngine, a
@@ -1961,6 +1969,50 @@ model's run-to-run spread).
 - **The step alone** at 4,096 worlds is 17.7x (cart-pole) and 8.7x / 8.8x (pusher) faster than MuJoCo Warp's; at one
   world it is no faster than one CPU process.
 
+### Multiphysics IPC (libuipc)
+
+Incremental Potential Contact (IPC) couples rigid affine bodies (ABD), Neo-Hookean tetrahedral finite elements (FEM),
+thin cloth shells, and Kirchhoff elastic rods inside one intersection-free contact step. On multi-body scenes with
+strong contact or elastic coupling, a flattened MLP mixes all coordinates into one dense vector, whereas a token-level
+attention backbone (**RigidFormer**) represents each physical unit (rod vertex, rigid/soft cube, hand link, or geodesic
+cloth patch) as a token with shared pairwise interaction weights. Here NDM Gym compares both backbones side by side on
+four randomized [`libuipc`](https://github.com/spiriMirror/libuipc) (`pyuipc==0.0.30`) scenes (five arms, seeds 7–9,
+1× A100-SXM4-40GB; [full results and commands](docs/libuipc.md)).
+
+| goal | configuration | result |
+|---|---|---|
+| most accurate across all five arms | token-level `RigidFormer` (`UipcWorldModel` and Patch-NDM `BunnyClothWorldModel`, 0.62–1.41M params) | 32-frame open-loop RMSE lower on **15 of 15** seed pairs (−4.0% to −87.0% vs flattened MLP) with 1.4–4.3× fewer parameters; seeds 7–9, 1× A100 40GB |
+
+**In short:** the stronger the multi-body contact or elastic coupling, the larger RigidFormer's lead over the flattened
+MLP — from −87.0% on elastic rods and −42% to −44% on 128 rigid/soft cubes and draped cloth down to −4.0% when only one
+free body moves.
+
+| `kirchhoff_rod_bending` (6 elastic rods) | `abd_fem_cube_stack` (64 ABD + 64 FEM cubes) |
+|---|---|
+| ![Kirchhoff rod bending](docs/media/libuipc/kirchhoff_rod_bending.webp) | ![ABD-FEM cube stack](docs/media/libuipc/abd_fem_cube_stack.webp) |
+| **`robot_hand_grasp_apple` (17-link hand + free apple)** | **`bunny_cloth` (cloth draping on Stanford Bunny)** |
+| ![Robot hand grasping apple](docs/media/libuipc/robot_hand_grasp_apple.webp) | ![Cloth draping on Stanford Bunny](docs/media/libuipc/bunny_cloth.webp) |
+
+<p align="center"><sub>Ground-truth <code>libuipc</code> trajectories (<code>pyuipc==0.0.30</code>, Apache-2.0; <code>bunny_cloth</code> depicts the Stanford Bunny for non-commercial illustration only, <a href="NOTICE">see NOTICE</a>).</sub></p>
+
+Side-by-side open-loop position RMSE (converged 12,000-step budget, plateau stopping, mean ± std over seeds 7–9, 1× A100 40GB):
+
+| scene arm | params (MLP → **RigidFormer**) | 8-frame RMSE (MLP → **RF**, mm) | 16-frame RMSE (MLP → **RF**, mm) | 32-frame RMSE (MLP → **RF**, mm) | 32-frame change |
+|---|---|---:|---:|---:|---:|
+| `kirchhoff_rod_bending` (6 rods, 48 nodes) | 0.85M → **0.62M** | 5.60 → **0.74** | 14.70 → **1.88** | 28.58 → **3.72** | **−87.0%** |
+| `abd_fem_cube_stack` base (128 cubes) | 6.04M → **1.41M** | 13.13 → **6.22** | 28.92 → **14.60** | 68.42 → **39.53** | **−42.2%** |
+| `abd_fem_cube_stack` floor† (128 cubes) | 6.10M → **1.41M** | 13.32 → **6.18** | 29.58 → **14.46** | 69.30 → **38.82** | **−44.0%** |
+| `bunny_cloth`§ (cloth on bunny, 32 patches) | 1.27M → **0.63M** | 16.62 → **14.03** | 31.40 → **22.43** | 66.37 → **38.70** | **−41.7%** |
+| `robot_hand_grasp_apple`‡ (17 links + apple) | 1.12M → **0.63M** | 6.41 → **5.59** | 20.35 → **19.15** | 65.25 → **62.66** | **−4.0%** |
+
+- **Equal setup, both budgets:** MLP and RigidFormer share identical trajectories, rollout windows, AdamW + cosine
+  schedule, and plateau stopping within each budget; an earlier 4,000-step sweep shows the same 15/15 ordering
+  ([all 60 runs and per-seed numbers](docs/libuipc.md)).
+- **Disclosures:** † `abd_fem_cube_stack` base and floor-clearance arms use separately collected CUDA datasets (not
+  bitwise identical; compare only within each arm); ‡ `robot_hand_grasp_apple` teacher-forces the 17 driven hand links
+  and steps only the free apple; § `bunny_cloth` uses `K=32, m=6` geodesic patches (`shell_patches.py`, encoding floor
+  10.42 mm; 32-frame edge strain p99 drops from 0.85 to **0.49**).
+
 ### Key findings
 
 Each task's results are in its section; these are the factors behind them.
@@ -2144,6 +2196,8 @@ The documentation site: [frank-zy-dou.github.io/ndm-gym](https://frank-zy-dou.gi
 | [`docs/algorithms/nablapo.md`](docs/algorithms/nablapo.md) | NablaPO: running its code, its evaluation, where an update's time goes |
 | [`docs/hoi_design.md`](docs/hoi_design.md), [`docs/hdmi_task_spec.md`](docs/hdmi_task_spec.md) | human-object interaction: design, and HDMI's task as implemented, with references into HDMI's code |
 | [`docs/musclevae_design.md`](docs/musclevae_design.md) | MuscleVAE: simulator, muscle model, policy port, validation |
+| [`docs/nedo.md`](docs/nedo.md) | Deformable interaction: Newton `SolverNeDO` beside `SolverVBD` and standalone `zhojyu/nedo` |
+| [`docs/libuipc.md`](docs/libuipc.md) | Multiphysics IPC world models on `libuipc`: RigidFormer beside MLP across rods, ABD+FEM stacks, robot hand grasping and cloth draping |
 | [`docs/coverage.md`](docs/coverage.md) | everything the library covers, one line each with its link |
 
 <details>
@@ -2359,6 +2413,17 @@ Simulation and planning:
 - **Divide and Truncate (DAT)** (collision truncation used by NeDO): A. H. Chen, J. Hsu, Y. Ayman, M. Macklin.
   *Divide and Truncate: A Penetration and Inversion Free Framework for Coupled Multi-physics Systems.* 2026.
   [arXiv:2604.15513](https://arxiv.org/abs/2604.15513)
+- **libuipc** (multiphysics IPC simulation backend; [results](docs/libuipc.md)): K. Huang et al. *libuipc: Unified
+  Incremental Potential Contact Library.* [code](https://github.com/spiriMirror/libuipc) ·
+  [samples](https://github.com/spiriMirror/libuipc-samples)
+- **StiffGIPC** and **GIPC** (GPU IPC solvers underlying `libuipc`): K. Huang, X. Lu, H. Lin, T. Komura, M. Li.
+  *StiffGIPC: Advancing GPU IPC for Stiff Affine-Deformable Simulation.* ACM Transactions on Graphics 44(4), 2025.
+  [DOI](https://doi.org/10.1145/3735126) · [arXiv:2411.06224](https://arxiv.org/abs/2411.06224) · K. Huang, F. M. Chitalu,
+  H. Lin, T. Komura. *GIPC: Fast and Stable Gauss-Newton Optimization of IPC Barrier Energy.* ACM Transactions on Graphics
+  43(2), 2024. [DOI](https://doi.org/10.1145/3643028)
+- **IPC:** M. Li, Z. Ferguson, T. Schneider, T. Langlois, D. Zorin, D. Panozzo, C. Jiang, D. M. Kaufman. *Incremental
+  Potential Contact: Intersection- and Inversion-Free, Large-Deformation Dynamics.* ACM Transactions on Graphics 39(4),
+  2020. [DOI](https://doi.org/10.1145/3386569.3392425)
 - **Steel** (timed beside the G1's world models): Skild AI, in collaboration with NVIDIA. *Steel: Scaling Simulation Across
   Robots, Tasks, and Worlds.* 2026. [post](https://www.skild.ai/blogs/steel) · [code](https://github.com/skild-ai/newton)
   (Skild AI's Newton fork, run at `baffc2a`) · [documentation](https://github.com/skild-ai/steel)
@@ -2437,3 +2502,6 @@ MIT ([`LICENSE`](LICENSE)).
   is written here from the paper's specification.
 - **DAPG's demonstrations and Gymnasium-Robotics' Adroit scene** (Apache-2.0 and MIT): obtained by the user, prepared by
   `tools/replay_adroit_door.py` and `tools/prepare_adroit_door.py`, and not redistributed (see [NOTICE](NOTICE)).
+- **libuipc and libuipc-samples** (Apache-2.0): used unmodified (`pyuipc==0.0.30`) with scene assets supplied from the
+  user's own `libuipc-samples` checkout and not redistributed (see [NOTICE](NOTICE) and
+  [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)).

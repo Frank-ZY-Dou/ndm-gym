@@ -73,7 +73,13 @@ Apache-2.0) and of standalone zhojyu/nedo (https://github.com/zhojyu/nedo, Apach
 Apache-2.0) and two-layers (D-LAYERS asset, https://github.com/ftbabi/D-LAYERS_ICCV2023) examples. The upstream assets are not
 redistributed; the two-layers render is for non-commercial illustration only and is not covered by the MIT license in LICENSE.
 
-docs/media/teaser.webp puts 6 s of renders from docs/media in sixteen blocks, each tile cut from one of them. The LAFAN1
+docs/media/libuipc holds renders of libuipc (https://github.com/spiriMirror/libuipc, Apache-2.0) trajectories on scenes adapted
+from libuipc-samples (https://github.com/spiriMirror/libuipc-samples @ 6f53ba00b4, Apache-2.0): kirchhoff_rod_bending,
+abd_fem_cube_stack, robot_hand_grasp_apple, and bunny_cloth. Upstream meshes and URDFs are not redistributed; the bunny_cloth
+render depicts the Stanford Bunny (Stanford Computer Graphics Laboratory) for non-commercial illustration only and is not
+covered by the MIT license in LICENSE.
+
+docs/media/teaser.webp puts 6 s of renders from docs/media in seventeen blocks, each tile cut from one of them. The LAFAN1
 tracking block holds docs/media/final renders, under the terms of that paragraph, the H1 tracking block docs/media/h1 renders,
 under the terms of that paragraph, the Two G1s block the docs/media/boxing render, under CC BY-NC-SA 4.0, and the Muscles
 block the docs/media/musclevae renders, under the terms of that paragraph. The
@@ -86,9 +92,9 @@ the Stick insect tracking block a docs/media/animals render, under the sources a
 hand block holds the docs/media/adroit_door preview and docs/media/adroit_suite renders, under the sources and terms of the
 Adroit Door and Adroit suite paragraphs below, and the Wuji piano block the docs/media/wuji_piano render, under the sources
 and terms that paragraph names. The Manipulation block holds docs/media/robomimic renders, under the sources and terms that
-paragraph names. The mbrl-lib planning block holds the docs/media/mbrl renders, and the Deformable interaction block holds
-docs/media/nedo renders, under the sources and terms that paragraph names; no other part of it is covered by the MIT
-license in LICENSE.
+paragraph names. The mbrl-lib planning block holds the docs/media/mbrl renders, the Deformable interaction block holds docs/media/nedo
+renders, and the Multiphysics IPC block holds docs/media/libuipc renders, under the sources and terms that those
+paragraphs name; no other part of it is covered by the MIT license in LICENSE.
 
 The Adroit Door preview in docs/media/adroit_door shows a policy trained here to track a physical replay of DAPG's
 clip 23 from door-v0_demos.pickle (https://github.com/aravindr93/hand_dapg, commit

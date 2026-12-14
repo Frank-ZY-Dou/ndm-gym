@@ -16,7 +16,8 @@ setting and 40-42x faster than MuJoCo Warp at 4,096 worlds on an A100 ([results]
 - [Algorithms](algorithms.md): SuperTrack, SuperMimic and BlinkMimic's recipe (`--algo blinkmimic`);
   [XMimic](algorithms/xmimic.md)'s techniques as options; XMimic's, [NablaMimic](algorithms/nablamimic.md)'s and
   [NablaPO](algorithms/nablapo.md)'s own code timed beside.
-- [World models](world_models.md): acceleration and increment models, MLP and RigidFormer backbones, inference copies.
+- [World models](world_models.md): acceleration and increment models, MLP and RigidFormer backbones, inference copies,
+  [NeDO](nedo.md) deformable interaction, and [libuipc](libuipc.md) multiphysics IPC benchmarks.
 - [Tasks](tasks.md): LAFAN1 tracking, two G1s, HDMI's 13 human-object interaction tasks, MuscleVAE's character, hand-object
   tracking, [quadrotor trajectory tracking](tasks/quadrotor.md), [quadruped motion tracking](tasks/quadruped.md),
   [Wuji Hand piano playing](tasks/wuji_piano.md), [manipulation demonstration tracking](tasks/robomimic.md),
