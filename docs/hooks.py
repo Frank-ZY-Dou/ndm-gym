@@ -15,7 +15,7 @@ import re
 
 from mkdocs.structure.pages import Page
 
-OVERVIEWS = {"tasks.md", "tasks/hoi.md", "tasks/muscles.md", "algorithms.md", "world_models.md"}
+OVERVIEWS = {"tasks.md", "tasks/hoi.md", "tasks/muscles.md", "simulators.md", "world_models.md", "algorithms.md"}
 LINK = re.compile(r"\]\((\.\./[^)\s#]+)(#[^)\s]*)?\)")
 FENCE = re.compile(r"^\s*(```|~~~)")
 README = re.compile(r'^\{\{ readme "([^"\n]+)" \}\}$', re.M)
