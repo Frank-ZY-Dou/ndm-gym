@@ -124,6 +124,12 @@ Target: the rollout completes.
 **Both rollouts complete. `two-layers` shows contact depth at two checks (1.496 mm at step 180, 1.630 mm at step 240)
 and none from step 300.**
 
+| `franka` (6× speed) | `two-layers` (2.4× speed) |
+|---|---|
+| ![NeDO on franka](https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/nedo/franka_nedo.webp) | ![NeDO on two-layers](https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/nedo/two_layers_nedo.webp) |
+
+*Upstream `infer.py` (`2026-12-05.pt`, 5 iterations, dt 1/300 s): Franka arm folding a T-shirt (`franka`) and two-garment stair climb (`two-layers`).*
+
 | scene | steps (simulated) | wall time | ms/step: all / steps 60–end | max contact depth at checks | max edge length ratio | edges > 4× | dropped collision candidates |
 |---|---|---|---|---|---|---|---|
 | `franka` | 10,140 (33.80 s) | 14.655 s | 1.445 / 1.365 | 0.000 mm (169 checks) | 2.33 | 0 | 0 |

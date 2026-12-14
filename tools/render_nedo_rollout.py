@@ -1,10 +1,10 @@
 """Headless offscreen renderer for NDM Gym NeDO ``.npz`` rollouts (``.npz`` -> animated ``.webp``).
 
-Works on any headless Linux server without OpenGL or PyVista using Matplotlib Agg and Pillow (imported lazily inside
-``render_rollout_webp`` so geometry helpers remain importable without plotting dependencies).
+Works on any headless Linux server without OpenGL or PyVista using Matplotlib Agg, NumPy, and Pillow (imported lazily
+inside the render entrypoints so geometry helpers remain importable without plotting dependencies).
 Borrows upstream ``zhojyu/nedo/render.py``'s palette and lighting constants (pure white background, ``#dda849``
-single-component deformable mesh, ``#b8bfc7`` rigid bodies, ambient 0.35, specular 0.1) with flat per-face shading,
-no axes/grid/ticks, and the standard NDM Gym mark.
+single-component deformable mesh, multi-component ``_PALETTE`` colors, ``#b8bfc7`` rigid bodies, ambient 0.35,
+specular 0.1) with no axes/grid/ticks and the standard NDM Gym mark.
 """
 
 from __future__ import annotations
@@ -40,12 +40,187 @@ _BOX_FACES = np.array(
     dtype=np.int64,
 )
 
-# Borrowed from upstream zhojyu/nedo/render.py: _PALETTE[0] (#dda849) single-component mesh, #b8bfc7 rigid bodies.
+# Borrowed from upstream zhojyu/nedo/render.py: _PALETTE colors, #b8bfc7 rigid bodies, ambient 0.35, specular 0.1.
+_STANDALONE_PALETTE = (
+    "#dda849",
+    "#277da8",
+    "#a061a8",
+    "#409c7d",
+    "#da715e",
+    "#758abd",
+    "#bfad78",
+    "#c58d68",
+    "#639cad",
+    "#b98095",
+    "#8da36a",
+    "#be8752",
+    "#8c83a4",
+    "#b5b0a0",
+)
 _DEFORMABLE_RGB = np.array([0xDD, 0xA8, 0x49], dtype=np.float32) / 255.0
 _RIGID_RGB = np.array([0xB8, 0xBF, 0xC7], dtype=np.float32) / 255.0
 _LIGHT_DIR = np.array([0.45, -0.55, 0.70], dtype=np.float32)
 _LIGHT_DIR = _LIGHT_DIR / np.linalg.norm(_LIGHT_DIR)
 _BOLD_FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+
+
+def _hex_to_rgb(hex_color: str) -> np.ndarray:
+    h = hex_color.lstrip("#")
+    return np.array([int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)], dtype=np.float32) / 255.0
+
+
+def _compute_crease_normals(verts: np.ndarray, faces: np.ndarray, cos_thresh: float = 0.866) -> np.ndarray:
+    """Per-corner normals: smooth across faces within ~30 deg, crisp flat across sharp creases."""
+    p0, p1, p2 = verts[faces[:, 0]], verts[faces[:, 1]], verts[faces[:, 2]]
+    fn = np.cross(p1 - p0, p2 - p0)
+    fn_u = np.divide(fn, np.maximum(np.linalg.norm(fn, axis=-1, keepdims=True), 1e-12))
+    vn = np.zeros_like(verts)
+    np.add.at(vn, faces[:, 0], fn)
+    np.add.at(vn, faces[:, 1], fn)
+    np.add.at(vn, faces[:, 2], fn)
+    vn_u = np.divide(vn, np.maximum(np.linalg.norm(vn, axis=-1, keepdims=True), 1e-12))
+    cn = np.empty((len(faces), 3, 3), dtype=np.float64)
+    for k in range(3):
+        v_k = vn_u[faces[:, k]]
+        dot = (v_k * fn_u).sum(axis=-1, keepdims=True)
+        cn[:, k, :] = np.where(dot >= cos_thresh, v_k, fn_u)
+    return cn
+
+
+def _rasterize_ortho_frame(
+    meshes: list[tuple[np.ndarray, np.ndarray, np.ndarray]],
+    center: np.ndarray,
+    direction: np.ndarray,
+    parallel_scale: float,
+    width: int,
+    height: int,
+    *,
+    ssaa: int = 2,
+) -> np.ndarray:
+    """Pure-CPU orthographic Z-buffer rasterizer with crease-aware Phong shading (matches upstream ``render.py``)."""
+    from PIL import Image
+
+    W, H = width * ssaa, height * ssaa
+    fwd = -np.asarray(direction, dtype=np.float64)
+    fwd = fwd / max(float(np.linalg.norm(fwd)), 1e-12)
+    right = np.cross(fwd, np.array([0.0, 1.0, 0.0], dtype=np.float64))
+    if float(np.linalg.norm(right)) < 1e-6:
+        right = np.cross(fwd, np.array([0.0, 0.0, 1.0], dtype=np.float64))
+    right = right / max(float(np.linalg.norm(right)), 1e-12)
+    cam_up = np.cross(right, fwd)
+    c = np.asarray(center, dtype=np.float64)
+    half_h = float(parallel_scale)
+    half_w = half_h * (W / H)
+    l_dir = -fwd * 0.80 + cam_up * 0.45 + right * 0.35
+    l_dir = l_dir / max(float(np.linalg.norm(l_dir)), 1e-12)
+    h_vec = l_dir - fwd
+    h_vec = h_vec / max(float(np.linalg.norm(h_vec)), 1e-12)
+
+    zbuf = np.full((H, W), np.inf, dtype=np.float32)
+    img = np.ones((H, W, 3), dtype=np.float32)
+
+    for verts, faces, base_rgb in meshes:
+        if len(faces) == 0:
+            continue
+        v = verts.astype(np.float64)
+        cn = _compute_crease_normals(v, faces)
+        ndotl = np.abs(cn @ l_dir)
+        spec = 0.10 * np.power(np.abs(cn @ h_vec), 16.0)
+        inten = np.clip(0.35 + 0.65 * ndotl, 0.0, 1.0)
+        crgb = np.clip(base_rgb[None, None, :] * inten[:, :, None] + spec[:, :, None], 0.0, 1.0).astype(np.float32)
+
+        rel = v - c[None, :]
+        sx = ((rel @ right) / half_w * 0.5 + 0.5) * W
+        sy = (0.5 - (rel @ cam_up) / half_h * 0.5) * H
+        sz = (rel @ fwd).astype(np.float32)
+
+        x0, x1, x2 = sx[faces[:, 0]], sx[faces[:, 1]], sx[faces[:, 2]]
+        y0, y1, y2 = sy[faces[:, 0]], sy[faces[:, 1]], sy[faces[:, 2]]
+        z0, z1, z2 = sz[faces[:, 0]], sz[faces[:, 1]], sz[faces[:, 2]]
+        c0, c1, c2 = crgb[:, 0], crgb[:, 1], crgb[:, 2]
+
+        area = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0)
+        valid = np.abs(area) > 1e-4
+        x0, x1, x2 = x0[valid], x1[valid], x2[valid]
+        y0, y1, y2 = y0[valid], y1[valid], y2[valid]
+        z0, z1, z2 = z0[valid], z1[valid], z2[valid]
+        c0, c1, c2 = c0[valid], c1[valid], c2[valid]
+        inv_a = 1.0 / area[valid]
+
+        xmin = np.maximum(0, np.floor(np.minimum(np.minimum(x0, x1), x2)).astype(np.int32))
+        xmax = np.minimum(W - 1, np.ceil(np.maximum(np.maximum(x0, x1), x2)).astype(np.int32))
+        ymin = np.maximum(0, np.floor(np.minimum(np.minimum(y0, y1), y2)).astype(np.int32))
+        ymax = np.minimum(H - 1, np.ceil(np.maximum(np.maximum(y0, y1), y2)).astype(np.int32))
+        inb = (xmax >= xmin) & (ymax >= ymin)
+        if not inb.any():
+            continue
+        x0, x1, x2 = x0[inb], x1[inb], x2[inb]
+        y0, y1, y2 = y0[inb], y1[inb], y2[inb]
+        z0, z1, z2 = z0[inb], z1[inb], z2[inb]
+        c0, c1, c2 = c0[inb], c1[inb], c2[inb]
+        inv_a = inv_a[inb]
+        xmin, xmax, ymin, ymax = xmin[inb], xmax[inb], ymin[inb], ymax[inb]
+
+        bw = xmax - xmin + 1
+        bh = ymax - ymin + 1
+        n_pix = bw * bh
+        large_idx = np.where(n_pix > 256)[0]
+        small_idx = np.where(n_pix <= 256)[0]
+
+        for ti in large_idx:
+            xs = np.arange(xmin[ti], xmax[ti] + 1, dtype=np.float64)[None, :] + 0.5
+            ys = np.arange(ymin[ti], ymax[ti] + 1, dtype=np.float64)[:, None] + 0.5
+            w0 = ((x1[ti] - xs) * (y2[ti] - ys) - (x2[ti] - xs) * (y1[ti] - ys)) * inv_a[ti]
+            w1 = ((x2[ti] - xs) * (y0[ti] - ys) - (x0[ti] - xs) * (y2[ti] - ys)) * inv_a[ti]
+            w2 = 1.0 - w0 - w1
+            inside = (w0 >= -1e-4) & (w1 >= -1e-4) & (w2 >= -1e-4)
+            if not inside.any():
+                continue
+            zz = (w0 * z0[ti] + w1 * z1[ti] + w2 * z2[ti]).astype(np.float32)
+            sub_z = zbuf[ymin[ti] : ymax[ti] + 1, xmin[ti] : xmax[ti] + 1]
+            hit = inside & (zz < sub_z)
+            if hit.any():
+                sub_z[hit] = zz[hit]
+                col = w0[hit, None] * c0[ti] + w1[hit, None] * c1[ti] + w2[hit, None] * c2[ti]
+                img[ymin[ti] : ymax[ti] + 1, xmin[ti] : xmax[ti] + 1][hit] = col
+
+        if len(small_idx):
+            s_bw = bw[small_idx]
+            s_np = n_pix[small_idx]
+            tot = int(s_np.sum())
+            tri_id = np.repeat(small_idx, s_np)
+            starts = np.cumsum(s_np) - s_np
+            local = np.arange(tot, dtype=np.int32) - np.repeat(starts, s_np)
+            s_bw_r = np.repeat(s_bw, s_np)
+            px = xmin[tri_id] + (local % s_bw_r)
+            py = ymin[tri_id] + (local // s_bw_r)
+            fx = px.astype(np.float64) + 0.5
+            fy = py.astype(np.float64) + 0.5
+            w0 = ((x1[tri_id] - fx) * (y2[tri_id] - fy) - (x2[tri_id] - fx) * (y1[tri_id] - fy)) * inv_a[tri_id]
+            w1 = ((x2[tri_id] - fx) * (y0[tri_id] - fy) - (x0[tri_id] - fx) * (y2[tri_id] - fy)) * inv_a[tri_id]
+            w2 = 1.0 - w0 - w1
+            m = (w0 >= -1e-4) & (w1 >= -1e-4) & (w2 >= -1e-4)
+            if m.any():
+                px, py, tri_id = px[m], py[m], tri_id[m]
+                w0, w1, w2 = w0[m], w1[m], w2[m]
+                zz = (w0 * z0[tri_id] + w1 * z1[tri_id] + w2 * z2[tri_id]).astype(np.float32)
+                order = np.argsort(-zz)
+                px, py, zz = px[order], py[order], zz[order]
+                tri_id = tri_id[order]
+                w0, w1, w2 = w0[order], w1[order], w2[order]
+                col = (w0[:, None] * c0[tri_id] + w1[:, None] * c1[tri_id] + w2[:, None] * c2[tri_id]).astype(np.float32)
+                flat_idx = py * W + px
+                zflat = zbuf.ravel()
+                keep = zz < zflat[flat_idx]
+                if keep.any():
+                    flat_idx = flat_idx[keep]
+                    zflat[flat_idx] = zz[keep]
+                    img.reshape(-1, 3)[flat_idx] = col[keep]
+
+    rgb8 = (np.clip(img, 0.0, 1.0) * 255.0).astype(np.uint8)
+    if ssaa > 1:
+        return np.asarray(Image.fromarray(rgb8).resize((width, height), Image.LANCZOS))
+    return rgb8
 
 
 def _quat_xyzw_to_mat(q: np.ndarray) -> np.ndarray:
@@ -256,10 +431,101 @@ def render_rollout_webp(
     return out_webp
 
 
+def render_standalone_webp(
+    npz_path: Path,
+    out_webp: Path,
+    *,
+    plan_yaml: Path | None = None,
+    stride: int = 4,
+    fps: int = 18,
+    width: int = 640,
+    height: int = 480,
+    parallel_scale: float | None = None,
+    ssaa: int = 2,
+    quality: int = 85,
+) -> Path:
+    """Render an upstream standalone ``zhojyu/nedo`` ``rollout.npz`` into a white-bg animated ``.webp``."""
+    from PIL import Image, ImageDraw, ImageFont
+
+    if width <= 0 or height <= 0 or ssaa < 1:
+        raise ValueError(f"Expected positive width/height and ssaa >= 1; got width={width}, height={height}, ssaa={ssaa}")
+
+    render_cfg: dict = {}
+    if plan_yaml is not None:
+        if not plan_yaml.is_file():
+            raise FileNotFoundError(f"plan_yaml not found: {plan_yaml}")
+        plan_path: Path | None = plan_yaml
+    else:
+        candidate = npz_path.parent / "plan.yaml"
+        plan_path = candidate if candidate.is_file() else None
+    if plan_path is not None:
+        import yaml
+
+        loaded = yaml.safe_load(plan_path.read_text(encoding="utf-8")) or {}
+        render_cfg = loaded.get("render") or {}
+
+    with np.load(npz_path) as d:
+        cloth = np.asarray(d["positions"], dtype=np.float32)
+        faces = np.asarray(d["faces"], dtype=np.int64)
+        body = np.asarray(d["body_positions"], dtype=np.float32) if "body_positions" in d.files else np.empty((len(cloth), 0, 3), np.float32)
+        body_faces = np.asarray(d["body_faces"], dtype=np.int64) if "body_faces" in d.files else np.empty((0, 3), np.int64)
+        if "face_component_id" in d.files:
+            face_comps = np.asarray(d["face_component_id"], dtype=np.int32)
+        elif "component_id" in d.files:
+            face_comps = np.asarray(d["component_id"], dtype=np.int32)[faces[:, 0]]
+        else:
+            face_comps = np.zeros(len(faces), dtype=np.int32)
+    if len(cloth) == 0:
+        raise ValueError(f"{npz_path} contains zero rollout frames")
+
+    direction = np.asarray(render_cfg.get("direction", [0.0, 0.0, 3.0]), dtype=np.float64)
+    fixed_center = np.asarray(render_cfg["center"], dtype=np.float64) if "center" in render_cfg else None
+    framing = body if body.shape[1] else cloth
+    if parallel_scale is not None:
+        pscale = float(parallel_scale)
+    elif "parallel_scale" in render_cfg:
+        pscale = float(render_cfg["parallel_scale"])
+    else:
+        pscale = max(float(np.ptp(framing[0, :, 1])) * 0.58, 0.1)
+
+    comp_ids = [int(c) for c in np.unique(face_comps)]
+    comp_faces = [(faces[face_comps == cid], _hex_to_rgb(_STANDALONE_PALETTE[cid % len(_STANDALONE_PALETTE)])) for cid in comp_ids]
+
+    mark_size = round(20 * height / 432)
+    mark_font = ImageFont.truetype(_BOLD_FONT, mark_size) if os.path.exists(_BOLD_FONT) else ImageFont.load_default(size=mark_size)
+    mark_margin = round(12 * height / 432)
+    mark_fill = (28, 30, 34, 110)
+
+    frames: list[Image.Image] = []
+    for t in range(0, len(cloth), max(1, stride)):
+        center = fixed_center if fixed_center is not None else 0.5 * (framing[t].min(axis=0) + framing[t].max(axis=0))
+        meshes: list[tuple[np.ndarray, np.ndarray, np.ndarray]] = []
+        if len(body_faces):
+            meshes.append((body[t], body_faces, _RIGID_RGB))
+        for cf, rgb in comp_faces:
+            meshes.append((cloth[t], cf, rgb))
+        arr = _rasterize_ortho_frame(meshes, center, direction, pscale, width, height, ssaa=ssaa)
+        frame_img = Image.fromarray(arr, mode="RGB").convert("RGBA")
+        overlay = Image.new("RGBA", frame_img.size, (0, 0, 0, 0))
+        draw = ImageDraw.Draw(overlay)
+        mark = "NDM Gym"
+        mx = width - mark_margin - draw.textlength(mark, font=mark_font)
+        my = height - mark_margin - mark_font.size
+        draw.text((mx, my), mark, font=mark_font, fill=mark_fill)
+        frames.append(Image.alpha_composite(frame_img, overlay).convert("RGB"))
+
+    out_webp.parent.mkdir(parents=True, exist_ok=True)
+    frames[0].save(out_webp, save_all=True, append_images=frames[1:], duration=int(1000 / max(1, fps)), loop=0, quality=quality)
+    return out_webp
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Render an exported NeDO .npz rollout into a .webp animation")
     ap.add_argument("--npz", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--standalone", action="store_true", help="Render an upstream standalone zhojyu/nedo rollout.npz")
+    ap.add_argument("--plan-yaml", type=Path, default=None, help="Optional plan.yaml for standalone camera settings")
+    ap.add_argument("--parallel-scale", type=float, default=None, help="Optional override for standalone orthographic scale")
     ap.add_argument("--title", type=str, default=None)
     ap.add_argument("--stride", type=int, default=4)
     ap.add_argument("--fps", type=int, default=15)
@@ -274,17 +540,27 @@ def main(argv: list[str] | None = None) -> int:
     )
     ap.add_argument("--axes", action="store_true", help="Show diagnostic 3D axes/ticks/title instead of clean white style")
     args = ap.parse_args(argv)
-    out = render_rollout_webp(
-        args.npz,
-        args.out,
-        title=args.title,
-        stride=args.stride,
-        fps=args.fps,
-        elev=args.elev,
-        azim=args.azim,
-        up_axis=args.up_axis,
-        show_axes=args.axes,
-    )
+    if args.standalone:
+        out = render_standalone_webp(
+            args.npz,
+            args.out,
+            plan_yaml=args.plan_yaml,
+            stride=args.stride,
+            fps=args.fps,
+            parallel_scale=args.parallel_scale,
+        )
+    else:
+        out = render_rollout_webp(
+            args.npz,
+            args.out,
+            title=args.title,
+            stride=args.stride,
+            fps=args.fps,
+            elev=args.elev,
+            azim=args.azim,
+            up_axis=args.up_axis,
+            show_axes=args.axes,
+        )
     print(f"Rendered {out}")
     return 0
 

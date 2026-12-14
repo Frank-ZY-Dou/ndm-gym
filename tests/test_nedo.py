@@ -492,6 +492,15 @@ def test_render_geometry_helpers_without_matplotlib(monkeypatch: pytest.MonkeyPa
     assert quads.shape == (6, 4, 3)
     rgba = rmod._flat_shade(quads[:, :3, :], rmod._RIGID_RGB, view_dir=np.array([0.0, -1.0, 0.5], dtype=np.float32))
     assert rgba.shape == (6, 4) and np.all((rgba >= 0.0) & (rgba <= 1.0))
+    # Standalone crease-normal and hex palette helpers are pure NumPy as well.
+    rgb0 = rmod._hex_to_rgb(rmod._STANDALONE_PALETTE[0])
+    assert rgb0.shape == (3,) and np.allclose(rgb0, rmod._DEFORMABLE_RGB, atol=1e-6)
+    tri_v = np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]], dtype=np.float64)
+    tri_f = np.array([[0, 1, 2], [0, 2, 3]], dtype=np.int64)
+    cn = rmod._compute_crease_normals(tri_v, tri_f)
+    assert cn.shape == (2, 3, 3) and np.allclose(np.linalg.norm(cn, axis=-1), 1.0, atol=1e-6)
+    # Orthogonal faces (90 deg > 30 deg crease) keep distinct crisp normals at shared edge vertices.
+    assert abs(float(np.dot(cn[0, 0], cn[1, 0]))) < 1e-6
 
 
 def test_render_rollout_box_sizes_up_axis_and_single_watermark(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -585,6 +594,69 @@ def test_render_rollout_box_sizes_up_axis_and_single_watermark(tmp_path: Path, m
 
     out_cli = tmp_path / "out_cli.webp"
     assert render_main(["--npz", str(npz_missing), "--out", str(out_cli), "--up-axis", "Z", "--stride", "2"]) == 0
+    assert out_cli.is_file() and out_cli.stat().st_size > 0
+
+
+def test_render_standalone_webp_synthetic(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Pure-CPU standalone NeDO renderer handles multi-component cloth, rigid body, plan.yaml, and error cases."""
+    pytest.importorskip("PIL")
+    pytest.importorskip("yaml")
+    from PIL import Image
+
+    monkeypatch.syspath_prepend(str(_REPO_ROOT))
+    from tools.render_nedo_rollout import main as render_main
+    from tools.render_nedo_rollout import render_standalone_webp
+
+    # Two-component cloth (gold on left, blue on right) + grey rigid triangle behind, 2 frames.
+    cloth_0 = np.array(
+        [
+            [-0.4, -0.3, 0.1],
+            [-0.05, -0.3, 0.1],
+            [-0.22, 0.3, 0.1],
+            [0.05, -0.3, 0.1],
+            [0.4, -0.3, 0.1],
+            [0.22, 0.3, 0.1],
+        ],
+        dtype=np.float32,
+    )
+    cloth = np.stack([cloth_0, cloth_0 + np.array([0.0, 0.05, 0.0], dtype=np.float32)], axis=0)
+    faces = np.array([[0, 1, 2], [3, 4, 5]], dtype=np.int64)
+    face_comp = np.array([0, 1], dtype=np.int32)
+    body_0 = np.array([[-0.3, -0.2, -0.2], [0.3, -0.2, -0.2], [0.0, 0.35, -0.2]], dtype=np.float32)
+    body = np.stack([body_0, body_0], axis=0)
+    body_faces = np.array([[0, 1, 2]], dtype=np.int64)
+
+    npz = tmp_path / "rollout.npz"
+    np.savez_compressed(
+        npz,
+        positions=cloth,
+        faces=faces,
+        face_component_id=face_comp,
+        body_positions=body,
+        body_faces=body_faces,
+    )
+    plan = tmp_path / "plan.yaml"
+    plan.write_text("render:\n  center: [0.0, 0.0, 0.0]\n  direction: [0.0, 0.0, 3.0]\n  parallel_scale: 0.6\n", encoding="utf-8")
+
+    # Missing explicit plan_yaml must fail loudly (no silent fallback).
+    with pytest.raises(FileNotFoundError, match="plan_yaml not found"):
+        render_standalone_webp(npz, tmp_path / "bad.webp", plan_yaml=tmp_path / "missing.yaml")
+
+    out = render_standalone_webp(npz, tmp_path / "standalone.webp", plan_yaml=plan, stride=1, fps=10, width=96, height=72, ssaa=1)
+    assert out.is_file() and out.stat().st_size > 0
+    with Image.open(out) as im:
+        assert im.size == (96, 72) and getattr(im, "n_frames", 1) == 2
+        arr = np.asarray(im.convert("RGB"))
+    # White corner background, non-white subject in center, and gold (R > B) vs blue (B > R) component colors.
+    assert np.all(arr[1, 1] == 255)
+    left_half = arr[:, :48]
+    right_half = arr[:, 48:]
+    assert ((left_half[:, :, 0].astype(int) - left_half[:, :, 2].astype(int)) > 40).any()
+    assert ((right_half[:, :, 2].astype(int) - right_half[:, :, 0].astype(int)) > 40).any()
+
+    # CLI --standalone entrypoint smoke check.
+    out_cli = tmp_path / "standalone_cli.webp"
+    assert render_main(["--standalone", "--npz", str(npz), "--out", str(out_cli), "--stride", "2", "--parallel-scale", "0.6"]) == 0
     assert out_cli.is_file() and out_cli.stat().st_size > 0
 
 
