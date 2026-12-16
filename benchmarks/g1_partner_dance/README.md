@@ -67,12 +67,38 @@ reference's holding the robots keep. SuperTrack and SuperMimic train the policy,
   0.66 s at most, are bridged; 2203's and 2257's longest, 1.0-1.1 s, are not); windows under 0.5 s are dropped. The pass
   also cuts a clip to a stretch (2544's). Its clips go to `data/interhuman_hold/`, with the windows in each clip's
   record.
-- **One state for the pair**, behind a flag in the G1's code whose default, off, keeps today's path bit for bit, as
+- **One state for the pair** (`--shared_state`, with `--paired`, in `ndm-train`; `ndm-eval` takes it from the run's
+  `args.json`, else from the checkpoint), behind a flag whose default, off, keeps today's path bit for bit, as
   [#15](https://github.com/Frank-ZY-Dou/ndm-gym/pull/15) put two hands in one state: the pair's two G1s as one
-  instance of the world model and of the policy, for both algorithms (the MLP and RigidFormer inputs and the fused
-  kernels). With the flag off, the SuperTrack golden tests and the SuperMimic equivalence tests pass unchanged. A fused
-  kernel that does not support the shared state yet refuses it with a clear error rather than falling back to the
-  unfused path.
+  instance of the world model and of the policy, for SuperTrack and SuperMimic with the MLP world models. Every batch
+  keeps one robot per row, in pair order (rows j and j + n/2 are an env's two robots, `ndm_gym/pair_order.py`); the
+  networks join each pair's two rows into one input and split their output back into rows. Reward, termination, the
+  losses, the replay's columns, the normalizers, the critic and the per-row kernels stay per robot, so the
+  fused kernels `--st_wm_fused`, `--critic_fused` and `--fused_adam` run with the flag (a GPU test runs them).
+  - **The world model** (`pair=True` of the three MLP world models): each robot's features gain the partner's root in
+    the robot's heading frame (its position, 3, and its rotation in 6D, 6: 9 terms), and the network reads both robots'
+    features and gives both robots' outputs.
+  - **The policy** (`PairTrackingPolicy`): one encoder reads both robots' goals and gives one latent, put in both
+    rows; one decoder reads that latent and both robots' observation histories and gives both robots' setpoints.
+  - **The partner terms** (`PairMDP`): 18 in each robot's observation and in its critic's input, 9 of the partner's
+    actual root in the robot's heading frame and 9 of the reference's partner root in the heading frame of the
+    robot's own reference root at the same frame; the observation is 18 wider, with no noise on them. A pair moved or
+    turned as a whole keeps the same terms.
+  - **The replay and the mirror:** the replay draws whole pairs (`ReplayBuffer(pairs=True)`: rows j and j + B/2 are
+    partners), `--wm_mirror` mirrors whole pairs (its count rounded down to an even number), and batch sizes count
+    robots, as today.
+  - **Refused with a clear error, never a fallback:** `--shared_state` without `--paired`; `--wm_backbone rigidformer`
+    (its pair inputs are left to a later change); `--pi_rollout_clip`, `--imag_fail_starts` and `--wm_fail_windows`
+    and `--wm_sample prioritized`, which pick rows on their own; `--wm_smooth_w`, which calls the world model's
+    network outside the pair's step; `--eprobe_share`, which builds its own policy; `--layout` other than `1GPU`;
+    an odd `--pi_batch` or `--wm_batch`; every other trainer that takes `ndm-train`'s options (`ndm_gym.train_hoi`,
+    `train_hand` and the rest); a resumed run whose `--shared_state` differs from its checkpoint's; and, in
+    `ndm-eval`, a checkpoint with the flag evaluated without `--paired` or with `--group`, and a checkpoint whose
+    flag differs from its run's `args.json` (the task is the pairs' exactly when `args.json` has the flag).
+  - With the flag off, the SuperTrack golden tests and the SuperMimic equivalence tests pass unchanged.
+  - Its tests, `tests/test_shared_state.py`: CPU tests of the pair order, the partner terms, the world models, the
+    policy, the replay, the mirror, the algorithms' updates, the refusals and the checkpoints; and, marked slow, a
+    run of each configuration's trainer and its evaluation, and the two-robot scene's rows.
 - `tools/pair_hand_gap.py` and `tools/join_hands.py` with their CPU tests (`tests/test_pair_hand_gap.py`,
   `tests/test_join_hands.py`), in this pull request; a CPU test for each new component; a task page in `docs/`,
   `configs.py` entries and renders from `tools/render.py`.
@@ -158,4 +184,9 @@ ndm-train --config two-g1-supertrack --motion_dir data/interhuman_hold/interhuma
 ndm-eval --run_dir logs/<run> --ckpt <ckpt> --motions interhuman --paired --grip \
   --motion_dir data/interhuman_hold/interhuman_2255.npz                 # its evaluation, with the grip
 python -m pytest tests/test_grip.py   # the grip's tests: CPU, and with a GPU and Isaac Lab the scene's (marked slow)
+ndm-train --config two-g1-supertrack --motion_dir data/interhuman_hold/interhuman_2255.npz --grip --shared_state \
+  --log_dir logs/<run>                                                  # training with the grip and the shared state
+ndm-eval --run_dir logs/<run> --ckpt <ckpt> --motions interhuman --paired --grip \
+  --motion_dir data/interhuman_hold/interhuman_2255.npz                 # its evaluation: the flag is the run's
+python -m pytest tests/test_shared_state.py   # the shared state's tests: CPU, and with a GPU and Isaac Lab the runs' (slow)
 ```

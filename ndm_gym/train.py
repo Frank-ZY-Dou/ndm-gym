@@ -137,6 +137,10 @@ def add_train_args(parser: argparse.ArgumentParser):
     parser.add_argument("--grip", action="store_true",
                         help="the partner dance's grip (--paired): a CONNECT between each env's held hands in the hold windows of "
                         "tools/join_hands.py's clips (benchmarks/g1_partner_dance/README.md, Grip)")  # fmt: skip
+    parser.add_argument("--shared_state", action="store_true",
+                        help="one state for the pair (--paired): each env's two G1s one instance of the world model and of the policy, "
+                        "the partner's root in each robot's observation and critic input (benchmarks/g1_partner_dance/README.md, One "
+                        "state for the pair)")  # fmt: skip
     parser.add_argument("--clips", type=str, default=None,
                         help="train on the clips listed in this file (one name per line) instead of every clip in --motion_dir")  # fmt: skip
     parser.add_argument("--log_dir", type=str, default=os.path.join(REPO, "logs", "run"))
@@ -272,6 +276,7 @@ def parse_args():
     from ndm_gym import configs
     from ndm_gym.algos import xmimic
     from ndm_gym.algos.blinkmimic import NOT_PORTED, add_blinkmimic_args, check_args, expand_preset
+    from ndm_gym.pair_order import check_shared_state
 
     parser = argparse.ArgumentParser()
     add_train_args(parser)
@@ -284,6 +289,8 @@ def parse_args():
         args = parser.parse_args(expand_preset(configs.expand(sys.argv[1:], "train")))
         check_args(args)
         xmimic.check_args(args)
+        if args.shared_state:  # the options it refuses (pair_order.check_shared_state), each an error here
+            check_shared_state(args)
     except ValueError as e:
         parser.error(str(e))
     if args.pi_updates < 1:
@@ -435,9 +442,11 @@ def main():
     from ndm_gym.buffer import ReplayBuffer
     from ndm_gym.motion.library import MotionLib
     from ndm_gym.motion.sources import lafan1, read_clip_list, select
+    from ndm_gym.pair_order import PARTNER_DIM
     from ndm_gym.robots import g1
     from ndm_gym.sim.rigid.isaaclab_mjwarp import PairedTrackingSim, TrackingSim, make_sim
     from ndm_gym.state import unflatten_state
+    from ndm_gym.tasks.pair_tracking import PairMDP
     from ndm_gym.tasks.tracking import MDP, OBS_DIM
 
     torch.backends.cuda.matmul.allow_tf32 = True
@@ -467,7 +476,8 @@ def main():
     motion = MotionLib(clips, kin, dev)
     if args.goal_table:
         motion.cache_goals(args.goal_frames)
-    mdp = MDP(kin, motion, torch.tensor(g1.default_joint_pos_list(), device=dev), training_reward_cfg(args.reward_std_scale))
+    mdp_cls = PairMDP if args.shared_state else MDP  # --shared_state: the partner's root in each robot's observation and critic input
+    mdp = mdp_cls(kin, motion, torch.tensor(g1.default_joint_pos_list(), device=dev), training_reward_cfg(args.reward_std_scale))
     K, Hh = args.goal_frames, args.hist
     algo = ALGOS[args.algo](args, kin, motion, mdp, dev)
     pi_lr = PolicyLR(args)  # --pi_lr_mult
@@ -501,10 +511,11 @@ def main():
                 probe.load_state_dict(resume_ck)
         if algo.residual:
             assert torch.equal(env.alpha, algo.alpha), (env.alpha, algo.alpha)
-        buffer = ReplayBuffer(args.buffer_steps, args.num_envs, dev, priorities=args.wm_sample == "prioritized")
+        # --shared_state: the replay draws whole pairs (rows j and j + num_envs/2), the observations have the partner terms
+        buffer = ReplayBuffer(args.buffer_steps, args.num_envs, dev, priorities=args.wm_sample == "prioritized", pairs=args.shared_state)
         if args.update_graphs:  # BlinkMimic's --cuda_graph: sampling bounds on the device (--graph_early: the fill level too)
             buffer.use_device_ptr(device_size=args.graph_early)
-        obs_hist = torch.zeros(args.num_envs, Hh, OBS_DIM, device=dev)
+        obs_hist = torch.zeros(args.num_envs, Hh, OBS_DIM + PARTNER_DIM if args.shared_state else OBS_DIM, device=dev)
         graphed_step = GraphedCollector(env, algo, buffer, mdp, motion, obs_hist, args) if args.collect_graph else None
         split = None
         layout_timer = None

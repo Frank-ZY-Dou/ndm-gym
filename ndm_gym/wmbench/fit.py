@@ -35,6 +35,8 @@ def parse_args():
     args = parser.parse_args()
     if args.wm_lr is not None:
         parser.error("--wm_lr is the training loop's world-model rate; an offline fit takes --lr")
+    if args.shared_state:  # the pair world model joins rows j and j + n/2; the datasets' windows are one robot each
+        parser.error("--shared_state is not supported: the datasets' windows are one robot's, and the pair world model steps an env's two robots together")
     if args.clips:  # the recorded transitions index the frames of every clip
         parser.error("--clips is not supported: the datasets were collected on every clip in --motion_dir")
     return args

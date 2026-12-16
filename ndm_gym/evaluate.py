@@ -118,7 +118,9 @@ def _loop_graph(env, kin, motion, mdp, pi, K: int, Hh: int, residual: bool, ref_
 def evaluate(env, kin, motion, mdp, ck: dict, record: str | None = None, push: PushCfg | None = None, graph: bool = False) -> dict:
     """``graph``: each step as one CUDA graph (_loop_graph; the same values; no ``record``). In the two-robot scene
     (PairedTrackingSim) each instance plays its own side of its env's two-person clip (``env.instance_clip``), the
-    results are per instance (named by their clips), and ``pairs`` gives each two-person clip's outcome."""
+    results are per instance (named by their clips), and ``pairs`` gives each two-person clip's outcome. A checkpoint of a
+    --shared_state run (its policy a PairTrackingPolicy) needs the two-robot scene and ``mdp`` a PairMDP, and a PairMDP needs
+    such a checkpoint; raises ValueError otherwise."""
     import numpy as np
     import torch
 
@@ -126,18 +128,27 @@ def evaluate(env, kin, motion, mdp, ck: dict, record: str | None = None, push: P
     from ndm_gym.algos import ALGOS
     from ndm_gym.algos.common import reference_setpoints
     from ndm_gym.core.rotations import mat_to_quat
+    from ndm_gym.pair_order import PARTNER_DIM
+    from ndm_gym.policies.pair_policy import PairTrackingPolicy
     from ndm_gym.policies.tracking_policy import TrackingPolicy
     from ndm_gym.state import flatten_state, unflatten_state
+    from ndm_gym.tasks.pair_tracking import PairMDP
     from ndm_gym.tasks.tracking import MAX_STEP_REWARD, OBS_DIM
 
     dev = env.device
     C = len(motion.names)
     a_ = ck["args"]
+    shared = a_.get("shared_state", False)  # --shared_state: the policy reads an env's two robots, with the partner terms
+    if shared != isinstance(mdp, PairMDP):
+        raise ValueError(f"--shared_state: the checkpoint's run {'had' if shared else 'did not have'} it, but the task is {type(mdp).__name__}: a "
+                         "PairMDP exactly when the run had it (ndm_gym.evaluate reads it from --run_dir's args.json, else from --ckpt)")  # fmt: skip
+    if shared and getattr(env, "instance_clip", None) is None:
+        raise ValueError("--shared_state: the checkpoint's policy reads an env's two robots; evaluate it in the two-robot scene (--paired)")
     K, Hh = a_["goal_frames"], a_["hist"]
     residual = ALGOS[a_["algo"]].is_residual(a_)
     ref_u = reference_setpoints(motion, mdp.default_q, env.alpha)  # residual policies output offsets about it
     nets.AMP_DTYPE = torch.bfloat16 if a_["amp"] == "bf16" else None
-    pi = TrackingPolicy(OBS_DIM, 73 * K, hist=Hh).to(dev)
+    pi = (PairTrackingPolicy(OBS_DIM + PARTNER_DIM, 73 * K, Hh) if shared else TrackingPolicy(OBS_DIM, 73 * K, hist=Hh)).to(dev)
     pi.load_state_dict(ck["pi"])
     pi.eval()
     clip_of = getattr(env, "instance_clip", None)  # the two-robot scene: each instance's clip; otherwise instance c plays clip c
@@ -226,7 +237,8 @@ def evaluate_group(env, kin, motion, mdp, cks: list[dict], repeats: int, graph: 
     """``evaluate`` of the checkpoints ``cks``, each ``repeats`` times, at once (--group): the simulator holds
     C * len(cks) * repeats worlds, world (m * repeats + r) * C + c playing clip c under checkpoint m. The evaluation is
     latency-bound at C worlds, so a group costs about one evaluation's wall-clock. The checkpoints share their policies'
-    layout and inputs. Returns each checkpoint's ``repeats`` results, as evaluate's (one-robot scene, no pushes)."""
+    layout and inputs. Returns each checkpoint's ``repeats`` results, as evaluate's (one-robot scene, no pushes). Checkpoints
+    of a --shared_state run, whose policies read an env's two robots, are refused (ValueError)."""
     import torch
 
     import ndm_gym.core.nets as nets
@@ -236,6 +248,9 @@ def evaluate_group(env, kin, motion, mdp, cks: list[dict], repeats: int, graph: 
     from ndm_gym.state import unflatten_state
     from ndm_gym.tasks.tracking import MAX_STEP_REWARD, OBS_DIM
 
+    if any(ck["args"].get("shared_state", False) for ck in cks):
+        raise ValueError("--shared_state: the checkpoint's policy reads an env's two robots, and --group plays one robot per world; "
+                         "evaluate it alone in the two-robot scene (--paired)")  # fmt: skip
     dev, C, M = env.device, len(motion.names), len(cks)
     N, rows = env.N, C * repeats
     if N != C * M * repeats or getattr(env, "instance_clip", None) is not None:
@@ -322,6 +337,19 @@ def in_shard(path: str, shard: tuple[int, int, int]) -> bool:
     return (int(os.path.basename(path)[5:11]) // every) % n == i
 
 
+def run_shared_state(run_dir: str, ckpt: str | None) -> bool:
+    """Whether the evaluated run had --shared_state (the evaluation's task is then the pairs', PairMDP): as ``run_dir``'s
+    args.json says, else (no args.json there) as checkpoint ``ckpt``'s arguments say; False without either."""
+    path = os.path.join(run_dir, "args.json")
+    if os.path.exists(path):
+        return json.load(open(path)).get("shared_state", False)
+    if ckpt is None:
+        return False
+    import torch
+
+    return torch.load(ckpt, map_location="cpu")["args"].get("shared_state", False)
+
+
 def parse_args():
     parser = argparse.ArgumentParser()
     parser.add_argument("--run_dir", type=str, required=True)
@@ -368,13 +396,15 @@ def main():
     from ndm_gym.motion.sources import interhuman, lafan1
     from ndm_gym.robots import g1
     from ndm_gym.sim.rigid.isaaclab_mjwarp import PairedTrackingSim, TrackingSim, make_sim
+    from ndm_gym.tasks.pair_tracking import PairMDP
     from ndm_gym.tasks.tracking import MDP
 
     torch.backends.cuda.matmul.allow_tf32 = True
     dev = "cuda:0"
     kin = g1.kinematics(dev)
     motion = MotionLib(interhuman.load(args.motion_dir) if args.motions == "interhuman" else lafan1.load_dir(args.motion_dir), kin, dev)
-    mdp = MDP(kin, motion, torch.tensor(g1.default_joint_pos_list(), device=dev))
+    mdp_cls = PairMDP if run_shared_state(args.run_dir, args.ckpt) else MDP  # --shared_state: the partner terms in the observation
+    mdp = mdp_cls(kin, motion, torch.tensor(g1.default_joint_pos_list(), device=dev))
     C = len(motion.names)
     assert args.push_mag is None or (args.ckpt and not args.record), "--push_mag needs --ckpt and no --record"
     assert args.repeats == 1 or not args.record, "--repeats: not with --record"
