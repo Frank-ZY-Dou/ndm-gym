@@ -9,6 +9,16 @@ Heavy simulator imports happen lazily inside constructors so importing this pack
 ``newton_neural`` on CPU-only test runners.
 """
 
+from .highres_scenes import (
+    HIGHRES_SCENES,
+    HighResNedoConfig,
+    HighResNedoNewtonEnv,
+    HighResQualityMetrics,
+    StaticCollider,
+    build_highres_newton_scene_model,
+    compute_multilayer_inversion,
+    evaluate_highres_quality,
+)
 from .newton_env import (
     NEWTON_SCENES,
     NedoNewtonConfig,
@@ -23,16 +33,24 @@ from .newton_env import (
 from .standalone import NedoStandaloneConfig, NedoStandaloneRunner, StandaloneRollout, export_standalone_npz
 
 __all__ = [
+    "HIGHRES_SCENES",
     "NEWTON_SCENES",
+    "HighResNedoConfig",
+    "HighResNedoNewtonEnv",
+    "HighResQualityMetrics",
     "NedoNewtonConfig",
     "NedoNewtonEnv",
     "NedoStandaloneConfig",
     "NedoStandaloneRunner",
     "NedoStepMetrics",
     "StandaloneRollout",
+    "StaticCollider",
+    "build_highres_newton_scene_model",
     "compact_surface_mesh",
+    "compute_multilayer_inversion",
     "default_cloth_grasp_action",
     "default_grasp_action",
+    "evaluate_highres_quality",
     "export_standalone_npz",
     "extract_tet_surface_faces",
     "make_randomized_grasp_policy",
