@@ -118,7 +118,7 @@ python <this repository>/benchmarks/g1_lafan1_tracking/nablapo/record.py runs/np
 MUJOCO_GL=egl python tools/render.py <checkout>/npo_s0.npz dance1.mp4 --clips dance1_subject2 --seconds 10 --title NablaPO
 ```
 
-<p align="center"><img src="../media/nablapo/grid.webp" alt="NablaPO's policy tracking six LAFAN1 clips" width="968"/></p>
+<p align="center"><img src="https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/nablapo/grid.webp" alt="NablaPO's policy tracking six LAFAN1 clips" width="968"/></p>
 <p align="center"><i>NablaPO, its default recipe, seed 1 (the highest return after the hour of the three): its last checkpoint
 on one A100 80GB SXM4 (update 8,127), in its own evaluation rollout.<br>The six clips of the README's grid, each its 10 s with the most motion.</i></p>
 <p align="center"><sub>Renders of LAFAN1 motions (© 2018 Ubisoft Entertainment; CC BY-NC-ND 4.0;
