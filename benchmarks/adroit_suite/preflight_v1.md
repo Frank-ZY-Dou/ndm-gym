@@ -1,6 +1,8 @@
-# Preflight performance and correctness
+# Adroit collection times and numerical checks
 
-Measurements use 2,048 worlds, eight physical CPU cores and one NVIDIA L40S per learner on a shared host. Each collection comparison uses the same task states and original solver settings. These are short preflight measurements, not complete training runtimes. Shared-host scheduling and contact phase affect the results.
+Contributed by [Yifan Kang](https://github.com/YIFANK) ([#11](https://github.com/Frank-ZY-Dou/ndm-gym/pull/11)).
+
+Measurements use 2,048 worlds, eight physical CPU cores and one NVIDIA L40S per learner on a shared host. Each collection comparison uses the same task states and original solver settings. These are short timing samples. Shared-host scheduling and contact phase affect the results.
 
 | Task | Physical phase | Serial Python collection (ms) | Native collection (ms) | Python / native |
 | --- | ---: | ---: | ---: | ---: |
@@ -14,7 +16,7 @@ Measurements use 2,048 worlds, eight physical CPU cores and one NVIDIA L40S per 
 | Relocate | 176 | 251.51 | 172.89 | 1.45× |
 | Relocate | 351 | 370.54 | 179.78 | 2.06× |
 
-The native path is optional and preserves exact physical results in the whole-clip/contact/reset checks. It is not uniformly faster at every phase; the Pen middle-phase measurement is slower. Formal training uses the validated native path for all tasks and methods, without choosing a different implementation from the eventual policy results.
+The native path is optional and preserves exact physical results in the whole-clip/contact/reset checks. It is not uniformly faster at every phase; the Pen middle-phase measurement is slower. Both methods use the native path for all three tasks.
 
 | Task | Method | Warm median full iteration (ms) | Peak allocated GPU memory (GiB) |
 | --- | --- | ---: | ---: |
@@ -25,8 +27,8 @@ The native path is optional and preserves exact physical results in the whole-cl
 | Relocate | SuperTrack | 374.76 | 3.27 |
 | Relocate | SuperMimic | 335.96 | 3.50 |
 
-Each timing includes real physical collection and full configured model/policy updates; SuperMimic also includes its critic updates. The first update is excluded from the warm median. Ten-update timing samples are not training convergence evidence. Formal elapsed times and totals are reported separately after all six complete runs.
+Each timing includes real physical collection and full configured model/policy updates; SuperMimic also includes its critic updates. The first update is excluded from the warm median. Ten-update timing samples are not training convergence evidence. [Training times](v2/results.md) cover all 18 three-seed runs.
 
-The full-capacity restart checks compare both methods after iteration 301 through 320 with uninterrupted execution in fresh processes, including models, optimizers, simulator integration states, replay and RNG state. All three tasks passed. Those diagnostic prefixes are not counted among the six formal runs.
+The full-capacity restart checks compare both methods after iteration 301 through 320 with uninterrupted execution in fresh processes, including models, optimizers, simulator integration states, replay and RNG state. All three tasks passed. The timing totals exclude these checks.
 
 Raw measurements and reference eligibility decisions: [preflight_v1.json](preflight_v1.json).

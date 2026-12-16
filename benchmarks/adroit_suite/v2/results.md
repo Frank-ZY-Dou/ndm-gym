@@ -84,25 +84,31 @@ Translations and nail motion are reported in millimetres; rotations are wrapped 
 | object translation RMSE (mm) | 0.43290 | 0.52014 ± 0.05844 | 2.55310 ± 0.43392 |
 | object rotation joint RMSE (rad) | 0.01606 | 0.01432 ± 0.00268 | 0.08074 ± 0.01725 |
 
-## Hammer precision experiment and negative outcome
+## Hammer nail position
 
-The [registered 6,000-iteration development screen](development_protocol.json) selected a 1 mm nail kernel: 256/256 native successes versus 17/256 for the 10 mm control, with worse overall fixed-metric tracking error. These development runs are not formal seeds. At the complete 20,000-iteration budget, the selected configuration succeeds on **54/256, 256/256 and 251/256** starts. The original ≥95%-on-every-seed quality gate therefore **failed**. It is not a CONTRIBUTING or software-validity requirement. The [scope addendum](publication-scope-addendum.json) completes the other originally planned tasks and retains every negative result; no metric, predicate, reference, seed or budget was relaxed.
+The 10 mm SuperTrack and 1 mm SuperMimic settings have different training reward widths.
+Only SuperMimic was tested at three widths. On seed 3065 after 6,000 iterations, 10 mm and 1 mm
+gave 17/256 and 256/256 successes. The narrower width increased overall tracking error.
 
-The reference finishes only 0.0872 mm inside the strict native threshold. Recomputing physical forward kinematics puts all 202 failed seed-0 episodes between 10.000 and 10.326 mm from the goal; the median over all 256 starts is 10.036 mm. The archived native outcomes match this threshold crossing. This is evidence of threshold sensitivity, not a robust repair. [Diagnosis and development](README.md), [full-budget distances](formal-threshold-diagnostic.json), [failed gate](hammer-gate.json).
+At 20,000 iterations SuperTrack succeeds on 256/256 starts for each seed.
+SuperMimic succeeds on **54/256, 256/256 and 251/256** starts. Seed 0 falls below 95%.
+The reference finishes 0.0872 mm inside the strict threshold. All 202 failed episodes on seed 0
+finish 10.000–10.326 mm from the goal. The median over the 256 starts is 10.036 mm.
+See [reward widths](README.md) and [final nail distances](formal-threshold-diagnostic.json).
 
-## Budget and implementation
+## Training cost
 
-Each run collects 40,960,000 training transitions plus 65,536 warmup transitions, performs 80,000 model optimizer steps and 19,700 policy updates. SuperMimic additionally performs 394,000 critic optimizer steps. This matches transition/iteration budgets, not identical optimizer work or wall time. No original v1 seed is pooled into this study.
+Each run collects 40,960,000 training transitions plus 65,536 warmup transitions, performs 80,000 model optimizer steps and 19,700 policy updates. SuperMimic additionally performs 394,000 critic optimizer steps. Both methods use the same transition and iteration budgets. The optimizer work and wall time differ. The single-seed runs are reported separately.
 
-Each job uses one L40S, eight bounded physical CPU cores and native CPU physics with eager FP32 Torch learning and fused Adam. Six jobs run concurrently at most; resource admission, exact-capacity warmups, resumable checkpoints and pressure monitoring are enabled. Data, environments, outputs, caches and temporary files stay outside the repository, on the training machine's own disk; the runs' records are the JSON files beside this page. Unrelated jobs are not stopped.
-
-Measured training takes 93.7–154.9 minutes per seed. Formal guards reserve 38.17 GPU-hours; the union of active guard intervals is 6.77 hours. The elapsed span is 8.14 hours, including a 1.37-hour pause after the Hammer gate. Development, checks, diagnostics and rendering are separate costs. [Timing definitions](execution-timing.json), [all 18 resource guards](resource-summary.json).
-
-The frozen training implementation matches `ndm_gym/` in commit `1fbef65`. Integration with upstream `76b9914` preserves the original defaults: both algorithms match the frozen full-capacity 320-step prechecks bit-for-bit in model, optimizer, replay, physical integration and RNG state, with only the source fingerprint differing. [Compatibility](upstream_compatibility.json), [training source manifest](training_source.json), [software checks](software_validation.json). The measured serial/native collector comparison and full-scene equivalence are retained in [the native preflight study](../preflight_v1.md); no universal speedup or unsupported L40S kernel support is claimed.
+Training takes 93.7–154.9 minutes per seed on one L40S and eight physical CPU cores with native CPU
+physics, FP32 Torch and fused Adam. The 18 runs reserve 38.17 GPU-hours including overhead.
+Their active intervals cover 6.77 hours of the 8.14 elapsed hours, with a 1.37-hour gap.
+[Timings](execution-timing.json) · [Collector measurements](../preflight_v1.md).
 
 ## Trained-policy previews
 
-Each case uses the final run with the lowest fixed-metric tracking RMSE across all six method/seed combinations, then fixed nominal episode 0. The full nonterminal window is rendered at native speed with original scene appearance and the NDM Gym mark; no reference-only movie is presented as a trained policy. Preview selection is separate from the three-seed averages.
+Each clip shows the nominal start of the final policy with the lowest tracking RMSE among the six
+runs for that task. The shorter clips hold their last frame until the longest one loops.
 
 | Case | Selected final policy | Normalized RMSE | Original state frames (exclusive end), stride |
 | --- | --- | ---: | --- |
@@ -110,10 +116,11 @@ Each case uses the final run with the lowest fixed-metric tracking RMSE across a
 | Hammer | SuperTrack, seed 1, 20k | 0.022101 | 0:624, 2 |
 | Relocate | SuperTrack, seed 0, 20k | 0.047707 | 0:352, 2 |
 
-The README uses a single three-case WebP grid from the repository compositor. Shorter clips hold their last nonterminal frame until the longest clip loops. Individual lossless previews and their provenance remain available; the grid is encoded with the repository tool at quality 80. Assets, demonstrations, checkpoints and raw recordings stay outside git. [Preview review](preview_qa.json).
+## Evaluation
 
-## Reproduction and scope
+Each final checkpoint uses 256 starts with evaluation seed 20261117. The
+[task guide](../../../docs/tasks/adroit_suite.md) gives the input hashes and commands.
+The [machine-readable results](results.json) include every seed, statistics and update counts.
 
-Follow the [task guide](../../../docs/tasks/adroit_suite.md), verified demonstration hashes and [formal protocol](formal_protocol.json). Use separate output directories for seeds 0, 1 and 2, with `--nail-tracking-std .001` only for Hammer SuperMimic. Evaluate final checkpoints on seed 20261117 and 256 starts; retain every failure. The [machine-readable report](results.json) contains all per-seed means, group statistics, complete optimizer/transition counts and source/input/checkpoint evidence hashes.
-
-Three training seeds do not establish held-out-motion generalization. Native final success, ever success and successful-frame fraction are distinct; all are archived. The single-reference, hand-only perturbation protocol is narrower than general manipulation or the original D4RL evaluation. The explicit demonstration-control prior already succeeds at many starts, especially Relocate, so its performance must not be credited to learned feedback.
+Final success, success at any point and the fraction of successful frames measure different outcomes.
+Only the hand is perturbed. Each task uses one reference. Replay alone succeeds on every Relocate start.

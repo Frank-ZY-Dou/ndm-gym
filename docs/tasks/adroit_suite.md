@@ -4,9 +4,15 @@ Contributed by [Yifan Kang](https://github.com/YIFANK) ([#11](https://github.com
 
 Pen, Hammer and Relocate extend the native Adroit infrastructure used by [Door](adroit_door.md). The algorithms learn from new simulator transitions and optimize tracking through a learned dynamics model. This is an online demonstration-tracking study, **not standard D4RL offline RL**.
 
-The initial single-seed study is retained as historical evidence. The [three-seed follow-up](../../benchmarks/adroit_suite/v2/README.md) uses fresh complete runs for both methods and all three tasks. Door's independent contribution is unchanged. The [study protocol and results](../../benchmarks/adroit_suite/README.md) record reference selection, adaptation, controls, compute budgets and limitations.
+| goal | configuration | result |
+|---|---|---|
+| most accurate on Pen | `--method supertrack` and `--method supermimic` | SuperTrack / SuperMimic final success 96.7 ± 1.2% / 79.4 ± 28.5% (seeds 0–2, one L40S per run) |
+| most accurate on Hammer | `--method supertrack` and `--method supermimic --nail-tracking-std .001` | 100.0 ± 0.0% / 73.0 ± 45.0% (seeds 0–2, one L40S per run) |
+| most accurate on Relocate | `--method supertrack` and `--method supermimic` | 100% for both methods and replay (seeds 0–2, one L40S per run) |
 
-## Native task contracts
+Both methods and replay succeed on every Relocate start. [Reference selection and results](../../benchmarks/adroit_suite/README.md).
+
+## Native tasks
 
 | Task | Actuators | Scalar positions/velocities | Independently evaluated native frame success |
 | --- | ---: | ---: | --- |
@@ -14,9 +20,9 @@ The initial single-seed study is retained as historical evidence. The [three-see
 | Hammer | 26 | 33 / 33 | Nail-to-goal distance below 0.01 m |
 | Relocate | 30 | 36 / 36 | Object-to-target distance below 0.1 m |
 
-These predicates match Gymnasium-Robotics 1.3.1's `info['success']` on every exported legacy demonstration frame. Final success, ever success and successful-frame fraction are reported separately. They do not by themselves reproduce the original benchmark's complete episode/evaluation protocol.
+The predicates match Gymnasium-Robotics 1.3.1's `info['success']` on every exported demonstration frame. Final success, success at any point and successful-frame fraction are separate measures.
 
-Tracking errors use native scalar coordinates, separating metres from radians and hand from object. Unlimited angular coordinates use wrapped differences. Object angular errors are **joint-coordinate errors**, not Cartesian orientation errors. Tracking reward contains one exponential term per nonempty group, with the widths fixed in the study protocol, and the action-rate penalty. SuperTrack optimizes the grouped L1 errors through its acceleration model; SuperMimic optimizes imagined reward and a bootstrapped critic through its increment model.
+Tracking errors use native scalar coordinates, separating metres from radians and hand from object. Unlimited angular coordinates use wrapped differences. Object angular errors are **joint-coordinate errors**, not Cartesian orientation errors. Tracking reward contains one exponential term per nonempty group, with fixed reporting widths, and the action-rate penalty. SuperTrack optimizes the grouped L1 errors through its acceleration model; SuperMimic optimizes imagined reward and a bootstrapped critic through its increment model.
 
 Both use the explicit demonstration-control residual policy. Evaluate its untrained float32-deployed control on identical starts: opening, lifting or hammering that the prior already achieves is not evidence of learned feedback.
 
@@ -65,16 +71,16 @@ CUDA_VISIBLE_DEVICES=0 python -m ndm_gym.train_adroit $COMMON \
   --method supermimic --seed 0 --workers 8 --output "$OUT/pen-supermimic-seed0"
 ```
 
-For the follow-up, repeat each task/method with seeds 0, 1 and 2 in separate output directories. Hammer SuperMimic additionally uses `--nail-tracking-std .001`; every other task/method retains the defaults. This changes only the training reward width, not the reference or native success predicate. Evaluation always reports the original widths. The narrower width did not make Hammer success robust across seeds; preserve every result. Door-specific tuning and start-offset options are rejected by the fixed suite protocol.
+Use separate output directories for seeds 0, 1 and 2. SuperTrack uses the default 10 mm nail width. SuperMimic uses `--nail-tracking-std .001` for Hammer. The reporting widths and native success threshold stay fixed.
 
 Hammer's nail width was screened for SuperMimic only; the trainer accepts the option for both methods, and for SuperTrack
 it changes the nail term's weight (the reciprocal of the width).
 
-The formal training source matches commit `1fbef65` in `ndm_gym/`. Subsequent integration with upstream `76b9914` retains the same default execution: both algorithms' full-capacity 320-step states, optimizers, replay and RNGs match bit-for-bit, with only the source fingerprint differing. [Compatibility record](../../benchmarks/adroit_suite/v2/upstream_compatibility.json).
+[Compatibility measurements](../../benchmarks/adroit_suite/v2/upstream_compatibility.json) cover both methods.
 
 The shared schedule performs 40,960,000 training transitions plus 65,536 warmup transitions, 80,000 model optimizer steps and 19,700 policy updates. SuperMimic additionally performs 394,000 critic optimizer steps. The Hand accurate adaptation uses four model batches of 2,048 eight-step windows, 4,096 imagined policy starts, horizon 16, five goal frames, the existing network sizes and method-specific learning rates. Native joint coordinates/controller, finite-clip termination and CPU physics differ from XHand; this is not a literal equivalence claim.
 
-Use a distinct explicitly selected GPU and disjoint bounded CPU cores for concurrent runs, leaving RAM/VRAM/disk headroom. Run a representative full-capacity warmup first. This path uses native CPU physics and standard Torch GPU learning; it does not depend on upstream Triton kernels whose per-block shared-memory requirements exceed an L40S. Checkpoints include simulator integration states, replay, optimizers and RNG states; `--resume` requires a new output directory and matching source/protocol/inputs.
+The native implementation uses CPU physics and GPU learning. To resume, supply a new output directory with matching code, settings and inputs.
 
 ## Evaluate and render
 

@@ -1,14 +1,20 @@
 # Full-budget Adroit Door tracking results
 
-Both methods complete the door-opening reference on every evaluated start, but neither improves overall tracking against the untrained reference-control prior. SuperTrack has the lower normalized tracking error among the two trained configurations and supplies the README preview. This is a complete matched-budget study with a negative learned-improvement result, not evidence that opening was learned from scratch.
+Contributed by [Yifan Kang](https://github.com/YIFANK) ([#3](https://github.com/Frank-ZY-Dou/ndm-gym/pull/3)).
 
-## Frozen study
+The hand follows a 226-control clip. Both methods use the same 256 starts, one nominal and 255 with hand and root
+perturbations. These are the contributed L40S measurements. [A100 results](results_a100.md) also cover a door and
+latch offset.
 
-The [protocol](full_protocol_v1.json) was fixed before the six runs. Each method uses fresh seeds **0, 1, 2**, 20,000 iterations in 2,048 worlds, 40,960,000 training transitions, 80,000 world-model optimizer steps and 19,700 policy updates. SuperMimic additionally performs 394,000 critic optimizer steps. The 65,536 warmup transitions per seed are separate. No historical bootstrap or development checkpoint initializes these runs.
+| goal | configuration | result |
+|---|---|---|
+| most accurate, demonstration start | `train_door_full --method supertrack` and `--method supermimic`, 20,000 iterations | return 9.02324 ± 0.01019 and 8.92959 ± 0.05251 (seeds 0–2, L40S) |
 
-Applicable capacities, batch sizes and optimizer settings come from `hand-supertrack-accurate` and `hand-supermimic-accurate` at upstream `69b818e2f7eae33828b8de0f434409d72394555e`. This is a native articulated Door adaptation with demonstration-control residuals, original MuJoCo contact/controller settings and finite-clip termination. XHand Cartesian state, position targets, soft-failure termination and CUDA physics collection graphs are not claimed equivalent.
+All 1,536 policy episodes open the door. The untrained reference controls also open every start and give a higher return of 9.03533.
 
-Every final checkpoint is evaluated over the complete 226-control clip on the same 256 starts: one nominal and 255 fixed multivariate hand/root perturbations. All **1,536** policy episodes are finite and open the door. Targets and initial states are not fitted to policy outcomes. Results cover one demonstration; they do not establish held-out-motion or large-perturbation robustness.
+The [Door configurations](README.md) adapt `hand-supertrack-accurate` and `hand-supermimic-accurate`
+at `69b818e2f7eae33828b8de0f434409d72394555e` to joint states and residual controls in native MuJoCo.
+Each run collects 65,536 warmup transitions and trains for 40,960,000 transitions in 2,048 worlds.
 
 ## Final tracking
 
@@ -25,7 +31,8 @@ Each trained entry is the **mean ± sample standard deviation over three trainin
 
 SuperTrack slightly reduces root translation error, but worsens hand, door and latch errors and total return. SuperMimic worsens all four mean tracking errors and return. The control prior physically replays an already successful demonstration, so these small initial perturbations provide a strong control baseline and limited room for improvement. Opening alone conceals these tracking regressions.
 
-The [precision addendum](baseline_precision_addendum_v1.json), fixed before any final policy evaluation, requires the control to use the same float32 action rounding as the deployed policy. The original float64 control is also retained in the [machine-readable results](full_results_v1.json); its mean return differs by less than 3e-9. This does not explain the learned-policy regressions.
+The control uses the same float32 rounding as the deployed policy. Replaying in float64 changes the mean return by
+less than 3e-9. [Full results](full_results_v1.json) · [Control precision](control_precision_comparison_v1.json)
 
 ## Every final seed
 
@@ -38,47 +45,28 @@ The [precision addendum](baseline_precision_addendum_v1.json), fixed before any 
 | supermimic | 1 | 8.94171 | 1.1174 | 0.05366 | 0.01008 | 0.02034 | 256/256 | 92.76 | 5.71 |
 | supermimic | 2 | 8.87208 | 1.2247 | 0.05140 | 0.02909 | 0.03675 | 256/256 | 88.02 | 5.69 |
 
-## Execution cost and efficiency
+## Training and evaluation cost
 
-Runtime: Python 3.12.3, PyTorch 2.11.0+cu126, MuJoCo 3.15.0, NVIDIA L40S and Xeon Platinum 8468V. Each run uses one GPU and eight physical CPU cores. At most three seeds run concurrently; each seed queue runs SuperTrack followed by SuperMimic. The host is shared, so these are observed run times rather than isolated hardware benchmarks.
+Each run uses an L40S and eight physical cores. Three seeds can run concurrently on a shared host.
+Training takes 87.61 ± 1.00 min per SuperTrack seed and 90.44 ± 2.37 min per SuperMimic seed.
+The clock starts after loading the reference and model. Evaluation includes writing the results.
 
-| Method | Training minutes per seed, mean ± sample SD |
-| --- | ---: |
-| supertrack | 87.61 ± 1.00 |
-| supermimic | 90.44 ± 2.37 |
+The six runs span 183.27 min and 8.9949 GPU-hours of allocated time including warmup, startup, training and evaluation.
+A separate launch ended before training and accounts for another 20.80 s and 0.0172 allocated GPU-hours.
+The [CPU measurements](collector_speed_v1.json) cover collection alone.
 
-The six-run study takes **183.27 minutes wall time** and **8.9949 summed guarded GPU-hours**. Guarded allocation includes admission, exact-capacity warmup, startup, training and final evaluation; it is not GPU busy time. Training timers start after reference/model loading. Evaluation timers include physical evaluation and artifact writing. Per-run guarded costs are retained in the JSON.
+## Policy preview
 
-The [failed first launch](failed_launch_cost_v1.json) adds 20.80 seconds wall time and 0.0172 guarded GPU-hours; it failed before any training transition because the import path was missing. Development experiments, checks and rendering are separate from these study totals. These figures are not total project-development cost.
-
-The [matched collector measurement](collector_speed_v1.json) compares Python and compiled native stepping with identical solver settings and 2,048 worlds on eight physical cores. At three physical phases, medians are 316.8/333.8/341.4 ms for Python and 64.0/198.5/62.7 ms for the compiled path. Contact trajectories, resets and previous actions match the serial oracle bit for bit. This is a collection speed comparison, not a controlled whole-training speedup or a comparison with XHand on an A100.
-
-## Selected trained-policy preview
-
-The preregistered [selection rule](presentation_plan_v1.json) gives normalized tracking RMSE **0.042896** for SuperTrack and **0.114529** for SuperMimic over all seeds and starts. The selected video shows SuperTrack seed 0, nominal episode 0, final iteration 20,000, at native speed. It displays every second saved frame in [0, 226), excluding the terminal state. No best-seed or visually favorable episode is selected.
+[Normalized tracking RMSE](presentation_plan_v1.json) over all seeds and starts is 0.042896 for SuperTrack
+and 0.114529 for SuperMimic. The preview uses seed 0 and the nominal start of the lower-error configuration.
 
 ![SuperTrack final policy in the native Adroit scene](../../docs/media/adroit_door/policy.webp)
 
-The native scene and NDM Gym mark are retained. This is a render of saved physical policy-evaluation states, not another physics run. The [preview provenance](preview_v1.json) records input/output hashes and camera/window settings. DAPG and Gymnasium-Robotics provide the reference and native assets; see the repository [NOTICE](../../NOTICE).
+*SuperTrack at 20,000 iterations, seed 0, episode 0. Every second frame from 0 through 225 at native speed.*
 
-## Upstream synchronization
+[Camera and frame range](preview_v1.json) · [DAPG and Gymnasium-Robotics credits](../../NOTICE) ·
+[Preparation, training and rendering](../../docs/tasks/adroit_door.md)
 
-The formal runs retain their frozen runtime source identity, included in commit
-`bebd40b45ce1016e663c6306afd3e4e7cb7562e9`. The contribution was subsequently
-synchronized with upstream `cc1d71cfceb99cbefe1dcb2c25e503839726b769` to resolve a
-NOTICE conflict and preserve upstream's newer algorithms and documentation.
-Door's referenced symbols in changed shared modules are structurally unchanged.
-The [compatibility record](upstream_compatibility_v1.json) compares the frozen and
-merged versions: both methods' 20-update full-capacity probes are bit-exact in
-model/optimizer, collector, replay and random state; redeployment of all six
-original final checkpoints gives identical physical arrays and per-episode
-metrics for all 1,536 episodes. These checks are additional compatibility
-evidence, not new full-budget runs or replacements for the frozen study.
-
-## Validation and reproduction
-
-The final submission tree passes `make test-fast` (837 passed, 221 skipped, 64 deselected) and `make test` (844 passed, 278 skipped), with unchanged upstream equivalence and golden tests. Separate Door GPU checks pass 44 tests; two fused-on-CPU combinations are intentionally unsupported. The [validation record](validation_v1.json) states exact versions, scope, timings and evidence hashes. Skipped upstream GPU tests are not passes: known unmodified Triton configurations exceed L40S per-block shared memory. This does not certify the complete upstream GPU suite.
-
-The [task guide](../../docs/tasks/adroit_door.md) provides pinned input preparation, native-loop build, training, evaluation and rendering commands. The [preparation check](preparation_equivalence_v1.json) regenerates the frozen physical arrays exactly. Fresh-process recovery for both full-capacity methods preserves optimizer, replay, simulator and random state exactly. The result aggregator verifies frozen source/input identities, all six final checkpoint hashes, complete update counts, identical evaluation starts and finite raw episode metrics before computing the statistics.
-
-Raw demonstration archives, meshes, checkpoints, run logs and trajectory archives remain outside Git. Compact result/provenance records and the selected WebP are included. Historical reduced-budget results remain in the development notes and do not substitute for these runs.
+The [preparation check](preparation_equivalence_v1.json) reproduces the position, velocity and action arrays exactly.
+Repeating evaluation from all six saved checkpoints reproduces the physical arrays and per-episode metrics
+for all 1,536 episodes.

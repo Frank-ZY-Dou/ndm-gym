@@ -1,5 +1,7 @@
 # Adroit Door tracking: results on A100 40GB
 
+Contributed by [Yifan Kang](https://github.com/YIFANK) ([#3](https://github.com/Frank-ZY-Dou/ndm-gym/pull/3)).
+
 The task, its preparation and the contributed study on an L40S: [README](README.md), [full results](full_results_v1.md).
 Every run here: one A100 40GB SXM4 and eight physical cores of a Xeon Platinum 8357B, 20,000 iterations in 2,048 worlds,
 the contributed implementation as it is (eager fp32 learning on the GPU, native MuJoCo collection on the CPU), evaluated
@@ -74,7 +76,7 @@ SuperTrack's has the higher return and the lower hand error, SuperMimic's the lo
 
 ## The settings screen
 
-A development screen with the door and latch started open: per algorithm the contributed configuration and seven single
+With the door and latch started open, each algorithm used the contributed configuration and seven single
 changes, five of them the same for both and two of its own terms; training seed 0, 6,000 iterations, a snapshot every
 500 evaluated on the 256 starts. Opened and return: the mean of the snapshots at 5,000 and 6,000 iterations; first at
 99 %: the first snapshot with 99 % of the starts open, in iterations (-: none). The contributed configuration and the

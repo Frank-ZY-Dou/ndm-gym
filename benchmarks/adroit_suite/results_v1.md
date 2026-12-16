@@ -1,4 +1,6 @@
-# Full-budget single-seed results
+# Single-seed Adroit tracking results
+
+Contributed by [Yifan Kang](https://github.com/YIFANK) ([#11](https://github.com/Frank-ZY-Dou/ndm-gym/pull/11)).
 
 Each learned entry is one fresh seed (0), 20,000 iterations and 2,048 worlds, evaluated at the final checkpoint on the same 256 starts as the float32 reference-control prior. Door remains in its independent three-seed contribution. No standard deviation across training seeds can be estimated here.
 
@@ -84,13 +86,13 @@ These sub-millimetre margins explain why average tracking and native success dis
 
 One demonstration and one training seed per method do not establish held-out-motion generalization or seed robustness. The explicit residual prior already supplies demonstration controls; its successes cannot be credited to policy learning.
 
-## Compute and audit
+## Training cost
 
-The six guarded runs span 2.56 hours of wall time and sum to 12.68 allocated GPU-hours. Each uses one L40S and eight disjoint physical CPU cores. These costs include guard overhead and final evaluation, but exclude reference preparation, prechecks, CPU software tests and rendering. Per-run training times above are measured, not extrapolated from a short prefix.
+The six single-seed runs span 2.56 hours of wall time and sum to 12.68 allocated GPU-hours. Each uses one L40S and eight disjoint physical CPU cores. These costs include scheduling overhead and final evaluation. Reference preparation, CPU checks and rendering are excluded. Per-run training times above are measured, not extrapolated from a short prefix.
 
 Every run completed 40,960,000 training transitions plus 65,536 warmup transitions, 80,000 world-model optimizer steps and 19,700 policy optimizer steps. SuperMimic additionally completed 394,000 critic optimizer steps. Checkpoint/input/source identities, counts, all 256 starts and finite stored physical trajectories are audited by `tools/summarize_adroit_suite.py`.
 
-[Machine-readable results and evidence hashes](results_v1.json) · [Fixed protocol](protocol_v1.json) · [Preflight performance and equivalence](preflight_v1.md) · [Contribution checklist](contributing_checks.md).
+[Machine-readable results](results_v1.json) · [Collector timings and numerical checks](preflight_v1.md).
 
 ## Selected trained-policy previews
 

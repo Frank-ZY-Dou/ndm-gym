@@ -1,20 +1,18 @@
 # Adroit Door demonstration tracking
 
+The hand tracks a DAPG demonstration with 28 actuators. Both policies add a bounded correction to the recorded
+controls. The door and latch move through contact alone. Opening and tracking error are measured separately.
 Contributed by [Yifan Kang](https://github.com/YIFANK) ([#3](https://github.com/Frank-ZY-Dou/ndm-gym/pull/3)).
 
-A native Adroit hand tracks a physically replayed door-opening demonstration.
-The 28 hand actuators must move the hand, turn the passive latch and open the
-passive door. The task measures hand, door and latch tracking separately from
-opening. There are no door/latch actuators, external assistance forces or
-per-step assignments to the reference state during physical evaluation.
+| goal | configuration | result |
+|---|---|---|
+| most accurate, door and latch offset by up to 0.3 rad | `train_door_full --door-latch-offset 0.3` with `--method supertrack --residual-scale 0.2` and `--method supermimic` | 99.3 ± 0.8 % and 99.5 ± 0.9 % open, return 8.165 ± 0.054 and 7.927 ± 0.066 (seeds 0–2, A100 40GB) |
+| time to the target, not engineered | same offset with `--method supertrack --lr 8e-4` and `--method supermimic` | 99 % open after 35.5 ± 13.6 and 13.1 ± 7.9 min, ending at 91.1 ± 6.4 % and 99.5 ± 0.9 % open (seeds 0–2, A100 40GB) |
+| most accurate, demonstration start | `train_door_full --method supertrack` and `--method supermimic` | 256/256 open per seed for both, return 9.018 ± 0.013 and 8.934 ± 0.044 (seeds 0–2, A100 40GB) |
 
-The full-budget trainer implements native Door adaptations of SuperTrack and
-SuperMimic. Both use an **explicit demonstration-control residual prior**: the
-policy observes the simulated state and adds a bounded correction to the current
-reference hand action. A zero-residual policy already opens this reference, so
-opening alone does not demonstrate learned feedback or improvement. The
-[benchmark](../../benchmarks/adroit_door/README.md) records the frozen protocol,
-measured execution paths, controls and study status.
+Replay alone opens every demonstration start and 65.2 % of the offset starts. A learned correction brings the latter to about 99 %.
+
+[Every A100 seed](../../benchmarks/adroit_door/results_a100.md) · [Benchmark](../../benchmarks/adroit_door/README.md)
 
 ## Prepare the physical reference
 
@@ -63,12 +61,8 @@ improve matching.
 The supported engine's arrays define the study targets. The 3.1.6 and 3.15.0
 engines are not numerically equivalent: their door-angle RMSE on this replay is
 0.002535 rad. The [preparation check](../../benchmarks/adroit_door/preparation_equivalence_v1.json)
-verifies that the public preparation chain regenerates the frozen study's
-positions, velocities and actions bit for bit, and its XML byte for byte on the
-same asset paths. Archive hashes can differ because metadata includes paths and
-measured timing. `preparation.json` records fresh diagnostics and identities;
-historical supported-reference metadata inherited legacy diagnostics and is not
-used as current-engine performance evidence.
+reproduces the positions, velocities and actions bit for bit and the XML byte for byte on the same asset paths.
+Archive hashes can differ because metadata includes timing and file paths.
 
 ## Train SuperTrack and SuperMimic
 
@@ -87,20 +81,10 @@ python -m ndm_gym.train_door_full --method supertrack --seed 0 \
 ```
 
 Repeat for seeds 1 and 2 and for `--method supermimic`, using independent output
-directories. Every formal seed starts fresh and runs 20,000 iterations in 2,048
-worlds. The [frozen protocol](../../benchmarks/adroit_door/full_protocol_v1.json)
-uses four model updates per iteration, a 300-iteration model-only phase, policy
-batch 4,096, horizon 16 and five future goal frames. SuperMimic also uses its
-lambda-return critic. Streaming normalization, physical-phase initialization,
-GPU replay sampling, fused Adam and cosine learning-rate decay are part of this
-protocol. `--development-steps` is for diagnostics, not formal study runs.
-
-The named Hand accurate configurations supply the applicable model capacity,
-optimizer and training budget. Door uses articulated native joint states and
-control units rather than XHand Cartesian states and position targets. It has
-finite-clip termination, no XHand soft-failure penalty and no CUDA physics
-collection graph. These adaptations are explicitly enumerated in the protocol;
-they are not claims of literal task or controller equivalence.
+directories. Each seed trains for 20,000 iterations in 2,048 worlds with four model updates per iteration.
+After 300 model-only iterations the policy uses batches of 4,096, a horizon of 16 and five future goal frames.
+SuperMimic also fits a lambda-return critic. Both methods use native joint states, a finite clip, streaming
+normalization, phase initialization, replay on the GPU, fused Adam and cosine learning-rate decay.
 
 Collection uses native CPU physics with bounded persistent workers and a compiled
 batch loop. The same contact solver and control mapping are retained. The
@@ -111,10 +95,7 @@ includes learning and must be reported separately from collection speed.
 
 Checkpoints include model and optimizer states, normalizers, every world's full
 physical state, replay and CPU/CUDA random states. `--resume` takes a trusted
-checkpoint and a new output directory; source and protocol identities must match.
-Fresh-process recovery has been checked against uninterrupted updates for both
-methods. On shared machines, select GPUs and CPU affinity explicitly and leave
-memory, disk and compute headroom for other users.
+checkpoint and a new output directory with matching source and configuration.
 
 ## Evaluate the final policy and control
 
@@ -127,20 +108,13 @@ python -m ndm_gym.eval_door_full \
   --output /path/outside/repository/supertrack-seed0-evaluation
 ```
 
-Formal evaluation requires the iteration-20,000 checkpoint and checks the actual
-optimizer counts. It uses one nominal and 255 fixed, multivariate perturbed hand
-starts, with the same starts for every method and seed. It retains every physical
-trajectory and reports full-clip root translation error in metres, hand/door/latch
-errors in radians, tracking return, finiteness and opening. Report all three seed
-means and their sample standard deviation; do not choose the best seed or an
-intermediate checkpoint. This is one demonstration, not held-out-motion evidence.
+Evaluation checks the optimizer counts at iteration 20,000. It reports full-clip root translation error in metres,
+hand, door and latch errors in radians, tracking return and opening on the same 256 starts for every method and seed.
 
 Run `tools/eval_door_control.py` with the same `--model`, `--reference` and
 `--native-library`, plus a new `--output` directory, for the untrained
 zero-residual control rounded to float32 exactly as deployed by the policy.
-The [precision addendum](../../benchmarks/adroit_door/baseline_precision_addendum_v1.json)
-retains the original float64 control too. Learned-improvement comparisons use the
-deployed float32 control, not opening alone.
+The [control comparison](../../benchmarks/adroit_door/control_precision_comparison_v1.json) also includes float64 replay.
 
 ## The door and latch started open
 
@@ -177,15 +151,11 @@ sidecar. The exclusive endpoint above omits the terminal state. Rendering assign
 saved states for display; it is not another physics evaluation. Without
 `--rollouts`, the output is explicitly labelled as a reference, not a policy.
 
-The [presentation rule](../../benchmarks/adroit_door/presentation_plan_v1.json)
-selects the README method by normalized tracking error over all three seeds and
-all 256 starts, then shows its seed 0 nominal episode. It does not select a
-visually favorable seed. Keep raw trajectories, checkpoints and large recordings
-external; publish only the selected compact WebP preview. Credit DAPG and
-Gymnasium-Robotics alongside the preview; the repository NOTICE records the
-source versions and notices.
+The [preview](../../benchmarks/adroit_door/full_results_v1.md#policy-preview) uses seed 0 and episode 0.
+The method is selected by normalized error over all seeds and starts. The repository NOTICE credits DAPG and
+Gymnasium-Robotics.
 
-## Interfaces and development history
+## Interfaces
 
 `DoorReference.load` reads the non-pickle archive without importing a simulator.
 `DoorTask` provides observation, goal, reward, termination and opening heads on
@@ -195,11 +165,5 @@ maps normalized hand controls to physical native actuator units. `DoorPhysics`
 is the single-world correctness adapter; it preserves the terminal state until
 explicit reset and rejects applied assistance forces.
 
-`DOOR_ALGOS` registers the native Door algorithms. The standalone `DoorPolicy`,
-residual-update diagnostic and older episode-round trainers remain development
-interfaces; they are not the full-study runner. Historical supervised pilots,
-reduced-budget runs and commands are retained in the
-[development notes](../../benchmarks/adroit_door/development_notes.md),
-[replay results](../../benchmarks/adroit_door/results.md) and
-[legacy runner guide](../../benchmarks/adroit_door/README.md#legacy-development-runner).
-Their budgets and results must not be relabelled as the formal study.
+`DOOR_ALGOS` registers the native Door algorithms. See [reference replay](../../benchmarks/adroit_door/results.md)
+and [training commands](../../benchmarks/adroit_door/README.md).

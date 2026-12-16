@@ -1,11 +1,5 @@
-# Historical episode-runner configuration audit
+# Adroit Door configuration mapping
 
-`upstream-69b818e.json` records the expanded upstream named Hand configurations.
-`door-mapping3017.json` maps those arguments to the legacy `train_door_online`
-episode-runner preset. `tools/verify_door_config_mapping.py` checks declaration
-consistency, not runtime equivalence, convergence or contribution acceptance.
-
-These files do **not** describe the newer `train_door_full` study. Its frozen
-budget, method settings, native-Door adaptations and evaluation rules are in
-[`../full_protocol_v1.json`](../full_protocol_v1.json). Historical reduced-budget
-runs must not be relabeled as full-budget evidence.
+`upstream-69b818e.json` records the expanded Hand configurations. `door-mapping3017.json` maps their arguments
+to the `train_door_online` preset. `tools/verify_door_config_mapping.py` checks the mapping.
+For the 20,000-iteration `train_door_full` settings and results, see the [benchmark](../README.md).

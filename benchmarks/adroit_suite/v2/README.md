@@ -1,35 +1,50 @@
-# Hammer precision study and three-seed follow-up
+# Nail position and success in Adroit Hammer
 
-All 18 formal runs are complete; see [the three-seed report](results.md). The original single-seed study, including its failed SuperMimic Hammer policy, remains in [results_v1.md](../results_v1.md). No failed result is overwritten or relabelled as a repair.
+Contributed by [Yifan Kang](https://github.com/YIFANK) ([#11](https://github.com/Frank-ZY-Dou/ndm-gym/pull/11)).
 
-## Diagnosis of the original policy
+Hammer succeeds when the final nail is strictly less than 10 mm from the goal. The demonstration ends at
+9.912779 mm. This leaves only 0.087221 mm of clearance.
 
-Native forward kinematics reproduces the reported zero success rate: all 256 final nail-to-goal distances are at least 10.000279 mm, above the original strict 10 mm threshold. The median is 10.166045 mm. The reference itself finishes at 9.912779 mm, a margin of only 0.087221 mm.
+| goal | configuration | result |
+|---|---|---|
+| most accurate on Hammer | `--method supertrack` and `--method supermimic --nail-tracking-std .001` | 100.0 ± 0.0% / 73.0 ± 45.0% (seeds 0–2, one L40S per run) |
 
-The original reward uses a 10 mm nail tracking width. On the nominal final policy state, the 0.274496 mm nail-coordinate error still receives 0.999247 of that term's maximum. Reducing the width to 1 mm would increase its local reward gradient from 0.05486 to 5.09156 per metre, with the same reference target. The original learned model's 16-step open-loop nail RMSE is 0.189034 mm over 128 fixed starts from the nominal physical rollout, larger than the reference's success margin. These measurements identify a weak precision signal and a fragile reference margin; they do not alone prove that reward precision is the only cause. [Diagnostic data](diagnostic_v1_model.json).
+Mean nail error is 0.332 mm for SuperTrack and 0.206 mm for SuperMimic. The lower mean error for
+SuperMimic comes with greater variation in final success across seeds.
 
-## Controlled experiment
+## Why the threshold matters
 
-The [protocol](development_protocol.json) was fixed before the runs. Three SuperMimic configurations use the same fresh development seed 3065, 6,000 iterations, 2,048 worlds, complete configured updates and the original 20k learning-rate schedule. Only the optional nail tracking width changes: 10 mm, 1 mm or 0.5 mm. The reference, physical model, solver, controls, native success threshold and evaluation metrics remain unchanged. Development evaluation uses its own 256 fixed starts (seed 3065).
+In the [single-seed measurements](../results_v1.md), SuperMimic at 10 mm succeeds on 0 of 256 starts.
+All 256 final nail distances are at least 10.000279 mm and the median is 10.166045 mm.
 
-All tracking returns and normalized errors use the original v1 reporting widths, even when training uses a narrower reward kernel. Training reward configuration is recorded in the protocol and checkpoint identity. An incompatible configuration cannot load a checkpoint silently. The option is rejected for Pen and Relocate.
+The original nail reward has a width of 10 mm. On the nominal final policy state, the 0.274496 mm nail-coordinate error still receives 0.999247 of that term's maximum. Reducing the width to 1 mm would increase its local reward gradient from 0.05486 to 5.09156 per metre, with the same reference target. The original learned model's 16-step open-loop nail RMSE is 0.189034 mm over 128 fixed starts from the nominal physical rollout, larger than the reference's success margin. These measurements identify a weak precision signal and a fragile reference margin; they do not alone prove that reward precision is the only cause. [Diagnostic data](diagnostic_v1_model.json).
 
-A candidate must have at least 95% native final success, finite trajectories on all 256 starts, and fixed-metric normalized tracking RMSE at most 0.1. Eligible candidates are ranked by success, then tracking error. If none passes, the next hypothesis will be registered separately before another run. Short development prefixes are not counted as completed formal seeds.
+## Reward width
 
-The formal training source matches `ndm_gym/` in commit `1fbef65`, based on upstream `7e1c17d`. Subsequent integration with upstream `76b9914` preserves the default execution; [full-capacity compatibility checks](upstream_compatibility.json) match exactly. Named Hand accurate settings are retained in their native Adroit adaptation; the separate Door contribution is unchanged.
+Only SuperMimic used a sweep of three widths on Hammer. Each fit used seed 3065, 6,000 iterations,
+2,048 worlds, the original 20,000-iteration learning-rate schedule and the same 256 evaluation starts.
+Reported tracking errors use the original widths throughout.
 
-## Development result
+| Nail reward width | Final success | Normalized tracking RMSE |
+|---|---:|---:|
+| 10 mm | 17/256 (6.64%) | 0.069817 |
+| 1 mm | 256/256 (100%) | 0.097843 |
+| 0.5 mm | 110/256 (42.97%) | 0.147558 |
 
-All three runs completed exactly the registered 6,000-iteration budget. The original 10 mm kernel succeeded on 17/256 starts (6.64%), 1 mm on 256/256 (100%), and 0.5 mm on 110/256 (42.97%). Fixed-metric normalized tracking RMSE was respectively 0.069817, 0.097843 and 0.147558. Only 1 mm passed both registered gates and it is selected. Its overall tracking error increased about 40% relative to the same-budget control; this is a development-seed task-success gain, not an overall tracking-precision improvement. The formal results below do not establish a robust repair. [All candidate results](development_results.json).
+At 1 mm every start succeeds on this seed, but normalized tracking error increases by about 40% relative
+to 10 mm. Final nail distances at 1 mm range from 9.494850 to 9.860450 mm, with a median of 9.671138 mm.
+The 10 mm setting has a median of 10.185109 mm.
 
-Recomputed final native distances for 1 mm range from 9.494850 to 9.860450 mm, with median 9.671138 mm, entirely below the original 10 mm threshold. The original configuration's median is 10.185109 mm. [Native distance diagnostic](development_thresholds.json). No reference trajectory or reference control, contact property or success threshold was changed.
+## Training seeds 0, 1 and 2
 
-The [formal protocol](formal_protocol.json) now fixes 18 fresh complete runs on the integrated source. Hammer SuperMimic uses 1 mm; SuperTrack retains its original 10 mm setting and its distinct L1 objective. Pen/Relocate retain their original defaults. The initial schedule ran all six Hammer runs first and required every SuperMimic seed to pass the fixed success and error gates before continuing. Development seed 3065 is excluded from the formal seeds 0, 1 and 2. Those full-budget results now show that this gate failed; see below.
+The [18 full runs](results.md) use 20,000 iterations on each task. SuperTrack retains its 10 mm width
+for the Hammer L1 objective. SuperMimic uses 1 mm on Hammer. Pen and Relocate use the defaults.
+The physical success threshold and the reporting widths stay fixed.
 
-## Full-budget Hammer outcome and publication scope
+SuperTrack succeeds on 256/256 starts in each Hammer run. SuperMimic succeeds on 54/256, 256/256 and
+251/256 (21.09%, 100%, 98.05%). Its normalized tracking RMSE is 0.073089, 0.062580 and 0.093070.
+The 1 mm setting falls below 95% success on seed 0.
 
-All six Hammer runs completed the original 20,000 iterations. SuperTrack succeeds on 256/256 starts in every seed. SuperMimic succeeds on 54/256, 256/256 and 251/256 starts (21.09%, 100%, 98.05%); fixed normalized tracking RMSE is respectively 0.073089, 0.062580 and 0.093070. Thus the 1 mm change does **not** establish a robust task-success repair. The original effect-size gate failed and is retained in the evidence.
-
-Native forward kinematics places all 202 failed seed-0 episodes between 10.000 and 10.326 mm from the nail goal (median over all episodes 10.036 mm); seed 2 has five failures, with maximum distance 10.030 mm. The original strict 10 mm predicate is unchanged. This is physical threshold sensitivity, not a mismatch between archived native outcomes and the evaluator.
-
-The [scope addendum](publication-scope-addendum.json) retains the failed gate and completes all twelve originally planned Pen/Relocate runs. CONTRIBUTING does not require 95% task success. No training condition, budget, seed, reference, metric or success threshold changes; the failed Hammer result is not omitted or relabelled as a successful repair. All 18 runs, source/input/count audits and physical evaluation records are included in the [complete report](results.md).
+The 202 failed episodes on seed 0 end 10.000–10.326 mm from the nail goal. The median over all 256 starts is
+10.036 mm. Seed 2 has five failures and a maximum distance of 10.030 mm.
+[Final nail distances](formal-threshold-diagnostic.json).
