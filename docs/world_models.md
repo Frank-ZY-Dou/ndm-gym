@@ -72,3 +72,6 @@ bf16 parameters and RigidFormer's token attention kernel. `fused` adds Triton ke
   non-affine `exp_min_y` floor-clearance channel, and 17-link robot hand grasping a free apple) and
   `worldmodels.uipc_cloth_patches.BunnyClothWorldModel` (geodesic cloth patches via `worldmodels.shell_patches`, `K=32, m=6`),
   each supporting both flattened MLP and token-level RigidFormer backbones ([results](libuipc.md)).
+- **Multi-body contact (`domino_cascade`, `rigid_pile`, `clutter_push_mpc`)**: `MultiBodyRigidFormer` (per-object tokens,
+  `translation_mode="xy"`, `r_cut=0.55 m`) beside a flat `MultiBodyMLP` (`translation_mode="none"`) on MuJoCo
+  contact scenes with 6–14 objects and closed-loop CEM MPC ([results](multibody_contact.md)).

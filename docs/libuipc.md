@@ -26,11 +26,11 @@ budget.*
 
 | goal | configuration | result |
 |---|---|---|
-| `kirchhoff_rod_bending`: most accurate | `UipcWorldModel` RigidFormer (`dim=128, layers=3, heads=4`, 0.62M params) | 8f **0.74 ± 0.20 mm**, 32f **3.72 ± 0.73 mm** (−87.0% vs MLP 28.58 mm); seeds 7–9, 1× A100 40GB |
-| `abd_fem_cube_stack` (base): most accurate | `UipcWorldModel` RigidFormer (`dim=192, layers=3, heads=4`, 1.41M params) | 8f **6.22 ± 0.19 mm**, 32f **39.53 ± 0.62 mm** (−42.2% vs MLP 68.42 mm); seeds 7–9, 1× A100 40GB |
-| `abd_fem_cube_stack` (floor channel): most accurate | `UipcWorldModel` RigidFormer + `exp_min_y` clearance (1.41M params) | 8f **6.18 ± 0.17 mm**, 32f **38.82 ± 0.94 mm** (−44.0% vs MLP 69.30 mm); seeds 7–9, 1× A100 40GB |
-| `robot_hand_grasp_apple`: most accurate | `UipcWorldModel` RigidFormer (`dim=128, layers=3, heads=4`, 0.63M params) | 8f **5.59 ± 0.09 mm**, 32f **62.66 ± 0.66 mm** (−4.0% vs MLP 65.25 mm); seeds 7–9, 1× A100 40GB |
-| `bunny_cloth`: most accurate | `BunnyClothWorldModel` Patch-NDM RigidFormer (`K=32, m=6`, 0.63M params) | 8f **14.03 ± 0.09 mm**, 32f **38.70 ± 1.01 mm** (−41.7% vs MLP 66.37 mm); seeds 7–9, 1× A100 40GB |
+| `kirchhoff_rod_bending`: most accurate | `UipcWorldModel` RigidFormer (`dim=128, layers=3, heads=4`, 0.62M params) | 8f **0.74 ± 0.20 mm**, 32f **3.72 ± 0.73 mm** (−87.0% relative to MLP 28.58 mm); seeds 7–9, 1× A100 40GB |
+| `abd_fem_cube_stack` (base): most accurate | `UipcWorldModel` RigidFormer (`dim=192, layers=3, heads=4`, 1.41M params) | 8f **6.22 ± 0.19 mm**, 32f **39.53 ± 0.62 mm** (−42.2% relative to MLP 68.42 mm); seeds 7–9, 1× A100 40GB |
+| `abd_fem_cube_stack` (floor channel): most accurate | `UipcWorldModel` RigidFormer + `exp_min_y` clearance (1.41M params) | 8f **6.18 ± 0.17 mm**, 32f **38.82 ± 0.94 mm** (−44.0% relative to MLP 69.30 mm); seeds 7–9, 1× A100 40GB |
+| `robot_hand_grasp_apple`: most accurate | `UipcWorldModel` RigidFormer (`dim=128, layers=3, heads=4`, 0.63M params) | 8f **5.59 ± 0.09 mm**, 32f **62.66 ± 0.66 mm** (−4.0% relative to MLP 65.25 mm); seeds 7–9, 1× A100 40GB |
+| `bunny_cloth`: most accurate | `BunnyClothWorldModel` Patch-NDM RigidFormer (`K=32, m=6`, 0.63M params) | 8f **14.03 ± 0.09 mm**, 32f **38.70 ± 1.01 mm** (−41.7% relative to MLP 66.37 mm); seeds 7–9, 1× A100 40GB |
 
 **Across all five benchmark arms and all 15 seed pairs in both training budgets, the token-level RigidFormer reduces
 8-, 16-, and 32-frame open-loop position RMSE below the flattened MLP while using 1.4–4.3× fewer parameters.**
@@ -131,8 +131,8 @@ only; batched Patch-NDM rollout throughput was not logged in that script).*
   and interacts through shared attention weights rather than memorizing fixed index-to-index couplings across a wide
   flattened input vector (`128 × 27 = 3,456` state coordinates for the cube stack).
 - **Local patch dynamics on thin cloth:** on `bunny_cloth`, compressing the 400-vertex mesh into 32 geodesic patches
-  (`shell_patches.py`) lets RigidFormer track inter-patch draping and collision with the bunny at half the 32-frame
-  vertex error and markedly lower edge strain (`p99` 0.49 vs 0.85).
+  (`shell_patches.py`) gives a 32-frame vertex RMSE of 38.70 mm for RigidFormer and 66.37 mm for the flat MLP.
+  The 99th percentile of edge strain is 0.49 and 0.85, respectively.
 - **Small gain when only one free body moves:** on `robot_hand_grasp_apple`, 17 of 18 bodies are teacher-forced hand
   links and only one rigid apple is integrated, so the open-loop gap narrows to −12.7% at 8 frames and −4.0% at 32
   frames.

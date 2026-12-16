@@ -446,7 +446,7 @@ All quantities in this group are CU(n−1) snapshots: object/eef at time n−1, 
 
 | term | weight | formula | ref |
 |---|---|---|---|
-| impact_force_l2 | 1.0 | −Σ_f min((F̄_f/W)²·fc_f, 10). F̄ = mean over the 3 stored physics substeps of the net contact force magnitude. W = 9.81·Σ link masses of **env 0** after startup mass randomization (rewards are built after startup hooks, ENV:246-247 vs 259). fc = first contact within the last 0.02 s [IL `compute_first_contact`] | RF:83-103 |
+| impact_force_l2 | 1.0 | −Σ_f min((F̄_f/W)²·fc_f, 10). F̄ = mean over the 3 stored physics substeps of the net contact force magnitude. W = 9.81·Σ link masses of **env 0** after startup mass randomization (rewards are built after startup hooks, ENV:246-247, then ENV:259). fc = first contact within the last 0.02 s [IL `compute_first_contact`] | RF:83-103 |
 | feet_slip | 0.5 | −Σ_f 1[current contact time > 0.02 s]·clamp(‖v_f,xy‖ − 0, 0, 1) (COM linear velocity) | RF:11-32 |
 | feet_air_time | 5.0, thres 0.5 | Σ_f min(t_air,last,f − 0.5, 0)·fc_f, i.e. a penalty (≤0) on touchdowns after short swings; `soft_discount` 1.0 means the discount is unchanged | RF:106-154 |
 | survival | 1.0 | +1 | RC:12-14 |

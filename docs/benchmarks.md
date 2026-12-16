@@ -31,16 +31,17 @@ pages for the deformable backends).
 
 | Study | Scope | Report |
 |---|---|---|
-| **NDMs as simulators** | Batched throughput vs MuJoCo-Warp, MJX, NablaEngine and Genesis | [results](../benchmarks/ndm_speed/results.md) |
-| **NDMs against Steel** | G1 world models vs Skild AI Steel on 1 and 4 A100 GPUs, per-phase timing | [results](../benchmarks/steel/results.md) |
-| **Open-loop drift** | 1- to 128-step open-loop drift vs closed-loop tracking accuracy | [results](../benchmarks/ndm_drift/results.md) |
-| **Policy ranking in a learned simulator** | Spearman correlation with physics on contact-free vs contact tasks | [Policy ranking](ranking.md) |
+| **NDMs as simulators** | NDM batched throughput beside MuJoCo-Warp, MJX, NablaEngine and Genesis | [results](../benchmarks/ndm_speed/results.md) |
+| **NDMs beside Steel** | G1 world models beside Skild AI Steel on 1 and 4 A100 GPUs, per-phase timing | [results](../benchmarks/steel/results.md) |
+| **Open-loop drift** | How 1- to 128-step open-loop drift relates to closed-loop tracking accuracy | [results](../benchmarks/ndm_drift/results.md) |
+| **Policy ranking in a learned simulator** | Spearman correlation with physics on contact-free and contact tasks | [Policy ranking](ranking.md) |
 | **RoboKit planner on NDMs** | Sampling MPC on G1 box carrying, G1 climbing and Go2 jumping | [results](../benchmarks/robokit_ndm/results.md) |
 | **mbrl-lib planner on NDMs** | CEM controller on PETS cart-pole and pusher | [results](../benchmarks/mbrl_lib/results.md) |
+| **Multi-body contact & CEM MPC** | `domino_cascade`, `rigid_pile`, `clutter_push_mpc` (6–14 objects); RigidFormer and MLP, permuted and ordered | [Multi-body contact](multibody_contact.md) |
 
 ## Deformable and multiphysics backends
 
 | Study | Scope | Report |
 |---|---|---|
-| **NeDO** | Newton `SolverNeDO` beside `SolverVBD` (4 scenes) and standalone `zhojyu/nedo` (2 scenes) | [NeDO](nedo.md) |
-| **libuipc** | Multiphysics IPC world models (rods, ABD+FEM stack, hand+apple, bunny cloth; RF vs MLP) | [libuipc](libuipc.md) |
+| **NeDO** | Newton `SolverNeDO` beside `SolverVBD` (4 base + 4 high-res scenes; a fifth not measured) and standalone `zhojyu/nedo` (2 scenes) | [NeDO](nedo.md) |
+| **libuipc** | Multiphysics IPC world models (rods, ABD+FEM stack, hand+apple, bunny cloth; RigidFormer and MLP) | [libuipc](libuipc.md) |

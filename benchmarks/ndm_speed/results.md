@@ -66,9 +66,9 @@ Physics runs out of memory beyond N = 16384.
 ## Accuracy of RigidFormer's inference paths
 
 Keypoint error (mm) after k open-loop steps on held-out data, and each path's largest relative difference from the eager
-bf16 model over all metrics (keypoints, joints, object, contact forces). "fp32 vs bf16" is bf16's own difference.
+bf16 model over all metrics (keypoints, joints, object, contact forces). "fp32 → bf16" is bf16's own difference.
 
-| task | k | eager fp32 | eager bf16 | (a) compiled | (b) bf16 copy | (c) fused blocks | fp32 vs bf16, largest | (a) largest | (b) largest | (c) largest |
+| task | k | eager fp32 | eager bf16 | (a) compiled | (b) bf16 copy | (c) fused blocks | fp32 → bf16, largest | (a) largest | (b) largest | (c) largest |
 |---|---|---|---|---|---|---|---|---|---|---|
 | move_suitcase | 8 | 13.45 | 13.46 | 13.46 | 13.47 | 13.46 | 0.09% | 0.27% | 0.31% | 0.20% |
 | move_suitcase | 32 | 66.77 | 66.56 | 66.54 | 66.25 | 66.58 | 0.53% | 0.20% | 0.92% | 0.06% |

@@ -16,10 +16,10 @@ this repository yet.
 | ∇Mimic (NablaMimic) | [sailab-ai/NablaMimic](https://github.com/sailab-ai/NablaMimic) | its own code timed |
 | ∇PO (NablaPO) | [sailab-ai/NablaPO](https://github.com/sailab-ai/NablaPO) | its own code timed; the hand tasks as a task family for it on NablaEngine ([contributed](https://github.com/Frank-ZY-Dou/ndm-gym/pull/23)) |
 | RWM | [leggedrobotics/rsl_rl_rwm](https://github.com/leggedrobotics/rsl_rl_rwm), [robotic_world_model](https://github.com/leggedrobotics/robotic_world_model), [robotic_world_model_lite](https://github.com/leggedrobotics/robotic_world_model_lite) | its code through `--algo rwm` *(ongoing)* |
-| RigidFormer | [paper](https://arxiv.org/abs/2605.09196) | world-model backbone |
+| RigidFormer | [paper](https://arxiv.org/abs/2605.09196) | world-model backbone and [multi-body contact with CEM planning](multibody_contact.md) |
 | DiffMimic | [paper](https://arxiv.org/abs/2304.03274) | its demonstration replay as an option (`--st_ref_replay`) |
 | NeRD | [NVlabs/neural-robot-dynamics](https://github.com/NVlabs/neural-robot-dynamics) | NeRD-style world model *(ongoing)* |
-| NeDO | [paper](https://zhoujingyu.com/nedo.pdf), [zhojyu/nedo](https://github.com/zhojyu/nedo), [newton-neural #8](https://github.com/newton-physics/newton-neural/pull/8) | standalone human-garment / Franka cloth and Newton `SolverNeDO` robot-soft-body backends ([results](nedo.md)) |
+| NeDO | [paper](https://zhoujingyu.com/nedo.pdf), [zhojyu/nedo](https://github.com/zhojyu/nedo), [newton-neural #8](https://github.com/newton-physics/newton-neural/pull/8) | standalone human-garment / Franka cloth and Newton `SolverNeDO` for robot contact and high-resolution cloth ([results](nedo.md)) |
 | MIMIC-MJX | [paper](https://arxiv.org/abs/2511.20532), [talmolab/vnl-playground](https://github.com/talmolab/vnl-playground) | its stick insect's tracking task, its edits and terminations ([contributed](https://github.com/Frank-ZY-Dou/ndm-gym/pull/8)); its rat and fruit fly, results in progress |
 | HDMI | [LeCAR-Lab/HDMI](https://github.com/LeCAR-Lab/HDMI) | its 13 human-object interaction tasks |
 | MuscleVAE | [wangchek/MuscleVAE_](https://github.com/wangchek/MuscleVAE_) | its muscle-actuated character |
@@ -45,7 +45,7 @@ this repository yet.
 | Isaac Lab | [isaac-sim/IsaacLab](https://github.com/isaac-sim/IsaacLab) | tracking simulator |
 | MuJoCo | [google-deepmind/mujoco](https://github.com/google-deepmind/mujoco) | models, CPU simulation; MJX in the differentiable-simulator comparison |
 | MuJoCo Warp | [google-deepmind/mujoco_warp](https://github.com/google-deepmind/mujoco_warp) | GPU simulation; the baseline of the speed comparisons |
-| Newton | [newton-physics/newton](https://github.com/newton-physics/newton) | MuscleVAE's simulation; MimicKit's *(ongoing)* |
+| Newton | [newton-physics/newton](https://github.com/newton-physics/newton) | MuscleVAE simulation, [`SolverNeDO` and `SolverVBD` on deformable scenes](nedo.md), MimicKit *(ongoing)* |
 | libuipc | [spiriMirror/libuipc](https://github.com/spiriMirror/libuipc), [spiriMirror/libuipc-samples](https://github.com/spiriMirror/libuipc-samples) | coupled ABD, FEM, cloth, and Kirchhoff rod IPC scenes for world-model benchmarks ([results](libuipc.md)) |
 | Steel (Skild AI) | [skild-ai/steel](https://github.com/skild-ai/steel), [skild-ai/newton](https://github.com/skild-ai/newton) | Newton's `SolverSteel`: timed beside the G1's world models ([results](../benchmarks/steel/results.md)); a simulation backend *(ongoing)* |
 | NablaEngine | [sailab-ai/NablaEngine](https://github.com/sailab-ai/NablaEngine) | differentiable simulator in the speed comparison |

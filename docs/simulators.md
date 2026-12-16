@@ -16,15 +16,15 @@ physics loop itself, accelerating implicit-Euler iterations while keeping the ph
 | **Newton (`SolverVBD`)** | Rigid, muscles, volumetric soft bodies & cloth | GPU / CPU | MuscleVAE character simulation; classical VBD baseline beside `SolverNeDO` | [Muscles](tasks/muscles.md) · [NeDO](nedo.md) |
 | **Steel (`SolverSteel`)** | Rigid articulated bodies & contact | GPU batched | Newton's fast rigid solver timed beside G1 world models on 1 and 4 A100 GPUs | [Steel comparison](../benchmarks/steel/results.md) |
 | **NeDO** | Soft bodies, cloth & multi-layer garments | GPU (learned inner update + DAT) | Unmodified Newton `SolverNeDO` beside `SolverVBD`, plus standalone `zhojyu/nedo` | [NeDO](nedo.md) |
-| **libuipc** | Coupled ABD rigid, FEM soft, cloth & Kirchhoff rods (IPC) | GPU (1 world/process) | Penetration-free multiphysics contact scenes for offline RigidFormer vs MLP benchmarks | [libuipc](libuipc.md) |
+| **libuipc** | Coupled ABD rigid, FEM soft, cloth & Kirchhoff rods (IPC) | GPU (1 world/process) | Penetration-free multiphysics contact scenes for offline RigidFormer and MLP benchmarks | [libuipc](libuipc.md) |
 | **NablaEngine** | Differentiable rigid articulated physics | GPU batched | Differentiable-simulator speed comparison and NablaMimic / NablaPO baselines | [NablaMimic](algorithms/nablamimic.md) · [NablaPO](algorithms/nablapo.md) |
 
 ## Dedicated simulator pages
 
-- **[NeDO](nedo.md):** Newton `SolverNeDO` beside classical `SolverVBD` on four deformable scenes and standalone
-  `zhojyu/nedo` on Franka T-shirt folding and two-layer stair climbing.
+- **[NeDO](nedo.md):** Newton `SolverNeDO` beside classical `SolverVBD` on four base and four high-resolution deformable
+  scenes (a fifth not measured) and standalone `zhojyu/nedo` on Franka T-shirt folding and two-layer stair climbing.
 - **[libuipc](libuipc.md):** coupled ABD, Neo-Hookean FEM, thin cloth, and Kirchhoff elastic rod IPC scenes, with
-  side-by-side RigidFormer vs MLP world-model accuracy across all 15 A100 seeds.
+  side-by-side RigidFormer and MLP world-model accuracy across all 15 A100 seeds.
 
 Python wrapper interfaces are documented in [API: Simulator](api/sim.md); the complete list of external engines,
 datasets, and robot models is in [Coverage](coverage.md).

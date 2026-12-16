@@ -34,10 +34,12 @@ The algorithms share one pipeline within each task:
   objects with them (MuJoCo-Warp).
 - **Animals:** MIMIC-MJX's stick insect tracking its recorded kinematics (MuJoCo-Warp); its rat and fruit fly in progress.
 - **Unitree H1** (19 DoF): one policy tracking 34 LAFAN1 clips (MuJoCo-Warp, without Isaac Lab).
-- **Deformable interaction:** soft-body and cloth grasping alongside standalone garment folding and stair climbing (Newton
-  and standalone NeDO; [results](docs/nedo.md)).
+- **Deformable interaction:** soft-body and cloth grasping, 4,225–10,201-vertex stiff and two-layer cloth drapes, and
+  standalone garment folding and stair climbing (Newton and standalone NeDO; [results](docs/nedo.md)).
 - **Multiphysics IPC:** elastic rods, rigid-soft cube stacks, a 17-link robot hand grasping a free apple, and cloth
   draping over a rigid bunny (`libuipc`; [results](docs/libuipc.md)).
+- **Multi-body contact:** toppling dominoes, a mixed rigid pile and pushing a block among clutter with CEM MPC.
+  Each RigidFormer also handles more objects than it saw during training (MuJoCo; [results](docs/multibody_contact.md)).
 
 World models also stand in for the physics inside planners: RoboKit's sampling MPC (G1 box carrying, G1 climbing, Go2
 jumping) and mbrl-lib's CEM controller (PETS' cart-pole and pusher) score their candidates on a world model of the task's
@@ -67,7 +69,7 @@ MuJoCo model.
 | Racing quadrotor | `quadrotor-supertrack-accurate`, seed 0, 6,000 iterations, trained on an A100 40GB SXM4; from the unperturbed start, in real time: the race track, the lemniscate and the ellipse flown autonomously (its task page's animations) and the piloted race track (its section's grid) | position 1.98, 1.89, 3.06 and 2.75 mm (the configuration's mean of seeds 0-2 on A100 40GB SXM4 GPUs, over 256 perturbed starts) |
 | Stick insect tracking | `stick-supertrack`, seed 14, stopped by the benchmark's rule at 3,500 iterations on an A100 40GB SXM4: clip 3 from its first frame, in real time, its last frame held | bodies 0.255 mm on clips 0-9 (that run; the configuration's mean of seeds 13-15 0.256 mm) |
 | Deformable interaction | NeDO† on Newton's `grasp_soft` and `grasp_cloth` (passing repeat 0 at 5 × 10, 0.67× speed) and standalone `zhojyu/nedo` `infer.py` (`2026-12-05.pt`, 5 iterations, dt 1/300 s) on `franka` (5.7× speed) and `two-layers` (2.25× speed) on an A100 40GB ([results](docs/nedo.md)) | lowest 4/4 passing ms/frame: NeDO† 3.27 and 5.53 (2 × 5); standalone 2.31× and 0.91× real time |
-| Multiphysics IPC | ground-truth `libuipc` (`pyuipc==0.0.30`) trajectories on `kirchhoff_rod_bending`, `abd_fem_cube_stack`, `robot_hand_grasp_apple` and `bunny_cloth` ([results](docs/libuipc.md)) | 32-frame open-loop RMSE, RigidFormer vs MLP (mm, seeds 7-9, A100 40GB): 3.72 vs 28.58, 39.53 vs 68.42, 62.66 vs 65.25 and 38.70 vs 66.37 |
+| Multiphysics IPC | ground-truth `libuipc` (`pyuipc==0.0.30`) trajectories on `kirchhoff_rod_bending`, `abd_fem_cube_stack`, `robot_hand_grasp_apple` and `bunny_cloth` ([results](docs/libuipc.md)) | 32-frame open-loop RMSE, RigidFormer / MLP (mm, seeds 7-9, A100 40GB): 3.72 / 28.58, 39.53 / 68.42, 62.66 / 65.25 and 38.70 / 66.37 |
 
 </details>
 
@@ -94,7 +96,7 @@ MuJoCo model.
 | rows | measure | GPU |
 |---|---|---|
 | NDM simulation: HDMI's scenes ([details](benchmarks/ndm_speed/results.md)), two G1s ([details](benchmarks/g1_boxing/results.md#speed)); the RigidFormer on HDMI's scenes | time per step at 4,096 worlds (two G1s: 4,096 pairs), the MLP world model's bf16 copy and the RigidFormer with fused Triton blocks; HDMI's scenes: the median of three tasks | HDMI's scenes: one H100; two G1s: one A100 80GB |
-| NDM simulation: the G1 on LAFAN1's replay windows, against Steel ([details](benchmarks/steel/results.md)) | control steps per second at 4,096 worlds: SuperTrack's acceleration MLP (`lafan1-supertrack-accurate`) and SuperMimic's semi-implicit MLP (`lafan1-supermimic-accurate`) as bf16 copies with the fused step, 14.80 M and 14.06 M, against Steel's fastest setting that passes the accuracy criteria, 0.875 M (16.9x, 16.1x); MuJoCo Warp in Isaac Lab 0.349 M (42.4x, 40.2x). On four GPUs 89.2 M and 87.1 M, Steel's 4.13 M. The network is 80 % of the world model's kernel time; articulation dynamics and collision are 73 % of Steel's | one A100 40GB SXM4 (four for the four-GPU numbers) |
+| NDM simulation: the G1 on LAFAN1's replay windows, beside Steel ([details](benchmarks/steel/results.md)) | control steps per second at 4,096 worlds: SuperTrack's acceleration MLP (`lafan1-supertrack-accurate`) and SuperMimic's semi-implicit MLP (`lafan1-supermimic-accurate`) as bf16 copies with the fused step, 14.80 M and 14.06 M, beside Steel's fastest setting that passes the accuracy criteria, 0.875 M (16.9x, 16.1x); MuJoCo Warp in Isaac Lab 0.349 M (42.4x, 40.2x). On four GPUs 89.2 M and 87.1 M, Steel's 4.13 M. The network is 80 % of the world model's kernel time; articulation dynamics and collision are 73 % of Steel's | one A100 40GB SXM4 (four for the four-GPU numbers) |
 | NDM simulation: the Adroit door ([details](benchmarks/adroit_door/results_a100.md#the-world-model-as-the-simulator)) | world-steps per second at 16,384 worlds: SuperTrack's acceleration model as a bf16 copy, 27.62 M against MuJoCo Warp's 0.396 M (69.7x); SuperMimic's increment model 27.14 M against 0.422 M (64.3x); 1,629x / 1,600x the contributed native MuJoCo collector on eight CPU cores (16,962 world-steps/s). The bf16 step is 64 % / 66 % matrix products, the rest compiled elementwise kernels | one A100 40GB SXM4 |
 | NDM simulation: the racing quadrotor ([details](benchmarks/quadrotor_racing_tracking/results_a100.md#the-world-model-as-the-simulator)) | world-steps per second at 4,096 worlds, the fused step in fp32 (TF32 products) with the network as one kernel: SuperTrack's acceleration model 74.3 M against MuJoCo Warp's 3.26 M (22.8x); SuperMimic's increment model 73.7 M against 3.27 M (22.6x); with the network compiled layer by layer 19.6x / 19.0x. The network is 85 % of the step | one A100 40GB SXM4 |
 | NDM simulation: the Wuji piano ([details](benchmarks/wuji_piano/results_a100.md#the-world-model-as-the-simulator)) | world-steps per second at 4,096 worlds: the horizon-3 SuperTrack run's `PianoDynamics` with its networks in bf16 (compiled, one CUDA graph), 46.24 M against MuJoCo Warp's 30,213 for a control step of the full scene (1,530x; the four seed-0 models, both algorithms at both horizons, 1,523-1,530x). The model steps the policy's 192-number observed state; its due-key error is 0.15 / 0.19 / 0.26 of a key's travel at 1 / 3 / 10 steps, the horizon-3 SuperMimic model's 0.16 / 0.19 / 0.32 | one A100 40GB SXM4 |
@@ -145,7 +147,7 @@ re-verified on an A100. Manipulation: Lift / Square / Transport; the target is t
 | **[Quadrotor trajectory tracking](#quadrotor-trajectory-tracking)**, a racing quadrotor, three tracks | ⏱ time to the target, not engineered | `quadrotor-supertrack-fast` | **0.38 / 0.32 / 0.36 min** on the autonomous flights, every run (an A100 40GB SXM4, mean of seeds 0-2); `quadrotor-supermimic-fast` **0.71 / 0.69 / 0.67 min** |
 |  | 🎯 most accurate | `quadrotor-supertrack-accurate` | position **3.06 / 1.89 / 1.98 mm** on the autonomous flights, **1.11 / 0.99 / 2.75 mm** on the piloted ones, at a success of 100 % (seeds 0-2, A100 40GB SXM4); `quadrotor-supermimic-accurate` **5.71 / 3.95 / 4.08 mm** and **4.48 / 4.00 / 6.63 mm** |
 | **[Adroit Door tracking](#adroit-door-tracking)**, door and latch started up to 0.3 rad open | 🎯 most accurate | `train_door_full --door-latch-offset 0.3` with `--method supertrack --residual-scale 0.2` and with `--method supermimic`, openings level | the door open on **99.3 ± 0.8 %** and **99.5 ± 0.9 %** of 256 starts (the demonstration's controls: 65.2 %); return **8.165 ± 0.054** and **7.927 ± 0.066**, door RMSE 0.1403 ± 0.0054 and 0.1320 ± 0.0060 rad (seeds 0-2, A100 40GB) |
-|  | ⏱ time to the target, not engineered | `train_door_full --method supermimic --door-latch-offset 0.3` | 99 % of the starts open after **13.1 ± 7.9 min**, the runs ending at 99.5 % open (seeds 0-2, A100 40GB); `--method supertrack --lr 8e-4` **35.5 ± 13.6 min**, ending at 91.1 %; both in the contributed implementation |
+|  | ⏱ time to the target, not engineered | `train_door_full --door-latch-offset 0.3` with `--method supertrack --lr 8e-4` and `--method supermimic` | 99 % open after **35.5 ± 13.6** and **13.1 ± 7.9 min** of training, ending at 91.1 ± 6.4 % and 99.5 ± 0.9 % open (seeds 0–2, A100 40GB) |
 | **[Adroit Pen, Hammer and Relocate tracking](#adroit-pen-hammer-and-relocate-tracking)**, one demonstration each; contributed runs on an L40S, not re-verified on an A100 | 🎯 most accurate, Pen | `train_adroit --method supertrack` | native final success **96.7 ± 1.2 %**, normalized tracking RMSE **0.0519 ± 0.0043**; `--method supermimic` **79.4 ± 28.5 %**, **0.2380 ± 0.1386**; the demonstration's controls alone 58.6 %, 0.4024 (seeds 0-2, L40S) |
 |  | 🎯 most accurate, Hammer | `train_adroit --method supertrack` | **100.0 ± 0.0 %**, **0.0485 ± 0.0231**; `--method supermimic --nail-tracking-std .001` **73.0 ± 45.0 %**, **0.0762 ± 0.0155**; the demonstration's controls alone 51.2 %, 0.0389 (seeds 0-2, L40S) |
 |  | 🎯 most accurate, Relocate | `train_adroit --method supertrack` | **100.0 ± 0.0 %**, **0.0508 ± 0.0027**; `--method supermimic` **100.0 ± 0.0 %**, **0.2059 ± 0.0255**; the demonstration's controls alone 100.0 %, 0.0316 (seeds 0-2, L40S) |
@@ -164,10 +166,13 @@ re-verified on an A100. Manipulation: Lift / Square / Transport; the target is t
 | **[NDM as the simulator](#wuji-hand-piano-playing)**, the Wuji piano, 4,096 worlds on an A100 40GB SXM4 | ⏱ throughput, not engineered | the task's `PianoDynamics`, its networks in bf16 (both algorithms' models within 1 %) | **46.2 M world-steps/s**, 1,530x MuJoCo Warp's 30,213 for a control step of the full scene; the model steps only the policy's 192-number observed state, a due key's depth off by 0.15 / 0.19 / 0.26 of its travel at 1 / 3 / 10 steps (SuperTrack's horizon-3 model; SuperMimic's 0.16 / 0.19 / 0.32; the lowest of the four seed-0 models, SuperMimic's horizon-8 one, 0.09 / 0.10 / 0.13) ([results](benchmarks/wuji_piano/results_a100.md#the-world-model-as-the-simulator)) |
 | **[NDM as the simulator](#manipulation-demonstration-tracking)**, robomimic's Transport, 4,096 worlds on an A100 40GB SXM4 | ⏱ throughput, not engineered | SuperTrack's acceleration model and SuperMimic's increment model, MLPs as bf16 copies | **11.63 M** and **11.06 M world-steps/s**, 765x and 757x MuJoCo Warp's 15,196 and 14,614 for a control step of the scene (25 physics steps); Lift 256x / 256x, Square 725x / 736x ([results](benchmarks/robomimic_manipulation_tracking/results.md#the-world-model-as-the-simulator)) |
 | **[NDM as the simulator](#animal-motion-tracking)**, MIMIC-MJX's stick insect, 4,096 worlds on an A100 40GB SXM4 | ⏱ throughput, not engineered | SuperTrack's acceleration model and SuperMimic's increment model, MLPs as bf16 copies | **15.46 M** and **15.48 M world-steps/s**, 46.0x and 46.1x MuJoCo Warp's 336,357 and 336,223 for a control step of the body (5 physics steps) ([results](benchmarks/mimic_mjx_animal_tracking/results.md#the-world-model-as-the-simulator)) |
-| **[NDM as the simulator](#ndms-against-steel-the-g1)**, the G1 on LAFAN1's replay windows, 4,096 worlds on an A100 40GB SXM4 | 🚀 fastest | SuperTrack's acceleration model and SuperMimic's semi-implicit model (`lafan1-supertrack-accurate`, `lafan1-supermimic-accurate`), MLPs as bf16 copies with the fused step | **14.80 M** and **14.06 M control steps/s**, 16.9x and 16.1x Steel's fastest setting that passes the accuracy criteria (0.875 M), 42.4x and 40.2x MuJoCo Warp in Isaac Lab (0.349 M); body error after 32 steps 19.6 and 22.8 mm, Steel's 30.2 mm; on four GPUs 89.2 M and 87.1 M, Steel's 4.13 M ([results](benchmarks/steel/results.md)) |
+| **[NDM as the simulator](#ndms-beside-steel-the-g1)**, the G1 on LAFAN1's replay windows, 4,096 worlds on an A100 40GB SXM4 | 🚀 fastest | SuperTrack's acceleration model and SuperMimic's semi-implicit model (`lafan1-supertrack-accurate`, `lafan1-supermimic-accurate`), MLPs as bf16 copies with the fused step | **14.80 M** and **14.06 M control steps/s**, 16.9x and 16.1x Steel's fastest setting that passes the accuracy criteria (0.875 M), 42.4x and 40.2x MuJoCo Warp in Isaac Lab (0.349 M); body error after 32 steps 19.6 and 22.8 mm, Steel's 30.2 mm; on four GPUs 89.2 M and 87.1 M, Steel's 4.13 M ([results](benchmarks/steel/results.md)) |
 | **[NDM as the simulator](#ndms-as-simulators-hdmis-scenes)**, HDMI's move_suitcase, 4096 worlds on an H100 | ⏱ throughput, not engineered | the MLP world model (acceleration parameterization) as a bf16 copy | **16.28 M env-steps/s**, 45.9x the physics engine's 0.35 M; RigidFormer 2.30 M, 6.5x; the increment parameterization was not timed ([results](benchmarks/ndm_speed/results.md)) |
-| **[Deformable interaction](docs/nedo.md)**, a learned inner-update optimizer (NeDO†) beside Newton's block-descent solver (VBD) on four Newton scenes, and NeDO alone on two standalone cloth scenes, one A100 40GB | ⏱ time to the target, not engineered | lowest 4/4 passing (substeps × iterations) cell per solver: NeDO† 2×5 / 2×5 / 2×5 / 5×8, VBD 5×6 / – / 2×5 / 2×5; standalone `zhojyu/nedo` `infer.py` (`2026-12-05.pt`) | lowest passing ms/frame (`grasp_soft` / `grasp_cloth` / `cloth_on_boxes` / `box_on_soft`; passing cells differ in dt): NeDO† **3.27 / 5.53 / 5.39 / 11.14**, VBD **5.47 / none / 5.58 / 1.30**; at equal settings VBD is lower in 18 of 24 cells; standalone `franka` **2.31×** and `two-layers` **0.91×** real time ([results](docs/nedo.md)) |
-| **[Multiphysics IPC](#multiphysics-ipc-libuipc)**, four `libuipc` scenes (five arms: rods, ABD+FEM stack base and floor channel, robot hand grasping apple, cloth draping on bunny), one A100 40GB | 🎯 most accurate | token-level `RigidFormer` (`UipcWorldModel` and Patch-NDM `BunnyClothWorldModel`, 0.62–1.41M params) beside flattened `MLP` (0.85–6.10M params), converged 12,000-step budget | 32-frame open-loop RMSE (`rods` / `stack base` / `stack floor` / `hand+apple` / `bunny_cloth`, seeds 7–9): RigidFormer **3.72 / 39.53 / 38.82 / 62.66 / 38.70 mm** vs MLP 28.58 / 68.42 / 69.30 / 65.25 / 66.37 mm (8-frame **0.74 / 6.22 / 6.18 / 5.59 / 14.03** vs 5.60 / 13.13 / 13.32 / 6.41 / 16.62 mm; RigidFormer lower on all 15 seed pairs with 1.4–4.3× fewer parameters; [results](docs/libuipc.md)) |
+| **[Deformable interaction](docs/nedo.md)**, a learned inner-update optimizer (NeDO†) beside Newton's block-descent solver (VBD) on four base and four high-resolution Newton scenes (a fifth not measured), and NeDO alone on two standalone cloth scenes, one A100 40GB | ⏱ time to the target, not engineered | lowest 4/4 passing (substeps × iterations) cell per solver: NeDO† 2×5 / 2×5 / 2×5 / 5×8, VBD 5×6 / – / 2×5 / 2×5; standalone `zhojyu/nedo` `infer.py` (`2026-12-05.pt`) | lowest passing ms/frame (`grasp_soft` / `grasp_cloth` / `cloth_on_boxes` / `box_on_soft`; passing cells differ in dt): NeDO† **3.27 / 5.53 / 5.39 / 11.14**, VBD **5.47 / none / 5.58 / 1.30**; at equal settings VBD is lower in 18 of 24 cells; standalone `franka` **2.31×** and `two-layers` **0.91×** real time ([results](docs/nedo.md)) |
+|  | ⏱ time to the target, not engineered (4,225–10,201-vertex stiff & two-layer cloth drapes) | lowest 4/4 passing cell on the 7-cell grid per solver: NeDO `2×5` / `2×10` / `2×5`, VBD `5×10` / `5×20` / `5×10` (1× A100 40GB) | lowest passing ms/frame (`cloth_drape_4k_stiff` / `cloth_drape_10k_stiff` / `multilayer_cloth_5k`, not engineered): NeDO **4.76 / 13.85 / 6.17**, VBD **11.40 / 30.33 / 19.15** (VBD/NeDO 2.40× / 2.19× / 3.11× on this grid). At equal settings VBD takes 0.57–0.91× NeDO's time; `grasp_cloth_4k_stiff` 0/4 both; `soft_beam_4k_stiff` not measured (NeDO's TF32 check at `64911417` stops it; VBD not run; [results](docs/nedo.md#high-resolution-high-stiffness-and-multi-layer-newton-scenes-422510201-vertices)) |
+| **[Multiphysics IPC](#multiphysics-ipc-libuipc)**, four `libuipc` scenes (five arms: rods, ABD+FEM stack base and floor channel, robot hand grasping apple, cloth draping on bunny), one A100 40GB | 🎯 most accurate | token-level `RigidFormer` (`UipcWorldModel` and Patch-NDM `BunnyClothWorldModel`, 0.62–1.41M params) beside flattened `MLP` (0.85–6.10M params), converged 12,000-step budget | 32-frame open-loop RMSE (`rods` / `stack base` / `stack floor` / `hand+apple` / `bunny_cloth`, seeds 7–9): RigidFormer **3.72 / 39.53 / 38.82 / 62.66 / 38.70 mm** beside MLP 28.58 / 68.42 / 69.30 / 65.25 / 66.37 mm (8-frame **0.74 / 6.22 / 6.18 / 5.59 / 14.03** beside 5.60 / 13.13 / 13.32 / 6.41 / 16.62 mm; RigidFormer lower on all 15 seed pairs with 1.4–4.3× fewer parameters; [results](docs/libuipc.md)) |
+| **[Multi-body contact & CEM MPC](docs/multibody_contact.md)**, dominoes / a pile / clutter (8 / 8 / 6 objects, ordered) | 🎯 most accurate at a fixed budget | `MultiBodyRigidFormer` (0.36–0.63M parameters) and `MultiBodyMLP` (0.68–1.40M), 2,000 updates, seeds 0–2, 1× A100 40GB | 32-frame position RMSE in mm, RigidFormer **37.1 / 60.2 / 55.9**, MLP **80.1 / 77.0 / 116.8**. On the pile, seed 0's best validation checkpoint was at update 300. RigidFormer took 3.1–4.2× as long per update across the study. |
+| | 🎯 most accurate, planning success | CEM MPC with models trained and tested on 10 blocks, ordered / permuted, seeds 0–2, 1× A100 40GB | RigidFormer **46.7% / 40.0%**, MLP **1.7% / 0.0%**. Trained with 6 blocks, RigidFormer reached **26.7%** in both orders. On the same 20 episodes the CPU heuristic reached 25.0% and MuJoCo CEM 95.0%. |
 
 *† NeDO's rigid bodies use upstream's experimental learned rigid optimizer.*
 
@@ -246,13 +251,20 @@ What the experiments showed (details under [Ablations](#-ablations) and [Trainin
   [Humanoid motion tracking on MuJoCo-Warp](#humanoid-motion-tracking-on-mujoco-warp-h1): one policy on a Unitree H1 tracks
   34 LAFAN1 clips. Return and success are level, 0.929 and 0.929, 0.969 and 0.975 (SuperTrack / SuperMimic, seeds 9-11, H200).
   [Deformable interaction](docs/nedo.md): a learned inner-update optimizer (NeDO; its rigid bodies use upstream's
-  experimental learned rigid optimizer) beside Newton's block-descent solver (VBD) on four Newton scenes, and NeDO alone on
-  two standalone cloth scenes (1× A100 40GB); neither solver is cheaper everywhere (passing cells differ in dt; VBD is lower
+  experimental learned rigid optimizer) beside Newton's block-descent solver (VBD) on four base Newton scenes, and NeDO alone
+  on two standalone cloth scenes (1× A100 40GB); neither solver is cheaper everywhere (passing cells differ in dt; VBD is lower
   in 18 of 24 equal-setting cells).
+  On three 4,225–10,201-vertex stiff and two-layer drapes (1× A100 40GB), the lowest passing ms/frame is NeDO's
+  (4.76, 13.85, 6.17 beside VBD's 11.40, 30.33, 19.15; not engineered); at equal settings VBD takes 0.57–0.91× NeDO's time.
+  Neither passes the stiff 4K grasp; the stiff soft beam was not measured.
   [Multiphysics IPC](docs/libuipc.md): offline world-model benchmark on four `libuipc` scenes (elastic rods, ABD+FEM cube
   stack with and without a floor-clearance channel, robot hand grasping an apple, and cloth draping over a Stanford Bunny;
   1× A100 40GB, seeds 7-9); token-level RigidFormer lowers 8-, 16- and 32-frame open-loop RMSE below the flattened MLP on
   all 15 seed pairs across both training budgets while using 1.4-4.3× fewer parameters.
+  [Multi-body contact & CEM MPC](docs/multibody_contact.md): RigidFormer beside a flat MLP on three MuJoCo scenes
+  (3 seeds, 1× A100 40GB). Its 32-frame error is 0.38–0.78× the MLP's on the 8 / 8 / 6 object scenes after 2,000 updates.
+  RigidFormer takes 3.1–4.2 times as long per training update as the MLP across the study.
+  Its CEM success is 21.7–46.7% (MLP 0.0–1.7%, heuristic 15–25%, true simulator 90–95%).
 - **[2026-12] Contributed** by [Dechen Gao](https://github.com/gaodechen): [NablaPO](https://github.com/sailab-ai/NablaPO)'s
   own code timed on LAFAN1, its default recipe and five speed options on an A100 80GB SXM4
   ([results](benchmarks/g1_lafan1_tracking/results.md#nablapos-own-code-timed)); the hand tasks for it on NablaEngine, a
@@ -283,7 +295,7 @@ What the experiments showed (details under [Ablations](#-ablations) and [Trainin
 - **[2026-11] NDMs as simulators:** [throughput against physics](benchmarks/ndm_speed/results.md); SuperTrack's MLP world
   model of the G1 [against differentiable simulators](benchmarks/ndm_speed/results.md#differentiable-simulators-and-the-g1-world-models),
   its forward step 3.5-116x and its rollout gradient 2.4-183x faster (1,024-16,384 worlds, A100 40GB); the G1's world
-  models [against Steel](#ndms-against-steel-the-g1), 16.9x and 16.1x its fastest passing setting at 4,096 worlds on an
+  models [beside Steel](#ndms-beside-steel-the-g1), 16.9x and 16.1x its fastest passing setting at 4,096 worlds on an
   A100 40GB (SuperTrack's and SuperMimic's MLPs). Whether they [rank policies like the physics](#-do-learned-simulators-rank-policies-like-the-physics):
   yes without contact, and with contact only for policies close to their own training data.
 - **[2026-11] NDMs in planners:** a world model scores the planner's candidates in place of the physics steps. On an
@@ -334,7 +346,7 @@ What the experiments showed (details under [Ablations](#-ablations) and [Trainin
   pusher, planned on world models.
 - **NDMs as simulators:** throughput and open-loop accuracy against physics on HDMI's scenes, with fused Triton inference
   kernels; the G1's step and rollout gradient against differentiable simulators ([results](benchmarks/ndm_speed/results.md));
-  the G1's world models against Steel and MuJoCo Warp, on one and four GPUs ([results](benchmarks/steel/results.md));
+  the G1's world models beside Steel and MuJoCo Warp, on one and four GPUs ([results](benchmarks/steel/results.md));
   world models inside RoboKit's and mbrl-lib's planners ([RoboKit](benchmarks/robokit_ndm/results.md),
   [mbrl-lib](benchmarks/mbrl_lib/results.md)).
 - **Evaluation:** tracking errors on every clip, push robustness, held-out clips (`--clips`), side-by-side videos and an
@@ -1379,17 +1391,18 @@ cores, learning on the GPU. Two settings: the demonstration's start, and the doo
 | goal | configuration (`python -m ndm_gym.train_door_full`) | result |
 |---|---|---|
 | most accurate, door and latch up to 0.3 rad open | `--method supertrack --residual-scale 0.2 --door-latch-offset 0.3` and `--method supermimic --door-latch-offset 0.3`, openings level | the door open on 99.3 ± 0.8 % and 99.5 ± 0.9 % of 256 starts, return 8.165 ± 0.054 and 7.927 ± 0.066; the demonstration's controls alone 65.2 %, 6.102 (seeds 0-2, A100 40GB) |
-| time to the target, not engineered | `--method supermimic --door-latch-offset 0.3` | 99 % of the starts open after 13.1 ± 7.9 min of training, the runs ending at 99.5 % open; `--method supertrack --lr 8e-4` 35.5 ± 13.6 min, ending at 91.1 % (seeds 0-2, A100 40GB; both in the contributed implementation) |
+| time to the target, not engineered | `train_door_full --door-latch-offset 0.3` with `--method supertrack --lr 8e-4` and `--method supermimic` | 99 % open after **35.5 ± 13.6** and **13.1 ± 7.9 min** of training, ending at 91.1 ± 6.4 % and 99.5 ± 0.9 % open (seeds 0–2, A100 40GB) |
 | most accurate, the demonstration's start | `--method supertrack` | return 9.018 ± 0.013, every start open; `--method supermimic` 8.934 ± 0.044, every start open; the demonstration's controls 9.035 (seeds 0-2, A100 40GB) |
 
 Opening: the door open at the end of the clip; 256 starts, one nominal and 255 with the hand perturbed (and, with the
 offset, the door and latch raised by up to 0.3 rad each); 20,000 iterations. With the door and latch started open the two
 opening rates are within their seeds' spread; SuperTrack's configuration has the higher return and the lower hand error
-(0.0730 against 0.0783 rad), SuperMimic's the lower door error (0.1320 against 0.1403 rad).
+(0.0730 and 0.0783 rad for SuperTrack and SuperMimic). Door error is lower for SuperMimic
+(SuperTrack 0.1403 rad, SuperMimic 0.1320 rad).
 
 **In short:** from the demonstration's start its controls already open every start, and training leaves the tracking
-a little below them (return 9.018 and 8.934 against 9.035); with the door and latch started open, a learned correction
-opens 99 % of the starts against 65 % (SuperTrack 99.3 %, return 8.165; SuperMimic 99.5 %, return 7.927; 99 % open after
+a little below them (return 9.018 and 8.934, with 9.035 for replay); with the door and latch started open, a learned correction
+raises opening from 65 % to 99 % (SuperTrack 99.3 %, return 8.165; SuperMimic 99.5 %, return 7.927; 99 % open after
 35.5 min with SuperTrack's `--lr 8e-4` and 13.1 min with SuperMimic, not engineered).
 
 <p align="center"><img src="docs/media/adroit_door/policy.webp" alt="A trained SuperTrack policy opens the Adroit door, tracking the demonstration" width="640"/></p>
@@ -1459,16 +1472,17 @@ closest there (0.0316).
 | normalized tracking RMSE ↓, SuperMimic | 0.2380 ± 0.1386 | 0.0762 ± 0.0155 | 0.2059 ± 0.0255 |
 
 - **One demonstration per task:** these are online tracking results on a single reference, not D4RL offline-RL scores.
-- **Hammer's nail:** SuperMimic's runs, trained with the 1 mm kernel, have the lower nail error, 0.206 ± 0.044 against
-  0.332 ± 0.037 mm; the other physical errors are lower for SuperTrack on all three tasks
+- **Hammer's nail:** SuperTrack at 10 mm and SuperMimic at 1 mm give nail errors of
+  0.332 ± 0.037 and 0.206 ± 0.044 mm. SuperMimic has the lower nail error.
+  SuperTrack has lower errors on the other physical measures across all three tasks
   ([physical errors](benchmarks/adroit_suite/v2/results.md#physical-tracking-errors)).
-- **The kernel's width** was screened for SuperMimic only: 10, 1 and 0.5 mm at 6,000 iterations on a development seed
+- **The kernel's width** was screened for SuperMimic only: 10, 1 and 0.5 mm at 6,000 iterations on seed 3065
   gave 6.6 %, 100 % and 43.0 % success at a normalized tracking RMSE of 0.0698, 0.0978 and 0.1476
   ([the screen](benchmarks/adroit_suite/v2/README.md)). SuperTrack's runs keep 10 mm; the option would change its
   objective too, its term weights being the reciprocals of the widths.
 - **Training time:** 93.7–154.9 minutes per seed for the 20,000 iterations, on one L40S and eight physical CPU cores.
 
-See [all seeds, physical errors and limitations](benchmarks/adroit_suite/v2/results.md), [the precision experiment](benchmarks/adroit_suite/v2/README.md), [checks](benchmarks/adroit_suite/v2/contributing_checks.md), and the [reproduction guide](docs/tasks/adroit_suite.md).
+See [all seeds, physical errors and limitations](benchmarks/adroit_suite/v2/results.md), [the precision experiment](benchmarks/adroit_suite/v2/README.md), [collector timings](benchmarks/adroit_suite/preflight_v1.md), and the [reproduction guide](docs/tasks/adroit_suite.md).
 
 ### Wuji Hand piano playing
 
@@ -1555,9 +1569,9 @@ grasps with millimetre clearances, and two arms handing a hammer over. Contribut
 | most accurate | `--config robomimic-supertrack` | object position 0.25 / 0.86 / 2.05 mm at a success of 100 / 100 / 100 % (seeds 10-12, A100 40GB SXM4) |
 | time to the target, not engineered | `--config robomimic-supertrack` | 1.03 / 2.12 / 7.90 min to a success of 0.99 within 10 mm, every run, at an object error of 0.58 / 5.02 / 4.69 mm there (seeds 10-12, A100 40GB SXM4) |
 
-**In short:** SuperTrack's configuration has the lower object error on all three tasks (SuperMimic's: 0.58 / 1.97 / 2.68 mm)
-and reaches the target sooner on all three (SuperMimic's: 1.11 / 4.53 / 21.93 min); at the target, SuperMimic's object error
-is the lower on Transport (2.73 vs 4.69 mm). On Transport, success 100 and 99.9 ± 0.2 %, object error 2.05 and 2.68 mm.
+The accurate configurations give object errors of 0.25 / 0.86 / 2.05 mm for SuperTrack and 0.58 / 1.97 / 2.68 mm for SuperMimic.
+Times to the target are 1.03 / 2.12 / 7.90 and 1.11 / 4.53 / 21.93 min. On Transport, SuperMimic has lower error at the
+target (SuperTrack 4.69 mm, SuperMimic 2.73 mm). The accurate configurations reach 100 and 99.9 ± 0.2 % success.
 
 <p align="center"><img src="docs/media/robomimic/grid.webp" alt="SuperTrack and SuperMimic tracking robomimic's Lift, Square and Transport demonstrations with Panda arms" width="100%"/></p>
 <p align="center"><i>Lift, Square and Transport (4x speed): per case the run with the lowest object error among those that pass the motion check (below), from the unperturbed start.<br>The demonstration's arms and objects are the translucent blue ghost (<a href="docs/tasks/robomimic.md">the task</a>).</i></p>
@@ -1869,7 +1883,7 @@ One H100 80GB, 4096 environments, million env-steps per second, the ratio to phy
 | open_door-feet | 0.44 | 16.47 (37.1x) | 2.31 (5.2x) |
 | truman | 0.36 | 16.21 (45.3x) | 2.30 (6.4x) |
 
-### NDMs against Steel (the G1)
+### NDMs beside Steel (the G1)
 
 A world model steps the G1 in place of a rigid-body solver: [Steel](https://www.skild.ai/blogs/steel) (Skild AI's GPU solver
 in Newton) and MuJoCo Warp, on replay windows of LAFAN1 tracking (32 control steps of 20 ms from recorded states).
@@ -1981,7 +1995,7 @@ four randomized [`libuipc`](https://github.com/spiriMirror/libuipc) (`pyuipc==0.
 
 | goal | configuration | result |
 |---|---|---|
-| most accurate across all five arms | token-level `RigidFormer` (`UipcWorldModel` and Patch-NDM `BunnyClothWorldModel`, 0.62–1.41M params) | 32-frame open-loop RMSE lower on **15 of 15** seed pairs (−4.0% to −87.0% vs flattened MLP) with 1.4–4.3× fewer parameters; seeds 7–9, 1× A100 40GB |
+| most accurate across all five arms | token-level `RigidFormer` (`UipcWorldModel` and Patch-NDM `BunnyClothWorldModel`, 0.62–1.41M params) | 32-frame open-loop RMSE lower on **15 of 15** seed pairs (−4.0% to −87.0% relative to the flattened MLP) with 1.4–4.3× fewer parameters; seeds 7–9, 1× A100 40GB |
 
 **In short:** the stronger the multi-body contact or elastic coupling, the larger RigidFormer's lead over the flattened
 MLP — from −87.0% on elastic rods and −42% to −44% on 128 rigid/soft cubes and draped cloth down to −4.0% when only one
@@ -2183,7 +2197,7 @@ The documentation site: [frank-zy-dou.github.io/ndm-gym](https://frank-zy-dou.gi
 | [`benchmarks/hdmi_hoi/results.md`](benchmarks/hdmi_hoi/results.md) | human-object interaction on HDMI's 13 tasks: setup, results, every seed, the runs' options |
 | [`benchmarks/musclevae/results.md`](benchmarks/musclevae/results.md) | the muscle-actuated character: setup, tuning and results |
 | [`benchmarks/ndm_speed/`](benchmarks/ndm_speed/) | NDMs as simulators: throughput and accuracy against physics on HDMI's scenes; the G1 against differentiable simulators |
-| [`benchmarks/steel/results.md`](benchmarks/steel/results.md) | the G1's world models against Steel and MuJoCo Warp: throughput on one and four GPUs, per-phase time, errors |
+| [`benchmarks/steel/results.md`](benchmarks/steel/results.md) | the G1's world models beside Steel and MuJoCo Warp: throughput on one and four GPUs, per-phase time, errors |
 | [`benchmarks/xhand_tracking/`](benchmarks/xhand_tracking/) | hand-object tracking on the XHand, the Allegro hand and the Inspire hand: tasks and results |
 | [`benchmarks/quadrotor_racing_tracking/`](benchmarks/quadrotor_racing_tracking/) | a racing quadrotor on Race Against the Machine's flights: tasks and results |
 | [`benchmarks/robokit_ndm/`](benchmarks/robokit_ndm/results.md) | RoboKit's planner on a world model: setup, step and planning times, commands |
@@ -2198,6 +2212,7 @@ The documentation site: [frank-zy-dou.github.io/ndm-gym](https://frank-zy-dou.gi
 | [`docs/musclevae_design.md`](docs/musclevae_design.md) | MuscleVAE: simulator, muscle model, policy port, validation |
 | [`docs/nedo.md`](docs/nedo.md) | Deformable interaction: Newton `SolverNeDO` beside `SolverVBD` and standalone `zhojyu/nedo` |
 | [`docs/libuipc.md`](docs/libuipc.md) | Multiphysics IPC world models on `libuipc`: RigidFormer beside MLP across rods, ABD+FEM stacks, robot hand grasping and cloth draping |
+| [`docs/multibody_contact.md`](docs/multibody_contact.md) | Multi-body contact: RigidFormer beside MLP on MuJoCo scenes with varying object counts and CEM MPC |
 | [`docs/coverage.md`](docs/coverage.md) | everything the library covers, one line each with its link |
 
 <details>

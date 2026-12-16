@@ -125,6 +125,7 @@ nav:
       - world_models.md
       - RigidFormer: rigidformer_backbone.md
       - Policy ranking: ranking.md
+      - Multi-body contact: multibody_contact.md
   - Algorithms:
       - algorithms.md
       - World-model control:

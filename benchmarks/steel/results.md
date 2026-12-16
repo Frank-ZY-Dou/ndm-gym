@@ -1,4 +1,4 @@
-# The G1's world models against Steel
+# The G1's world models beside Steel
 
 A world model steps a whole batch of robots with one network pass. A GPU rigid-body solver computes, for every world and
 every substep, the robot's kinematics and dynamics, its collisions and its contact constraints. On the Unitree G1
@@ -34,7 +34,7 @@ error is the tracked bodies' position error after 32 control steps, against the 
 | MuJoCo Warp 3.17 in Newton, on Steel's model at the task's settings | 0.20 mm | 0.170 (0.170–0.170) | 0.357 (0.357–0.357) | 0.473 (0.473–0.473) | 0.514 (0.513–0.514) |
 | MuJoCo Warp 3.15 in Isaac Lab 3, the task's simulator | the reference | 0.164 (0.164–0.164) | 0.349 (0.349–0.349) | 0.467 (0.467–0.467) | 0.513 (0.513–0.513) |
 
-The fastest paths against Steel's fastest passing setting / MuJoCo Warp in Isaac Lab, at equal N:
+The fastest paths beside Steel's fastest passing setting / MuJoCo Warp in Isaac Lab, at equal N:
 
 | world model | N = 1,024 | N = 4,096 | N = 16,384 | N = 65,536 |
 |---|---|---|---|---|
@@ -57,7 +57,7 @@ From 131,072 worlds, the batch doubled until a run failed; medians in millions (
 
 Each row at its own peak:
 
-| row | peak (its N) | against Steel's peak | against MuJoCo Warp's peak |
+| row | peak (its N) | relative to Steel's peak | relative to MuJoCo Warp's peak |
 |---|---|---|---|
 | `lafan1-supertrack-accurate` | 28.16 M (524,288) | 27.2x | 54.9x |
 | `lafan1-supermimic-accurate` | 27.95 M (524,288) | 27.0x | 54.5x |
