@@ -23,12 +23,15 @@ FIELDS = {
 class ReplayBuffer:
     """``fields``: name -> (shape, dtype) of a transition, FIELDS (LAFAN1 tracking) by default; ``window_keys``: the
     fields a k-step window returns; ``priorities``: keep the window priorities of ``sample_windows_prioritized`` (without
-    them, ``add`` skips their upkeep, a reduction over the whole buffer at every step)."""
+    them, ``add`` skips their upkeep, a reduction over the whole buffer at every step); ``pairs`` (``--shared_state``): the
+    envs are pairs in pair order (env e and e + N/2), and the draws take whole pairs, rows j and j + B/2 being partners."""
 
     window_keys = ("s", "s1", "a", "xi", "done")
 
-    def __init__(self, T: int, N: int, device: str, fields: dict | None = None, priorities: bool = True):
-        self.T, self.N, self.device = T, N, device
+    def __init__(self, T: int, N: int, device: str, fields: dict | None = None, priorities: bool = True, pairs: bool = False):
+        if pairs and N % 2:
+            raise ValueError(f"pairs need an even number of envs, got {N} (an env's partner is env + N/2)")
+        self.T, self.N, self.device, self.pairs = T, N, device, pairs
         self.fields = FIELDS if fields is None else fields
         self.data = {}
         for k, (shape, dt) in self.fields.items():
@@ -88,10 +91,25 @@ class ReplayBuffer:
         ptr = self.ptr if self.ptr_t is None else self.ptr_t
         return (ptr - self._size() + age) % self.T
 
+    def _need_no_pairs(self, what: str):
+        if self.pairs:
+            raise ValueError(f"{what} does not keep a pair's two envs together (a replay buffer with pairs=True)")
+
+    def _pair_draw(self, n, B: int):
+        """``pairs``: B/2 times in [0, n) and B/2 envs in [0, N/2), each followed by its partner env + N/2 at the same time."""
+        if B % 2:
+            raise ValueError(f"a draw of whole pairs needs an even batch, got {B}")
+        t0 = self._randint(n, B // 2)
+        env = torch.randint(0, self.N // 2, (B // 2,), device=self.device)
+        return torch.cat((t0, t0)), torch.cat((env, env + self.N // 2))
+
     def sample_windows(self, B: int, k: int):
         """k-step windows; returns dict of (B, k, ...) tensors and a validity mask (B, k)."""
-        t0 = self._randint(self._size() - k + 1, B)
-        env = torch.randint(0, self.N, (B,), device=self.device)
+        if self.pairs:
+            t0, env = self._pair_draw(self._size() - k + 1, B)
+        else:
+            t0 = self._randint(self._size() - k + 1, B)
+            env = torch.randint(0, self.N, (B,), device=self.device)
         ages = t0.unsqueeze(-1) + torch.arange(k, device=self.device)
         rows = self._row(ages)
         e = env.unsqueeze(-1).expand_as(rows)
@@ -107,6 +125,7 @@ class ReplayBuffer:
         same order (each batch's start times, then its environments), one read of the replay for all of them. Returns a
         dict of (n, B, k, ...) tensors and the masks (n, B, k); batch i is what the i-th of n calls of ``sample_windows``
         returns while nothing else draws random numbers in between."""
+        self._need_no_pairs("sample_windows_multi")
         t0, env = [], []
         for _ in range(n):
             t0.append(self._randint(self._size() - k + 1, B))
@@ -122,6 +141,7 @@ class ReplayBuffer:
     def sample_windows_prioritized(self, B: int, k: int, alpha: float):
         """Like ``sample_windows`` but with start probability proportional to priority^alpha (no importance
         weighting: emphasizing hard transitions is the point). Also returns the starts for ``update_priorities``."""
+        self._need_no_pairs("sample_windows_prioritized")
         self._need_priorities()
         n_t = self.size - k + 1
         rows0 = self._row(torch.arange(n_t, device=self.device))
@@ -145,6 +165,8 @@ class ReplayBuffer:
 
     def sample_start_points(self, B: int):
         """B start points drawn uniformly: their age (0 = oldest) and env."""
+        if self.pairs:
+            return self._pair_draw(self._size(), B)
         age = self._randint(self._size(), B)
         env = torch.randint(0, self.N, (B,), device=self.device)
         return age, env
@@ -174,6 +196,7 @@ class ReplayBuffer:
         """B start points (age, env) from the last ``window`` steps before the replay's terminations: a termination
         drawn uniformly, then a state among the ``window`` up to and including its last one, inside its episode and the
         buffer. None while the replay holds no termination (``failed`` as in ``terminations``)."""
+        self._need_no_pairs("pre_failure_points")
         age, envs, first = self.terminations(failed)
         if len(age) == 0:
             return None
@@ -191,6 +214,7 @@ class ReplayBuffer:
         """Up to B k-step windows like ``sample_windows`` whose last step lies in the last ``window`` steps up to and
         including a termination: a termination drawn uniformly, then the window's end, inside its episode and the
         buffer (terminations with a shorter episode are skipped). None while the replay holds none that fits."""
+        self._need_no_pairs("pre_failure_windows")
         age, envs, first = self.terminations(failed)
         lo = torch.maximum(age - (window - 1), first + k - 1)  # earliest end: in the window, k steps after the start
         fits = lo <= age

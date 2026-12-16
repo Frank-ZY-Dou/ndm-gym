@@ -12,6 +12,8 @@ from ..core.kinematics import ArticulationKinematics
 from ..core.muon import MuonAdam
 from ..core.nets import deferred_grads, mlp_taps, run_mlp
 from ..motion.library import MotionLib
+from ..pair_order import PARTNER_DIM, check_shared_state
+from ..policies.pair_policy import PairTrackingPolicy
 from ..policies.tracking_policy import TrackingPolicy
 from ..state import normalize_xi, unflatten_state
 from ..tasks.tracking import MDP, OBS_DIM
@@ -241,6 +243,7 @@ class Algo:
     """
 
     residual = False  # True: the policy outputs offsets about the reference pose
+    shared_state = False  # True: --shared_state (set by __init__ from the run's arguments; this default for objects built without it)
 
     @classmethod
     def is_residual(cls, a: dict) -> bool:
@@ -251,8 +254,17 @@ class Algo:
     def __init__(self, args, kin: ArticulationKinematics, motion: MotionLib, mdp: MDP, dev: str):
         self.args, self.kin, self.motion, self.mdp, self.dev = args, kin, motion, mdp, dev
         self.K, self.Hh, self.HZ = args.goal_frames, args.hist, args.horizon
+        # optional (train.py --shared_state): an env's two robots, rows j and j + n/2 of every batch (pair_order.py), one input of
+        # the world model (world_model_cls) and of the policy, whose observation has the 18 partner terms (tasks.pair_tracking);
+        # the replay draws whole pairs and the mirror mirrors them
+        self.shared_state = getattr(args, "shared_state", False)
+        if self.shared_state:
+            check_shared_state(args)
         self.wm = self.make_world_model().to(dev)
-        self.pi = TrackingPolicy(OBS_DIM, 73 * self.K, hist=self.Hh).to(dev)
+        if self.shared_state:
+            self.pi = PairTrackingPolicy(OBS_DIM + PARTNER_DIM, 73 * self.K, self.Hh).to(dev)
+        else:
+            self.pi = TrackingPolicy(OBS_DIM, 73 * self.K, hist=self.Hh).to(dev)
         # optional (train.py --fused_adam): Adam's fused kernel, not bitwise equal to the default implementation
         self.adam_kw = {"fused": True} if getattr(args, "fused_adam", False) else {}
         # optional (train.py --update_graphs, BlinkMimic): whole updates as CUDA graphs, so the optimizers are capturable,
@@ -273,8 +285,9 @@ class Algo:
         # policy update (update_pi_avg); checkpoints store it as "pi", the policy evaluate.py deploys, and the trained one as
         # "pi_live"
         self.pi_avg = policy_average(self.pi, args.pi_ema) if getattr(args, "pi_ema", 0.0) > 0 else None
-        # optional (--wm_mirror p; BlinkMimic): a share p of every world-model batch replaced by its left-right mirror image
-        self.mirror = Mirror(dev) if getattr(args, "wm_mirror", 0.0) > 0 else None
+        # optional (--wm_mirror p; BlinkMimic): a share p of every world-model batch replaced by its left-right mirror image (with
+        # --shared_state, whole pairs)
+        self.mirror = Mirror(dev, pairs=self.shared_state) if getattr(args, "wm_mirror", 0.0) > 0 else None
         if getattr(args, "wm_structured", False) and not getattr(self.wm, "structured", False):
             raise ValueError("--wm_structured: SuperMimic's MLP world model only")
         # optional (train.py --wm_cudagraphs, --pi_cudagraphs): the world-model update's and the policy update's compiled
@@ -458,9 +471,18 @@ class Algo:
         St = unflatten_state(s1[:, -1][m])
         return (self.kin.forward(*Sh)[0] - self.kin.forward(*St)[0]).norm(dim=-1).mean(), (Sh[4] - St[4]).abs().mean()
 
+    def _check_replay(self, buffer: ReplayBuffer):
+        """--shared_state: a replay buffer that draws whole pairs (``ReplayBuffer(pairs=True)``) with the flag, one that draws rows
+        without it (buffers without ``pairs`` draw rows); raises ValueError otherwise."""
+        pairs = getattr(buffer, "pairs", False)
+        if pairs != self.shared_state:
+            raise ValueError(f"--shared_state is {'on' if self.shared_state else 'off'}, the replay buffer's pairs={pairs}: a replay draws "
+                             "whole pairs (ReplayBuffer(..., pairs=True)) exactly when the flag is on")
+
     def wm_update_graphable(self, buffer: ReplayBuffer):
         """``wm_update`` for --update_graphs: no host synchronization, so the whole update (sampling, mirror, rollout, loss,
         backward, clipping, optimizer step) can be captured in a CUDA graph. Returns (loss per step, k-step error)."""
+        self._check_replay(buffer)
         args = self.args
         w = buffer.sample_windows(args.wm_batch, args.wm_window)
         if self.mirror is not None:
@@ -514,6 +536,7 @@ class Algo:
     def wm_update(self, buffer: ReplayBuffer, probe: bool = False):
         """One world-model step on a batch of replay windows. Optional (``--wm_fail_windows p``): a fraction p of the
         windows ends in the last ``--wm_fail_window`` steps before the replay's terminations, while it holds any."""
+        self._check_replay(buffer)
         args = self.args
         prioritized = args.wm_sample == "prioritized"
         n_fail = round(args.wm_fail_windows * args.wm_batch)
@@ -556,7 +579,11 @@ class Algo:
         """Replay start states (and their observation histories) whose clip has H more frames. Optional trick
         (``--imag_fail_starts p``): a fraction p of them comes from the last ``--imag_fail_window`` steps before the
         replay's terminations, while it holds any, so that the policy also rehearses the states it failed from; how
-        many did is kept in ``self.fail_starts`` for the training log."""
+        many did is kept in ``self.fail_starts`` for the training log. With ``buffer.pairs``: whole pairs, kept when both of
+        a pair's rows have H frames left, the starts in pair order."""
+        self._check_replay(buffer)
+        if buffer.pairs:
+            return self._valid_pair_starts(buffer, B)
         starts, hists, n = [], [], 0
 
         def keep(points, want):
@@ -585,9 +612,40 @@ class Algo:
         cat = lambda ds: {k: torch.cat([d[k] for d in ds]) for k in ds[0]}  # noqa: E731
         return cat(starts), cat(hists)
 
+    def _valid_start(self, buffer: ReplayBuffer, age: torch.Tensor, env: torch.Tensor) -> torch.Tensor:
+        """Which of the start points (``age``, ``env``) have H more frames in their clip."""
+        f = buffer.at("f", age, env)
+        return f + self.HZ <= self.motion.clip_end[self.motion.clip_id[f]]
+
+    def _valid_pair_starts(self, buffer: ReplayBuffer, B: int):
+        """``sample_valid_starts`` of a buffer with pairs: draws of 2B rows (B pairs), whole pairs kept until B/2 are held;
+        the starts with side 1's rows first, then side 2's (pair order, across the draws too)."""
+        if self.args.imag_fail_starts:
+            raise ValueError("--imag_fail_starts picks rows on its own, not whole pairs (a replay buffer with pairs=True)")
+        if B % 2:
+            raise ValueError(f"a draw of whole pairs needs an even batch, got {B}")
+        ages, envs, n = ([], []), ([], []), 0
+        while n < B // 2:
+            age, env = buffer.sample_start_points(2 * B)
+            ok = self._valid_start(buffer, age, env)
+            idx = (ok[:B] & ok[B:]).nonzero(as_tuple=False).squeeze(-1)[: B // 2 - n]
+            for side in (0, 1):
+                ages[side].append(age[side * B + idx]), envs[side].append(env[side * B + idx])
+            n += len(idx)
+        self.fail_starts = 0
+        return buffer.starts_at(torch.cat(ages[0] + ages[1]), torch.cat(envs[0] + envs[1]), self.Hh)
+
     def sample_valid_starts_nosync(self, buffer: ReplayBuffer, B: int):
         """``sample_valid_starts`` without reading the valid count on the host (--no_sync; BlinkMimic): 2B candidates,
-        stable-sorted valid first (only starts within H frames of a clip's end are invalid, under 1%), the first B kept."""
+        stable-sorted valid first (only starts within H frames of a clip's end are invalid, under 1%), the first B kept. With
+        ``buffer.pairs``: twice the pairs it needs, a pair valid when both of its rows are, the first B/2 pairs kept."""
+        self._check_replay(buffer)
+        if buffer.pairs:
+            age, env = buffer.sample_start_points(2 * B)
+            ok = self._valid_start(buffer, age, env)
+            ok = ok[:B] & ok[B:]
+            idx = torch.sort((~ok).to(torch.uint8), stable=True).indices[: B // 2]
+            return buffer.starts_at(torch.cat((age[idx], age[B + idx])), torch.cat((env[idx], env[B + idx])), self.Hh)
         age, env = buffer.sample_start_points(2 * B)
         f = buffer.at("f", age, env)
         ok = f + self.HZ <= self.motion.clip_end[self.motion.clip_id[f]]

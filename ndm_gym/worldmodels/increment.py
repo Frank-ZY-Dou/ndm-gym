@@ -8,6 +8,7 @@ import torch.nn as nn
 from ..core.nets import ACTIVATIONS, mlp, run_mlp, run_mlp_deferred
 from ..core.normalizer import RunningNorm
 from ..core.rotations import so3_exp, so3_log, yaw_mat
+from ..pair_order import ROOT_DIM, pair_rows, partner, relative_root, unpair_rows
 from ..robots.g1 import NUM_J
 from ..state import INV_DIM, XI_DIM, invariant_features
 from .rigidformer import RigidFormerNet
@@ -16,13 +17,21 @@ WM_OUT = 3 + 3 + 3 + 3 + NUM_J + NUM_J
 
 
 class IncrementWorldModel(nn.Module):
-    """Deterministic dynamics s_{t+1} = f(s_t, a_t, xi) predicting frame-local state increments."""
+    """Deterministic dynamics s_{t+1} = f(s_t, a_t, xi) predicting frame-local state increments.
 
-    def __init__(self, hidden=(2048, 2048, 2048), act: str = "silu", layer_norm: bool = True, rigidformer: dict | None = None):
+    ``pair`` (--shared_state, the MLP only): a pair's two robots (rows j and j + n/2) are one input of the network and
+    its two outputs; each robot's input has its partner's root in its heading frame (``in_dim`` is per robot).
+    """
+
+    def __init__(self, hidden=(2048, 2048, 2048), act: str = "silu", layer_norm: bool = True, rigidformer: dict | None = None,
+                 pair: bool = False):
         super().__init__()
+        if pair and rigidformer is not None:
+            raise ValueError("--shared_state: the MLP world model only (--wm_backbone mlp)")
+        self.pair = pair
         if rigidformer is None:
-            self.in_dim = INV_DIM + NUM_J + XI_DIM
-            self.net = mlp(self.in_dim, list(hidden), WM_OUT, act=ACTIVATIONS[act], layer_norm=layer_norm)
+            self.in_dim = INV_DIM + NUM_J + XI_DIM + (ROOT_DIM if pair else 0)
+            self.net = mlp((2 if pair else 1) * self.in_dim, list(hidden), (2 if pair else 1) * WM_OUT, act=ACTIVATIONS[act], layer_norm=layer_norm)
             nn.init.zeros_(self.net[-1].weight)
             nn.init.zeros_(self.net[-1].bias)
             self.in_norm = RunningNorm(self.in_dim)
@@ -32,10 +41,15 @@ class IncrementWorldModel(nn.Module):
         self.out_norm = RunningNorm(WM_OUT, eps=1e-4)
         self.amp = True  # bf16 autocast in step (if enabled); --wm_bptt_fp32 turns it off during the policy's BPTT
 
-    def inputs(self, S, a, xi_n):
+    def inputs(self, S, a, xi_n, pair_dim: int = 0):
+        """The network's features per robot; ``pair_dim``: the rows' dim (--shared_state)."""
         if isinstance(self.net, RigidFormerNet):
             return self.net.inputs(S, a, xi_n)
-        return torch.cat((invariant_features(S), a, xi_n), -1)
+        x = torch.cat((invariant_features(S), a, xi_n), -1)
+        if self.pair:
+            p, R = S[0], S[1]
+            x = torch.cat((x, relative_root(p, R, partner(p, pair_dim), partner(R, pair_dim))), -1)
+        return x
 
     @staticmethod
     def targets(S, S1):
@@ -58,7 +72,12 @@ class IncrementWorldModel(nn.Module):
 
     def net_out(self, x, taps=None):
         """The network's output for its normalized inputs; with ``taps`` (--wm_deferred_grads, the MLP only: one application's
-        slices of ``nets.mlp_taps``) from ``nets.run_mlp_deferred``, with each Linear layer's input."""
+        slices of ``nets.mlp_taps``) from ``nets.run_mlp_deferred``, with each Linear layer's input. With ``pair``, a pair's
+        two rows go through the network as one."""
+        if self.pair:
+            if taps is not None:
+                raise ValueError("--shared_state: no deferred weight gradients (--wm_deferred_grads)")
+            return unpair_rows(run_mlp(self.net, pair_rows(x), amp=self.amp)), None
         if taps is None:
             return run_mlp(self.net, x, amp=self.amp), None
         if isinstance(self.net, RigidFormerNet):
