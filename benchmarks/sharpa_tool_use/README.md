@@ -6,8 +6,9 @@ draft pull request* is set there, before any run.
 ## Question
 
 How much simulator interaction do policies trained through a world model need to move a tool through a demonstrated
-sequence of poses, compared with SimToolReal's model-free recipe on the same robot, tasks and budget? And do they keep the
-tool in the hand while the task pushes back on it?
+sequence of poses, compared with SimToolReal's model-free recipe on the same robot, tasks and budget? And can they apply
+force through the tool: strike the nail hard enough, and press the blade hard enough to cut, while the task pushes back on
+the tool and the hand has to keep hold of it?
 
 The main reference is SimToolReal (K. Kedia, T. G. W. Lum, J. Bohg, C. K. Liu,
 [arXiv:2602.16863](https://arxiv.org/abs/2602.16863); code [tylerlum/simtoolreal](https://github.com/tylerlum/simtoolreal),
@@ -22,6 +23,7 @@ modelled.
 |---|---|
 | robot | SimToolReal's KUKA iiwa14 arm with a left Sharpa HA4 hand: 7 arm joints and 22 finger joints, 29 position targets |
 | tasks | DexToolBench's four hammer tasks, with the nail; Saw and Cut, with resistance on the tool |
+| forces | a minimum impulse on the nail per strike; a minimum pressing force on the workpiece to cut; contact forces measured in physics and predicted by the world models |
 | conditions | SuperTrack and SuperMimic in this library on MuJoCo-Warp; SimToolReal's released code, trained per task in its own simulator |
 | regime | one policy per task, with the same interaction budget for every condition |
 | primary measure | simulator interaction to reach a target success, under a cap, the same for all conditions |
@@ -82,12 +84,62 @@ Their meshes are prepared with SimToolReal's object tools: `interactive_adjust_o
 pipeline, or are made with its `interactive_create_task_trajectory.py`. The source is *fixed in the draft pull request*.
 Every file is pinned with its SHA-256 sum.
 
-**Forces.** As in Grasp to Act, the material is not simulated. A resisting force `-k_res (v · d) d` acts on the tool's
-working point, where `v` is that point's velocity and `d` the stroke direction. On Cut, a fixed reaction force also acts
-against the blade. Both act only while the working point is inside the task's cut region. That makes them functions of the
-state alone, so the world model can learn them from the simulator's transitions. They sit behind an option that is off by
-default. The constants are *fixed in the draft pull request*, at values where the tool's start grasp alone, with no policy,
-does not hold it through the nominal episode.
+Each workpiece is fixed geometry under the blade's path, so the blade presses on it through real contacts. The forces on
+these tasks are described next.
+
+## Forces
+
+Forces enter the study in four ways: what the tool must deliver, what the task does to the tool, what the world models
+predict, and what is measured in physics. Each new term sits behind an option that is off by default. The existing tasks and
+DexToolBench's own protocol are unchanged.
+
+### What the tool must deliver
+
+- **Hammer: impulse on the nail.** Each strike has to deliver an impulse of at least `J_min` to the nail: the time integral
+  of the normal contact force between the hammer head and the nail block, over the contact. The nail is the fixed block of
+  SimToolReal's table and does not move.
+- **Saw and Cut: pressing force.** The blade has to press on the workpiece with a normal force above `F_min` while it moves
+  along the stroke. The material is not simulated. A task variable, the cut depth, stands in for it. It grows at the rate
+  `c · max(0, F_n - F_min) · |v_t|`, where `F_n` is the blade's normal force on the workpiece and `v_t` its speed along the
+  stroke. Like the goal index, the cut depth is part of the task's state. A stroke that does not press makes no progress.
+
+### What the task does to the tool
+
+Saw and Cut also resist the stroke, as in Grasp to Act. A resisting force `-k_res (v · d) d` acts on the tool's working
+point, where `v` is that point's velocity and `d` the stroke direction. It acts only while the working point is inside the
+task's cut region, so it is a function of the state alone. The hand has to keep hold of the tool while it pushes the tool
+against this force and presses it into the workpiece. On the hammer tasks, the impacts load the grasp in the same way.
+
+### Forces in the world models
+
+The library's HOI world model (`ndm_gym/worldmodels/hoi.py`) already predicts contact forces: the end effectors' and the
+feet's, supervised by the simulator's sensors. Following it, the world models here also predict, for each control step:
+
+- the impulse between the tool and the nail or the workpiece, over the step's physics substeps;
+- the net force of the fingers and the palm on the tool.
+
+Both are fit together with the state, each force normalized with a floor of 1 N, as the HOI model's are. In imagination,
+the predicted impulse and normal force drive the strike measure and the cut depth. SuperTrack's loss adds the predicted
+force's shortfall below the minimum, as `--st_contact_force` does on the HOI tasks. SuperMimic's reward gets the matching
+term. The world models' force errors on held-out transitions, during contact, are reported in N and N·s.
+
+### Measuring forces in physics
+
+The forces are read from MuJoCo-Warp's contacts between named geoms: the hammer head and the nail, the blade and the
+workpiece, and the fingers and palm with the tool. They are summed over each control step's substeps. The study records:
+
+- **per strike:** the impulse, the peak normal force, and the head's speed along the strike direction at first contact;
+- **per stroke:** the blade's mean normal force, the cut depth gained, and the work done against the resistance,
+  `∫ F_res · v dt`;
+- **per episode:** the grip force on the tool, and the time without contact between the hand and the tool.
+
+MuJoCo's contacts are soft, so impact forces depend on the contact parameters and the timestep; peak forces depend on them
+more than impulses do. The study keeps the contact settings converted from SimToolReal and reports them. In stage 2 it
+measures how a scripted strike's impulse and peak force change when the physics timestep is halved.
+
+`J_min`, `F_min`, `c` and `k_res` are *fixed in the draft pull request*, from scripted strikes and strokes, before any
+run. `J_min` is set so that a scripted strike following the demonstration's tool trajectory at its recorded speed reaches
+it. `k_res` is set so that the tool's start grasp alone, with no policy, does not hold the tool through the nominal episode.
 
 ## Conditions
 
@@ -95,7 +147,7 @@ The conditions share the scenes, the tasks, the forces, the evaluation starts an
 policy per task.
 
 - **SuperTrack** and **SuperMimic**, through the library's acceleration and increment world models of the arm, the hand and
-  the tool, on MuJoCo-Warp.
+  the tool, on MuJoCo-Warp, with the force predictions and terms described under [Forces](#forces).
 - **SimToolReal's recipe, from its released code.** The code runs unmodified at the commit above, in a folder of its own,
   `benchmarks/sharpa_tool_use/simtoolreal/`, as NablaPO's does in `benchmarks/xhand_tracking/nablapo/`. Its Isaac Gym
   pipeline is the one behind the paper's results. The training follows `isaacgymenvs/launch_training.py`:
@@ -114,8 +166,11 @@ policy per task.
 SimToolReal's released generalist, trained on procedural shapes and tested zero-shot, is reported beside these results as a
 reference. It is not a matched comparison, since its budget and its training tasks differ.
 
-For Saw and Cut, SimToolReal's environment needs the resistance forces added. How that is done is *fixed in the draft pull
-request*: a patch kept in the study's folder and stated beside every result, or SimToolReal on the hammer tasks only.
+SimToolReal's environment has none of the force terms: no resistance, no cut depth, and no impulse or pressing term in its
+reward. How it gets them is *fixed in the draft pull request*. One way is a patch kept in the study's folder, stated beside
+every result, that adds the resistance, the cut depth and the matching reward terms. The other is to score its policies on
+the force measures as they are, saying that they were not trained for them. Either way, its force measures come from the
+MuJoCo-Warp evaluation, so they are read from the same contacts as the other conditions'.
 
 ## Measures
 
@@ -133,12 +188,15 @@ Perturbed starts are added beside these episodes: arm and finger joints, and the
 **Added measures**, which are not DexToolBench's:
 
 - **held:** whether the tool is still in the hand at the end of the episode;
-- **Hammer, strike speed:** the hammer head's speed along the strike direction when it first touches the nail. It is
-  measured in physics and reported against a minimum;
-- **Saw and Cut:** the goal fraction and held, with the resistance on.
+- **Hammer, force success:** the fraction of strikes whose impulse on the nail reaches `J_min`. Each strike's impulse,
+  peak force and head speed are reported beside it;
+- **Saw and Cut, force success:** the cut depth reached at the end of the episode, against its target, and the fraction of
+  strokes whose mean normal force exceeds `F_min`. The goal fraction and held are measured with the resistance on;
+- **grip under load:** the grip force on the tool, and the time without contact, during strikes and strokes.
 
-**The primary measure** is the simulator interaction each condition needs to reach a target goal fraction, under a cap. Both
-are *fixed in the draft pull request*, the same for all conditions. Reported beside it:
+**The primary measures** are the simulator interaction each condition needs to reach a target goal fraction, and, on every
+task, a target force success. Each is measured under a cap. The targets and the cap are *fixed in the draft pull request*,
+the same for all conditions. Reported beside them:
 
 - the goal fraction at matched budgets;
 - the wall-clock time, with what the clock includes;
@@ -150,9 +208,12 @@ are *fixed in the draft pull request*, the same for all conditions. Reported bes
    check, SimToolReal's released policy runs in that scene on `claw_hammer/swing_down` and is scored beside its own Isaac Gym
    evaluation. The step time is reported.
 2. **The hammer tasks and the baseline.** The object-centric task goes into the library, with CPU tests. SimToolReal's code
-   goes in its own folder, trained per task, with its training options checked. The strike-speed measure is added.
-3. **SuperTrack and SuperMimic** on the four hammer tasks.
-4. **Saw and Cut:** the tools, their goal sequences, the forces, and all conditions.
+   goes in its own folder, trained per task, with its training options checked. The force measures are added, and two
+   checks are run. Scripted strikes set `J_min`, with their impulse and peak force compared at the physics timestep and at
+   half of it. The world model's predicted impulse is checked against the simulator's on held-out transitions.
+3. **SuperTrack and SuperMimic** on the four hammer tasks, with the force predictions and terms.
+4. **Saw and Cut:** the tools, their goal sequences, the resistance, the cut depth, `F_min` and `k_res` set from scripted
+   strokes, and all conditions.
 
 Every new component has a CPU test in `tests/`, with stub world models where needed. The SimToolReal folder's scripts that do
 not use the library stay in that folder.
@@ -168,12 +229,16 @@ not use the library stay in that folder.
   Stirring a beaker is tracked there, with no resistance on the tool.
 - **Manipulation demonstration tracking** ([#10](https://github.com/Frank-ZY-Dou/ndm-gym/pull/10)): Panda arms with
   grippers on robomimic's demonstrations, the library's fixed-base arms.
+- **HDMI's human-object interaction** ([task](../../docs/tasks/hoi.md), [design](../../docs/hoi_design.md)): the world
+  models predict the end effectors' and the feet's contact forces, and SuperTrack's `--st_contact_force` counts a predicted
+  force's shortfall below a minimum. The force predictions and terms here follow them.
 
 ## Not in scope
 
 - The generalist regime: training on procedural shapes and testing zero-shot on DexToolBench. That could be a later stage.
 - DexToolBench's other tool types: marker, eraser, brush, spatula and screwdriver.
-- Simulating the material itself: driving the nail, a saw kerf, or the cut.
+- Simulating the material itself. The nail does not move, and the cut depth is a task variable, not a change in the
+  workpiece's shape.
 - Real hardware, perception and tactile sensing.
 
 ## Licences to confirm before any download
