@@ -125,12 +125,12 @@ def prepare(env):
     return dict(states=torch.cat((task.q, task.v), -1), ctrl=ctrl, start=task.ctrl_mid, layout=asdict(layout))
 
 
-def train(data, method, seed, device, wm_steps, bc_steps, policy_steps):
+def train(data, method, seed, device, wm_steps, bc_steps, policy_steps, *, task_cls=DrawerTask):
     if min(wm_steps, bc_steps, policy_steps) < 1:
         raise ValueError("All three update counts must be positive")
     torch.manual_seed(seed)
     layout = MjcfLayout(**data["layout"])
-    task = DrawerTask(data["states"].to(device), layout.dt, data["start"].to(device))
+    task = task_cls(data["states"].to(device), layout.dt, data["start"].to(device))
     ctrl = data["ctrl"].to(device)
     if ctrl.shape != (task.frames - 1, task.action_dim) or not torch.isfinite(ctrl).all():
         raise ValueError("Invalid demonstration controls")
