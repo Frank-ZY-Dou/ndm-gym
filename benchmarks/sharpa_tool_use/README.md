@@ -1,155 +1,184 @@
-# Tool use under task forces: the Sharpa Wave hand with a hammer, a saw and a knife (plan)
+# Tool use with a Sharpa hand on a KUKA arm: DexToolBench's hammer, and a saw and a knife under task forces (plan)
 
 This is a study plan. No policy has been trained yet, and no results are reported here. Every setting marked *fixed in the
 draft pull request* is set there, before any run.
 
 ## Question
 
-Can policies trained through a world model keep a tool in a dexterous hand while the task pushes back on it, through
-repeated impacts or sustained resistance along a stroke? How much simulator interaction do they need, compared with a
-residual-RL grasp controller?
+How much simulator interaction do policies trained through a world model need to move a tool through a demonstrated
+sequence of poses, compared with SimToolReal's model-free recipe on the same robot, tasks and budget? And do they keep the
+tool in the hand while the task pushes back on it?
 
-The library's hand-object tasks ([the task](../../docs/tasks/hand.md)) track a reference of the hand and a free object;
-nothing outside the hand and the floor acts on the object. Here the tool meets the forces of its work, as in Grasp to Act
-(H. Gupta, M. A. Mirzaee, W. Yuan, [arXiv:2602.20466](https://arxiv.org/abs/2602.20466)), from which the three tasks are
-adapted.
+The main reference is SimToolReal (K. Kedia, T. G. W. Lum, J. Bohg, C. K. Liu,
+[arXiv:2602.16863](https://arxiv.org/abs/2602.16863); code [tylerlum/simtoolreal](https://github.com/tylerlum/simtoolreal),
+MIT, at commit `313d5aea1f507c6cfe097b672b62945d7b0bbff5`). Its robot, its hammer tasks, its success measure and its
+training recipe are used as they are. Grasp to Act (H. Gupta, M. A. Mirzaee, W. Yuan,
+[arXiv:2602.20466](https://arxiv.org/abs/2602.20466)) supplies the two further tasks, Saw and Cut, and the way their forces are
+modelled.
 
 ## Plan
 
 | | |
 |---|---|
-| hand | the Sharpa Wave right hand, 22 actuated finger joints, on a position-controlled floating palm (three slides, three hinges) |
-| simulator | MuJoCo-Warp, through the library's hand-object pipeline (`ndm_gym.train_hand`, `ndm_gym.evaluate_hand`) |
-| tasks | Hammer, Saw, Cut |
-| conditions | SuperTrack, SuperMimic, and Grasp to Act's residual PPO finger policy re-implemented from the paper |
+| robot | SimToolReal's KUKA iiwa14 arm with a left Sharpa HA4 hand: 7 arm joints and 22 finger joints, 29 position targets |
+| tasks | DexToolBench's four hammer tasks, with the nail; Saw and Cut, with resistance on the tool |
+| conditions | SuperTrack and SuperMimic in this library on MuJoCo-Warp; SimToolReal's released code, trained per task in its own simulator |
+| regime | one policy per task, with the same interaction budget for every condition |
 | primary measure | simulator interaction to reach a target success, under a cap, the same for all conditions |
 | GPUs | each run alone on one A100- or H100-class GPU |
 
-## The hand
+## Robot and simulator
 
-The hand-object pipeline reads a hand from its scene (`ndm_gym/robots/hands.py`). The scene's actuators are the palm's three
-slides and three hinges followed by the finger hinges. It has the sites `right_palm` and `right_<finger>_tip`, and the object
-body `right_object`. The scene comes from one of two sources, chosen in the draft pull request:
+SimToolReal's robot is `assets/urdf/kuka_sharpa_description/iiwa14_left_sharpa_adjusted_restricted.urdf`. It ships an MJCF
+of the hand with 22 position actuators (`assets/urdf/left_sharpa_ha4/left_sharpa_ha4_v2_1.xml`). The study converts the arm
+and the hand to one MuJoCo-Warp scene, with `tools/urdf_to_mjcf.py` where it applies. The scene keeps SimToolReal's joint
+limits, its gains and its 60 Hz control. The table and the tools come from SimToolReal's URDFs; their collision shapes are its
+convex decompositions, made with CoACD. Every file is pinned to the commit above and checked against its SHA-256 sum.
 
-- **SPIDER's retargets.** SPIDER ([facebookresearch/spider](https://github.com/facebookresearch/spider)) states that its
-  `retarget_full` release covers the Sharpa hand. If the release has Sharpa scenes in the layout the pipeline reads, a
-  task list pinned to that revision fetches them through `tools/download_hand_clips.py`, which checks every file's checksum.
-- **MuJoCo Menagerie's `sharpa_wave`** (Apache-2.0, derived from
-  [sharpa-robotics/sharpa-urdf-usd-xml](https://github.com/sharpa-robotics/sharpa-urdf-usd-xml)), adapted. Its right hand
-  has a fixed base, `<general>` position-servo actuators, fingertip sites named `right_<finger>_fingertip` and no palm site.
-  Its palm collides through 32 meshes. The adaptation adds the floating palm and its actuators and renames the sites. Its
-  collision geometry is either kept, if its MuJoCo-Warp step time allows, or replaced by primitives. The time per step is
-  reported beside the XHand scene's.
-
-Either source is pinned to a commit or revision, and each downloaded file is checked against its SHA-256 sum. The Sharpa
-hand's tactile sensing is not modelled.
+This is a new system for the library: an arm with a hand, and a tool. It is neither the floating palm of the hand-object
+task (`ndm_gym.train_hand`) nor robomimic's Panda with a gripper. Its state is the 29 joints' positions and velocities, and
+the tool's position, rotation, and linear and angular velocity. The nail and the work surfaces are fixed, so they add nothing
+to the state.
 
 ## Tasks
 
-The tool is the scene's one object, so the hand-object state `(q, qd, p, R, v, w)` does not change. The nail and the work
-surfaces are fixed geometry. The tools' masses follow Grasp to Act's real-world tools, and so do the strike and stroke counts.
+### DexToolBench's hammer tasks
 
-| task | tool | what the task does to the tool | episode |
-|---|---|---|---|
-| Hammer | claw hammer, 520 g | impacts: the head strikes a fixed nail head (real contacts) | 4 strikes |
-| Saw | hand saw, 365 g, fingers through the handle's loop | resistance along the stroke while the blade is in the cut region | 12 forward-and-back strokes |
-| Cut | knife, 155 g | resistance along the stroke and a reaction against the blade while it is in the cut region | 16 forward-and-back strokes |
+The tasks are DexToolBench's four hammer tasks, which SimToolReal ships in `dextoolbench/trajectories/hammer/`:
+
+| tool | task | goals |
+|---|---|---:|
+| claw hammer | `swing_down` | 37 |
+| claw hammer | `swing_side` | 40 |
+| mallet hammer | `swing_down` | 36 |
+| mallet hammer | `swing_side` | 32 |
+
+Each task is a start pose of the tool and a sequence of goal poses for it, taken from a human's RGB-D demonstration with
+FoundationPose. No pose is given for the hand. The table carries the nail, a fixed 3 × 3 × 6 cm block
+(`assets/urdf/table_narrow_nail.urdf`).
+
+The task here is written again in this library, as an analytic function of the state, the way the library's other tasks are,
+so that the simulator's transitions and the world model's rollouts share it:
+
+- **observation:** the joints, the palm, the fingertips about the palm, and the tool's keypoints about the palm and about the
+  goal, after SimToolReal's `obsList`;
+- **goal:** the current goal pose and the ones after it;
+- **reward:** the distance of the tool's keypoints from the goal;
+- **advance:** the goal advances when it is reached.
+
+The goal index is part of the task's state, as the reference frame is in the library's tracking tasks.
+
+### Saw and Cut
+
+Saw and Cut are not in DexToolBench. They are adapted from Grasp to Act's real-world tasks:
+
+| task | tool | episode |
+|---|---|---|
+| Saw | hand saw, 365 g, fingers through the handle's loop | 12 forward-and-back strokes |
+| Cut | knife, 155 g | 16 forward-and-back strokes |
+
+Their meshes are prepared with SimToolReal's object tools: `interactive_adjust_object.py` and
+`generate_collision_meshes.py`. Their goal sequences come from a recorded demonstration processed with SimToolReal's
+pipeline, or are made with its `interactive_create_task_trajectory.py`. The source is *fixed in the draft pull request*.
+Every file is pinned with its SHA-256 sum.
 
 **Forces.** As in Grasp to Act, the material is not simulated. A resisting force `-k_res (v · d) d` acts on the tool's
-working point, where `v` is that point's velocity and `d` the stroke direction. A fixed reaction force acts where the task has
-one. Both act only while the working point is inside the task's cut region. That makes them functions of the state alone, so
-the world model can learn them from the simulator's transitions; neither depends on the reference frame. They are applied in
-`ndm_gym/sim/rigid/hand_sim.py` behind a `train_hand` and `evaluate_hand` option that is off by default, so the existing hand
-tasks are unchanged. The constants are *fixed in the draft pull request*, at values where the reference's position targets
-alone, with no policy, fail to hold the tool through the nominal episode.
-
-**References.** Each task needs a reference of the Sharpa hand's joints and the tool's pose, written as the scene and
-`trajectory_kinematic.npz` that `ndm_gym.motion.sources.spider` reads. The source is *fixed in the draft pull request*.
-Options are SPIDER clips with these tools, a retarget of a recorded human demonstration, or a scripted reference: keyframed
-grasp poses and the tool's stroke path. Whichever source is used, it is published pinned with checksums, and its licence is
-stated.
+working point, where `v` is that point's velocity and `d` the stroke direction. On Cut, a fixed reaction force also acts
+against the blade. Both act only while the working point is inside the task's cut region. That makes them functions of the
+state alone, so the world model can learn them from the simulator's transitions. They sit behind an option that is off by
+default. The constants are *fixed in the draft pull request*, at values where the tool's start grasp alone, with no policy,
+does not hold it through the nominal episode.
 
 ## Conditions
 
-All three share the scenes, the forces, the references, the evaluation starts and the tuning budget.
+The conditions share the scenes, the tasks, the forces, the evaluation starts and the interaction budget. Each trains one
+policy per task.
 
-- **SuperTrack** and **SuperMimic**, on the library's hand world models, starting from the named configurations
-  `hand-supertrack-fast` and `hand-supermimic-fast`.
-- **Grasp to Act, re-implemented.** No code of theirs is released, so none is copied. The re-implementation has three parts:
-  - grasp synthesis about the reference's wrist pose: finger closing rates are randomized, closing stops at a torque
-    threshold, and candidates are ranked by their wrench-space stability score;
-  - the wrist following the reference;
-  - a PPO policy, an LSTM of 512 units and an MLP of 512 and 256, giving residual corrections of the finger joints.
+- **SuperTrack** and **SuperMimic**, through the library's acceleration and increment world models of the arm, the hand and
+  the tool, on MuJoCo-Warp.
+- **SimToolReal's recipe, from its released code.** The code runs unmodified at the commit above, in a folder of its own,
+  `benchmarks/sharpa_tool_use/simtoolreal/`, as NablaPO's does in `benchmarks/xhand_tracking/nablapo/`. Its Isaac Gym
+  pipeline is the one behind the paper's results. The training follows `isaacgymenvs/launch_training.py`:
+  - PPO with SAPG, in 24,576 environments and 6 blocks;
+  - an LSTM of 1024 units before an MLP of 1024, 1024, 512 and 512, with a critic that reads privileged state;
+  - its reward terms (approach, lift bonus, keypoint progress, goal bonus);
+  - a goal tolerance that shrinks from 7.5 cm to 1 cm;
+  - its domain randomization, observation and action delays, pose noise and random pushes on the tool.
 
-  It runs on this library's simulator and task, as HDMI's PPO does in `ndm_gym/algos/ppo_hoi.py`.
+  Per task, its environment is given the task's tool and goal sequence (`task.env.objectName`, `task.env.useFixedGoalStates`),
+  in place of its procedural shapes and random goals. Stage 2 checks that these options train as they evaluate.
 
-The **grasp** and the **action space** are *fixed in the draft pull request* (a sketch of both, before any code, follows this
-list):
+  Its policies are evaluated in its own simulator. They are also evaluated in this study's MuJoCo-Warp scene, as
+  `benchmarks/xhand_tracking/nablapo/warp_eval.py` does for NablaPO, so that every condition is scored on the same physics.
 
-- **Grasp:** Grasp to Act's synthesized grasp is given to all three conditions as the reference's finger pose at grasp onset.
-  Its effect is reported on its own.
-- **Action space:** Grasp to Act corrects the fingers only, while SuperTrack and SuperMimic offset the palm and the fingers.
-  Either a fingers-only option is added to `train_hand` and used by all three, or each condition keeps its own action space
-  and the difference is stated beside every result.
+SimToolReal's released generalist, trained on procedural shapes and tested zero-shot, is reported beside these results as a
+reference. It is not a matched comparison, since its budget and its training tasks differ.
 
-The two decisions as code, in a sketch for the draft pull request to settle. None of these names is in the library yet.
-
-```python
-# Grasp: one synthesized grasp, given to all three conditions.
-grasp = synthesize_grasp(scene, ref, frame=grasp_onset, seed=0)  # once per task, saved with the study
-ref = ref.with_finger_pose(grasp.q_fingers, from_frame=grasp_onset)
-
-# Action space: fingers only, the palm on its reference pose.
-def setpoint(task, a, f):
-    target = task.ref.q[task.ref.next_frame(f)].clone()
-    target[..., task.kin.finger_joints] += task.scale[task.kin.finger_joints] * a
-    return target.clamp(task.kin.q_lo, task.kin.q_hi)
-```
+For Saw and Cut, SimToolReal's environment needs the resistance forces added. How that is done is *fixed in the draft pull
+request*: a patch kept in the study's folder and stated beside every result, or SimToolReal on the hammer tasks only.
 
 ## Measures
 
-The evaluation follows `ndm_gym.evaluate_hand`. It uses each run's last checkpoint on a fixed set of starts: the nominal
-start and perturbed ones, the same for every condition. It also replays the reference's position targets with no policy,
-from the same starts, for comparison. An episode succeeds if all three hold:
+**Success follows DexToolBench**, as `dextoolbench/eval_isaacgym.py` runs it:
 
-- **held:** the tool stays in the hand to the end of the episode;
-- **slip:** the tool's pose relative to the palm, from grasp onset to the end, changes by less than a translation threshold
-  (cm) and a rotation threshold (degrees);
-- **Hammer only, strike speed:** at each of the 4 strikes, the head's speed along the strike direction, measured in physics
-  when it first touches the nail head, reaches a minimum.
+- the tool starts at the task's start pose, with no start noise, delays, pose noise or pushes;
+- a goal counts as reached when the largest distance between the tool's fixed-size keypoints and the goal's is at most
+  0.01 m × 1.5 (`evalSuccessTolerance` × `keypointScale`), for one step;
+- the score is the fraction of the task's goals reached;
+- each task is run for 10 episodes.
 
-These are proxies for Grasp to Act's measures, which state no thresholds. The thresholds, the target success, the
-interaction cap and the number of evaluation starts are *fixed in the draft pull request*.
+Perturbed starts are added beside these episodes: arm and finger joints, and the tool's start pose. Their number and size are
+*fixed in the draft pull request*, and they are reported apart from DexToolBench's protocol.
 
-The **primary measure** is the simulator interaction each condition needs to reach the target success, under the cap. Its
-wall-clock time and success at matched budgets are reported beside it, along with the tool's tracking errors and the slip.
-Every seed is reported, on seeds 0-2.
+**Added measures**, which are not DexToolBench's:
+
+- **held:** whether the tool is still in the hand at the end of the episode;
+- **Hammer, strike speed:** the hammer head's speed along the strike direction when it first touches the nail. It is
+  measured in physics and reported against a minimum;
+- **Saw and Cut:** the goal fraction and held, with the resistance on.
+
+**The primary measure** is the simulator interaction each condition needs to reach a target goal fraction, under a cap. Both
+are *fixed in the draft pull request*, the same for all conditions. Reported beside it:
+
+- the goal fraction at matched budgets;
+- the wall-clock time, with what the clock includes;
+- every seed, on seeds 0-2.
 
 ## Stages
 
-1. **The Sharpa hand on existing clips.** The hand's scene loads through `hand_joints` and `hand_keypoints`. SuperTrack and
-   SuperMimic then run on existing hand-object clips, with a render and the step time beside the XHand's.
-2. **The three tasks, first checks.** On the nominal start with the forces on, the reference's targets alone do not hold the
-   tool, and a scripted firm grasp does. On Hammer, a scripted swing reaches the strike-speed minimum.
-3. **SuperTrack and SuperMimic** on the three tasks.
-4. **The re-implemented Grasp to Act baseline** on the same tasks.
+1. **The robot in MuJoCo-Warp.** The KUKA and Sharpa scene matches SimToolReal's joint limits, gains and control rate. As a
+   check, SimToolReal's released policy runs in that scene on `claw_hammer/swing_down` and is scored beside its own Isaac Gym
+   evaluation. The step time is reported.
+2. **The hammer tasks and the baseline.** The object-centric task goes into the library, with CPU tests. SimToolReal's code
+   goes in its own folder, trained per task, with its training options checked. The strike-speed measure is added.
+3. **SuperTrack and SuperMimic** on the four hammer tasks.
+4. **Saw and Cut:** the tools, their goal sequences, the forces, and all conditions.
 
-Stages 1 and 2 have CPU tests in `tests/`, with stub world models where needed.
+Every new component has a CPU test in `tests/`, with stub world models where needed. The SimToolReal folder's scripts that do
+not use the library stay in that folder.
 
 ## Related work in this repository
 
-- **Adroit Hammer** ([#11](https://github.com/Frank-ZY-Dou/ndm-gym/pull/11), [task](../../docs/tasks/adroit_suite.md))
-  uses the Adroit hand. It scores the nail's final position within 10 mm of its goal, and no force or strike speed is
-  measured. Here Hammer scores grip under impact and a minimum strike speed, on a different hand and simulator.
+- **Adroit Hammer** ([#11](https://github.com/Frank-ZY-Dou/ndm-gym/pull/11), [task](../../docs/tasks/adroit_suite.md)): the
+  Adroit hand drives a nail to a goal within 10 mm, tracking a DAPG demonstration of the whole hand. Here the robot is the
+  KUKA arm with the Sharpa hand, the reference is the tool's poses alone, and a minimum strike speed is measured.
 - **Hand-object tracking** ([#2](https://github.com/Frank-ZY-Dou/ndm-gym/pull/2),
   [#6](https://github.com/Frank-ZY-Dou/ndm-gym/pull/6), [#15](https://github.com/Frank-ZY-Dou/ndm-gym/pull/15),
-  [#18](https://github.com/Frank-ZY-Dou/ndm-gym/pull/18)) supplies the pipeline. It includes stirring a beaker, tracked with
-  no resistance on the tool.
+  [#18](https://github.com/Frank-ZY-Dou/ndm-gym/pull/18)): a floating palm tracks a reference of the hand and a free object.
+  Stirring a beaker is tracked there, with no resistance on the tool.
+- **Manipulation demonstration tracking** ([#10](https://github.com/Frank-ZY-Dou/ndm-gym/pull/10)): Panda arms with
+  grippers on robomimic's demonstrations, the library's fixed-base arms.
 
 ## Not in scope
 
-- Simulating the material itself: driving the nail into a board, a saw kerf, or the cucumber's cut.
-- Tactile sensing.
-- Real hardware.
-- Grasp to Act's perception front end (FoundationPose, HaMeR), which would only be needed if the references came from RGB-D
-  video.
+- The generalist regime: training on procedural shapes and testing zero-shot on DexToolBench. That could be a later stage.
+- DexToolBench's other tool types: marker, eraser, brush, spatula and screwdriver.
+- Simulating the material itself: driving the nail, a saw kerf, or the cut.
+- Real hardware, perception and tactile sensing.
+
+## Licences to confirm before any download
+
+- **SimToolReal's code and assets:** MIT.
+- **DexToolBench's recorded demonstrations:** hosted at `download.cs.stanford.edu`. Their terms are checked before use, and the
+  study pins its own SHA-256 sums, since none are published.
+- **The Sharpa meshes in SimToolReal's assets:** their terms are confirmed before they are converted.
