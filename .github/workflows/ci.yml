@@ -43,7 +43,7 @@ jobs:
           tests/test_uipc_worldmodel.py tests/test_libuipc_log_test_every_eval.py tests/test_libuipc_step_options.py
           tests/test_libuipc_step1_equal_budget_read.py
           tests/test_multibody_rf.py tests/test_multibody_contact_options.py
-          tests/test_folding_doors.py tests/test_trifold.py tests/test_drawer_training.py
+          tests/test_folding_doors.py tests/test_trifold.py tests/test_drawer_training.py tests/test_trifold_training.py
         env:
           OMP_NUM_THREADS: "1"
           MKL_NUM_THREADS: "1"

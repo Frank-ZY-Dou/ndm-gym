@@ -136,3 +136,19 @@ a control sample. The nominal slide friction loss is 1 N. The 0.5 and 2 N runs a
 checks from the same start. No reference actions, IK controller or post-reset state assignments
 are used for evaluation. A successful imitation baseline already opens the drawer, so final success
 alone cannot establish a benefit from the world-model updates.
+
+## Three-panel opening pilot
+
+The [three-panel results](trifold_pilot.md) report measured clearance, contact loss and the
+limitations of the reduced world model. The trainer shares one opening demonstration across
+both methods and all seeds. Use a fresh output directory. The default device is CPU.
+
+```sh
+python -m benchmarks.folding_doors.train_trifold --device cuda --seeds 0 1 2 --output logs/trifold
+python -m benchmarks.folding_doors.eval_trifold logs/trifold/supertrack-0/final.pt
+python -m benchmarks.folding_doors.eval_trifold logs/trifold/supermimic-0/final.pt
+python -m pytest -q tests/test_trifold_training.py
+```
+
+Add `--device cuda` to the replay commands to use GPU inference. Add `--record path.npy` to
+save the nominal rollout's 13 physical joint positions at each 50 Hz control sample.
