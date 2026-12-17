@@ -11,12 +11,13 @@ Use the repository's test environment and run from the repository root.
 ```sh
 python -m benchmarks.folding_doors.panda
 python -m benchmarks.folding_doors.drawer
-python -m pytest -q tests/test_folding_doors.py
+python -m benchmarks.folding_doors.trifold
+python -m pytest -q tests/test_folding_doors.py tests/test_trifold.py
 ```
 
 The first command fetches the [Panda model and meshes](https://github.com/google-deepmind/mujoco_menagerie/tree/c78175e250ba36b0c131b8886bdce64eb77bb22a/franka_emika_panda)
 into `data/folding_doors`. Each load checks the SHA-256 manifest. Without the model, pytest skips the Panda
-rollout and still checks the passive rail, geometry and input integrity offline.
+rollouts and still checks the passive fixtures, geometry and input integrity offline.
 
 ### Drawer
 
@@ -45,7 +46,42 @@ depth band from −10 to +10 cm with 5 mm clearance per side. Both poses put the
 and the second hinge at (49, 24) cm. Reflecting the first hinge across the line from the pivot to the
 second hinge preserves all three lengths. In one pose the middle panel prevents a 25 cm probe from
 passing. Omitting that panel would incorrectly allow passage. These are geometry test cases. Reachability
-under a particular set of guides remains to be checked in a folding-door simulation.
+under a particular set of guides is not assumed. The guided fixture below has different dimensions.
+
+### Guided three-panel door
+
+Top view of the pre-fold and the open stop, with the handle offset toward the robot. The dots trace
+the straight guide. A is the fixed pivot, B and C are vertical hinges and D is the sliding end pin.
+
+```text
+     Start (12°)                           Open (76°)
+           B                                B
+         /   \                             / \
+       /       \                          /   \
+     A...........\...........D           A.....\.....D...................
+                   \       / |                  \   /|
+                     \   /   |                   \ / |
+                       C     H                    C  H
+```
+
+The 12, 24 and 12 cm leaves form a symmetric Z. For pivot angle θ their headings are θ, −θ and θ.
+An ideal passive gear couples the relative angles at B and C with ratio −1. A pin constraint connects
+the last leaf to a carriage that can only slide along x. These constraints leave one independent
+coordinate. The 12° lower stop selects the fold direction before the gripper moves. The straight
+configuration at 0° would have zero first-order handle travel per degree of rotation.
+
+The end pin lies at x = 48 cos θ cm. At 76° the last panel's outer face extends another 0.3 sin θ cm.
+Subtracting this from the closed span and reserving 0.5 cm on each side gives a nominal maximum gap
+of 34.05 cm. The test checks this against the simulated opening within 1 mm. The reported width uses
+actual hinge positions and keeps small excursions from compliant stops. Only the fraction saturates at one.
+The probe crosses the middle of the leaves at rail depths from −10 to +10 cm. The handle bracket is
+above this cross-section.
+
+The Panda follows a smooth handle path for 3.2 s, holds for 0.8 s, and reverses with the same timing.
+The servo corrects for slip using the difference between hand and carriage travel. It commands only
+the Panda. At 50 Hz the test checks two-finger contact, absence of other contacts, fold direction,
+pin error below 0.1 mm and return to within 1 mm of closed. A second pass with the fingers open must
+leave the door closed. This is a scripted mechanics check, separate from the policy comparison.
 
 ## Scope
 
