@@ -1,0 +1,33 @@
+<mujoco model="guided_trifold">
+  <compiler angle="radian"/>
+  <worldbody>
+    <!-- 12 degree pre-fold. The end pin moves along the frame x axis. -->
+    <body name="frame" pos=".18784515 .16 .15">
+      <geom type="box" pos=".235 0 -.128" size=".245 .008 .006" rgba=".16 .24 .29 1"/>
+      <body name="first" euler="0 0 .20943951">
+        <joint name="pivot" axis="0 0 1" limited="true" range="0 1.11701072" damping=".003"/>
+        <geom type="box" pos=".06 0 0" size=".06 .003 .115" mass=".12" rgba=".20 .52 .56 1"/>
+        <body name="middle" pos=".12 0 0" euler="0 0 -.41887902">
+          <joint name="fold1" axis="0 0 1" damping=".003"/>
+          <geom type="box" pos=".12 0 0" size=".12 .003 .115" mass=".24" rgba=".93 .56 .19 1"/>
+          <body name="last" pos=".24 0 0" euler="0 0 .41887902">
+            <joint name="fold2" axis="0 0 1" damping=".003"/>
+            <geom type="box" pos=".06 0 0" size=".06 .003 .115" mass=".12" rgba=".20 .52 .56 1"/>
+            <site name="tip" pos=".12 0 0" size=".004"/>
+          </body>
+        </body>
+      </body>
+      <body name="carriage" pos=".46951085 0 0">
+        <joint name="rail" type="slide" axis="-1 0 0" damping="2"/>
+        <site name="pin" size=".004"/>
+        <geom type="box" pos="0 -.08 .122" size=".009 .08 .005" mass=".08" rgba=".19 .27 .31 1"/>
+        <geom name="handle" type="box" pos="0 -.16 .14287" size=".012 .020 .027" mass=".08"
+              friction="1.2 .005 .0001" solref=".005 1" rgba=".14 .26 .29 1"/>
+      </body>
+    </body>
+  </worldbody>
+  <equality>
+    <connect site1="tip" site2="pin" solref=".005 1"/>
+    <joint joint1="fold2" joint2="fold1" polycoef="0 -1 0 0 0" solref=".005 1"/>
+  </equality>
+</mujoco>

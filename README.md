@@ -270,6 +270,9 @@ What the experiments showed (details under [Ablations](#-ablations) and [Trainin
   ([results](benchmarks/g1_lafan1_tracking/results.md#nablapos-own-code-timed)); the hand tasks for it on NablaEngine, a
   task family its unmodified trainer loads: three hands on three tasks, seeds 0-2, on a GH200 120GB
   ([results](benchmarks/xhand_tracking/results.md#nablapo-on-nablaengine)).
+- **[2026-12] Contributed** by [Sakai](https://github.com/lauyihong) ([#26](https://github.com/Frank-ZY-Dou/ndm-gym/pull/26)).
+  A Panda [opens a drawer and folds a three-panel door](#drawer-and-folding-door-checks) by the handle.
+  The same handle position can leave two different clearances for a probe.
 - **[2026-11] Corrections:** three fixes to the motion checks and the hand evaluation, each with a test ([what
   moved](benchmarks/xhand_tracking/results.md#corrections)). On the XHand, SuperTrack's timed configurations now exceed the
   motion check's bound on the targets' change, so SuperMimic's rows are the fastest that pass on one GPU and on three; four
@@ -621,6 +624,18 @@ benchmarks/h1_lafan1_tracking/run.sh selected 0 logs/h1_sm --config h1-supermimi
 ```
 
 </details>
+
+### Drawer and folding door checks
+
+A fixed-base Panda pulls a passive drawer and opens and closes a guided three-panel door in MuJoCo.
+Contributed by [Sakai](https://github.com/lauyihong) ([#26](https://github.com/Frank-ZY-Dou/ndm-gym/pull/26)).
+
+| goal | configuration | result |
+| --- | --- | --- |
+| hold the drawer open | scripted pull on CPU, at least 18 cm for 0.5 s | 19.50 cm at 2.26 s |
+| open the door and close it again | scripted 8 s cycle on CPU | 34.08 cm peak clearance, 0.10 mm return error |
+
+With the fingers open, both fixtures stay closed. [Reproduce the checks and measure clearance](benchmarks/folding_doors/README.md).
 
 ## 📊 Results
 
@@ -2270,6 +2285,8 @@ Pull requests from outside contributors, merged with their runs and results wher
   data: a rat, a fruit fly and a stick insect ([#8](https://github.com/Frank-ZY-Dou/ndm-gym/pull/8)).
 - [Jiawei Fang](https://github.com/fangjw-0722): the hand clips' download tool checks a cached file against the pinned
   revision's checksum before reusing it ([#21](https://github.com/Frank-ZY-Dou/ndm-gym/pull/21)).
+- [Sakai](https://github.com/lauyihong) contributed the Panda drawer, guided folding door and passage tests
+  ([#26](https://github.com/Frank-ZY-Dou/ndm-gym/pull/26)).
 
 ## 📄 Papers and repositories
 
@@ -2389,8 +2406,9 @@ Robot models:
   [unitree_ros](https://github.com/unitreerobotics/unitree_ros) (`robots/h1_description`, BSD-3-Clause), with the servo
   gains of its H1 training configuration in [unitree_rl_gym](https://github.com/unitreerobotics/unitree_rl_gym)
   (BSD-3-Clause)
-- **MuJoCo Menagerie** (the Go2 of RoboKit's Go2 jumping and of quadruped tracking; the H1's foot capsules of
-  `train_humanoid --foot menagerie`): K. Zakka, Y. Tassa, MuJoCo Menagerie Contributors. *MuJoCo
+- **MuJoCo Menagerie** supplies the Go2 for jumping and tracking, the H1 foot capsules for
+  `train_humanoid --foot menagerie` and the Panda for the drawer and folding door.
+  K. Zakka, Y. Tassa, MuJoCo Menagerie Contributors. *MuJoCo
   Menagerie: A collection of high-quality simulation models for MuJoCo.* 2022.
   [code](https://github.com/google-deepmind/mujoco_menagerie)
 - **unitree_mujoco** (the Go2's joint damping of quadruped tracking; the H1's joint armature and damping of humanoid

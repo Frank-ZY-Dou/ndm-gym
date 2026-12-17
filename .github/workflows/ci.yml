@@ -39,6 +39,7 @@ jobs:
           python -m pytest -v tests/test_packaging.py tests/test_hand_download.py
           tests/test_nedo.py tests/test_nedo_highres.py tests/test_uipc_scenes.py
           tests/test_uipc_worldmodel.py tests/test_multibody_rf.py
+          tests/test_folding_doors.py tests/test_trifold.py
         env:
           OMP_NUM_THREADS: "1"
           MKL_NUM_THREADS: "1"

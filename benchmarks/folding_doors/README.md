@@ -1,0 +1,94 @@
+# Drawer and folding door checks
+
+Contributed by [Sakai](https://github.com/lauyihong) ([#26](https://github.com/Frank-ZY-Dou/ndm-gym/pull/26)).
+
+A fixed-base Franka Panda starts with both fingers on the handle. Contact alone moves the passive fixture.
+Scripted motions in MuJoCo isolate the opening mechanics from reaching and learning a grasp.
+
+| goal | configuration | result |
+| --- | --- | --- |
+| hold a drawer open | 20 cm rail, 50 Hz control | 19.50 cm at 2.26 s |
+| measure the passage at a fixed handle position | two layouts, three 30 cm panels each | 21.52 cm and 48.78 cm |
+| open and close a guided door | one 8 s cycle with 12, 24 and 12 cm panels | 34.08 cm peak clearance, 0.10 mm return error |
+
+Only one layout admits a 25 cm probe, even though the handle is in the same place.
+
+## Reproduce the CPU checks
+
+Run from the repository root with the test dependencies installed. The values above use MuJoCo 3.15.0 on CPU.
+
+```sh
+python -m benchmarks.folding_doors.panda
+python -m benchmarks.folding_doors.drawer
+python -m benchmarks.folding_doors.trifold
+python -m pytest -q tests/test_folding_doors.py tests/test_trifold.py
+```
+
+The first command fetches the [Panda model and meshes](https://github.com/google-deepmind/mujoco_menagerie/tree/c78175e250ba36b0c131b8886bdce64eb77bb22a/franka_emika_panda)
+into `data/folding_doors`. Each load checks the SHA-256 manifest. Without the model, pytest skips the Panda
+rollouts and still checks the passive fixtures, geometry and input integrity offline.
+
+### Drawer
+
+`Drawer.reset()` closes the fingers for 0.5 s before the episode and checks for a stationary grasp with both
+fingers touching the handle. The drawer has a passive 20 cm slide. The Panda uses gravity compensation,
+a finger servo with stiffness 1500 and damping 40 in tendon coordinates, and the original actuator force limits.
+Contact uses an elliptic friction cone with impratio 10.
+
+At 50 Hz, `step(action)` accepts seven joint targets in radians and one gripper command (0 closed, 255 open).
+It returns a copy of positions followed by velocities, normalized travel, done and success. The 10 s clock
+excludes settling. Travel must stay at or above 18 cm for 0.5 s, checked every physics step.
+Once the hold is complete, the next observation reports success even if the drawer slips back before that control step ends.
+The scripted pull uses differential inverse kinematics to move the hand 19.5 cm.
+Repeating the motion with open fingers leaves the drawer closed.
+
+### Probe clearance
+
+In a top view, x spans the frame and y is depth. A rigid probe moves straight along y at constant x.
+Clip each rectangular panel footprint to the swept depth interval, project onto x, merge blocked intervals
+and subtract the two side margins from the widest remaining gap. The arm and gripper are excluded so this
+metric measures the fixture alone. It assumes panels cover the probe height and ignores paths that turn.
+`Aperture.measure` returns centimetres and a fraction of a supplied maximum. Calibrate that maximum
+on the actual reachable opening with the same margins before evaluating a physical fixture.
+
+The geometric regression uses three 30 cm panels, each 1.2 cm thick, in a 90 cm frame. It checks the
+depth band from −10 to +10 cm with 5 mm clearance per side. Both poses put the handle at (67, 0) cm
+and the second hinge at (49, 24) cm. Reflecting the first hinge across the line from the pivot to the
+second hinge preserves all three lengths. In one pose the middle panel prevents a 25 cm probe from
+passing. Omitting that panel would incorrectly allow passage. These are geometry test cases. Reachability
+under a particular set of guides is not assumed. The guided fixture below has different dimensions.
+
+### Guided three-panel door
+
+Top view of the pre-fold and the open stop, with the handle offset toward the robot. The dots trace
+the straight guide. A is the fixed pivot, B and C are vertical hinges and D is the sliding end pin.
+
+```text
+     Start (12°)                           Open (76°)
+           B                                B
+         /   \                             / \
+       /       \                          /   \
+     A...........\...........D           A.....\.....D...................
+                   \       / |                  \   /|
+                     \   /   |                   \ / |
+                       C     H                    C  H
+```
+
+The 12, 24 and 12 cm leaves form a symmetric Z. For pivot angle θ their headings are θ, −θ and θ.
+An ideal passive gear couples the relative angles at B and C with ratio −1. A pin constraint connects
+the last leaf to a carriage that can only slide along x. These constraints leave one independent
+coordinate. The 12° lower stop selects the fold direction before the gripper moves. The straight
+configuration at 0° would have zero first-order handle travel per degree of rotation.
+
+The end pin lies at x = 48 cos θ cm. At 76° the last panel's outer face extends another 0.3 sin θ cm.
+Subtracting this from the closed span and reserving 0.5 cm on each side gives a nominal maximum gap
+of 34.05 cm. The simulated opening stays within 1 mm of this value during the final 0.5 s of the hold. The reported width uses
+actual hinge positions and keeps small excursions from compliant stops. The fraction is capped at one.
+The probe crosses the middle of the leaves at rail depths from −10 to +10 cm. The handle bracket is
+above this cross-section.
+
+The Panda follows a smooth handle path for 3.2 s, holds for 0.8 s, and reverses with the same timing.
+The servo corrects for slip using the difference between hand and carriage travel. It commands only
+the Panda. At 50 Hz the test checks two-finger contact, absence of other contacts, fold direction,
+pin error below 0.1 mm and return to within 1 mm of closed. A second pass with the fingers open leaves
+the door closed.

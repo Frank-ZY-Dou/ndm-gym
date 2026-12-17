@@ -47,6 +47,13 @@ reads is downloaded by the user at pinned commits (`tools/download_lifelike.sh`)
 pinned at `46a81c2`) from the user's own checkout to retarget the motion capture. The joints' damping of `ndm_gym/robots/go2.py` (0.1 N m s / rad) is the value of Unitree's own model
 of the Go2 ([unitree_mujoco](https://github.com/unitreerobotics/unitree_mujoco), `unitree_robots/go2/go2.xml`).
 
+## Panda drawer and folding door
+
+The [fixture checks](benchmarks/folding_doors/README.md) use the Franka Emika Panda model and meshes from
+[MuJoCo Menagerie](https://github.com/google-deepmind/mujoco_menagerie/tree/c78175e250ba36b0c131b8886bdce64eb77bb22a/franka_emika_panda)
+at revision `c78175e` ([Apache 2.0](https://github.com/google-deepmind/mujoco_menagerie/blob/c78175e250ba36b0c131b8886bdce64eb77bb22a/franka_emika_panda/LICENSE)).
+The download tool checks each file against its SHA-256 digest. The model and meshes are downloaded separately.
+
 ## Manipulation demonstration tracking
 
 The manipulation tracking task ([`docs/tasks/robomimic.md`](docs/tasks/robomimic.md)) copies no third-party file. What it

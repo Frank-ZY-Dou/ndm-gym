@@ -93,6 +93,7 @@ this repository yet.
 | Sharpa hand | dexterous hand | [openrobokit/robokit](https://github.com/openrobokit/robokit) | RoboKit's pen *(ongoing)* |
 | Adroit hand | dexterous hand, 24-30 actuators by task | [Farama-Foundation/Gymnasium-Robotics](https://github.com/Farama-Foundation/Gymnasium-Robotics) | door opening ([contributed](https://github.com/Frank-ZY-Dou/ndm-gym/pull/3)); pen turning, hammering and ball relocation ([contributed](https://github.com/Frank-ZY-Dou/ndm-gym/pull/11)); from DAPG demonstrations |
 | Franka Emika Panda | 7-DoF arm with a parallel gripper | [ARISE-Initiative/robosuite](https://github.com/ARISE-Initiative/robosuite) 1.5.0, in robomimic's scenes | manipulation demonstration tracking, one arm or two |
+| Franka Emika Panda | fixed base, parallel gripper | [MuJoCo Menagerie](https://github.com/google-deepmind/mujoco_menagerie/tree/c78175e250ba36b0c131b8886bdce64eb77bb22a/franka_emika_panda) | [drawer and folding door checks](tasks/folding_doors.md) |
 | MIMIC-MJX's stick insect | anatomically detailed insect body (41 joints, torque actuators) | [talmolab/vnl-playground](https://github.com/talmolab/vnl-playground) | animal motion tracking |
 | MIMIC-MJX's rat | anatomically detailed animal body (67 joints, torque actuators) | [talmolab/vnl-playground](https://github.com/talmolab/vnl-playground) | animal motion tracking, results in progress |
 | flybody's fruit fly | insect body, 36 leg servos | [TuragaLab/flybody](https://github.com/TuragaLab/flybody), through vnl-playground | animal motion tracking, results in progress |

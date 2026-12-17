@@ -1,0 +1,27 @@
+# Drawer and folding door checks
+
+Contributed by [Sakai](https://github.com/lauyihong) ([#26](https://github.com/Frank-ZY-Dou/ndm-gym/pull/26)).
+
+How much room does a folded door leave? Two layouts can put the handle in the same place while only one
+lets a 25 cm probe through. The test projects every panel across the probe's path. It measures the widest
+straight passage after allowing 5 mm on each side. The robot is excluded from this measurement.
+
+| goal | configuration | result |
+| --- | --- | --- |
+| distinguish two folds at the same handle position | three 30 cm panels in a 90 cm frame | 21.52 cm and 48.78 cm of clearance |
+| check motion through contact alone | guided 12, 24 and 12 cm panels, scripted Panda motion | 34.08 cm peak clearance, 0.10 mm return error |
+| hold a drawer open | 20 cm rail, scripted Panda pull | 19.50 cm at 2.26 s |
+
+The two layouts test the geometry calculation. The guided door is a separate physical model.
+
+Run the [CPU checks](../../benchmarks/folding_doors/README.md) from the repository root with the test dependencies installed.
+The first command downloads the Panda model and meshes. Both motions start with the gripper on the handle.
+
+```bash
+python -m benchmarks.folding_doors.panda
+python -m benchmarks.folding_doors.drawer
+python -m benchmarks.folding_doors.trifold
+python -m pytest -q tests/test_folding_doors.py tests/test_trifold.py
+```
+
+The commands use scripted controls in MuJoCo. With the fingers open, both mechanisms stay closed.
