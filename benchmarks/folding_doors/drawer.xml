@@ -1,0 +1,21 @@
+<mujoco model="drawer">
+  <worldbody>
+    <body name="cabinet" pos="0.657356 0 0.30687">
+      <geom type="box" pos=".26 0 -.133" size=".17 .21 .015" rgba=".28 .35 .42 1"/>
+      <geom type="box" pos=".26 .20 0" size=".17 .01 .12" rgba=".28 .35 .42 1"/>
+      <geom type="box" pos=".26 -.20 0" size=".17 .01 .12" rgba=".28 .35 .42 1"/>
+      <geom type="box" pos=".26 0 .13" size=".17 .21 .01" rgba=".28 .35 .42 1"/>
+      <body name="drawer">
+        <joint name="slide" type="slide" axis="-1 0 0" limited="true" range="0 .20" damping="4" frictionloss="1"/>
+        <geom type="box" pos=".08 0 0" size=".01 .186 .11" mass=".5" rgba=".79 .49 .23 1"/>
+        <geom type="box" pos=".24 0 -.10" size=".15 .18 .008" mass=".5"/>
+        <geom type="box" pos=".24 .173 -.01" size=".15 .007 .082" mass=".2"/>
+        <geom type="box" pos=".24 -.173 -.01" size=".15 .007 .082" mass=".2"/>
+        <geom type="box" pos=".38 0 -.01" size=".01 .166 .082" mass=".2"/>
+        <geom type="box" pos=".035 0 -.045" size=".035 .012 .009" mass=".05"/>
+        <geom name="handle" type="box" pos="0 0 -.014" size=".012 .020 .027" mass=".1"
+              friction="1.2 .005 .0001" solref=".005 1" rgba=".14 .26 .29 1"/>
+      </body>
+    </body>
+  </worldbody>
+</mujoco>
