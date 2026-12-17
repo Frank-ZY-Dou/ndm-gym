@@ -92,3 +92,63 @@ The servo corrects for slip using the difference between hand and carriage trave
 the Panda. At 50 Hz the test checks two-finger contact, absence of other contacts, fold direction,
 pin error below 0.1 mm and return to within 1 mm of closed. A second pass with the fingers open leaves
 the door closed.
+
+## Drawer training pilot
+
+See [pilot results by seed](drawer_pilot.md) for the physical evaluations and contact checks.
+
+Run on Linux with the Panda assets above. The default device is CPU. For CUDA training add
+`--device cuda` to each training command and to the evaluator for CUDA inference. Each output directory must be new.
+
+```sh
+mkdir -p logs
+python -m benchmarks.folding_doors.prepare_drawer logs/drawer.pt
+for method in supertrack supermimic; do
+    python -m benchmarks.folding_doors.train_drawer --method "$method" --seed 0 \
+        --data logs/drawer.pt --output "logs/$method-0"
+    python -m benchmarks.folding_doors.eval_drawer "logs/$method-0"
+done
+python -m pytest -q tests/test_drawer_training.py
+```
+
+The export contains one physical pull (positions, velocities, controls, initial setpoint and MJCF
+layout). Omit `--data` to regenerate it during training. The same transitions are reused offline.
+This checks the training pipeline at a fixed update budget. It does not measure online sample efficiency.
+
+Both methods use the repository's Door algorithms and MJCF world models. The policy sees the current
+ten joint positions and the next ten reference positions, including drawer travel. After the last
+reference frame the target stays fixed. The action prior is zero throughout. Network outputs are
+offsets from the stationary grasp with arm scales (0.02, 0.85, 0.02, 0.95, 0.02, 0.30, 0.02) rad
+and a gripper range of 0 to 10 on the 0 to 255 command scale. These limits specialize the policy
+to pulling from a pre-grasp. It cannot learn a full release and regrasp.
+
+1. Fit each world model for 300 updates on batches of 64 four-step windows. SuperTrack predicts
+   accelerations and SuperMimic predicts increments.
+2. Fit the policy to the demonstrated controls for 1,600 full-batch updates at learning rate 0.001.
+3. Start a fresh policy optimizer at 0.00001 and take 100 four-step imagined updates. SuperTrack
+   balances arm and drawer position errors. SuperMimic uses exponential rewards with widths
+   0.04 rad and 0.01 m and a learned critic.
+
+The evaluator reloads `final.pt` in CPU MuJoCo, compares it with `imitation.pt` and checks the
+zero-output policy. Use `--final-only` for a standalone final checkpoint. Report time in simulated
+seconds, drawer travel, tracking RMSE over the episode and whether either finger lost contact at
+a control sample. The nominal slide friction loss is 1 N. The 0.5 and 2 N runs are sensitivity
+checks from the same start. No reference actions, IK controller or post-reset state assignments
+are used for evaluation. A successful imitation baseline already opens the drawer, so final success
+alone cannot establish a benefit from the world-model updates.
+
+## Three-panel opening pilot
+
+The [three-panel results](trifold_pilot.md) report measured clearance, contact loss and the
+limitations of the reduced world model. The trainer shares one opening demonstration across
+both methods and all seeds. Use a fresh output directory. The default device is CPU.
+
+```sh
+python -m benchmarks.folding_doors.train_trifold --device cuda --seeds 0 1 2 --output logs/trifold
+python -m benchmarks.folding_doors.eval_trifold logs/trifold/supertrack-0/final.pt
+python -m benchmarks.folding_doors.eval_trifold logs/trifold/supermimic-0/final.pt
+python -m pytest -q tests/test_trifold_training.py
+```
+
+Add `--device cuda` to the replay commands to use GPU inference. Add `--record path.npy` to
+save the nominal rollout's 13 physical joint positions at each 50 Hz control sample.
