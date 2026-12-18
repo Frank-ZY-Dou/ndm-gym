@@ -59,13 +59,18 @@ Each task is a start pose of the tool and a sequence of goal poses for it, taken
 FoundationPose. No pose is given for the hand. The table carries the nail, a fixed 3 × 3 × 6 cm block
 (`assets/urdf/table_narrow_nail.urdf`).
 
+The tools keep DexToolBench's masses, which are those of its real objects. The claw hammer is a 3D-printed toy (Cults3D's
+"Toddler Toy Hammer and Nail Set"): 20 cm long, 48 g in SimToolReal's assets. The mallet is an 8-oz rubber mallet with a
+wooden handle: 30 cm, 333 g. The strike-force measure says the most on the mallet, since the toy hammer carries little
+momentum.
+
 The task here is written again in this library, as an analytic function of the state, the way the library's other tasks are,
 so that the simulator's transitions and the world model's rollouts share it:
 
 - **observation:** the joints, the palm, the fingertips about the palm, and the tool's keypoints about the palm and about the
   goal, after SimToolReal's `obsList`;
 - **goal:** the current goal pose and the ones after it;
-- **reward:** the distance of the tool's keypoints from the goal;
+- **reward:** SimToolReal's reward terms ([the world-model methods' objective](#the-world-model-methods-objective));
 - **advance:** the goal advances when it is reached.
 
 The goal index is part of the task's state, as the reference frame is in the library's tracking tasks.
@@ -147,10 +152,13 @@ The conditions share the scenes, the tasks, the forces, the evaluation starts an
 policy per task.
 
 - **SuperTrack** and **SuperMimic**, through the library's acceleration and increment world models of the arm, the hand and
-  the tool, on MuJoCo-Warp, with the force predictions and terms described under [Forces](#forces).
+  the tool, on MuJoCo-Warp, with the force predictions and terms described under [Forces](#forces). Their objective is
+  SimToolReal's reward ([below](#the-world-model-methods-objective)).
 - **SimToolReal's recipe, from its released code.** The code runs unmodified at the commit above, in a folder of its own,
-  `benchmarks/sharpa_tool_use/simtoolreal/`, as NablaPO's does in `benchmarks/xhand_tracking/nablapo/`. Its Isaac Gym
-  pipeline is the one behind the paper's results. The training follows `isaacgymenvs/launch_training.py`:
+  `benchmarks/sharpa_tool_use/simtoolreal/`, as NablaPO's does in `benchmarks/xhand_tracking/nablapo/`. It runs through its
+  recommended Isaac Sim path (`isaacsimenvs/train.py`), on the same GPUs as the other conditions. The paper's results came
+  from its Isaac Gym pipeline, which predates these GPUs; the settings below are that pipeline's
+  (`isaacgymenvs/launch_training.py`), as its Isaac Sim path also sets them:
   - PPO with SAPG, in 24,576 environments and 6 blocks;
   - an LSTM of 1024 units before an MLP of 1024, 1024, 512 and 512, with a critic that reads privileged state;
   - its reward terms (approach, lift bonus, keypoint progress, goal bonus);
@@ -165,6 +173,29 @@ policy per task.
 
 SimToolReal's released generalist, trained on procedural shapes and tested zero-shot, is reported beside these results as a
 reference. It is not a matched comparison, since its budget and its training tasks differ.
+
+### The world-model methods' objective
+
+Every condition starts as DexToolBench does: the tool on the table, the hand above it. The world-model methods optimize
+SimToolReal's reward (`compute_kuka_reward` in its `env.py`), so that they face the same task as its recipe:
+
+- **before the tool is lifted:** fingertip approach to the tool, and the tool's height above its start (lifting);
+- **at the lift threshold:** the lift bonus;
+- **after the lift:** progress of the tool's keypoints toward the goal, and the goal bonus when a goal is reached;
+- **always:** the action penalties on the arm's and the hand's joint speeds.
+
+The approach and keypoint terms reward improvement over the best value reached so far in the episode. Those best values,
+the lift flag and the goal index are part of the task's state, carried through imagined rollouts as the frame is.
+
+- **SuperMimic** maximizes this reward as it is, with its critic.
+- **SuperTrack** minimizes differentiable versions of the same terms, since it optimizes errors, not a reward:
+  - before the lift: the fingertips' distance to the tool and the tool's height shortfall below the lift threshold;
+  - after the lift: the largest distance between the tool's keypoints and the goal's;
+  - always: the action penalties.
+
+  The weights of these terms follow SimToolReal's reward scales, and the switch between them follows its lift flag.
+
+Both add the force terms under [Forces](#forces).
 
 SimToolReal's environment has none of the force terms: no resistance, no cut depth, and no impulse or pressing term in its
 reward. How it gets them is *fixed in the draft pull request*. One way is a patch kept in the study's folder, stated beside
@@ -205,8 +236,8 @@ the same for all conditions. Reported beside them:
 ## Stages
 
 1. **The robot in MuJoCo-Warp.** The KUKA and Sharpa scene matches SimToolReal's joint limits, gains and control rate. As a
-   check, SimToolReal's released policy runs in that scene on `claw_hammer/swing_down` and is scored beside its own Isaac Gym
-   evaluation. The step time is reported.
+   check, SimToolReal's released policy runs in that scene on `claw_hammer/swing_down` and is scored beside its own Isaac Sim
+   evaluation. The step time is reported ([results.md](results.md)).
 2. **The hammer tasks and the baseline.** The object-centric task goes into the library, with CPU tests. SimToolReal's code
    goes in its own folder, trained per task, with its training options checked. The force measures are added, and two
    checks are run. Scripted strikes set `J_min`, with their impulse and peak force compared at the physics timestep and at
