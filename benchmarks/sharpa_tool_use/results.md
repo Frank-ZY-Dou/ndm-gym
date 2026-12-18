@@ -21,3 +21,16 @@ Slurm job 12443852.
 
 Halving the physics step roughly doubles the cost, as expected. Whether 1/240 s is fine enough for the strike forces is
 stage 2's timestep check.
+
+## The training environment on the B200
+
+The study trains with torch 2.11.0+cu130, the version Isaac Lab's lock pins for drivers 580 and newer (`scripts/setup.sh`),
+with MuJoCo and MuJoCo-Warp 3.15.0 and Warp 1.17.0. Without Isaac Lab, the fast suite (`pytest -m "not slow"`) on one B200
+passes every hand test (`tests/test_hand_*`). The failures that remain are outside the hand pipeline:
+
+- the fused RigidFormer Triton kernels, which ask for more shared or tensor memory than the B200 has;
+- the tests that need Isaac Lab;
+- a few compiled-path comparisons of the G1 trainer.
+
+With torch 2.15.0+cu132, 12 hand tests fail, and CUDA-graph capture in the hand trainer fails with "operation would make
+the legacy stream depend on a capturing blocking stream". Slurm jobs 12447962 (2.11) and 12445037 (2.15).
