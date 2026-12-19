@@ -45,9 +45,9 @@ World models also stand in for the physics inside planners: RoboKit's sampling M
 jumping) and mbrl-lib's CEM controller (PETS' cart-pole and pusher) score their candidates on a world model of the task's
 MuJoCo model.
 
-<p align="center"><img src="docs/media/teaser.webp" alt="Sixty-six tiles in seventeen blocks: six LAFAN1 clips, a Unitree H1 running and dancing, two G1s boxing, a muscle-actuated character walking and running, twelve of HDMI's human-object interaction tasks, RoboKit's G1 box carrying, G1 climbing and Go2 jumping, the XHand, the Allegro hand and the Inspire hand lifting an apple, a spray bottle, a can, a mustard bottle and a mug, the XHand holding a tube, two of each hand making tea, the Adroit hand opening a door, turning a pen, hammering a nail and relocating a ball, two Wuji hands playing Ode to Joy (two windows of the episode), Panda arms lifting a cube, putting a nut on its peg and handing a hammer over, mbrl-lib's cart-pole and pusher, a racing quadrotor on the race track, the lemniscate and the ellipse and on a pilot's race track, MIMIC-MJX's stick insect walking, NeDO's soft-cube and cloth grasping, Franka T-shirt folding and two-garment stair climb, and libuipc's elastic rods, rigid-soft cube stack, robot hand grasping an apple and cloth draping over a bunny" width="100%"/></p>
-<p align="center"><i>SuperTrack on LAFAN1, two G1s, muscles, Adroit, piano, Lift, Square, Transport, quadrotor, stick insect, 13 hand cases and the H1's run; SuperMimic on 3 hand cases and the H1's dance.<br>HDMI's tasks trained in the world model; RoboKit and mbrl-lib planning on SuperTrack's world model; NeDO on deformable interaction; libuipc multiphysics IPC modeled by RigidFormer and MLP. Each tile's run, error and speed below.</i></p>
-<p align="center"><sub>Renders of LAFAN1 (© 2018 Ubisoft Entertainment; CC BY-NC-ND 4.0), MuscleVAE, InterHuman (CC BY-NC-SA 4.0), SPIDER's hand retargets of HRDexDB, OakInk and DexYCB and of GigaHands (CC BY-NC 4.0), HDMI and RoboKit (with an OMOMO clip), for non-commercial illustration only; of SPIDER's retarget of OakInk2 (CC BY-SA 4.0); and of Race Against the Machine's flights (CC BY 4.0), DAPG's door, pen, hammer and relocate demonstrations in Gymnasium-Robotics' scenes and Eden's <i>Ode to Joy</i> on RoboPianist's keyboard (Apache-2.0) with Wuji Technology's hands (MIT), of robomimic's demonstrations (MIT) in robosuite 1.5.0's scenes (MIT), of mbrl-lib's cart-pole and pusher (MIT), of MIMIC-MJX's clips (MIT) with vnl-playground's stick insect (BSD-3-Clause), of NeDO's Newton and standalone scenes (Apache-2.0; two-layers uses D-LAYERS assets for non-commercial illustration only), and of libuipc's multiphysics IPC scenes (Apache-2.0; bunny_cloth depicts the Stanford Bunny for non-commercial illustration only); not covered by this repository's MIT license (<a href="NOTICE">see NOTICE</a>).</sub></p>
+<p align="center"><img src="docs/media/teaser.webp" alt="Sixty-three tiles in eighteen blocks: six LAFAN1 clips, a Unitree H1 running and dancing, two G1s boxing, a muscle-actuated character walking and running, PMM's Geno character steered in real time by held keys with its learned world model in place of a simulator, the skinned Geno beside its ragdoll under its modules' rates and the held keys, eight of HDMI's human-object interaction tasks, RoboKit's G1 box carrying, G1 climbing and Go2 jumping, the XHand, the Allegro hand and the Inspire hand lifting an apple, a spray bottle, a can, a mustard bottle and a mug, the XHand holding a tube, two of each hand making tea, the Adroit hand opening a door, turning a pen, hammering a nail and relocating a ball, two Wuji hands playing Ode to Joy (two windows of the episode), Panda arms lifting a cube, putting a nut on its peg and handing a hammer over, mbrl-lib's cart-pole and pusher, a racing quadrotor on the race track, the lemniscate and the ellipse and on a pilot's race track, MIMIC-MJX's stick insect walking, NeDO's soft-cube and cloth grasping, Franka T-shirt folding and two-garment stair climb, and libuipc's elastic rods, rigid-soft cube stack, robot hand grasping an apple and cloth draping over a bunny" width="100%"/></p>
+<p align="center"><i>SuperTrack on LAFAN1, two G1s, muscles, Adroit, piano, Lift, Square, Transport, quadrotor, stick insect, 13 hand cases and the H1's run; SuperMimic on 3 hand cases and the H1's dance; PMM's released model on the Geno character, steered by held keys with its learned world model in place of a simulator.<br>HDMI's tasks trained in the world model; RoboKit and mbrl-lib planning on SuperTrack's world model; NeDO on deformable interaction; libuipc multiphysics IPC modeled by RigidFormer and MLP. Each tile's run, error and speed below.</i></p>
+<p align="center"><sub>Renders of LAFAN1 (© 2018 Ubisoft Entertainment; CC BY-NC-ND 4.0), MuscleVAE, InterHuman (CC BY-NC-SA 4.0), SPIDER's hand retargets of HRDexDB, OakInk and DexYCB and of GigaHands (CC BY-NC 4.0), HDMI and RoboKit (with an OMOMO clip), and of PMM's networks, trained on LAFAN1-resolved (LAFAN1 re-solved onto the Geno character), for non-commercial illustration only; of SPIDER's retarget of OakInk2 (CC BY-SA 4.0); and of Race Against the Machine's flights (CC BY 4.0), DAPG's door, pen, hammer and relocate demonstrations in Gymnasium-Robotics' scenes and Eden's <i>Ode to Joy</i> on RoboPianist's keyboard (Apache-2.0) with Wuji Technology's hands (MIT), of robomimic's demonstrations (MIT) in robosuite 1.5.0's scenes (MIT), of mbrl-lib's cart-pole and pusher (MIT), of MIMIC-MJX's clips (MIT) with vnl-playground's stick insect (BSD-3-Clause), of NeDO's Newton and standalone scenes (Apache-2.0; two-layers uses D-LAYERS assets for non-commercial illustration only), and of libuipc's multiphysics IPC scenes (Apache-2.0; bunny_cloth depicts the Stanford Bunny for non-commercial illustration only); not covered by this repository's MIT license (<a href="NOTICE">see NOTICE</a>).</sub></p>
 
 <details>
 <summary>The teaser's runs and errors</summary>
@@ -58,7 +58,8 @@ MuJoCo model.
 | H1 tracking | seed 9 of `h1-supertrack` on run1_subject2 and of `h1-supermimic` on dance1_subject1, one of each as the two configurations' return and success are level (contributed runs on an H200): the first 6 s of the clip's window in its section (from 59 s and 56 s), the rollout from the unperturbed start, in real time | return 0.929 ± 0.003 and 0.929 ± 0.002, MPJPE about the pelvis 16.0 ± 0.4 and 22.9 ± 0.5 mm, MPJPE in the world 64 ± 3 and 52 ± 2 mm (the configurations, seeds 9-11) |
 | Two G1s | SuperTrack, MLP world model, seed 0's best checkpoint (iteration 7,000), on InterHuman clip 1566: 2-8 s of its section's animation | MPJPE 37.6 mm in the world frame and 14.2 mm root-relative in that recorded evaluation |
 | Muscles | SuperTrack (MLP world model) on MuscleVAE's walk and run: seed 1, iteration 26,000, from 0.5 s | MPJPE 24.9 mm (walk) and 46.6 mm (run), root frame, over the clips' episodes |
-| Human-object interaction | twelve of HDMI's thirteen tasks (all but traverse_door): one policy per task, trained in the world model and run in the simulator (evaluation seed 1); its section's 8 s at 1.5 times the speed | |
+| Real-time control | PMM's released model (`third_party/pmm` @ ca151a7) on the CPU with its learned world model W in place of MuJoCo, no simulator (G plans, π tracks the plan, W predicts the body), steered by the held-key route of `keys_route.json` ([its section](#pmm-real-time-locomotion)), G's noise seed 0: 6.6-12.6 s of the route (two zigzag cuts, a sprint away, the sprint reversal, a 135° running turn), in real time; the skinned Geno beside the ragdoll, both posed by W's predicted states, at the top left the module flow with each module's rate and median time per call, at the top right the keys held | no fall in the route's 20 s |
+| Human-object interaction | eight of HDMI's thirteen tasks (all but traverse_door, move_suitcase, carry_box_over_shoulder, push_door-hand and open_door-feet): one policy per task, trained in the world model and run in the simulator (evaluation seed 1); its section's 8 s at 1.5 times the speed | |
 | RoboKit planning | G1 box carrying, G1 climbing and Go2 jumping, planned on SuperTrack's world model and executed on MuJoCo Warp; the references in blue | planning 3.0x, 1.8x and 2.1x faster than on MuJoCo Warp |
 | XHand, Allegro hand, Inspire hand | per hand and object, of the two algorithms' runs in its section's grids (each within the motion check's bounds), the one whose configuration has the lower mean object error: SuperTrack's; SuperMimic's on the Allegro hand's mug (SuperTrack's run there is outside the bounds) and on the Inspire hand's mustard bottle and making tea ([the runs](benchmarks/xhand_tracking/results.md#the-readmes-animations), [the more tasks](benchmarks/xhand_tracking/results.md#more-tasks)); from the unperturbed start, at half speed, pour tube in real time and making tea at 1.25 times, last frames held | object position, the configuration's mean over its training seeds: XHand spray bottle 1.6, can 2.3, mustard bottle 1.6, mug 1.8, pour tube 2.1, making tea 2.6 mm; Allegro apple 2.6, spray bottle 1.5, can 2.6, mustard bottle 1.4, mug 3.3, making tea 21.5 mm (one of three seeds 56.5 mm, the run shown 4.1 mm); Inspire apple 2.5, spray bottle 1.4, mustard bottle 5.6, making tea 5.3 mm (apple, spray bottle and can on A100 40GB GPUs, the others on L40S) |
 | Adroit door | SuperTrack's preview in its section: seed 0 of its full-budget study (20,000 iterations in 2,048 worlds on an L40S), the nominal episode from the demonstration's start; at half speed, its last frame held | that study's SuperTrack: return 9.023 ± 0.010, every start open (seeds 0-2) |
@@ -636,6 +637,28 @@ Contributed by [Sakai](https://github.com/lauyihong) ([#26](https://github.com/F
 | open the door and close it again | scripted 8 s cycle on CPU | 34.08 cm peak clearance, 0.10 mm return error |
 
 With the fingers open, both fixtures stay closed. [Reproduce the checks and measure clearance](benchmarks/folding_doors/README.md).
+
+### PMM real-time locomotion
+
+[PMM](https://github.com/physicalizing/PMM)'s released interactive-locomotion model steered by a joystick on the CPU, from PMM's
+own code (the submodule `third_party/pmm`): its generator plans from the stick every 0.1 s, its tracking policy executes the
+plan on the Geno ragdoll in MuJoCo or in its learned world model. The video runs the learned world model, with no simulator.
+
+<p align="center"><img src="docs/media/pmm/realtime_hud.webp" alt="PMM's Geno character steered by held keys with its learned world model in place of a simulator: the skinned Geno beside its ragdoll, the held keys, the modules' rates and times per call, the ground force of each foot from inverse dynamics of the predicted motion" width="800"/></p>
+
+| goal | configuration | result |
+| --- | --- | --- |
+| follow the paper's three benchmark routes | PMM's ONNX export on MuJoCo 3.15.0 (CPU), G's noise seeds 0-2, one character per route and seed | no fall; Deliv. 85.0 %, Cover. 96.8 %, Path 19.5 cm in physics; 85.1 %, 96.7 %, 19.3 cm in the world model |
+| PMM's eight joystick scripts | physics and world model, seeds 0-2 | no fall in 48 runs |
+
+No run fell. [Commands, keyboard control, every cell and the parity with PMM's browser demo](benchmarks/pmm_locomotion/README.md);
+more on its [task page](docs/tasks/pmm_locomotion.md).
+
+```bash
+pip install -e '.[pmm]' && bash benchmarks/pmm_locomotion/download.sh  # onnxruntime; third_party/pmm (not in --recursive), pinned and hash-checked
+python -m benchmarks.pmm_locomotion.run --script tour --mode physics --out pmm/tour.npz
+python -m benchmarks.pmm_locomotion.interactive --mode physics       # arrows steer, Page Up / Page Down change the gait
+```
 
 ## 📊 Results
 
@@ -2218,6 +2241,7 @@ The documentation site: [frank-zy-dou.github.io/ndm-gym](https://frank-zy-dou.gi
 | [`benchmarks/robokit_ndm/`](benchmarks/robokit_ndm/results.md) | RoboKit's planner on a world model: setup, step and planning times, commands |
 | [`benchmarks/mbrl_lib/`](benchmarks/mbrl_lib/results.md) | mbrl-lib's planner on a world model: returns, fits, planning and step times, commands |
 | [`benchmarks/adroit_suite/`](benchmarks/adroit_suite/) | native Adroit Pen, Hammer and Relocate: full-budget three-seed tracking study and controls |
+| [`benchmarks/pmm_locomotion/`](benchmarks/pmm_locomotion/README.md) | PMM's released real-time locomotion on the CPU, from its own code: joystick, keyboard and routes; falls and route following in physics and in its world model |
 | [`docs/rigidformer_backbone.md`](docs/rigidformer_backbone.md) | RigidFormer world-model backbone: design, speed, validation |
 | [`docs/blinkmimic.md`](docs/blinkmimic.md) | BlinkMimic: its relation to SuperTrack and SuperMimic, its changes as options |
 | [`docs/algorithms/xmimic.md`](docs/algorithms/xmimic.md) | XMimic: why it is fast, what carries over to this library (measured), and its techniques as options |
@@ -2251,6 +2275,7 @@ The documentation site: [frank-zy-dou.github.io/ndm-gym](https://frank-zy-dou.gi
 | `docs/` | guides, the API reference and the design documents (`mkdocs.yml`) |
 | `tests/` | equivalence tests against the upstream code, component tests |
 | `third_party/supermimic` | upstream checkout (submodule) for the equivalence tests |
+| `third_party/pmm` | PMM's code and released networks (submodule) for `benchmarks/pmm_locomotion`; left out of `git clone --recursive`, checked out by `benchmarks/pmm_locomotion/download.sh` |
 
 </details>
 
@@ -2478,6 +2503,11 @@ Simulation and planning:
 - **PETS** (the planner's settings of the cart-pole and the pusher): K. Chua, R. Calandra, R. McAllister, S. Levine. *Deep
   Reinforcement Learning in a Handful of Trials using Probabilistic Dynamics Models.* NeurIPS 2018.
   [arXiv:1805.12114](https://arxiv.org/abs/1805.12114)
+- **PMM** (the real-time locomotion of `benchmarks/pmm_locomotion`, run from its own code): The PMM authors. *PMM:
+  Physicalizing the Motion Manifold through Supervised Tracking.* 2026. [arXiv:2612.26671](https://arxiv.org/abs/2612.26671) ·
+  [project page](https://physicalizing.github.io/) · [code](https://github.com/physicalizing/PMM); its networks trained on
+  [LAFAN1-resolved](https://github.com/orangeduck/lafan1-resolved) (LAFAN1 on the Geno character of
+  [GenoViewPython](https://github.com/orangeduck/GenoViewPython))
 
 Tools:
 - **HoloMotion** (its HoloRetarget retargets InterHuman's clip to two G1s): M. Chen et al. *HoloMotion-1 Technical
@@ -2528,6 +2558,9 @@ MIT ([`LICENSE`](LICENSE)).
   datasets' and assets' own terms apply) are downloaded by `tools/download_hand_clips.py` and not redistributed.
 - **RoboKit and mbrl-lib** (MIT) run from their own checkouts, patched at run time; `ndm_gym/sim/mbrl_envs.py` ports a few
   functions of mbrl-lib, Gymnasium (MIT) and dm_control (Apache-2.0) to batched torch ([`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)).
+- **PMM** (MIT, 2026 the PMM authors) runs unmodified from the submodule `third_party/pmm` at a pinned commit, its networks
+  and its Geno model included; none of its code is copied. Its networks were trained on LAFAN1-resolved (LAFAN1,
+  CC BY-NC-ND 4.0), which is not redistributed; the render of its model is in [NOTICE](NOTICE).
 - **InterHuman** (CC BY-NC-SA 4.0) is not redistributed; `tools/convert_interhuman.py` calls HoloMotion's HoloRetarget
   (Apache-2.0) from the user's own installation.
 - **Race Against the Machine** (TII Racing, CC BY 4.0): the flights (release v3.0.0, with On Your Own's piloted ones)
