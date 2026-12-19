@@ -34,3 +34,35 @@ passes every hand test (`tests/test_hand_*`). The failures that remain are outsi
 
 With torch 2.15.0+cu132, 12 hand tests fail, and CUDA-graph capture in the hand trainer fails with "operation would make
 the legacy stream depend on a capturing blocking stream". Slurm jobs 12447962 (2.11) and 12445037 (2.15).
+
+## Stage 1: SimToolReal's released policy in the scene
+
+`simtoolreal/mujoco_policy_check.py` runs SimToolReal's released policy (`pretrained_policy.zip` from
+`download.cs.stanford.edu/juno/simtoolreal/`, SHA-256 `59f5a39bac2d5e0032f70d35fda686fe18ea42362cb9385f3ae7c44eedd3cd1e`)
+in the study's scene, through SimToolReal's own player, observation and joint targets. Only the physics is the study's,
+stepped by MuJoCo on the CPU. The episode follows DexToolBench's Isaac Sim evaluation, with no randomization; the score
+is the percentage of the task's goals reached.
+
+From the task's start pose (one episode, as the policy and the physics are deterministic):
+
+| tool | task | goals | 1/240 s | 1/300 s | 1/360 s | 1/600 s |
+|---|---|---|---|---|---|---|
+| claw hammer | swing_down | 37 | 100 | | | 100 |
+| claw hammer | swing_side | 40 | 100 | | | 100 |
+| mallet | swing_down | 36 | 0 (falls before the first goal) | 100 | 100 | 100 |
+| mallet | swing_side | 32 | 100 | | | 100 |
+
+Ten episodes per cell: the first from the start pose, the other nine with the tool's start shifted by up to 1 cm in x
+and y (uniform, seed 0). Mean percentage of goals reached, and episodes that reached every goal:
+
+| tool | task | 1/240 s | 1/300 s | 1/600 s |
+|---|---|---|---|---|
+| claw hammer | swing_down | 100.0 (10/10) | 90.0 (9/10) | 90.0 (9/10) |
+| claw hammer | swing_side | 94.0 (8/10) | 100.0 (10/10) | 100.0 (10/10) |
+| mallet | swing_down | 71.1 (7/10) | 90.0 (9/10) | 92.5 (9/10) |
+| mallet | swing_side | 80.0 (8/10) | 84.7 (8/10) | 70.0 (7/10) |
+| mean of the four | | 86.3 | 91.2 | 88.1 |
+
+The failed episodes are falls and goal timeouts, spread over the three physics steps: no step is better on every task.
+The mallet's fall from the start pose at 1/240 s is one of those failures, not a failure of every start. Isaac Sim's
+score of the same policy on the same starts is still to be measured.
