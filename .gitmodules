@@ -1,3 +1,7 @@
 [submodule "third_party/supermimic"]
 	path = third_party/supermimic
 	url = https://github.com/zita-ch/supermimic_vibed.git
+[submodule "third_party/pmm"]
+	path = third_party/pmm
+	url = https://github.com/physicalizing/PMM.git
+	update = none

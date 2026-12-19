@@ -106,6 +106,7 @@ nav:
               - Design: musclevae_design.md
           - Quadruped (Go2): tasks/quadruped.md
           - Animals (MIMIC-MJX): tasks/animals.md
+          - Real-time locomotion (PMM): tasks/pmm_locomotion.md
       - Hands & manipulation:
           - Dexterous hands: tasks/hand.md
           - Wuji Hand piano: tasks/wuji_piano.md
