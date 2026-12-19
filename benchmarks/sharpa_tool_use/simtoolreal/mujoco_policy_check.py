@@ -27,8 +27,8 @@ the task's start pose is the policy's score in this scene. ``--episodes`` with `
 starts shifted in x and y, which shows whether that score is robust or hangs on one contact.
 
 On a strike scene (``build_scene.py --table strike``), the strikes on the nail are measured as ``strike.py`` defines
-them, and each episode records every strike's impulse and, for each strike goal, the largest strike between the goals
-before and after it: the force requirement's score follows from these for any ``J_min``.
+them, and each episode records every strike's impulse and speed and, for each strike goal, the largest strike between
+the goals before and after it and whether a strike there reached both ``V_MIN`` and ``J_min``.
 """
 
 from __future__ import annotations
@@ -54,7 +54,7 @@ from isaacgymenvs.utils.observation_action_utils_sharpa import (
     compute_observation,
     create_urdf_object,
 )
-from strike import Strikes, nail_force, tool_geoms
+from strike import V_MIN, Strikes, j_min, nail_force, speed_down, striking_point, tool_geoms
 
 CONTROL_DT = 1 / 60
 N_OBS, N_ACT = 140, 29
@@ -110,6 +110,7 @@ def main():
     try:
         strike_goals = model.numeric("strike_goals").data.astype(int).tolist()
         nail, tool_g = model.geom("nail").id, tool_geoms(model)
+        head = striking_point(model, [np.concatenate(goals[g]) for g in strike_goals])
     except KeyError:
         strike_goals = []
 
@@ -167,9 +168,10 @@ def main():
         while True:
             goal = goals[reached]
             action = player.get_normalized_action(observation(goal), deterministic_actions=True)[0].numpy()
+            speed = speed_down(model, data, head) if strike_goals else 0.0
             impulse = control_step(action)
             steps, since_goal = steps + 1, since_goal + 1
-            strikes.update(steps, impulse)
+            strikes.update(steps, impulse, speed)
             dist = np.linalg.norm(keypoints(data.xpos[tool], data.xquat[tool]) - keypoints(*goal), axis=-1).max()
             min_dist = min(min_dist, dist)
             if not np.isfinite(data.qpos).all():
@@ -196,14 +198,17 @@ def main():
             "closest_to_next_goal_m": float(min_dist) if np.isfinite(min_dist) else None,
         }  # fmt: skip
         if strike_goals:
-            result["strikes"] = [[s["step"], s["impulse"]] for s in strikes.strikes]
-            # for each strike goal: the largest strike from the previous goal's step to the next goal's (or the
-            # episode's end), as the head may meet the nail just before or just after the strike goal's pose
-            result["strike_goal_impulse_Ns"] = {
-                str(g): strikes.largest_between(goal_steps[g - 1] if 0 < g <= len(goal_steps) else 0,
-                                                goal_steps[g + 1] if g + 1 < len(goal_steps) else steps)
+            result["strikes"] = [[s["step"], s["impulse"], s["speed"]] for s in strikes.strikes]  # step, N s, m/s
+            # for each strike goal, the strikes from the previous goal's step to the next goal's (or the episode's
+            # end), as the head may meet the nail just before or just after the strike goal's pose: the largest
+            # impulse, whatever the speed, and whether one strike reached both V_MIN and J_min
+            spans = {
+                g: (goal_steps[g - 1] if 0 < g <= len(goal_steps) else 0,
+                    goal_steps[g + 1] if g + 1 < len(goal_steps) else steps)
                 for g in strike_goals if g <= len(goal_steps)
             }  # fmt: skip
+            result["strike_goal_impulse_Ns"] = {str(g): strikes.largest_between(*span) for g, span in spans.items()}
+            result["strike_goal_struck"] = {str(g): strikes.struck_between(*span, j_min(model), V_MIN) for g, span in spans.items()}
         return result
 
     rng = np.random.default_rng(a.seed)
@@ -215,7 +220,8 @@ def main():
         print(f"episode {i}: {json.dumps(episodes[-1])}", flush=True)
     row = {
         "tool": a.tool, "task": a.task, "scene": a.scene, "timestep": model.opt.timestep, "substeps": substeps,
-        "goals": len(goals), "strike_goals": strike_goals, "start_noise_m": a.start_noise, "z_offset_m": a.z_offset,
+        "goals": len(goals), "strike_goals": strike_goals, "j_min_Ns": j_min(model) if strike_goals else None,
+        "v_min_m_s": V_MIN if strike_goals else None, "start_noise_m": a.start_noise, "z_offset_m": a.z_offset,
         "seed": a.seed,
         "mean_goal_pct": float(np.mean([e["goal_pct"] for e in episodes])), "episodes": episodes,
         "wall_s": time.perf_counter() - t0,

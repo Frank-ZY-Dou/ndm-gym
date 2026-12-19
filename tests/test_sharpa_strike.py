@@ -38,6 +38,18 @@ def test_strikes_window_and_separation():
     assert s.largest_between(2, 5) == 0.0
 
 
+def test_a_strike_needs_speed_and_impulse():
+    s = strike.Strikes(window=2)
+    for step, j, v in [(0, 0.0, 0.0), (1, 0.4, 0.2), (2, 0.4, 0.0), (3, 0.0, 0.0), (4, 0.05, 1.5), (5, 0.0, 0.0),
+                       (6, 0.3, 1.2), (7, 0.0, 0.0)]:  # fmt: skip
+        s.update(step, j, v)
+    assert [x["speed"] for x in s.strikes] == pytest.approx([0.2, 1.5, 1.2])  # the speed before the strike's first step
+    # a slow push with a large impulse, and a fast touch with a small one, do not count; a fast, strong strike does
+    assert not s.struck_between(0, 5, j_min=0.1, v_min=1.0)
+    assert s.struck_between(0, 7, j_min=0.1, v_min=1.0)
+    assert s.struck_between(0, 3, j_min=0.1, v_min=0.1)
+
+
 def drop(dt: float, speed: float) -> float:
     """A box sent straight down onto the nail: its strike's impulse (N s)."""
     model = mujoco.MjModel.from_xml_string(SCENE.format(dt=dt))
