@@ -26,6 +26,11 @@ The world models also stand in for simulators:
 | [mbrl-lib's planner on a world model](tasks/mbrl.md), PETS' cart-pole and pusher | mbrl-lib's MuJoCo models | CPU MuJoCo and MuJoCo Warp, in mbrl-lib's CEM controller | recorded from the controller (`wmbench.collect_mbrl`) | `python -m ndm_gym.wmbench.plan_mbrl` |
 | [Multi-body contact and CEM planning](multibody_contact.md) | dominoes, a rigid pile and a pusher among blocks | MuJoCo | procedural scenes with 6–14 objects | [training and evaluation](../benchmarks/multibody_contact/README.md) |
 
+## Real-time character control
+
+[PMM's interactive locomotion](tasks/pmm_locomotion.md) runs from its own code on the CPU: a joystick steers its
+motion generator, whose plans its tracking policy executes in MuJoCo or in its learned world model.
+
 ## Contact mechanics
 
 A Panda [opens a drawer and folds a three-panel door](tasks/folding_doors.md) in CPU MuJoCo.

@@ -79,13 +79,14 @@ abd_fem_cube_stack, robot_hand_grasp_apple, and bunny_cloth. Upstream meshes and
 render depicts the Stanford Bunny (Stanford Computer Graphics Laboratory) for non-commercial illustration only and is not
 covered by the MIT license in LICENSE.
 
-docs/media/teaser.webp puts 6 s of renders from docs/media in seventeen blocks, each tile cut from one of them. The LAFAN1
+docs/media/teaser.webp puts 6 s of renders from docs/media in eighteen blocks, each tile cut from one of them. The LAFAN1
 tracking block holds docs/media/final renders, under the terms of that paragraph, the H1 tracking block docs/media/h1 renders,
 under the terms of that paragraph, the Two G1s block the docs/media/boxing render, under CC BY-NC-SA 4.0, and the Muscles
-block the docs/media/musclevae renders, under the terms of that paragraph. The
+block the docs/media/musclevae renders, under the terms of that paragraph. The Real-time control block holds the docs/media/pmm
+teaser tile render, under the terms of the docs/media/pmm paragraph below. The
 XHand, Allegro hand and Inspire hand blocks hold docs/media/hand renders, under the terms of that paragraph: the pour tube tile
 under CC BY-SA 4.0 and the making tea tiles under CC BY-NC 4.0, as it says. The Human-object interaction block, renders of
-twelve of HDMI's tasks, is under the terms of the docs/media/hoi paragraph, and the RoboKit planning block, the
+eight of HDMI's tasks, is under the terms of the docs/media/hoi paragraph, and the RoboKit planning block, the
 docs/media/robokit renders of its three examples (G1 box carrying tracks the OMOMO clip), under the sources and terms that
 paragraph names. The Racing quadrotor block holds docs/media/quadrotor renders, under CC BY 4.0 as that paragraph says, and
 the Stick insect tracking block a docs/media/animals render, under the sources and terms that paragraph names. The Adroit
@@ -107,3 +108,9 @@ this repository's LICENSE.
 The Adroit suite previews in docs/media/adroit_suite use Pen, Hammer and Relocate demonstrations from the same
 DAPG commit and native Gymnasium-Robotics 1.3.1 assets credited above, under the same original notices and terms.
 Their demonstration archives, model XML, meshes and textures are likewise supplied externally and not redistributed.
+
+docs/media/pmm holds renders of PMM's released interactive-locomotion model (https://github.com/physicalizing/PMM; MIT, 2026
+the PMM authors) driving its Geno character, from the character of GenoViewPython (https://github.com/orangeduck/GenoViewPython).
+PMM's networks were trained on LAFAN1-resolved (https://github.com/orangeduck/lafan1-resolved), LAFAN1 motions (© 2018 Ubisoft
+Entertainment; CC BY-NC-ND 4.0) re-solved onto that character. The renders are for non-commercial illustration only and are not
+covered by the MIT license in LICENSE.

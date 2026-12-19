@@ -1,0 +1,19 @@
+[
+ {"t": 0.0, "keys": [], "note": "stand"},
+ {"t": 0.6, "keys": ["s", "shift"], "note": "run off toward the camera"},
+ {"t": 2.0, "keys": ["s", "space"], "note": "sprint"},
+ {"t": 3.4, "keys": ["d", "shift"], "note": "running turn 90 deg"},
+ {"t": 4.6, "keys": ["w", "d", "shift"], "note": "zigzag"},
+ {"t": 5.4, "keys": ["w", "a", "shift"], "note": "cut 90 deg"},
+ {"t": 6.2, "keys": ["w", "d", "shift"], "note": "cut 90 deg"},
+ {"t": 7.0, "keys": ["w", "a", "shift"], "note": "cut 90 deg"},
+ {"t": 7.8, "keys": ["w", "d", "shift"], "note": "cut 90 deg"},
+ {"t": 8.6, "keys": ["w", "space"], "note": "sprint away"},
+ {"t": 10.2, "keys": ["s", "space"], "note": "sprint reversal"},
+ {"t": 11.8, "keys": ["w", "d", "shift"], "note": "running turn 135 deg"},
+ {"t": 13.4, "keys": ["a", "shift"], "note": "running turn 135 deg"},
+ {"t": 14.8, "keys": ["a", "space"], "note": "sprint"},
+ {"t": 16.2, "keys": ["s", "shift"], "note": "running turn 90 deg toward the camera"},
+ {"t": 17.8, "keys": [], "note": "stop"},
+ {"t": 20.0, "end": true}
+]
