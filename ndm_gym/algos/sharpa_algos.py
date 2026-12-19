@@ -12,8 +12,11 @@ of the matching term; plus the failure penalty on the task's soft termination (`
 actions (``--st_reg``). ``--st_imag_noise`` adds Gaussian noise to the imagined actions. No reward, no critic.
 
 SuperMimic (``SharpaSuperMimic``): the increment world model; the policy maximizes the imagined return of SimToolReal's
-reward with a soft survival weight and a critic beyond the horizon. ``--bptt_decay lam`` scales the gradient through the
-imagined state by lam at every step."""
+reward with a soft survival weight and a critic beyond the horizon. SimToolReal's reward is not bounded (its joint-speed
+penalty, and its progress terms on a jump of the tool), and an imagined state far from any the world model has seen can
+earn any reward; the critic then bootstraps on it without bound. Each imagined step's reward is clipped to
+``REWARD_CLIP`` steps near the goal either way (which holds the lift bonus, 3 of them), and the critic's values and targets
+to the discounted sum of that. ``--bptt_decay lam`` scales the gradient through the imagined state by lam at every step."""
 
 from __future__ import annotations
 
@@ -31,6 +34,7 @@ from .common import set_requires_grad
 from .hand_fast import finite_step, optimizer, survive
 
 WINDOW_KEYS = ("s", "s1", "u", "done")
+REWARD_CLIP = 5.0  # SuperMimic: an imagined step's reward within this many steps near the goal (ToolTask.max_step_reward) either way
 START_KEYS = ("u_prev", "g", "near", "best_kp", "best_ft", "lifted", "z0")  # the task's state before a step, ToolState's order
 # the log's sums over a row's collection steps: the reward, the steps, the ended and terminated episodes, the goals reached
 # at the steps, the ended episodes' goals, lifts and steps, the nail's impulse and the steps with impulse on it
@@ -70,6 +74,8 @@ class SharpaSuperMimic:
         self.opt_pi = optimizer(args, dev, self.pi, "pi")
         self.opt_v = optimizer(args, dev, self.critic, "critic")
         self.no_sync = bool(getattr(args, "no_sync", False))
+        self.r_clip = REWARD_CLIP * task.max_step_reward
+        self.v_clip = self.r_clip / (1 - args.gamma)  # the clipped rewards' discounted sum, the critic's bound
         self.wm_rollout = torch.compile(self._wm_rollout)
         # the imagined step as the model's compiled graph and the task's step run eagerly: with the task's step compiled
         # (alone, in parts or with the model's), the policy's gradient through the reward is not finite on the world model's
@@ -177,11 +183,11 @@ class SharpaSuperMimic:
         for _ in range(horizon):
             S, fk, ts, r, d, x = self.imag_step(S, fk, ts, x)
             rews.append(r), dones.append(d), X.append(x)
-        r, d = torch.stack(rews), torch.stack(dones)
+        r, d = torch.stack(rews).clamp(-self.r_clip, self.r_clip), torch.stack(dones)
         alive = survive(d, self.no_sync)  # c_{t+1}: cumprod(1 - d, 0)
         c_t = torch.cat((torch.ones(1, B, device=self.dev), alive[:-1]), 0)
         disc = args.gamma ** torch.arange(horizon, device=self.dev, dtype=torch.float32).unsqueeze(-1)
-        J = (disc * c_t * r).sum(0) + args.gamma**horizon * alive[-1] * self.critic(X[-1])
+        J = (disc * c_t * r).sum(0) + args.gamma**horizon * alive[-1] * self.critic(X[-1]).clamp(-self.v_clip, self.v_clip)
         loss = -J.mean()
         self.opt_pi.zero_grad(set_to_none=True)
         loss.backward()
@@ -195,7 +201,7 @@ class SharpaSuperMimic:
         r, d, c_t = r.detach(), d.detach(), c_t.detach()
         self.critic.norm.update(X)
         with torch.no_grad():
-            V = self.critic(X)
+            V = self.critic(X).clamp(-self.v_clip, self.v_clip)
             R, targets = V[-1], []
             for t in range(horizon - 1, -1, -1):
                 R = r[t] + args.gamma * (1 - d[t]) * ((1 - args.lam) * V[t + 1] + args.lam * R)
