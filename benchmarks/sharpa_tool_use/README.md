@@ -111,17 +111,23 @@ DexToolBench's own protocol are unchanged.
   (`benchmarks/sharpa_tool_use/strike.py`):
   - a control step's impulse is the time integral of the normal contact force between the tool and the nail over its
     physics substeps;
-  - a strike starts at the first step with impulse after a step without, and its impulse is the sum over its first two
-    control steps (33 ms). That covers an impact and leaves out a head resting on the nail;
-  - a strike goal is struck when a strike between the goals before and after it reaches `J_min`. The goal after a strike
-    goal advances only once the strike goal is struck. The other goals advance as in DexToolBench;
-  - `J_min` is the tool's mass times 1 m/s: 0.048 N·s for the claw hammer and 0.333 N·s for the mallet.
+  - a strike starts at the first step with impulse after a step without. Its impulse is the sum over its first two
+    control steps (33 ms), and its speed is the downward speed of the tool's striking point at the start of that first
+    step;
+  - a strike counts when its speed is at least `v_min` = 1 m/s and its impulse at least `J_min`, the tool's mass times
+    1 m/s: 0.048 N·s for the claw hammer and 0.333 N·s for the mallet. The speed is the tool's own motion. With the
+    hand on the tool, the arm can press a slow head into the nail with an impulse many times the tool's momentum; the
+    speed keeps that push from counting as a strike ([results](results.md));
+  - a strike goal is struck when a counting strike starts between the goals before and after it. The goal after a
+    strike goal advances only once the strike goal is struck. The other goals advance as in DexToolBench.
 
-  The strike state (in contact, the steps in contact, the current strike's impulse, the struck flag) is part of the task's
-  state, as the goal index is. SuperMimic's reward adds the impulse delivered at a strike goal up to `J_min`,
-  `w_J · min(j, J_min − J)⁺ / J_min`, and a strike bonus when a strike goal is struck. SuperTrack's loss adds the shortfall
-  `max(0, J_min − Ĵ) / J_min` at each strike goal, through the world model's predicted impulse `Ĵ`. The nail is fixed and
-  does not move.
+  The strike state (in contact, the steps in contact, the current strike's impulse and speed, the struck flag) is part of
+  the task's state, as the goal index is. SuperMimic's reward adds, at a strike goal, the striking point's downward speed
+  up to `v_min` while the head approaches the nail, `w_v · min(v, v_min) / v_min`, the impulse of a strike at least
+  `v_min` fast up to `J_min`, `w_J · min(j, J_min − J)⁺ / J_min`, and a strike bonus when the strike goal is struck.
+  SuperTrack's loss adds, at each strike goal, the shortfalls `max(0, v_min − v) / v_min` of the head's speed when it
+  meets the nail and `max(0, J_min − Ĵ) / J_min` of the world model's predicted impulse `Ĵ`. The nail is fixed and does
+  not move.
 - **Saw and Cut: pressing force.** The blade has to press on the workpiece with a normal force above `F_min` while it moves
   along the stroke. The material is not simulated. A task variable, the cut depth, stands in for it. It grows at the rate
   `c · max(0, F_n - F_min) · |v_t|`, where `F_n` is the blade's normal force on the workpiece and `v_t` its speed along the
@@ -162,10 +168,10 @@ more than impulses do. The study keeps the contact settings converted from SimTo
 measures how a scripted strike's impulse and peak force change when the physics timestep is halved.
 
 `J_min`, `F_min`, `c` and `k_res` are *fixed in the draft pull request*, from scripted strikes and strokes, before any
-run. The demonstrations' goals carry no timing, so `J_min` is set from the tool's mass, at 1 m/s. Scripted strikes of the
-free tool on the nail (`scripted_strike.py`, [results](results.md)) check that the impulse measure grows with the speed
-and does not depend on the physics step, and give the speed at which a free tool reaches `J_min`; a held tool reaches it
-slower. `k_res` is set so that the tool's start grasp alone, with no policy, does not hold the tool through the nominal
+run. The demonstrations' goals carry no timing, so `J_min` is set from the tool's mass, at 1 m/s, and `v_min` at 1 m/s.
+Scripted strikes of the free tool on the nail (`scripted_strike.py`) check that the impulse measure grows with the speed
+and does not depend on the physics step. Scripted strikes of the tool in the hand (`simtoolreal/held_strike.py`) check
+that the arm can strike at `v_min` and keep the tool ([results](results.md)). `k_res` is set so that the tool's start grasp alone, with no policy, does not hold the tool through the nominal
 episode.
 
 ## Conditions
@@ -185,7 +191,8 @@ policy per task.
   - an LSTM of 1024 units before an MLP of 1024, 1024, 512 and 512, with a critic that reads privileged state;
   - its reward terms (approach, lift bonus, keypoint progress, goal bonus);
   - a goal tolerance that shrinks from 7.5 cm to 1 cm;
-  - its domain randomization, observation and action delays, pose noise and random pushes on the tool.
+  - its domain randomization, observation and action delays, pose noise and random pushes on the tool;
+  - its action, with one change for every condition: the arm's moving average at 1.0, not 0.1 (below).
 
   Per task, its environment is given the task's tool and goal sequence (`task.env.objectName`, `task.env.useFixedGoalStates`),
   in place of its procedural shapes and random goals. Stage 2 checks that these options train as they evaluate.
@@ -193,8 +200,16 @@ policy per task.
   Its policies are evaluated in its own simulator. They are also evaluated in this study's MuJoCo-Warp scene, as
   `benchmarks/xhand_tracking/nablapo/warp_eval.py` does for NablaPO, so that every condition is scored on the same physics.
 
+**The arm's speed.** Every condition acts through SimToolReal's action: absolute targets for the hand's joints, and for the
+arm's, a change of at most `dofSpeedScale · dt` per control step (1.5 rad/s), followed by a moving average. SimToolReal
+trains with an arm moving average of 0.1, which holds an arm target to 0.15 rad/s and the hammer head to about 0.3 m/s:
+a strike at `v_min` is out of reach. Every condition here sets the arm's moving average to 1.0
+(`env.action.arm_moving_average=1.0` for SimToolReal's training, `armMovingAverage` in its observation and action
+utilities), so the arm's targets move at up to 1.5 rad/s. Held strikes reach 1 to 2.6 m/s with it, and the hand keeps the
+tool. The hand's moving average stays at 0.1.
+
 SimToolReal's released generalist, trained on procedural shapes and tested zero-shot, is reported beside these results as a
-reference. It is not a matched comparison, since its budget and its training tasks differ.
+reference, with its own arm moving average of 0.1. It is not a matched comparison, since its budget and its training tasks differ.
 
 ### The world-model methods' objective
 
@@ -244,9 +259,9 @@ Perturbed starts are added beside these episodes: arm and finger joints, and the
 **Added measures**, which are not DexToolBench's:
 
 - **held:** whether the tool is still in the hand at the end of the episode;
-- **Hammer, force success:** on `swing_down`, the fraction of goals reached with the strike goals gated by `J_min`, beside
-  DexToolBench's goal fraction without the gate, and the fraction of strike goals struck. Each strike's impulse, peak
-  force and head speed are reported beside them;
+- **Hammer, force success:** on `swing_down`, the fraction of goals reached with the strike goals gated by the strike
+  rule, beside DexToolBench's goal fraction without the gate, and the fraction of strike goals struck. Each strike's
+  impulse, speed and peak force are reported beside them;
 - **Saw and Cut, force success:** the cut depth reached at the end of the episode, against its target, and the fraction of
   strokes whose mean normal force exceeds `F_min`. The goal fraction and held are measured with the resistance on;
 - **grip under load:** the grip force on the tool, and the time without contact, during strikes and strokes.

@@ -123,6 +123,29 @@ momentum: 0.75 of it for the claw hammer, 0.45 for the longer mallet. With `J_mi
 (0.048 N·s and 0.333 N·s), a free claw hammer reaches it at about 1.4 m/s and a free mallet at about 2.4 m/s; a tool held
 by the hand, with the hand and the arm behind it, reaches it slower.
 
+### Held strikes
+
+`simtoolreal/held_strike.py` lets SimToolReal's released policy grasp the tool and carry it along `swing_down` to three
+goals before the first strike goal. A script then drives the arm, the policy still driving the fingers: a wind-up of 0,
+15 or 30 control steps raising the head, then the head's striking point driven at the nail as fast as the action allows.
+Six strikes per tool and arm setting (three wind-ups, at 1/240 s and 1/480 s). The arm's moving average is SimToolReal's
+0.1, or the study's 1.0:
+
+| tool | arm moving average | speed at the nail | impulse / `J_min` | strikes that count | tool held after |
+|---|---|---|---|---|---|
+| claw hammer | 0.1 | 0.16 to 0.22 m/s | 2.1 to 4.9 | 0 / 6 | 6 / 6 |
+| claw hammer | 1.0 | 1.19 to 2.61 m/s | 4.1 to 35.9 | 6 / 6 | 6 / 6 |
+| mallet | 0.1 | 0.11 to 0.27 m/s | 0.3 to 1.1 | 0 / 6 | 6 / 6 |
+| mallet | 1.0 | 0.70 to 2.57 m/s | 1.2 to 6.5 | 5 / 6 | 6 / 6 |
+
+A strike counts at 1 m/s (`v_min`) and `J_min`. With SimToolReal's 0.1, an arm target moves at most 0.15 rad/s, and the
+head meets the nail below 0.3 m/s, wind-up or not. The arm still presses the slow head into the nail through the grasp:
+the claw hammer's impulse is 2 to 5 times `J_min`, 10 to 24 times its own momentum. The impulse alone would count that
+push as a strike; the speed does not. With 1.0, the arm's targets move at up to 1.5 rad/s, the head meets the nail at 0.7
+to 2.6 m/s, 11 of the 12 strikes count, and the hand holds the tool after every one. The held impulses vary much more
+than the free tool's, from strike to strike and between the physics steps, since the arm's push through the grasp adds to
+them; the runs at the two steps are not the same motion, as the policy's carry differs between them.
+
 ### The released policy on the strike nail
 
 SimToolReal's released policy, run on `swing_down` in the strike scenes as in stage 1 (10 episodes, the same starts):
@@ -136,6 +159,6 @@ SimToolReal's released policy, run on `swing_down` in the strike scenes as in st
 
 The policy reaches the goals and never touches the nail: in the claw hammer's first episode, the tool comes no closer than
 9 mm to it. The goal tolerance, 1.5 cm on the keypoints, lets a policy pass over the strike goals above the nail, and
-nothing in SimToolReal's reward asks for contact. With the strike goals gated by `J_min`, its goal fraction would fall to
+nothing in SimToolReal's reward asks for contact. With the strike goals gated by the strike rule, its goal fraction would fall to
 62.2% (claw hammer) and 47.2% to 63.9% (mallet), the goals up to the first strike goal. The force requirement is what
 makes the task a strike.
