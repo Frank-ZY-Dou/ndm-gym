@@ -25,6 +25,10 @@ The episode follows DexToolBench's Isaac Sim evaluation (``dextoolbench/eval_isa
 The score is the fraction of the task's goals reached. The policy and the physics are deterministic, so one episode from
 the task's start pose is the policy's score in this scene. ``--episodes`` with ``--start_noise`` adds episodes whose tool
 starts shifted in x and y, which shows whether that score is robust or hangs on one contact.
+
+On a strike scene (``build_scene.py --table strike``), the strikes on the nail are measured as ``strike.py`` defines
+them, and each episode records every strike's impulse and, for each strike goal, the largest strike between the goals
+before and after it: the force requirement's score follows from these for any ``J_min``.
 """
 
 from __future__ import annotations
@@ -40,6 +44,7 @@ import numpy as np
 import torch
 
 sys.path.insert(0, str(Path.cwd()))  # SimToolReal's checkout
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # strike.py
 
 from deployment.rl_player import RlPlayer
 from dextoolbench.objects import NAME_TO_OBJECT
@@ -49,6 +54,7 @@ from isaacgymenvs.utils.observation_action_utils_sharpa import (
     compute_observation,
     create_urdf_object,
 )
+from strike import Strikes, nail_force, tool_geoms
 
 CONTROL_DT = 1 / 60
 N_OBS, N_ACT = 140, 29
@@ -101,6 +107,11 @@ def main():
     tool = model.body("tool").id
     tips = [model.body(f"left_{f}_DP").id for f in FINGERTIPS]
     tool_q = model.joint("tool_free").qposadr[0]
+    try:
+        strike_goals = model.numeric("strike_goals").data.astype(int).tolist()
+        nail, tool_g = model.geom("nail").id, tool_geoms(model)
+    except KeyError:
+        strike_goals = []
 
     cfg_path, ckpt = Path(a.policy) / "config.yaml", Path(a.policy) / "model.pth"
     player = RlPlayer(N_OBS, N_ACT, str(cfg_path), str(ckpt), device="cpu")
@@ -123,8 +134,10 @@ def main():
         mujoco.mj_forward(model, data)
         targets = q0.copy()
         player.player.init_rnn()
+        strikes = Strikes()
 
-        def control_step(action: np.ndarray) -> None:
+        def control_step(action: np.ndarray) -> float:
+            """Step the physics one control step; return its impulse on the nail (N s), on a strike scene."""
             nonlocal targets
             targets = compute_joint_pos_targets(
                 actions=action[None], prev_targets=targets[None], hand_moving_average=env_cfg["handMovingAverage"],
@@ -132,8 +145,12 @@ def main():
                 dt=CONTROL_DT,
             )[0]  # fmt: skip
             data.ctrl[act] = targets
+            impulse = 0.0
             for _ in range(substeps):
                 mujoco.mj_step(model, data)
+                if strike_goals:
+                    impulse += nail_force(model, data, tool_g, nail) * model.opt.timestep
+            return impulse
 
         def observation(goal: tuple[np.ndarray, np.ndarray]) -> torch.Tensor:
             obj = np.concatenate([data.xpos[tool], data.xquat[tool][[1, 2, 3, 0]]])
@@ -150,8 +167,9 @@ def main():
         while True:
             goal = goals[reached]
             action = player.get_normalized_action(observation(goal), deterministic_actions=True)[0].numpy()
-            control_step(action)
+            impulse = control_step(action)
             steps, since_goal = steps + 1, since_goal + 1
+            strikes.update(steps, impulse)
             dist = np.linalg.norm(keypoints(data.xpos[tool], data.xquat[tool]) - keypoints(*goal), axis=-1).max()
             min_dist = min(min_dist, dist)
             if not np.isfinite(data.qpos).all():
@@ -172,11 +190,21 @@ def main():
             if since_goal >= GOAL_TIMEOUT:
                 reason = "timeout"
                 break
-        return {
+        result = {
             "start_offset_xy_m": offset_xy.tolist(), "goals_reached": reached, "goal_pct": 100.0 * reached / len(goals),
             "end": reason, "control_steps": steps, "steps_at_goals": goal_steps,
             "closest_to_next_goal_m": float(min_dist) if np.isfinite(min_dist) else None,
         }  # fmt: skip
+        if strike_goals:
+            result["strikes"] = [[s["step"], s["impulse"]] for s in strikes.strikes]
+            # for each strike goal: the largest strike from the previous goal's step to the next goal's (or the
+            # episode's end), as the head may meet the nail just before or just after the strike goal's pose
+            result["strike_goal_impulse_Ns"] = {
+                str(g): strikes.largest_between(goal_steps[g - 1] if 0 < g <= len(goal_steps) else 0,
+                                                goal_steps[g + 1] if g + 1 < len(goal_steps) else steps)
+                for g in strike_goals if g <= len(goal_steps)
+            }  # fmt: skip
+        return result
 
     rng = np.random.default_rng(a.seed)
     offsets = [np.zeros(2)] + [rng.uniform(-a.start_noise, a.start_noise, 2) for _ in range(a.episodes - 1)]
@@ -187,7 +215,8 @@ def main():
         print(f"episode {i}: {json.dumps(episodes[-1])}", flush=True)
     row = {
         "tool": a.tool, "task": a.task, "scene": a.scene, "timestep": model.opt.timestep, "substeps": substeps,
-        "goals": len(goals), "start_noise_m": a.start_noise, "z_offset_m": a.z_offset, "seed": a.seed,
+        "goals": len(goals), "strike_goals": strike_goals, "start_noise_m": a.start_noise, "z_offset_m": a.z_offset,
+        "seed": a.seed,
         "mean_goal_pct": float(np.mean([e["goal_pct"] for e in episodes])), "episodes": episodes,
         "wall_s": time.perf_counter() - t0,
     }  # fmt: skip
