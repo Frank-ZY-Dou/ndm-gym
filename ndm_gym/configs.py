@@ -290,6 +290,8 @@ CONFIGS = {
               for animal, body in (("fly", "fruit fly"), ("rat", "rat")) for algo, opts in (("supertrack", ANIMAL_ST), ("supermimic", ANIMAL_SM))),
         )
     },
+    # benchmarks/sharpa_tool_use: no setting measured yet
+    "train_sharpa": {},
     # benchmarks/h1_lafan1_tracking: the Go2's selected settings as the starting points, 16,000 iterations as the budget
     "train_humanoid": {
         "h1-supertrack": (f"--robot h1 {H1_ST} {HUMANOID} {H1_CLIPS} --iterations 16000 --lr_decay_iters 16000 {GO2_TIMED}",
