@@ -207,7 +207,8 @@ MuJoCo-Warp evaluation, so they are read from the same contacts as the other con
 
 **Success follows DexToolBench**, as `dextoolbench/eval_isaacgym.py` runs it:
 
-- the tool starts at the task's start pose, with no start noise, delays, pose noise or pushes;
+- the tool starts at the task's start pose raised by 0.03 m (`z_offset`), above the table without the nail
+  (`force_table_urdf`), with no start noise, delays, pose noise or pushes;
 - a goal counts as reached when the largest distance between the tool's fixed-size keypoints and the goal's is at most
   0.01 m × 1.5 (`evalSuccessTolerance` × `keypointScale`), for one step;
 - the score is the fraction of the task's goals reached;
@@ -236,8 +237,8 @@ the same for all conditions. Reported beside them:
 ## Stages
 
 1. **The robot in MuJoCo-Warp.** The KUKA and Sharpa scene matches SimToolReal's joint limits, gains and control rate. As a
-   check, SimToolReal's released policy runs in that scene on `claw_hammer/swing_down` and is scored beside its own Isaac Sim
-   evaluation. The step time is reported ([results.md](results.md)).
+   check, SimToolReal's released policy runs in that scene on the four hammer tasks and is scored beside its own Isaac Sim
+   evaluation, from the same starts. The step time is reported ([results.md](results.md)).
 2. **The hammer tasks and the baseline.** The object-centric task goes into the library, with CPU tests. SimToolReal's code
    goes in its own folder, trained per task, with its training options checked. The force measures are added, and two
    checks are run. Scripted strikes set `J_min`, with their impulse and peak force compared at the physics timestep and at

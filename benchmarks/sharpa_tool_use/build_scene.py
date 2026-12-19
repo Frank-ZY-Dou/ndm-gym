@@ -4,7 +4,8 @@
 
 The scene is SimToolReal's (tylerlum/simtoolreal, MIT): the KUKA iiwa14 with the left Sharpa HA4 hand
 (``iiwa14_left_sharpa_adjusted_restricted.urdf``, 29 revolute joints), its table with the nail block
-(``table_narrow_nail.urdf``) and a DexToolBench tool with its CoACD convex decomposition (``<tool>_decomposed.urdf``),
+(``table_narrow_nail.urdf``; ``--table plain`` gives ``table_narrow.urdf``, the same table without the nail, on which
+DexToolBench's evaluations run) and a DexToolBench tool with its CoACD convex decomposition (``<tool>_decomposed.urdf``),
 placed as SimToolReal's Isaac Gym environment places them: the robot's base at (0, 0.8, 0), the table's centre at
 (0, 0, 0.38). The 29 position servos take SimToolReal's stiffnesses, dampings and efforts
 (``isaacgymenvs/tasks/simtoolreal/utils.py``, ``populate_dof_properties``); the hand's joints also take its armatures and
@@ -14,7 +15,7 @@ affect the physics. Control is at 60 Hz, as SimToolReal's; the physics step (``-
 not a copy of PhysX's two substeps.
 
 Names the study's code reads: the joints in SimToolReal's order, the actuators ``act_<joint>``, the tool's body ``tool``
-with its free joint ``tool_free``, the nail's geom ``nail``, the table's geom ``table``, and the sites ``palm`` and
+with its free joint ``tool_free``, the nail's geom ``nail`` (on the nail table), the table's geom ``table``, and the sites ``palm`` and
 ``<finger>_tip`` (thumb, index, middle, ring, pinky) at the bodies SimToolReal's observation reads.
 """
 
@@ -34,7 +35,8 @@ ROBOT_URDF = "assets/urdf/kuka_sharpa_description/iiwa14_left_sharpa_adjusted_re
 ADJACENT_LINKS = "isaacgymenvs/tasks/simtoolreal/adjacent_links.py"  # LEFT_SHARPA_KUKA_LINK_TO_ADJACENT_LINKS, a literal
 # the bodies Isaac Gym merges into iiwa14_link_7 (collapse_fixed_joints), which its collision filter names as that link
 LINK_7_FUSED = ("iiwa14_link_7", "iiwa14_link_ee", "sharpa_mount", "left_hand_C_MC")
-TABLE_URDF = "assets/urdf/table_narrow_nail.urdf"
+TABLE_URDFS = {"nail": "assets/urdf/table_narrow_nail.urdf", "plain": "assets/urdf/table_narrow.urdf"}
+TABLE_TOP, NAIL = (0.2375, 0.2, 0.15), (0.015, 0.015, 0.03)  # the boxes' half sizes (m)
 TOOLS = {"claw_hammer": "hammer", "mallet_hammer": "hammer"}  # the tool -> its DexToolBench category
 
 ROBOT_POS = (0.0, 0.8, 0.0)
@@ -87,12 +89,14 @@ def urdf_spec(path: str) -> mujoco.MjSpec:
     return spec
 
 
-def build(simtoolreal: str, tool: str, timestep: float) -> mujoco.MjSpec:
+def build(simtoolreal: str, tool: str, timestep: float, table: str = "nail") -> mujoco.MjSpec:
     commit = checkout_commit(simtoolreal)
     if commit != SIMTOOLREAL_COMMIT:
         raise ValueError(f"{simtoolreal} is at {commit}; the study pins SimToolReal at {SIMTOOLREAL_COMMIT}")
     if tool not in TOOLS:
         raise ValueError(f"--tool must be one of {sorted(TOOLS)}")
+    if table not in TABLE_URDFS:
+        raise ValueError(f"--table must be one of {sorted(TABLE_URDFS)}")
     if not 0 < timestep <= CONTROL_DT or abs(CONTROL_DT / timestep - round(CONTROL_DT / timestep)) > 1e-9:
         raise ValueError(f"--timestep must divide the 60 Hz control step, got {timestep}")
 
@@ -139,11 +143,11 @@ def build(simtoolreal: str, tool: str, timestep: float) -> mujoco.MjSpec:
     for f in FINGERS:
         scene.body(f"left_{f}_fingertip").add_site(name=f"{f}_tip", size=[0.004] * 3)
 
-    table = urdf_spec(os.path.join(simtoolreal, TABLE_URDF))
-    table_body = scene.worldbody.add_frame(pos=list(TABLE_POS)).attach_body(table.worldbody.first_body(), "table_", "")
+    table_spec = urdf_spec(os.path.join(simtoolreal, TABLE_URDFS[table]))
+    table_body = scene.worldbody.add_frame(pos=list(TABLE_POS)).attach_body(table_spec.worldbody.first_body(), "table_", "")
     geoms = list(table_body.geoms)
     sizes = [tuple(np.round(g.size[:3], 4)) for g in geoms]
-    if sorted(sizes) != sorted([(0.2375, 0.2, 0.15), (0.015, 0.015, 0.03)]):
+    if sorted(sizes) != sorted([TABLE_TOP, NAIL] if table == "nail" else [TABLE_TOP]):
         raise ValueError(f"unexpected table geometry {sizes}")
     for g in geoms:
         g.name = "nail" if g.size[0] < 0.1 else "table"
@@ -169,11 +173,12 @@ def main():
     p.add_argument("--simtoolreal", required=True, help=f"a SimToolReal checkout at {SIMTOOLREAL_COMMIT}")
     p.add_argument("--tool", required=True, choices=sorted(TOOLS))
     p.add_argument("--timestep", type=float, default=1 / 240, help="the physics step (s); must divide the 60 Hz control step")
-    p.add_argument("--out", required=True, help="the directory to write <tool>.xml into")
+    p.add_argument("--table", default="nail", choices=sorted(TABLE_URDFS), help="the table with the nail, or without it")
+    p.add_argument("--out", required=True, help="the directory to write <tool>.xml (<tool>_plain_table.xml) into")
     a = p.parse_args()
-    scene = build(a.simtoolreal, a.tool, a.timestep)
+    scene = build(a.simtoolreal, a.tool, a.timestep, a.table)
     os.makedirs(a.out, exist_ok=True)
-    path = os.path.join(a.out, f"{a.tool}.xml")
+    path = os.path.join(a.out, f"{a.tool}.xml" if a.table == "nail" else f"{a.tool}_plain_table.xml")
     # the robot's default class, attached without a prefix, is written unnamed and empty: it holds nothing
     xml = re.sub(r"\n\s*<default/>", "", scene.to_xml(), count=1)
     # to_xml rounds the timestep to 6 digits, so that its substeps no longer add up to the control step: write it exactly

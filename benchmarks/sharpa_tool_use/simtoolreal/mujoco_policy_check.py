@@ -1,7 +1,7 @@
 """Stage 1's check: SimToolReal's released policy on a DexToolBench task in the study's MuJoCo scene.
 
     cd <SimToolReal checkout> && python <repo>/benchmarks/sharpa_tool_use/simtoolreal/mujoco_policy_check.py \
-        --policy <dir with config.yaml and model.pth> --scene <repo>/data/sharpa_tool_use/claw_hammer.xml \
+        --policy <dir with config.yaml and model.pth> --scene <repo>/data/sharpa_tool_use/claw_hammer_plain_table.xml \
         --tool claw_hammer --task swing_down --out result.json
 
 It runs in SimToolReal's own environment, from its checkout's root, because it uses SimToolReal's code for everything the
@@ -11,8 +11,11 @@ physics is the study's: the scene from ``build_scene.py``, stepped by MuJoCo on 
 
 The episode follows DexToolBench's Isaac Sim evaluation (``dextoolbench/eval_isaacsim.py``):
 
+- the table without the nail (``build_scene.py --table plain``), as both of DexToolBench's evaluations use
+  (``force_table_urdf``);
 - no randomization or delays; the arm starts at its home pose with joint 2 raised by 10 degrees and joint 4 lowered by
-  10 degrees (``start_arm_higher``); the hand starts open; the tool starts at the task's start pose;
+  10 degrees (``start_arm_higher``); the hand starts open; the tool starts at the task's start pose raised by 0.03 m
+  (``z_offset``), from which it drops onto the table;
 - one control step with a zero action before the policy's first action;
 - a goal is reached when the largest distance between the tool's and the goal's four keypoints is at most
   0.01 m x 1.5 for one control step; the next goal follows;
@@ -77,6 +80,7 @@ def main():
     p.add_argument("--task", required=True, help="a DexToolBench task of the tool, e.g. swing_down")
     p.add_argument("--episodes", type=int, default=1, help="the first starts at the task's start pose")
     p.add_argument("--start_noise", type=float, default=0.0, help="the other episodes' tool start, uniform in x and y (m)")
+    p.add_argument("--z_offset", type=float, default=0.03, help="raises the tool's start (m), as DexToolBench's evaluations do")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--out", default=None)
     a = p.parse_args()
@@ -114,6 +118,7 @@ def main():
         data.qpos[qadr] = q0
         pos, quat = xyzw(traj["start_pose"])
         pos[:2] += offset_xy
+        pos[2] += a.z_offset
         data.qpos[tool_q : tool_q + 7] = [*pos, *quat]
         mujoco.mj_forward(model, data)
         targets = q0.copy()
@@ -182,7 +187,7 @@ def main():
         print(f"episode {i}: {json.dumps(episodes[-1])}", flush=True)
     row = {
         "tool": a.tool, "task": a.task, "scene": a.scene, "timestep": model.opt.timestep, "substeps": substeps,
-        "goals": len(goals), "start_noise_m": a.start_noise, "seed": a.seed,
+        "goals": len(goals), "start_noise_m": a.start_noise, "z_offset_m": a.z_offset, "seed": a.seed,
         "mean_goal_pct": float(np.mean([e["goal_pct"] for e in episodes])), "episodes": episodes,
         "wall_s": time.perf_counter() - t0,
     }  # fmt: skip
