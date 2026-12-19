@@ -17,7 +17,7 @@ import torch
 from ndm_gym.algos.sharpa_algos import SHARPA_ALGOS, START_KEYS, WINDOW_KEYS, replay_fields
 from ndm_gym.buffer import ReplayBuffer
 from ndm_gym.robots.sharpa_scene import FINGERS, SharpaScene, keypoint_offsets, start_arm_higher
-from ndm_gym.tasks.sharpa_tool import CONTROL_DT, ToolCfg, ToolKinematics, ToolState, ToolTask, unflatten_state
+from ndm_gym.tasks.sharpa_tool import CONTROL_DT, StrikeSpec, ToolCfg, ToolKinematics, ToolState, ToolTask, unflatten_state
 from ndm_gym.train_sharpa import parse_args
 from ndm_gym.worldmodels.mjcf import MjcfLayout
 
@@ -156,7 +156,8 @@ def test_reward_is_simtoolreals(setup, lifted):
         fk = task.fk(S[0])
         m = task.measures(S, fk, torch.zeros(1, dtype=torch.long))
         ts = ToolState(torch.zeros(1, 29), torch.zeros(1, dtype=torch.long), torch.zeros(1, dtype=torch.long), m["kp_dist"] + 0.01,
-                       m["ft_dist"] + torch.tensor([0.0, 0.01, -0.02, 0.03, 0.0]), torch.tensor([lifted]), torch.tensor([0.57]))  # fmt: skip
+                       m["ft_dist"] + torch.tensor([0.0, 0.01, -0.02, 0.03, 0.0]), torch.tensor([lifted]), torch.tensor([0.57]),
+                           torch.zeros(1), torch.zeros(1, dtype=torch.long), torch.zeros(1), torch.zeros(1), torch.tensor([False]))  # fmt: skip
         r, ts1, reached, m1 = task.transition(S, fk, ts, torch.ones(1, 29))
         near_goal = float(m["kp_dist"]) <= 0.02 * 1.5
         ref, lifted1 = reference_reward(task.cfg, d.qpos[scene.tool_q + 2], 0.57, lifted, ts.best_ft[0].numpy(), m["ft_dist"][0].numpy(),
@@ -189,7 +190,7 @@ def test_goal_advance(setup):
     assert bool(reached) and int(ts.g) == 1 and int(ts.near) == 0
     kp = task.keypoints(*task.tool(S_at0)[:2])
     assert float(ts.best_kp) == pytest.approx(float(torch.linalg.vector_norm(kp - task.goal_kp[1], dim=-1).amax()), abs=1e-6)
-    last = ToolState(ts.u, torch.tensor([task.num_goals]), ts.near, ts.best_kp, ts.best_ft, ts.lifted, ts.z0)
+    last = ts._replace(g=torch.tensor([task.num_goals]))
     S_last = tool_at(model, scene, GOALS[-1])
     _, ts1, reached, m = task.transition(S_last, task.fk(S_last[0]), last, ts.u)
     assert not bool(m["near_goal"]) and not bool(reached) and int(ts1.g) == task.num_goals  # all reached: no bonus, no advance
@@ -204,6 +205,80 @@ def test_termination(setup):
     assert not bool(task.termination(S, fk)) and float(task.soft_termination(S, fk)) < 0.01
     S_fallen = tool_at(model, scene, np.array([0.0, 0.55, 0.05, 1, 0, 0, 0]))
     assert bool(task.termination(S_fallen, task.fk(S_fallen[0]))) and float(task.soft_termination(S_fallen, task.fk(S_fallen[0]))) > 0.9
+
+
+def strike_task(task, point=(0.05, 0.0, -0.01)):
+    """The fixture's task with goal 1 a strike goal, J_min 0.08 N s, the nail's top at goal 1's striking point."""
+    nail = GOALS[1, :3] + np.array(point)  # goal 1's rotation is the identity
+    spec = StrikeSpec(point, tuple(nail), (1,), 0.08)
+    return ToolTask(task.scene, task.kin, GOALS, task.cfg, tolerance=0.02, strike=spec)
+
+
+def test_striking_point(setup):
+    """The striking point's position about the nail and its downward speed are MuJoCo's (mj_jac at the point)."""
+    model, scene, task = setup
+    st = strike_task(task)
+    d = random_state(model, scene, np.random.default_rng(3))
+    sp, v_down = st.striking(as_state(d))
+    R = d.xmat[scene.tool_body].reshape(3, 3)
+    x = d.xpos[scene.tool_body] + R @ np.array(st.strike.point)
+    jacp = np.zeros((3, model.nv))
+    mujoco.mj_jac(model, d, jacp, None, x, scene.tool_body)
+    np.testing.assert_allclose(sp[0].numpy(), x - np.array(st.strike.nail_top), atol=1e-6)
+    assert float(v_down) == pytest.approx(-(jacp @ d.qvel)[2], abs=1e-5)
+
+
+def test_strike_rule(setup):
+    """strike.py's rule: a strike starts at a step with impulse after one without, sums its first strike_window steps'
+    impulse, takes the speed before its first step, and counts at v_min and J_min; the goal after a strike goal is not near
+    until it is struck; the flag carries into that goal and clears after it; the reward adds the speed, the impulse and
+    the bonus, scaled."""
+    model, scene, task = setup
+    st, c = strike_task(task), task.cfg
+    S1 = tool_at(model, scene, GOALS[1])  # the striking point on the nail's top, at rest
+    fk1 = task.fk(S1[0])
+    j = lambda x: torch.tensor([x])  # noqa: E731
+    ts = st.start_state(S1, fk1, torch.zeros(1, 29))._replace(g=j(1), v_down=j(1.2))
+    r0, _, _, _ = st.transition(S1, fk1, ts, ts.u)
+    # a strike at 1.2 m/s: 0.05 N s, then 0.05 more within the window, then a third step that does not count
+    r1, ts1, _, m1 = st.transition(S1, fk1, ts, ts.u, j(0.05))
+    assert int(ts1.hit) == 1 and float(ts1.strike_v) == pytest.approx(1.2) and float(ts1.strike_j) == pytest.approx(0.05) and not bool(ts1.struck)
+    assert float(r1 - r0) == pytest.approx(c.strike_impulse_w * 0.05 / 0.08 * c.reward_scale, rel=1e-5)
+    r2, ts2, _, m2 = st.transition(S1, fk1, ts1, ts.u, j(0.05))
+    assert bool(m2["struck_now"]) and bool(ts2.struck) and float(ts2.strike_j) == pytest.approx(0.1)
+    assert float(r2 - r0) == pytest.approx((c.strike_impulse_w * 0.03 / 0.08 + c.strike_bonus) * c.reward_scale, rel=1e-5)
+    _, ts3, _, m3 = st.transition(S1, fk1, ts2, ts.u, j(0.05))
+    assert int(ts3.hit) == 3 and float(ts3.strike_j) == pytest.approx(0.1) and not bool(m3["struck_now"])
+    _, ts4, _, _ = st.transition(S1, fk1, ts3, ts.u)  # out of contact: the next impulse starts a new strike
+    assert int(ts4.hit) == 0 and bool(ts4.struck)
+    # too slow, or too weak: not struck
+    _, slow, _, _ = st.transition(S1, fk1, ts._replace(v_down=j(0.9)), ts.u, j(0.5))
+    _, weak, _, _ = st.transition(S1, fk1, ts, ts.u, j(0.07))
+    _, weak, _, _ = st.transition(S1, fk1, weak, ts.u)
+    assert not bool(slow.struck) and not bool(weak.struck)
+    # the gate: at goal 2's pose with goal 2 current, near only once goal 1 is struck
+    S2 = tool_at(model, scene, GOALS[2])
+    fk2 = task.fk(S2[0])
+    at2 = st.start_state(S2, fk2, torch.zeros(1, 29))._replace(g=j(2))
+    _, _, _, m = st.transition(S2, fk2, at2, at2.u)
+    _, _, _, m_open = task.transition(S2, fk2, at2, at2.u)
+    _, ts_s, _, m_s = st.transition(S2, fk2, at2._replace(struck=torch.tensor([True])), at2.u)
+    assert not bool(m["near_goal"]) and bool(m_open["near_goal"]) and bool(m_s["near_goal"]) and bool(ts_s.struck)
+    # the flag carries from the strike goal into the goal after it, and clears after that
+    assert int(ts2.g) == 2 and bool(ts2.struck)  # the strike's steps were near goal 1 too: reached, the flag carried
+    _, a, reached, _ = st.transition(S1, fk1, ts._replace(near=j(c.success_steps - 1), struck=torch.tensor([True])), ts.u)
+    assert bool(reached) and int(a.g) == 2 and bool(a.struck)
+    _, b, reached, _ = st.transition(S2, fk2, a._replace(near=j(c.success_steps - 1)), ts.u)
+    assert bool(reached) and int(b.g) == 3 and not bool(b.struck)
+    # the speed within the zone, up to v_min
+    d = mujoco.MjData(model)
+    d.qpos[:] = S1[0][0].numpy()
+    d.qvel[scene.tool_d + 2] = -0.5
+    Sv = as_state(d)
+    rv, _, _, mv = st.transition(Sv, fk1, ts, ts.u)
+    rn, _, _, _ = task.transition(Sv, fk1, ts, ts.u)
+    assert bool(mv["zone"]) and float(rv - rn) == pytest.approx(c.strike_speed_w * 0.5 * c.reward_scale, rel=1e-4)
+    assert st.obs(Sv, fk1, ts).shape[-1] == st.obs_dim == task.obs_dim + 7
 
 
 def agent_and_replay(model, task, argv):
@@ -231,18 +306,23 @@ def agent_and_replay(model, task, argv):
         n = args.num_envs
         rep = lambda x: x.expand(n, *x.shape[1:]).clone()  # noqa: E731
         algo.update_wm_norms(unflatten_state(rep(s), task.nq), unflatten_state(rep(s1), task.nq), rep(u))
+        j = torch.where(torch.arange(n) % 2 == 0, 0.0, torch.rand(n))  # half the worlds touching the nail
         buffer.add({"s": rep(s), "s1": rep(s1), "u": rep(u), **{k: rep(x) for k, x in zip(START_KEYS, ts, strict=True)},
-                    "done": torch.zeros(n, dtype=torch.bool), "impulse": torch.zeros(n)})  # fmt: skip
+                    "done": torch.zeros(n, dtype=torch.bool), "impulse": j})  # fmt: skip
         ts = ts1
     return args, algo, buffer
 
 
 @pytest.mark.parametrize("argv", [["--algo", "supermimic", "--critic_minibatches", "2"], ["--algo", "supertrack"],
-                                  ["--algo", "supertrack", "--st_fail_w", "1"]])  # fmt: skip
+                                  ["--algo", "supertrack", "--st_fail_w", "1"], ["--algo", "supermimic", "--critic_minibatches", "2", "--strike"],
+                                  ["--algo", "supertrack", "--strike"]])  # fmt: skip
 def test_updates(setup, monkeypatch, argv):
     monkeypatch.setattr(torch, "compile", lambda f, **_: f)
     model, _, task = setup
+    if "--strike" in argv:
+        task = strike_task(task)
     args, algo, buffer = agent_and_replay(model, task, argv)
+    assert (algo.imp is not None) == args.strike
     assert algo.wm.kind == ("accel" if args.algo == "supertrack" else "increment")
     before = [p.clone() for p in algo.pi.parameters()]
     assert torch.isfinite(algo.wm_update(buffer))
@@ -250,6 +330,10 @@ def test_updates(setup, monkeypatch, argv):
     assert all(torch.isfinite(x) for x in (loss, imag_r, grad_norm, alive)) and 0 < float(alive) <= 1
     assert torch.isfinite(v_loss) == (args.algo == "supermimic")
     assert any(not torch.equal(a, b) for a, b in zip(before, algo.pi.parameters(), strict=True))
+    if args.strike:  # the impulse model fit: some contact found, its statistics finite
+        assert torch.isfinite(algo.imp_stats).all()
+        S = unflatten_state(buffer.data["s"][0], task.nq)
+        assert (algo.imp(S, S) >= 0).all()
     algo2 = SHARPA_ALGOS[args.algo](args, model, task, "cpu", SUBSTEPS)
     algo2.load_state_dict(algo.state_dict())
     assert all(torch.equal(a, b) for a, b in zip(algo2.pi.parameters(), algo.pi.parameters(), strict=True))

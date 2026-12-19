@@ -59,6 +59,48 @@ dips, so that the head meets it; `--table plain` is DexToolBench's evaluation ta
 - **Nail impulse:** on a scene with the nail, the simulator sums each physics step's normal force between the tool and
   the nail over the control step, inside the physics' CUDA graph, and the replay keeps it.
 
+## The strike (`--strike`)
+
+On `swing_down` on the strike table, `--strike` adds the study's force requirement: each strike goal is to be struck
+(`StrikeSpec`, from the scene with `robots.sharpa_scene.striking_point` and `nail_top`). The strike measure
+(`benchmarks/sharpa_tool_use/strike.py`) works as follows:
+
+- **A strike:** it starts at a control step with impulse on the nail after a step without.
+- **Its impulse:** the sum over its first two steps.
+- **Its speed:** the striking point's downward speed before its first step.
+- **When it counts:** at least 1 m/s fast and J_min strong, where J_min is the tool's mass × 1 m/s (0.048 N·s for the claw
+  hammer, 0.333 N·s for the mallet).
+- **Struck:** a strike goal is struck by a strike that counts while it, or the goal after it, is current.
+- **The gate:** the goal after a strike goal is not near until the strike goal is struck.
+
+The strike's state (the striking point's speed, the steps in contact, the current strike's impulse and speed, the struck
+flag) is carried in `ToolState`.
+
+**Reward.** While the strike goal is not struck, the reward adds three terms (`ToolCfg`, on SimToolReal's scale, not tuned):
+- the striking point's downward speed up to 1 m/s, within 10 cm of the nail's top (20 a step at 1 m/s);
+- the impulse of a strike at least 1 m/s fast, up to J_min (200 for J_min);
+- a bonus of 200 when the goal is struck.
+
+**Observation.** The policy also sees the striking point about the nail, its speed, and the strike goal's flags.
+
+**Impulse model.** In imagination the impulse comes from `ImpulseModel`, a small network fit beside the world model on the
+replay's transitions:
+- Its inputs are the striking point about the nail, its velocity, and the tool's angular velocity and rotation, before
+  and after the step.
+- It predicts whether the tool touches the nail (a classifier with the two classes weighted alike), and how hard (on the
+  steps in contact).
+- Where it predicts no contact, the impulse is zero.
+
+**Each method's terms.** SuperMimic's reward then holds the strike's terms. SuperTrack's errors add the striking point's
+speed shortfall below 1 m/s and the predicted impulse's shortfall below J_min, each as a fraction, within 10 cm of the nail
+while the goal is not struck.
+
+**Log.** The trainer logs the strike goals struck per 1,000 steps, and the impulse model's recall, false-positive rate and
+mean error on the steps in contact, in units of J_min.
+
+**Evaluation.** `evaluate_sharpa --table strike` runs the strike's rule beside the policy's task on the same states, for any
+policy, and reports two measures: the goal fraction with the gate on, and the strike goals struck per episode.
+
 ## Methods
 
 `ndm_gym/algos/sharpa_algos.py`, after the robomimic task's.

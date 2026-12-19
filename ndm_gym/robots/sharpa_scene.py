@@ -26,6 +26,8 @@ FINGERTIP_OFFSET = (0.02, 0.002, 0.0)  # its fingertip pads, in each distal phal
 FIXED_SIZE = (0.141, 0.03025, 0.0271)
 KEYPOINT_SCALE = 1.5
 KEYPOINT_CORNERS = ((1, 1, 1), (1, 1, -1), (-1, -1, 1), (-1, -1, -1))
+# the strike rule (benchmarks/sharpa_tool_use/strike.py): J_min is the tool's mass times J_MIN_SPEED
+J_MIN_SPEED = 1.0  # m/s
 
 
 def keypoint_offsets() -> np.ndarray:
@@ -106,3 +108,29 @@ def start_arm_higher(home: np.ndarray) -> np.ndarray:
     q[3] += np.radians(10.0)
     q[ARM_JOINTS:] = 0.0
     return q
+
+
+def striking_point(m: mujoco.MjModel, scene: SharpaScene, goals: np.ndarray) -> np.ndarray:
+    """The tool's point nearest the nail over the strike goals' poses, in the tool's frame (3,): where the head meets the
+    nail (benchmarks/sharpa_tool_use/strike.py's ``striking_point``). ``goals``: the task's goal poses (G, 7)."""
+    if scene.nail_geom < 0 or not scene.strike_goals:
+        raise ValueError("the scene has no nail or no strike goals (build_scene.py --table strike)")
+    d = mujoco.MjData(m)
+    best, point = np.inf, None
+    for g in scene.strike_goals:
+        d.qpos[scene.tool_q : scene.tool_q + 7] = goals[g]
+        mujoco.mj_forward(m, d)
+        for geom in scene.tool_geoms:
+            fromto = np.zeros(6)
+            dist = mujoco.mj_geomDistance(m, d, int(geom), scene.nail_geom, 1.0, fromto)
+            if dist < best:
+                best, point = dist, d.xmat[scene.tool_body].reshape(3, 3).T @ (fromto[:3] - d.xpos[scene.tool_body])
+    return point
+
+
+def nail_top(m: mujoco.MjModel, scene: SharpaScene) -> np.ndarray:
+    """The centre of the nail's top face in the world (3,): the nail is a box fixed to the table."""
+    d = mujoco.MjData(m)
+    mujoco.mj_forward(m, d)
+    R = d.geom_xmat[scene.nail_geom].reshape(3, 3)
+    return d.geom_xpos[scene.nail_geom] + R @ np.array([0.0, 0.0, m.geom_size[scene.nail_geom, 2]])

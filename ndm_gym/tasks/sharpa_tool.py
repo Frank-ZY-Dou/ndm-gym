@@ -14,7 +14,11 @@ the library's tracking tasks:
   and the fingertips to the tool, the best-so-far values of SimToolReal's progress terms;
 - ``lifted``: whether the tool has been lifted, which switches the reward from approaching and lifting to keypoint
   progress;
-- ``z0``: the tool's height at the episode's start.
+- ``z0``: the tool's height at the episode's start;
+- the strike's state (with a ``StrikeSpec``, below): ``v_down``, the striking point's downward speed at the state; ``hit``,
+  the control steps in contact with the nail so far; ``strike_j`` and ``strike_v``, the current strike's impulse over its
+  first ``strike_window`` steps and its speed at the start of its first; ``struck``, whether the current strike goal is
+  struck.
 
 The reward is SimToolReal's ``compute_rewards`` (``utils/reward_utils.py``), times ``reward_scale``: the fingertips'
 progress toward the tool (before the lift), the tool's height and a one-time bonus at the lift threshold, the keypoints'
@@ -27,6 +31,16 @@ The action is SimToolReal's (``utils/action_utils.py``): for the arm, a change o
 ``dof_speed_scale`` dt per step, then a moving average with the previous targets; for the hand, absolute targets over
 the joints' ranges, then a moving average. The arm's moving average is 1.0 in this study (SimToolReal: 0.1), so that a
 strike can reach 1 m/s (``benchmarks/sharpa_tool_use``).
+
+The strike (``StrikeSpec``; ``benchmarks/sharpa_tool_use/README.md``, "What the tool must deliver"; ``strike.py``'s rule).
+The transition takes the step's impulse on the nail: the simulator's, or in imagination a model's. A strike starts at a step
+with impulse after a step without; its impulse is the sum over its first ``strike_window`` steps, and its speed is the
+striking point's downward speed at the start of its first step. It counts when it is at least ``v_min`` fast and ``j_min``
+strong. A strike goal is struck when a strike counts while the goal index is the strike goal or the goal after it (the
+rule's "starts between the goals before and after it", checked at the step that makes it count, at most ``strike_window - 1``
+steps after its start); the goal after a strike goal is not near until then. The reward adds, while the strike goal is not
+struck: the striking point's downward speed up to ``v_min`` within ``strike_zone`` of the nail's top, the impulse of a
+strike at least ``v_min`` fast up to ``j_min``, and a bonus when it is struck.
 """
 
 from __future__ import annotations
@@ -65,7 +79,8 @@ def unflatten_state(x: torch.Tensor, nq: int):
 
 class ToolState(NamedTuple):
     """The task's state beside the scene's (the module's docstring), one entry per world: u (..., nu), g, near (...) long,
-    best_kp (...), best_ft (..., 5), lifted (...) bool, z0 (...)."""
+    best_kp (...), best_ft (..., 5), lifted (...) bool, z0 (...), v_down (...), hit (...) long, strike_j, strike_v (...),
+    struck (...) bool."""
 
     u: torch.Tensor
     g: torch.Tensor
@@ -74,6 +89,22 @@ class ToolState(NamedTuple):
     best_ft: torch.Tensor
     lifted: torch.Tensor
     z0: torch.Tensor
+    v_down: torch.Tensor
+    hit: torch.Tensor
+    strike_j: torch.Tensor
+    strike_v: torch.Tensor
+    struck: torch.Tensor
+
+
+@dataclass(frozen=True)
+class StrikeSpec:
+    """The strike's geometry and threshold in a scene with the nail (robots.sharpa_scene.striking_point, nail_top):
+    the striking point in the tool's frame, the nail's top in the world, the strike goals' indices, J_min (N s)."""
+
+    point: tuple[float, float, float]
+    nail_top: tuple[float, float, float]
+    goals: tuple[int, ...]
+    j_min: float
 
 
 class ToolKinematics(nn.Module):
@@ -115,6 +146,15 @@ class ToolCfg:
     hand_moving_average: float = 0.1
     dof_speed_scale: float = 1.5  # rad/s, the arm targets' largest speed
     reward_scale: float = 0.01  # a step near the goal earns reach_goal_bonus / success_steps * reward_scale = 1
+    # the strike (with a StrikeSpec): strike.py's rule, and the reward's terms, on SimToolReal's scale before reward_scale
+    # (not tuned: a strike's impulse and bonus together are worth four steps near a goal)
+    v_min: float = 1.0  # m/s
+    strike_window: int = 2  # control steps
+    strike_zone: float = 0.1  # m, the striking point's distance from the nail's top within which its speed is rewarded
+    strike_speed_w: float = 20.0  # per step, at v_min
+    strike_impulse_w: float = 200.0  # for J_min
+    strike_bonus: float = 200.0
+    strike_gate: bool = True  # the goal after a strike goal waits for the strike (off: the strike in the reward alone)
 
 
 class ToolTask:
@@ -124,11 +164,12 @@ class ToolTask:
 
     NUM_TIPS = 5
 
-    def __init__(self, scene: SharpaScene, kin: ToolKinematics, goals, cfg: ToolCfg = ToolCfg(), tolerance: float = 0.075,
-                 device: str = "cpu"):  # fmt: skip
+    def __init__(self, scene: SharpaScene, kin: ToolKinematics, goals, cfg: ToolCfg | None = None, tolerance: float = 0.075,
+                 device: str = "cpu", strike: StrikeSpec | None = None):  # fmt: skip
         from ..robots.sharpa_scene import KEYPOINT_SCALE
 
-        self.scene, self.kin, self.cfg, self.device = scene, kin, cfg, device
+        cfg = ToolCfg() if cfg is None else cfg
+        self.scene, self.kin, self.cfg, self.device, self.strike = scene, kin, cfg, device, strike
         long = lambda x: torch.tensor(x, dtype=torch.long, device=device)  # noqa: E731
         f32 = lambda x: torch.tensor(x, dtype=torch.float32, device=device)  # noqa: E731
         self.nq, self.nv, self.nu = scene.nq, scene.nv, scene.nu
@@ -145,7 +186,19 @@ class ToolTask:
         self.num_goals = goals.shape[0]
         self.goal_pose = torch.cat((goals, goals[-1:]), 0)  # (G + 1, 7): past the last goal, the last
         self.goal_kp = self.keypoints(self.goal_pose[:, :3], quat_to_mat(self.goal_pose[:, 3:]))  # (G + 1, 4, 3)
-        self.obs_dim = 3 * self.nu + 3 + 6 + 3 + 6 + 3 + 3 + 3 * self.NUM_TIPS + 12 + 1 + 1 + self.NUM_TIPS + 1 + 1 + 1
+        # the strike: is_strike[g], goal g is a strike goal; gated[g], the goal before g is (g is not near until struck);
+        # in_seg[g], either (a strike then counts for the strike goal); without a StrikeSpec, none
+        pad = torch.zeros(self.num_goals + 2, dtype=torch.bool, device=device)  # pad[g + 1]: goal g is a strike goal
+        if strike is not None:
+            if not strike.goals or max(strike.goals) >= self.num_goals or min(strike.goals) < 0 or strike.j_min <= 0:
+                raise ValueError(f"strike goals within the task's {self.num_goals} goals and J_min > 0, got {strike}")
+            pad[[g + 1 for g in strike.goals]] = True
+        self.is_strike, self.gated = pad[1:], pad[:-1]  # (G + 1,), indexed by g
+        self.in_seg = self.is_strike | self.gated
+        self.strike_point = f32(strike.point if strike is not None else (0.0, 0.0, 0.0))
+        self.nail_top = f32(strike.nail_top if strike is not None else (0.0, 0.0, 0.0))
+        self.j_min = float(strike.j_min) if strike is not None else 1.0
+        self.obs_dim = 3 * self.nu + 3 + 6 + 3 + 6 + 3 + 3 + 3 * self.NUM_TIPS + 12 + 1 + 1 + self.NUM_TIPS + 1 + 1 + 1 + (7 if strike else 0)
         self.goal_frame_dim = 12
         self.max_step_reward = cfg.reach_goal_bonus / cfg.success_steps * cfg.reward_scale  # a step near the goal
 
@@ -164,14 +217,22 @@ class ToolTask:
         v, w = qvel[..., self.td : self.td + 3], rotate(R, qvel[..., self.td + 3 : self.td + 6])
         return p, R, v, w
 
+    def striking(self, S) -> tuple[torch.Tensor, torch.Tensor]:
+        """The striking point's position about the nail's top (..., 3) and its downward speed (...)."""
+        p, R, v, w = self.tool(S)
+        arm = rotate(R, self.strike_point)
+        return p + arm - self.nail_top, -(v[..., 2] + w[..., 0] * arm[..., 1] - w[..., 1] * arm[..., 0])
+
     def measures(self, S, fk, g: torch.Tensor) -> dict[str, torch.Tensor]:
         """What the reward and the terminations read: the tool's position, its keypoints, their largest distance to goal
-        ``g``'s (kp_dist), the fingertips' distances to the tool (ft_dist, from the phalanges' origins as SimToolReal's)."""
+        ``g``'s (kp_dist), the fingertips' distances to the tool (ft_dist, from the phalanges' origins as SimToolReal's), the
+        striking point about the nail's top (sp) and its downward speed (v_down)."""
         P, _ = fk
         p, R, _, _ = self.tool(S)
         kp = self.keypoints(p, R)
+        sp, v_down = self.striking(S)
         return {"p": p, "kp": kp, "kp_dist": norm(kp - self.goal_kp[g]).amax(-1),
-                "ft_dist": norm(P[..., 1:, :] - p.unsqueeze(-2))}  # fmt: skip
+                "ft_dist": norm(P[..., 1:, :] - p.unsqueeze(-2)), "sp": sp, "v_down": v_down}  # fmt: skip
 
     # ------------------------------------------------------------------ action
     def targets(self, a: torch.Tensor, u_prev: torch.Tensor) -> torch.Tensor:
@@ -190,13 +251,27 @@ class ToolTask:
         best-so-far values at the start's."""
         g = torch.zeros(u.shape[:-1], dtype=torch.long, device=u.device)
         m = self.measures(S, fk, g)
-        return ToolState(u, g, torch.zeros_like(g), m["kp_dist"], m["ft_dist"], torch.zeros_like(g, dtype=torch.bool), m["p"][..., 2])
+        zero, no = torch.zeros_like(m["v_down"]), torch.zeros_like(g, dtype=torch.bool)
+        return ToolState(u, g, torch.zeros_like(g), m["kp_dist"], m["ft_dist"], no, m["p"][..., 2], m["v_down"], torch.zeros_like(g), zero, zero, no)
 
-    def transition(self, S1, fk1, ts: ToolState, u: torch.Tensor):
+    def transition(self, S1, fk1, ts: ToolState, u: torch.Tensor, impulse: torch.Tensor | None = None):
         """The reward of reaching ``S1`` with the targets ``u`` from a state whose task state was ``ts``, and the task state
-        at ``S1``. Returns (reward (...), the next ToolState, the goal reached at this step (...) bool, the measures)."""
+        at ``S1``. ``impulse`` (...): the step's impulse on the nail (N s; None: none). Returns (reward (...), the next
+        ToolState, the goal reached at this step (...) bool, the measures)."""
         c = self.cfg
         m = self.measures(S1, fk1, ts.g)
+        # the strike (the module's docstring): a strike starts at a step with impulse after one without
+        j = torch.zeros_like(m["v_down"]) if impulse is None else impulse
+        contact = j > 0
+        start = contact & (ts.hit == 0)
+        window = contact & (ts.hit < c.strike_window)
+        j_before = torch.where(start, 0.0, ts.strike_j)
+        strike_v = torch.where(start, ts.v_down, ts.strike_v)
+        strike_j = j_before + torch.where(window, j, 0.0)
+        seg = self.in_seg[ts.g] & ~ts.struck  # a strike goal, or the goal after it, not yet struck
+        fast = strike_v >= c.v_min
+        struck_now = seg & window & fast & (strike_j >= self.j_min)
+        struck = ts.struck | struck_now
         z_lift = 0.05 + m["p"][..., 2] - ts.z0
         lifted = (z_lift > c.lifting_bonus_threshold) | ts.lifted
         lift_rew = torch.clamp(z_lift, 0.0, 0.5) * (~lifted).float() * c.lifting_rew_scale
@@ -207,17 +282,23 @@ class ToolTask:
         best_kp = torch.minimum(ts.best_kp, m["kp_dist"])
         qvel = S1[1]
         pen = c.kuka_actions_penalty_scale * qvel[..., self.arm_d].abs().sum(-1) + c.hand_actions_penalty_scale * qvel[..., self.hand_d].abs().sum(-1)
-        near_goal = (m["kp_dist"] <= self.tol * self.keypoint_scale) & (ts.g < self.num_goals)
+        near_goal = (m["kp_dist"] <= self.tol * self.keypoint_scale) & (ts.g < self.num_goals) & ~(self.gated[ts.g] & ~struck & c.strike_gate)
         near = ts.near + near_goal.long()
         bonus = near_goal.float() * (c.reach_goal_bonus / c.success_steps)
         reached = near >= c.success_steps
-        r = (lift_rew + lift_bonus + ft_rew + kp_rew - pen + bonus) * c.reward_scale
+        zone = seg & (norm(m["sp"]) <= c.strike_zone)
+        strike_rew = (c.strike_speed_w * zone.float() * torch.clamp(m["v_down"], 0.0, c.v_min) / c.v_min
+                      + c.strike_impulse_w * (seg & window & fast).float() * torch.clamp(torch.minimum(j, self.j_min - j_before), min=0.0) / self.j_min
+                      + c.strike_bonus * struck_now.float()) if self.strike is not None else 0.0  # fmt: skip
+        r = (lift_rew + lift_bonus + ft_rew + kp_rew - pen + bonus + strike_rew) * c.reward_scale
         g = ts.g + reached.long()
-        # a reached goal: the next one's trackers from this step's values
+        # a reached goal: the next one's trackers from this step's values; the strike goal's flag kept into the goal after it
         kp_new = norm(m["kp"] - self.goal_kp[g]).amax(-1)
+        struck = struck & self.in_seg[g] & (~reached | self.gated[g])
         ts1 = ToolState(u, g, torch.where(reached, 0, near), torch.where(reached, kp_new, best_kp),
-                        torch.where(reached.unsqueeze(-1), m["ft_dist"], best_ft), lifted, ts.z0)  # fmt: skip
-        m["z_lift"], m["near_goal"] = z_lift, near_goal
+                        torch.where(reached.unsqueeze(-1), m["ft_dist"], best_ft), lifted, ts.z0, m["v_down"],
+                        torch.where(contact, ts.hit + 1, 0), strike_j, strike_v, struck)  # fmt: skip
+        m["z_lift"], m["near_goal"], m["struck_now"], m["zone"], m["seg"] = z_lift, near_goal, struck_now, zone, seg
         return r, ts1, reached, m
 
     def termination(self, S, fk) -> torch.Tensor:
@@ -252,7 +333,16 @@ class ToolTask:
                           palm, mat_to_6d(R[..., 0, :, :]), p, mat_to_6d(Rt), v, 0.1 * w, (tips - palm.unsqueeze(-2)).flatten(-2),
                           (kp - palm.unsqueeze(-2)).flatten(-2), ts.lifted.float().unsqueeze(-1), ts.best_kp.unsqueeze(-1), ts.best_ft,
                           (ts.near.float() / c.success_steps).unsqueeze(-1), (ts.g.float() / self.num_goals).unsqueeze(-1),
-                          (0.05 + p[..., 2] - ts.z0).unsqueeze(-1)), -1)  # fmt: skip
+                          (0.05 + p[..., 2] - ts.z0).unsqueeze(-1), *self._strike_obs(S, ts)), -1)  # fmt: skip
+
+    def _strike_obs(self, S, ts: ToolState) -> tuple[torch.Tensor, ...]:
+        """With a StrikeSpec: the striking point about the nail's top, its downward speed, whether the goal is a strike
+        goal's segment and whether it is struck."""
+        if self.strike is None:
+            return ()
+        sp, v_down = self.striking(S)
+        f = lambda x: x.float().unsqueeze(-1)  # noqa: E731
+        return sp, f(v_down), f(self.is_strike[ts.g]), f(self.gated[ts.g]), f(ts.struck)
 
     def goal(self, S, fk, ts: ToolState, goal_frames: int) -> torch.Tensor:
         """The current goal's keypoints and the next ``goal_frames - 1`` goals' about the tool's keypoints (SimToolReal's
@@ -265,21 +355,28 @@ class ToolTask:
         return torch.cat((self.obs(S, fk, ts), self.goal(S, fk, ts, goal_frames)), -1)
 
     # ------------------------------------------------------------------ SuperTrack's errors
-    ST_TERMS = ("fingertips", "lift", "keypoints", "arm_speed", "hand_speed")
+    ST_TERMS = ("fingertips", "lift", "keypoints", "arm_speed", "hand_speed", "strike_speed", "strike_impulse")
 
     def st_weights(self) -> torch.Tensor:
-        """SuperTrack's weight of each error (ST_TERMS), SimToolReal's reward scale of the matching term."""
-        c = self.cfg
+        """SuperTrack's weight of each error (ST_TERMS), SimToolReal's reward scale of the matching term (the strike's:
+        its reward's, zero without a StrikeSpec)."""
+        c, on = self.cfg, float(self.strike is not None)
         return torch.tensor([c.distance_delta_rew_scale, c.lifting_rew_scale, c.keypoint_rew_scale, c.kuka_actions_penalty_scale,
-                             c.hand_actions_penalty_scale], device=self.device)  # fmt: skip
+                             c.hand_actions_penalty_scale, on * c.strike_speed_w, on * c.strike_impulse_w], device=self.device)  # fmt: skip
 
-    def st_errors(self, S1, ts1: ToolState, m: dict) -> torch.Tensor:
+    def st_errors(self, S1, ts1: ToolState, m: dict, impulse: torch.Tensor | None = None) -> torch.Tensor:
         """SuperTrack's errors at ``S1`` (..., ST_TERMS), the differentiable versions of SimToolReal's terms (README: "The
         world-model methods' objective"): before the lift, the fingertips' summed distances to the tool and the tool's
         height below the lift threshold; after it, the keypoints' largest distance to the goal; always, the arm's and the
-        hand's summed joint speeds. ``m``: ``transition``'s measures at ``S1``; ``ts1``: the task state there."""
+        hand's summed joint speeds; while a strike goal is not struck and the striking point is within ``strike_zone`` of
+        the nail, its speed's shortfall below v_min and the step's impulse's (``impulse``, a model's) below J_min, each as
+        a fraction. ``m``: ``transition``'s measures at ``S1``; ``ts1``: the task state there."""
+        c = self.cfg
         before = (~ts1.lifted).float()
         qvel = S1[1]
-        short = torch.relu(self.cfg.lifting_bonus_threshold - m["z_lift"])
+        short = torch.relu(c.lifting_bonus_threshold - m["z_lift"])
+        zone = m["zone"].float()
+        j = torch.zeros_like(short) if impulse is None else impulse
         return torch.stack((before * m["ft_dist"].sum(-1), before * short, (1 - before) * m["kp_dist"],
-                            qvel[..., self.arm_d].abs().sum(-1), qvel[..., self.hand_d].abs().sum(-1)), -1)  # fmt: skip
+                            qvel[..., self.arm_d].abs().sum(-1), qvel[..., self.hand_d].abs().sum(-1),
+                            zone * torch.relu(c.v_min - m["v_down"]) / c.v_min, zone * torch.relu(self.j_min - j) / self.j_min), -1)  # fmt: skip

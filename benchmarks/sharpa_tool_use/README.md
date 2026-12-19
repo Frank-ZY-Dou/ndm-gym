@@ -125,9 +125,10 @@ DexToolBench's own protocol are unchanged.
   the task's state, as the goal index is. SuperMimic's reward adds, at a strike goal, the striking point's downward speed
   up to `v_min` while the head approaches the nail, `w_v · min(v, v_min) / v_min`, the impulse of a strike at least
   `v_min` fast up to `J_min`, `w_J · min(j, J_min − J)⁺ / J_min`, and a strike bonus when the strike goal is struck.
-  SuperTrack's loss adds, at each strike goal, the shortfalls `max(0, v_min − v) / v_min` of the head's speed when it
-  meets the nail and `max(0, J_min − Ĵ) / J_min` of the world model's predicted impulse `Ĵ`. The nail is fixed and does
-  not move.
+  SuperTrack's loss adds, while a strike goal is not struck and the striking point is within 10 cm of the nail, the
+  shortfalls `max(0, v_min − v) / v_min` of its downward speed and `max(0, J_min − Ĵ) / J_min` of the predicted impulse
+  `Ĵ`. The nail is fixed and does not move. All of this is `--strike` in `ndm_gym.train_sharpa`
+  ([task page](../../docs/tasks/sharpa_tool.md)); its weights are a first choice, not tuned.
 - **Saw and Cut: pressing force.** The blade has to press on the workpiece with a normal force above `F_min` while it moves
   along the stroke. The material is not simulated. A task variable, the cut depth, stands in for it. It grows at the rate
   `c · max(0, F_n - F_min) · |v_t|`, where `F_n` is the blade's normal force on the workpiece and `v_t` its speed along the
@@ -143,13 +144,17 @@ against this force and presses it into the workpiece. On the hammer tasks, the i
 ### Forces in the world models
 
 The library's HOI world model (`ndm_gym/worldmodels/hoi.py`) already predicts contact forces: the end effectors' and the
-feet's, supervised by the simulator's sensors. Following it, the world models here also predict, for each control step:
+feet's, supervised by the simulator's sensors. Following it, the methods here also predict, for each control step:
 
 - the impulse between the tool and the nail or the workpiece, over the step's physics substeps;
 - the net force of the fingers and the palm on the tool.
 
-Both are fit together with the state, each force normalized with a floor of 1 N, as the HOI model's are. In imagination,
-the predicted impulse and normal force drive the strike measure and the cut depth. SuperTrack's loss adds the predicted
+The hammer's impulse is predicted by a small model of its own (`ImpulseModel` in `ndm_gym/algos/sharpa_algos.py`), fit
+beside the world model on the same transitions, from the striking point's position about the nail and the tool's motion
+before and after the step. It predicts whether the tool touches the nail, and how hard in units of J_min, since a 1 N·s
+floor would sit far above the claw hammer's 0.048 N·s. Where it predicts no contact, the impulse is zero, so a strike
+starts in imagination as it does in the simulator. In imagination, the predicted impulse and normal force drive the strike
+measure and the cut depth. SuperTrack's loss adds the predicted
 force's shortfall below the minimum, as `--st_contact_force` does on the HOI tasks. SuperMimic's reward gets the matching
 term. The world models' force errors on held-out transitions, during contact, are reported in N and N·s.
 
