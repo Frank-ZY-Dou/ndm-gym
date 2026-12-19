@@ -32,12 +32,13 @@ from ndm_gym.train import add_train_args
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOOLS, TASKS = ("claw_hammer", "mallet_hammer"), ("swing_down", "swing_side")
 LOG_COLUMNS = ("iteration", "wall_h", "sim_steps", "wm_loss", "pi_loss", "v_loss", "imag_r", "pi_gradnorm", "imag_survival", "sim_r",
-               "goal_frac", "lifted_frac", "ep_len", "term_frac", "goals_per_kstep", "nail_steps", "tol", "it_per_s", "lr")  # fmt: skip
+               "goal_frac", "lifted_frac", "ep_len", "term_frac", "goals_per_kstep", "nail_steps", "struck_per_kstep", "imp_recall", "imp_false_pos",
+               "imp_err_jmin", "tol", "it_per_s", "lr")  # fmt: skip
 # ndm_gym.train's defaults that this training replaces
 SHARPA_DEFAULTS = {"algo": "supermimic", "num_envs": 4096, "iterations": 20_000, "lr_decay_iters": 20_000, "buffer_steps": 256,
                    "warmup_steps": 32, "wm_only_iters": 300, "horizon": 16, "goal_frames": 3, "wm_hidden": [1024, 1024, 1024],
                    "wm_batches": 4, "amp": "none"}  # fmt: skip
-RESUME_MATCH = ("algo", "tool", "task", "fused_adam", "update_graphs", "pi_opt", "wm_opt", "pi_ema", "arm_moving_average")
+RESUME_MATCH = ("algo", "tool", "task", "strike", "fused_adam", "update_graphs", "pi_opt", "wm_opt", "pi_ema", "arm_moving_average")
 # hand_fast's options this training does not implement: hand training's own (train_robomimic.HAND_ONLY) and the collection's
 # (its simulator steps with masked resets and a synchronization around the physics)
 NOT_HERE = ("compile_updates", "compile_collect", "compile_rollout", "sm_reuse_input", "st_no_imag_r", "wm_palm_fk", "phase_times",
@@ -71,6 +72,9 @@ def parse_args(argv: list[str] | None = None):
         default=None,
         help="the DexToolBench task's JSON (default: data/simtoolreal/dextoolbench/trajectories/hammer/<tool>/<task>.json)",
     )
+    parser.add_argument("--strike", action="store_true",
+                        help="the strike's rule, goal gate and terms (swing_down on the strike table; ToolTask's StrikeSpec), "
+                        "with ImpulseModel's impulse in imagination")  # fmt: skip
     parser.add_argument("--goal_timeout", type=int, default=600, help="control steps without reaching a goal that end an episode (10 s)")
     parser.add_argument("--z_offset", type=float, default=0.03, help="the tool's start above the task's start pose (m)")
     parser.add_argument("--xy_noise", type=float, default=0.1, help="the tool's start shift in x and y, uniform (m; SimToolReal's 0.1)")
@@ -128,20 +132,29 @@ def parse_args(argv: list[str] | None = None):
     return args
 
 
-def build(scene_path: str, goals_path: str, device: str, arm_moving_average: float = 1.0, tolerance: float = 0.075, success_steps: int = 10):
-    """The compiled scene, its task (tasks.sharpa_tool.ToolTask) and the task's start pose."""
+def build(scene_path: str, goals_path: str, device: str, arm_moving_average: float = 1.0, tolerance: float = 0.075, success_steps: int = 10,
+          strike: bool = False, strike_scene: str | None = None, strike_gate: bool = True):  # fmt: skip
+    """The compiled scene, its task (tasks.sharpa_tool.ToolTask) and the task's start pose. ``strike``: with the strike
+    (a StrikeSpec from the nail and the strike goals of ``strike_scene``, by default the scene; J_min the tool's mass times
+    J_MIN_SPEED); ``strike_gate``: ToolCfg's."""
     import mujoco
 
-    from ndm_gym.robots.sharpa_scene import SharpaScene, load_goals
-    from ndm_gym.tasks.sharpa_tool import ToolCfg, ToolKinematics, ToolTask
+    from ndm_gym.robots.sharpa_scene import J_MIN_SPEED, SharpaScene, load_goals, nail_top, striking_point
+    from ndm_gym.tasks.sharpa_tool import StrikeSpec, ToolCfg, ToolKinematics, ToolTask
     from ndm_gym.worldmodels.mjcf import MjcfLayout
 
     model = mujoco.MjModel.from_xml_path(scene_path)
     scene = SharpaScene.from_model(model)
     start, goals = load_goals(goals_path)
     kin = ToolKinematics(MjcfLayout.from_model(model), (scene.palm_body, *scene.tip_bodies)).to(device)
-    cfg = ToolCfg(arm_moving_average=float(arm_moving_average), success_steps=int(success_steps))
-    return model, ToolTask(scene, kin, goals, cfg, tolerance=tolerance, device=device), start
+    cfg = ToolCfg(arm_moving_average=float(arm_moving_average), success_steps=int(success_steps), strike_gate=bool(strike_gate))
+    spec = None
+    if strike:
+        sm = model if strike_scene is None else mujoco.MjModel.from_xml_path(strike_scene)
+        ss = SharpaScene.from_model(sm)
+        spec = StrikeSpec(tuple(float(x) for x in striking_point(sm, ss, goals)), tuple(float(x) for x in nail_top(sm, ss)),
+                          tuple(ss.strike_goals), ss.tool_mass * J_MIN_SPEED)  # fmt: skip
+    return model, ToolTask(scene, kin, goals, cfg, tolerance=tolerance, device=device, strike=spec), start
 
 
 def main():
@@ -189,7 +202,7 @@ def main():
     with open(os.path.join(args.log_dir, "args.json"), "w") as f:
         json.dump(vars(args), f, indent=2)
 
-    model, task, start = build(args.scene, args.goals, dev, args.arm_moving_average, args.tolerance)
+    model, task, start = build(args.scene, args.goals, dev, args.arm_moving_average, args.tolerance, strike=args.strike)
     sim = SharpaSim(model, task, start, args.num_envs, dev, nconmax=args.nconmax, njmax=args.njmax, goal_timeout=args.goal_timeout,
                     z_offset=args.z_offset, xy_noise=args.xy_noise, z_noise=args.z_noise, arm_noise=args.arm_noise,
                     hand_noise=args.hand_noise, stagger=True)  # fmt: skip
@@ -265,6 +278,10 @@ def main():
             row = [it, (now - t_start) / 3600, it * N, *means, a["r"] / a["steps"], a["ep_goals"] / done, a["ep_lifted"] / done,
                    a["ep_len"] / done, a["term"] / done, 1000 * a["reached"] / a["steps"], a["hit_steps"] / a["steps"], tol,
                    args.log_every / (now - t_log), lr]  # fmt: skip
+            row[LOG_COLUMNS.index("struck_per_kstep") : LOG_COLUMNS.index("struck_per_kstep")] = [
+                1000 * a["struck"] / a["steps"],
+                *algo.imp_stats.tolist(),
+            ]
             log_f.write(",".join(f"{x:.6g}" for x in row) + "\n")
             log_f.flush()
             print(" ".join(f"{k}={x:.4g}" for k, x in zip(LOG_COLUMNS, row, strict=True)), flush=True)

@@ -16,7 +16,11 @@ reward with a soft survival weight and a critic beyond the horizon. SimToolReal'
 penalty, and its progress terms on a jump of the tool), and an imagined state far from any the world model has seen can
 earn any reward; the critic then bootstraps on it without bound. Each imagined step's reward is clipped to
 ``REWARD_CLIP`` steps near the goal either way (which holds the lift bonus, 3 of them), and the critic's values and targets
-to the discounted sum of that. ``--bptt_decay lam`` scales the gradient through the imagined state by lam at every step."""
+to the discounted sum of that. ``--bptt_decay lam`` scales the gradient through the imagined state by lam at every step.
+
+The strike (``--strike``; tasks.sharpa_tool.StrikeSpec): the task's transition takes each step's impulse on the nail. In
+imagination it is ``ImpulseModel``'s, fit beside the world model on the replay's transitions with the simulator's impulse;
+SuperMimic's reward and SuperTrack's errors then carry the strike's terms through it."""
 
 from __future__ import annotations
 
@@ -28,17 +32,20 @@ import torch.nn as nn
 from ..buffer import ReplayBuffer
 from ..policies.critic import Critic
 from ..policies.robomimic_policy import RobomimicPolicy
-from ..tasks.sharpa_tool import CONTROL_DT, ToolState, ToolTask, unflatten_state
+from ..core.rotations import mat_to_6d
+from ..tasks.sharpa_tool import CONTROL_DT, ToolState, ToolTask, rotate, unflatten_state
 from ..worldmodels.mjcf import MjcfLayout, MjcfWorldModel, mean_velocity_lead
 from .common import set_requires_grad
 from .hand_fast import finite_step, optimizer, survive
 
 WINDOW_KEYS = ("s", "s1", "u", "done")
 REWARD_CLIP = 5.0  # SuperMimic: an imagined step's reward within this many steps near the goal (ToolTask.max_step_reward) either way
-START_KEYS = ("u_prev", "g", "near", "best_kp", "best_ft", "lifted", "z0")  # the task's state before a step, ToolState's order
+START_KEYS = ("u_prev", *ToolState._fields[1:])  # the task's state before a step, ToolState's order
 # the log's sums over a row's collection steps: the reward, the steps, the ended and terminated episodes, the goals reached
 # at the steps, the ended episodes' goals, lifts and steps, the nail's impulse and the steps with impulse on it
-ACC_KEYS = ("r", "steps", "done", "term", "reached", "ep_goals", "ep_lifted", "ep_len", "impulse", "hit_steps")
+# and the strike goals struck
+ACC_KEYS = ("r", "steps", "done", "term", "reached", "ep_goals", "ep_lifted", "ep_len", "impulse", "hit_steps", "struck")
+IMPULSE_BATCH = 8192  # ImpulseModel's transitions per update
 
 
 def replay_fields(task: ToolTask) -> dict:
@@ -47,7 +54,56 @@ def replay_fields(task: ToolTask) -> dict:
     f32, long = torch.float32, torch.long
     return {"s": (task.state_dim, f32), "s1": (task.state_dim, f32), "u": (task.nu, f32), "u_prev": (task.nu, f32), "g": ((), long),
             "near": ((), long), "best_kp": ((), f32), "best_ft": ((task.NUM_TIPS,), f32), "lifted": ((), torch.bool), "z0": ((), f32),
+            "v_down": ((), f32), "hit": ((), long), "strike_j": ((), f32), "strike_v": ((), f32), "struck": ((), torch.bool),
             "done": ((), torch.bool), "impulse": ((), f32)}  # fmt: skip
+
+
+class ImpulseModel(nn.Module):
+    """The impulse on the nail over a control step from the states before and after it (N s): whether the tool touches
+    the nail (a logit) and, where it does, how hard (J_min times a softplus). Its inputs, per state: the striking point
+    about the nail's top, its velocity, the tool's angular velocity and rotation (the world frame). The impulse is zero
+    where the logit is negative, so that a strike's start is a step with impulse after one without, as in the simulator;
+    its gradient flows through the magnitude where it is not. Fit on the replay's transitions with the simulator's
+    impulse: the contact as a classification with the two classes weighted alike, the magnitude on the steps in contact."""
+
+    IN = 15
+
+    def __init__(self, task: ToolTask, hidden: int = 256):
+        super().__init__()
+        self.task = (task,)  # not a submodule
+        self.j_min = task.j_min
+        self.net = nn.Sequential(nn.Linear(2 * self.IN, hidden), nn.SiLU(), nn.Linear(hidden, hidden), nn.SiLU(), nn.Linear(hidden, 2))
+
+    def features(self, S) -> torch.Tensor:
+        task = self.task[0]
+        _, R, v, w = task.tool(S)
+        sp, _ = task.striking(S)
+        vel = v + torch.linalg.cross(w, rotate(R, task.strike_point))
+        return torch.cat((10 * sp, vel, 0.1 * w, mat_to_6d(R)), -1)
+
+    def raw(self, S0, S1) -> tuple[torch.Tensor, torch.Tensor]:
+        y = self.net(torch.cat((self.features(S0), self.features(S1)), -1))
+        return y[..., 0], y[..., 1]
+
+    def forward(self, S0, S1) -> torch.Tensor:
+        logit, mag = self.raw(S0, S1)
+        return torch.where(logit > 0, self.j_min * nn.functional.softplus(mag), 0.0)
+
+    def loss(self, S0, S1, j: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        """The fit's loss on transitions with impulses ``j``, and (recall, false-positive rate, mean absolute error on the
+        steps in contact in units of J_min) for the log."""
+        logit, mag = self.raw(S0, S1)
+        hit = j > 0
+        n_hit = hit.sum().clamp(min=1)
+        n_miss = (~hit).sum().clamp(min=1)
+        bce = nn.functional.binary_cross_entropy_with_logits(logit, hit.float(), reduction="none")
+        cls = (bce * hit).sum() / n_hit + (bce * ~hit).sum() / n_miss
+        pred = self.j_min * nn.functional.softplus(mag)
+        reg = (((pred - j) / self.j_min).square() * hit).sum() / n_hit
+        with torch.no_grad():
+            on = logit > 0
+            stats = torch.stack(((on & hit).sum() / n_hit, (on & ~hit).sum() / n_miss, ((pred - j).abs() / self.j_min * hit).sum() / n_hit))
+        return cls + reg, stats
 
 
 def world_model(model, args, kind: str, substeps: int) -> MjcfWorldModel:
@@ -73,6 +129,9 @@ class SharpaSuperMimic:
         self.opt_wm = optimizer(args, dev, self.wm, "wm")
         self.opt_pi = optimizer(args, dev, self.pi, "pi")
         self.opt_v = optimizer(args, dev, self.critic, "critic")
+        self.imp = ImpulseModel(task).to(dev) if task.strike is not None else None
+        self.opt_imp = torch.optim.Adam(self.imp.parameters(), lr=1e-3) if self.imp is not None else None
+        self.imp_stats = torch.zeros(3, device=dev)  # ImpulseModel's last (recall, false-positive rate, error / J_min)
         self.no_sync = bool(getattr(args, "no_sync", False))
         self.r_clip = REWARD_CLIP * task.max_step_reward
         self.v_clip = self.r_clip / (1 - args.gamma)  # the clipped rewards' discounted sum, the critic's bound
@@ -91,11 +150,19 @@ class SharpaSuperMimic:
 
     def state_dict(self) -> dict:
         return {"wm": self.wm.state_dict(), "pi": self.pi.state_dict(), "critic": self.critic.state_dict(),
-                "opt_wm": self.opt_wm.state_dict(), "opt_pi": self.opt_pi.state_dict(), "opt_v": self.opt_v.state_dict()}  # fmt: skip
+                "opt_wm": self.opt_wm.state_dict(), "opt_pi": self.opt_pi.state_dict(), "opt_v": self.opt_v.state_dict(), **self._imp_state()}  # fmt: skip
 
     def load_state_dict(self, ck: dict):
         self.wm.load_state_dict(ck["wm"]), self.pi.load_state_dict(ck["pi"]), self.critic.load_state_dict(ck["critic"])
         self.opt_wm.load_state_dict(ck["opt_wm"]), self.opt_pi.load_state_dict(ck["opt_pi"]), self.opt_v.load_state_dict(ck["opt_v"])
+        self._load_imp(ck)
+
+    def _imp_state(self) -> dict:
+        return {} if self.imp is None else {"imp": self.imp.state_dict(), "opt_imp": self.opt_imp.state_dict()}
+
+    def _load_imp(self, ck: dict):
+        if self.imp is not None:
+            self.imp.load_state_dict(ck["imp"]), self.opt_imp.load_state_dict(ck["opt_imp"])
 
     def unflatten(self, x: torch.Tensor):
         return unflatten_state(x, self.nq)
@@ -136,7 +203,24 @@ class SharpaSuperMimic:
             loss.backward()
             nn.utils.clip_grad_norm_(self.wm.parameters(), 1.0)
             self.opt_wm.step()
+        if self.imp is not None:
+            self.imp_update(buffer)
         return loss.detach()
+
+    def imp_update(self, buffer: ReplayBuffer):
+        """One step of ImpulseModel on transitions drawn from the replay."""
+        age, env = buffer.sample_start_points(IMPULSE_BATCH)
+        S0, S1 = self.unflatten(buffer.at("s", age, env)), self.unflatten(buffer.at("s1", age, env))
+        loss, stats = self.imp.loss(S0, S1, buffer.at("impulse", age, env))
+        self.opt_imp.zero_grad(set_to_none=True)
+        loss.backward()
+        nn.utils.clip_grad_norm_(self.imp.parameters(), 1.0)
+        self.opt_imp.step()
+        self.imp_stats.copy_(stats)
+
+    def impulse(self, S0, S1):
+        """The imagined step's impulse on the nail (ImpulseModel's; None without the strike)."""
+        return None if self.imp is None else self.imp(S0, S1)
 
     # ------------------------------------------------------------------ policy and critic
     def _start_features(self, S, ts: ToolState):
@@ -151,20 +235,21 @@ class SharpaSuperMimic:
             S = tuple(self.bptt_decay * x + (1 - self.bptt_decay) * x.detach() for x in S)
         return S, u
 
-    def _task_step(self, S, ts: ToolState, u: torch.Tensor):
-        """The task at the next state ``S`` reached with the targets ``u``: its forward kinematics, the task's next state, the
-        reward, the termination probability and the features there."""
+    def _task_step(self, S0, S, ts: ToolState, u: torch.Tensor):
+        """The task at the next state ``S`` reached from ``S0`` with the targets ``u``: its forward kinematics, the task's
+        next state, the reward, the termination probability and the features there."""
         task = self.task
         fk = task.fk(S[0])
-        r, ts, _, _ = task.transition(S, fk, ts, u)
+        r, ts, _, _ = task.transition(S, fk, ts, u, self.impulse(S0, S))
         return fk, ts, r, task.soft_termination(S, fk), task.critic_features(S, fk, ts, self.goal_frames)
 
     def imag_step(self, S, fk, ts: ToolState, x: torch.Tensor):
         """One imagined step from the state ``S`` with the features ``x`` (the observation and the goal there, the policy's
         input and the critic's): the world model's next state and its forward kinematics, the task's next state, the reward,
         the termination probability and the features there."""
+        S0 = S
         S, u = self.model_step(S, ts.u, x)
-        fk, ts, r, d, x = self.task_step(S, ts, u)
+        fk, ts, r, d, x = self.task_step(S0, S, ts, u)
         return S, fk, ts, r, d, x
 
     def _starts(self, buffer: ReplayBuffer):
@@ -178,6 +263,8 @@ class SharpaSuperMimic:
         S, ts = self._starts(buffer)
         set_requires_grad(self.wm, False)
         set_requires_grad(self.critic, False)
+        if self.imp is not None:
+            set_requires_grad(self.imp, False)
         fk, x = self.start_features(S, ts)
         X, rews, dones = [x], [], []
         for _ in range(horizon):
@@ -196,6 +283,8 @@ class SharpaSuperMimic:
         finite_step(self.opt_pi, self.pi.parameters(), grad_norm, self.no_sync)  # the step, unless the gradient is non-finite
         set_requires_grad(self.wm, True)
         set_requires_grad(self.critic, True)
+        if self.imp is not None:
+            set_requires_grad(self.imp, True)
 
         X = torch.stack(X).detach()  # (horizon + 1, B, D)
         r, d, c_t = r.detach(), d.detach(), c_t.detach()
@@ -242,11 +331,13 @@ class SharpaSuperTrack(SharpaSuperMimic):
         return self.opt_wm, self.opt_pi
 
     def state_dict(self) -> dict:
-        return {"wm": self.wm.state_dict(), "pi": self.pi.state_dict(), "opt_wm": self.opt_wm.state_dict(), "opt_pi": self.opt_pi.state_dict()}
+        return {"wm": self.wm.state_dict(), "pi": self.pi.state_dict(), "opt_wm": self.opt_wm.state_dict(), "opt_pi": self.opt_pi.state_dict(),
+                **self._imp_state()}  # fmt: skip
 
     def load_state_dict(self, ck: dict):
         self.wm.load_state_dict(ck["wm"]), self.pi.load_state_dict(ck["pi"])
         self.opt_wm.load_state_dict(ck["opt_wm"]), self.opt_pi.load_state_dict(ck["opt_pi"])
+        self._load_imp(ck)
 
     def _st_act(self, S, ts: ToolState, x: torch.Tensor, noise: torch.Tensor):
         """The policy's action from the features ``x`` (with ``noise`` on it in the rollout), its targets and the world
@@ -255,18 +346,21 @@ class SharpaSuperTrack(SharpaSuperMimic):
         u = self.task.targets((a + noise).clamp(-1, 1), ts.u)
         return self.wm.step(*S, u), u, a
 
-    def _st_task(self, S, ts: ToolState, u: torch.Tensor):
-        """The task at the next state ``S`` reached with the targets ``u``: its forward kinematics, the task's next state, the
-        weighted errors there (..., ST_TERMS), the termination probability, the reward and the policy's features there."""
+    def _st_task(self, S0, S, ts: ToolState, u: torch.Tensor):
+        """The task at the next state ``S`` reached from ``S0`` with the targets ``u``: its forward kinematics, the task's
+        next state, the weighted errors there (..., ST_TERMS), the termination probability, the reward and the policy's
+        features there."""
         task = self.task
         fk = task.fk(S[0])
-        r, ts, _, m = task.transition(S, fk, ts, u)
-        return fk, ts, self.w * task.st_errors(S, ts, m), task.soft_termination(S, fk), r, task.critic_features(S, fk, ts, self.goal_frames)
+        j = self.impulse(S0, S)
+        r, ts, _, m = task.transition(S, fk, ts, u, j)
+        return fk, ts, self.w * task.st_errors(S, ts, m, j), task.soft_termination(S, fk), r, task.critic_features(S, fk, ts, self.goal_frames)
 
     def st_step(self, S, ts: ToolState, x: torch.Tensor, noise: torch.Tensor):
         """One imagined step (``_st_act`` then ``_st_task``, two compiled graphs as SuperMimic's step)."""
+        S0 = S
         S, u, a = self.st_act(S, ts, x, noise)
-        _, ts, e, d, r, x = self.st_task(S, ts, u)
+        _, ts, e, d, r, x = self.st_task(S0, S, ts, u)
         return S, ts, x, a, e, d, r
 
     def policy_update(self, buffer: ReplayBuffer) -> tuple:
@@ -275,6 +369,8 @@ class SharpaSuperTrack(SharpaSuperMimic):
         horizon, B = self.horizon, self.args.pi_batch
         S, ts = self._starts(buffer)
         set_requires_grad(self.wm, False)
+        if self.imp is not None:
+            set_requires_grad(self.imp, False)
         _, x = self.start_features(S, ts)
         errs, dones, acts, rews = [], [], [], []
         for _ in range(horizon):
@@ -295,6 +391,8 @@ class SharpaSuperTrack(SharpaSuperMimic):
         nn.utils.clip_grad_value_(self.pi.parameters(), 0.1)
         finite_step(self.opt_pi, self.pi.parameters(), grad_norm, self.no_sync)  # the step, unless the gradient is non-finite
         set_requires_grad(self.wm, True)
+        if self.imp is not None:
+            set_requires_grad(self.imp, True)
         with torch.no_grad():
             c_t = torch.cat((torch.ones(1, B, device=self.dev), alive[:-1]), 0)
             imag_r = (c_t * torch.stack(rews)).sum(0).mean() / (horizon * self.task.max_step_reward)
@@ -315,8 +413,7 @@ def collect_step(sim, task: ToolTask, algo, buffer: ReplayBuffer, args, acc: dic
     u = task.targets(a, ts.u)
     s1, r, term, done, reached, impulse, m = sim.step(u)
     algo.update_wm_norms(S, unflatten_state(s1, task.nq), u)
-    buffer.add({"s": s, "s1": s1, "u": u, "u_prev": ts.u, "g": ts.g, "near": ts.near, "best_kp": ts.best_kp, "best_ft": ts.best_ft,
-                "lifted": ts.lifted, "z0": ts.z0, "done": done, "impulse": impulse})  # fmt: skip
+    buffer.add({"s": s, "s1": s1, "u": u, "u_prev": ts.u, **{k: getattr(ts, k) for k in START_KEYS[1:]}, "done": done, "impulse": impulse})
     acc["r"] += r.sum() / task.max_step_reward
     acc["steps"] += sim.N
     acc["done"] += done.sum()
@@ -327,4 +424,5 @@ def collect_step(sim, task: ToolTask, algo, buffer: ReplayBuffer, args, acc: dic
     acc["ep_len"] += torch.where(done, m["t"], 0).sum()
     acc["impulse"] += impulse.sum()
     acc["hit_steps"] += (impulse > 0).sum()
+    acc["struck"] += m["struck_now"].sum()
     last_goals.copy_(torch.where(done, m["g"], last_goals))
