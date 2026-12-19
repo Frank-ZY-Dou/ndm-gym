@@ -10,7 +10,8 @@ arm and the policy keeps driving the fingers, so the grasp is the policy's own. 
 a wind-up, then drives it at the nail: each control step, the arm's joint velocity that moves the head's striking point
 toward a point 2 cm below the nail's top centre, through the hand's Jacobian at that point (least squares), scaled up
 until one joint reaches the action's limit. The first strike's impulse and speed (``strike.py``), whether it counts, and
-whether the hand still holds the tool 0.5 s later are recorded.
+whether the hand still holds the tool 0.5 s later are recorded. ``--record DIR`` also saves each run's state at every
+physics step, for ``render_strike.py``.
 
 The arm's targets go through SimToolReal's action pipeline (``compute_joint_pos_targets``): a target moves by at most
 ``dofSpeedScale * dt`` per step (1.5 rad/s), and a moving average follows. SimToolReal's ``armMovingAverage`` is 0.1, so
@@ -59,6 +60,7 @@ def main():
     p.add_argument("--windups", type=int, nargs="+", default=[0, 15, 30], help="control steps of raising before the drive")
     p.add_argument("--arm_moving_averages", type=float, nargs="+", default=[0.1, 1.0], help="the scripted arm's")
     p.add_argument("--out", default=None)
+    p.add_argument("--record", default=None, help="a directory for each run's states (npz), for render_strike.py")
     a = p.parse_args()
 
     with open(f"dextoolbench/trajectories/hammer/{a.tool}/swing_down.json") as f:
@@ -103,6 +105,7 @@ def main():
         player.player.init_rnn()
         strikes = Strikes()
         step = 0
+        qpos, force, take_over_step = [], [], -1
 
         def head() -> tuple[np.ndarray, np.ndarray]:
             """The striking point in the world, and its Jacobian through the arm (3 x 7)."""
@@ -134,7 +137,11 @@ def main():
             impulse = 0.0
             for _ in range(substeps):
                 mujoco.mj_step(model, data)
-                impulse += nail_force(model, data, tool_g, nail) * model.opt.timestep
+                f = nail_force(model, data, tool_g, nail)
+                impulse += f * model.opt.timestep
+                if a.record:
+                    qpos.append(data.qpos.copy())
+                    force.append(f)
             step += 1
             strikes.update(step, impulse, speed)
             return impulse
@@ -150,6 +157,7 @@ def main():
         if reached <= take_over:
             return {"windup": windup, "arm_moving_average": arm_moving_average, "reached_take_over": False}
         start_height = float(head()[0][2] - nail_top[2])
+        take_over_step = step
 
         # the scripted arm: a wind-up, then the drive at the nail; the policy keeps the fingers
         peak_speed, phase_steps = 0.0, 0
@@ -173,6 +181,14 @@ def main():
             control_step(action)
         held = min(np.linalg.norm(data.xpos[t] - data.xpos[tool]) for t in tips) < HOLD_DIST
         first = strikes.strikes[0] if strikes.strikes else {"impulse": 0.0, "speed": 0.0}
+        if a.record:
+            Path(a.record).mkdir(parents=True, exist_ok=True)
+            np.savez_compressed(
+                Path(a.record) / f"held_{a.tool}_dt{round(1 / model.opt.timestep)}_ma{arm_moving_average}_w{windup}.npz",
+                qpos=np.array(qpos), nail_force=np.array(force), timestep=model.opt.timestep, scene=a.scene,
+                take_over_step=take_over_step, strike_step=first.get("step", -1), strike_impulse=first["impulse"],
+                strike_speed=first["speed"], j_min=j_min(model), arm_moving_average=arm_moving_average, windup=windup,
+            )  # fmt: skip
         return {
             "windup": windup, "arm_moving_average": arm_moving_average, "reached_take_over": True,
             "start_height_above_nail_m": start_height, "strike_impulse_Ns": first["impulse"],

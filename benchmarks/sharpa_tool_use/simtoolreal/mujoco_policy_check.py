@@ -89,6 +89,7 @@ def main():
     p.add_argument("--z_offset", type=float, default=0.03, help="raises the tool's start (m), as DexToolBench's evaluations do")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--out", default=None)
+    p.add_argument("--record", default=None, help="an npz of the first episode's states, for render_strike.py")
     a = p.parse_args()
 
     with open(f"dextoolbench/trajectories/hammer/{a.tool}/{a.task}.json") as f:
@@ -136,6 +137,7 @@ def main():
         targets = q0.copy()
         player.player.init_rnn()
         strikes = Strikes()
+        qpos, force = [], []
 
         def control_step(action: np.ndarray) -> float:
             """Step the physics one control step; return its impulse on the nail (N s), on a strike scene."""
@@ -149,8 +151,11 @@ def main():
             impulse = 0.0
             for _ in range(substeps):
                 mujoco.mj_step(model, data)
-                if strike_goals:
-                    impulse += nail_force(model, data, tool_g, nail) * model.opt.timestep
+                f = nail_force(model, data, tool_g, nail) if strike_goals else 0.0
+                impulse += f * model.opt.timestep
+                if a.record and not offset_xy.any():
+                    qpos.append(data.qpos.copy())
+                    force.append(f)
             return impulse
 
         def observation(goal: tuple[np.ndarray, np.ndarray]) -> torch.Tensor:
@@ -209,6 +214,12 @@ def main():
             }  # fmt: skip
             result["strike_goal_impulse_Ns"] = {str(g): strikes.largest_between(*span) for g, span in spans.items()}
             result["strike_goal_struck"] = {str(g): strikes.struck_between(*span, j_min(model), V_MIN) for g, span in spans.items()}
+        if qpos:
+            Path(a.record).parent.mkdir(parents=True, exist_ok=True)
+            np.savez_compressed(
+                a.record, qpos=np.array(qpos), nail_force=np.array(force), timestep=model.opt.timestep, scene=a.scene,
+                goals_reached=reached, goals=len(goals), strikes=len(strikes.strikes),
+            )  # fmt: skip
         return result
 
     rng = np.random.default_rng(a.seed)
