@@ -84,3 +84,58 @@ the tool's start not raised, at three physics steps. Ten episodes per cell, the 
 
 The failed episodes are falls and goal timeouts, spread over the three steps: no step is better on every task, so the
 policy's score does not choose the step. Whether 1/240 s measures the strikes' forces well enough is stage 2's check.
+
+## Stage 2: the strike measure
+
+### The strike nail
+
+`swing_down`'s head dips to one spot again and again. `build_scene.py --table strike` stands SimToolReal's 3 × 3 cm nail
+block there, its top at the head's deepest point:
+
+| tool | strike goals | nail centre (x, y) | nail top above the table | SimToolReal's nail |
+|---|---|---|---|---|
+| claw hammer | 22, 27, 33 | (−0.210, 0.046) m | 6.8 cm | (−0.16, 0.06) m, 5.5 cm |
+| mallet | 22, 29 | (−0.241, 0.019) m | 5.8 cm | same |
+
+With the tool placed at the goal poses, the head touches the nail at the deepest strike goal (gap 0.0 cm) and comes
+within 0.8 cm of it at the others; no goal pose sinks the tool into it.
+
+### Scripted strikes
+
+`scripted_strike.py` sends the tool alone straight down onto the nail from its deepest strike goal, without gravity or
+the robot, at four speeds and two physics steps. The strike's impulse (its first two control steps of contact), and that
+impulse as a fraction of the tool's momentum `m v`:
+
+| tool | speed | 1/240 s | 1/480 s | `J / m v` |
+|---|---|---|---|---|
+| claw hammer | 0.25 m/s | 0.0090 N·s | 0.0091 N·s | 0.75 |
+| claw hammer | 0.5 m/s | 0.0176 N·s | 0.0173 N·s | 0.73 |
+| claw hammer | 1 m/s | 0.0360 N·s | 0.0355 N·s | 0.75 |
+| claw hammer | 2 m/s | 0.0689 N·s | 0.0693 N·s | 0.72 |
+| mallet | 0.25 m/s | 0.0387 N·s | 0.0389 N·s | 0.46 |
+| mallet | 0.5 m/s | 0.0743 N·s | 0.0734 N·s | 0.45 |
+| mallet | 1 m/s | 0.149 N·s | 0.145 N·s | 0.44 |
+| mallet | 2 m/s | 0.274 N·s | 0.272 N·s | 0.41 |
+
+The impulse grows with the speed and changes by at most 3% when the physics step is halved. The two-step window holds 95%
+to 100% of the contact's whole impulse. A free tool, struck at its head, turns as it stops and delivers less than its
+momentum: 0.75 of it for the claw hammer, 0.45 for the longer mallet. With `J_min` at the tool's mass times 1 m/s
+(0.048 N·s and 0.333 N·s), a free claw hammer reaches it at about 1.4 m/s and a free mallet at about 2.4 m/s; a tool held
+by the hand, with the hand and the arm behind it, reaches it slower.
+
+### The released policy on the strike nail
+
+SimToolReal's released policy, run on `swing_down` in the strike scenes as in stage 1 (10 episodes, the same starts):
+
+| tool | physics step | goals reached | strikes | strike goals struck |
+|---|---|---|---|---|
+| claw hammer | 1/240 s | 100.0 (10/10) | 0 | 0 / 30 |
+| claw hammer | 1/480 s | 100.0 (10/10) | 0 | 0 / 30 |
+| mallet | 1/240 s | 72.5 (7/10) | 0 | 0 / 14 |
+| mallet | 1/480 s | 100.0 (10/10) | 0 | 0 / 20 |
+
+The policy reaches the goals and never touches the nail: in the claw hammer's first episode, the tool comes no closer than
+9 mm to it. The goal tolerance, 1.5 cm on the keypoints, lets a policy pass over the strike goals above the nail, and
+nothing in SimToolReal's reward asks for contact. With the strike goals gated by `J_min`, its goal fraction would fall to
+62.2% (claw hammer) and 47.2% to 63.9% (mallet), the goals up to the first strike goal. The force requirement is what
+makes the task a strike.

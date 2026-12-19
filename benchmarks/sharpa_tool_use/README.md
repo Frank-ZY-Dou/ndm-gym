@@ -56,8 +56,15 @@ The tasks are DexToolBench's four hammer tasks, which SimToolReal ships in `dext
 | mallet hammer | `swing_side` | 32 |
 
 Each task is a start pose of the tool and a sequence of goal poses for it, taken from a human's RGB-D demonstration with
-FoundationPose. No pose is given for the hand. The table carries the nail, a fixed 3 × 3 × 6 cm block
-(`assets/urdf/table_narrow_nail.urdf`).
+FoundationPose. No pose is given for the hand. The goals are poses only: following them never touches the nail of
+SimToolReal's table (`assets/urdf/table_narrow_nail.urdf`, a fixed 3 × 3 × 6 cm block), and DexToolBench's evaluation
+leaves the nail out.
+
+`swing_down` is a hammering motion: the head dips to one spot again and again, at goals 22, 27 and 33 for the claw hammer
+and 22 and 29 for the mallet. That spot is 5 to 9 cm from SimToolReal's nail, and 0.3 to 1.3 cm above its top. The study
+moves the nail there (`build_scene.py --table strike`): for each tool, the same block stands under the strikes, its top at
+the head's deepest point, so that the head touches it at the deepest strike goal. The goals are not changed. `swing_side`
+is a sideways swing that never comes near the nail; it is run on the table without the nail and has no force requirement.
 
 The tools keep DexToolBench's masses, which are those of its real objects. The claw hammer is a 3D-printed toy (Cults3D's
 "Toddler Toy Hammer and Nail Set"): 20 cm long, 48 g in SimToolReal's assets. The mallet is an 8-oz rubber mallet with a
@@ -100,9 +107,21 @@ DexToolBench's own protocol are unchanged.
 
 ### What the tool must deliver
 
-- **Hammer: impulse on the nail.** Each strike has to deliver an impulse of at least `J_min` to the nail: the time integral
-  of the normal contact force between the hammer head and the nail block, over the contact. The nail is the fixed block of
-  SimToolReal's table and does not move.
+- **Hammer: impulse on the nail.** On `swing_down`, each strike goal needs a strike of at least `J_min`
+  (`benchmarks/sharpa_tool_use/strike.py`):
+  - a control step's impulse is the time integral of the normal contact force between the tool and the nail over its
+    physics substeps;
+  - a strike starts at the first step with impulse after a step without, and its impulse is the sum over its first two
+    control steps (33 ms). That covers an impact and leaves out a head resting on the nail;
+  - a strike goal is struck when a strike between the goals before and after it reaches `J_min`. The goal after a strike
+    goal advances only once the strike goal is struck. The other goals advance as in DexToolBench;
+  - `J_min` is the tool's mass times 1 m/s: 0.048 N·s for the claw hammer and 0.333 N·s for the mallet.
+
+  The strike state (in contact, the steps in contact, the current strike's impulse, the struck flag) is part of the task's
+  state, as the goal index is. SuperMimic's reward adds the impulse delivered at a strike goal up to `J_min`,
+  `w_J · min(j, J_min − J)⁺ / J_min`, and a strike bonus when a strike goal is struck. SuperTrack's loss adds the shortfall
+  `max(0, J_min − Ĵ) / J_min` at each strike goal, through the world model's predicted impulse `Ĵ`. The nail is fixed and
+  does not move.
 - **Saw and Cut: pressing force.** The blade has to press on the workpiece with a normal force above `F_min` while it moves
   along the stroke. The material is not simulated. A task variable, the cut depth, stands in for it. It grows at the rate
   `c · max(0, F_n - F_min) · |v_t|`, where `F_n` is the blade's normal force on the workpiece and `v_t` its speed along the
@@ -143,8 +162,11 @@ more than impulses do. The study keeps the contact settings converted from SimTo
 measures how a scripted strike's impulse and peak force change when the physics timestep is halved.
 
 `J_min`, `F_min`, `c` and `k_res` are *fixed in the draft pull request*, from scripted strikes and strokes, before any
-run. `J_min` is set so that a scripted strike following the demonstration's tool trajectory at its recorded speed reaches
-it. `k_res` is set so that the tool's start grasp alone, with no policy, does not hold the tool through the nominal episode.
+run. The demonstrations' goals carry no timing, so `J_min` is set from the tool's mass, at 1 m/s. Scripted strikes of the
+free tool on the nail (`scripted_strike.py`, [results](results.md)) check that the impulse measure grows with the speed
+and does not depend on the physics step, and give the speed at which a free tool reaches `J_min`; a held tool reaches it
+slower. `k_res` is set so that the tool's start grasp alone, with no policy, does not hold the tool through the nominal
+episode.
 
 ## Conditions
 
@@ -198,7 +220,9 @@ the lift flag and the goal index are part of the task's state, carried through i
 Both add the force terms under [Forces](#forces).
 
 SimToolReal's environment has none of the force terms: no resistance, no cut depth, and no impulse or pressing term in its
-reward. How it gets them is *fixed in the draft pull request*. One way is a patch kept in the study's folder, stated beside
+reward, and its table's nail stands where SimToolReal put it. For `swing_down`, its environment is given the strike
+table, the same block moved as in the study's scene, through a table URDF written to the study's folder. How it gets the
+force terms is *fixed in the draft pull request*. One way is a patch kept in the study's folder, stated beside
 every result, that adds the resistance, the cut depth and the matching reward terms. The other is to score its policies on
 the force measures as they are, saying that they were not trained for them. Either way, its force measures come from the
 MuJoCo-Warp evaluation, so they are read from the same contacts as the other conditions'.
@@ -220,8 +244,9 @@ Perturbed starts are added beside these episodes: arm and finger joints, and the
 **Added measures**, which are not DexToolBench's:
 
 - **held:** whether the tool is still in the hand at the end of the episode;
-- **Hammer, force success:** the fraction of strikes whose impulse on the nail reaches `J_min`. Each strike's impulse,
-  peak force and head speed are reported beside it;
+- **Hammer, force success:** on `swing_down`, the fraction of goals reached with the strike goals gated by `J_min`, beside
+  DexToolBench's goal fraction without the gate, and the fraction of strike goals struck. Each strike's impulse, peak
+  force and head speed are reported beside them;
 - **Saw and Cut, force success:** the cut depth reached at the end of the episode, against its target, and the fraction of
   strokes whose mean normal force exceeds `F_min`. The goal fraction and held are measured with the resistance on;
 - **grip under load:** the grip force on the tool, and the time without contact, during strikes and strokes.
@@ -241,8 +266,8 @@ the same for all conditions. Reported beside them:
    evaluation, from the same starts. The step time is reported ([results.md](results.md)).
 2. **The hammer tasks and the baseline.** The object-centric task goes into the library, with CPU tests. SimToolReal's code
    goes in its own folder, trained per task, with its training options checked. The force measures are added, and two
-   checks are run. Scripted strikes set `J_min`, with their impulse and peak force compared at the physics timestep and at
-   half of it. The world model's predicted impulse is checked against the simulator's on held-out transitions.
+   checks are run. Scripted strikes check `J_min`'s measure, with their impulse and peak force compared at the physics
+   timestep and at half of it. The world model's predicted impulse is checked against the simulator's on held-out transitions.
 3. **SuperTrack and SuperMimic** on the four hammer tasks, with the force predictions and terms.
 4. **Saw and Cut:** the tools, their goal sequences, the resistance, the cut depth, `F_min` and `k_res` set from scripted
    strokes, and all conditions.
