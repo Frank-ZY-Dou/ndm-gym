@@ -22,6 +22,7 @@ The Unitree G1's specification and the state layout shared by simulators, world 
 
 ::: ndm_gym.robots.aloha_scenes
 
+::: ndm_gym.robots.sharpa_scene
 ::: ndm_gym.robots.animals
 
 ::: ndm_gym.robots.humanoid

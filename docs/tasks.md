@@ -33,6 +33,7 @@ These tasks share the pipeline. Scripts in `tools/` prepare the data; none of th
 |---|---|
 | [Manipulation demonstration tracking](tasks/robomimic.md), robomimic's Lift, Square and Transport<br><sub>one or two Franka Pandas with their grippers</sub> | MuJoCo-Warp |
 | [Bimanual demonstration tracking](tasks/aloha.md), ACT's simulated Transfer Cube and Insertion<br><sub>ALOHA's two ViperX 300 S arms with their grippers</sub> | MuJoCo-Warp |
+| [Tool use with a Sharpa hand](tasks/sharpa_tool.md), DexToolBench's mallet hammer tasks<br><sub>a KUKA iiwa14 with a left Sharpa HA4 hand, a free tool</sub> | MuJoCo-Warp |
 
 ### Quadrupeds and animals
 
