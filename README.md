@@ -2375,43 +2375,37 @@ python -m pytest tests          # CPU; the equivalence tests compare against thi
   </a>
 </td>
 <td align="center" valign="top" colspan="4" width="185">
+  <a href="https://github.com/Evergreen0929">
+    <img src="https://avatars.githubusercontent.com/u/90333984?s=144" width="64" height="64" alt=""><br>
+    <sub><b>Jingdong Zhang</b></sub>
+  </a>
+</td>
+<td align="center" valign="top" colspan="4" width="185">
   <a href="https://github.com/gaodechen">
     <img src="https://avatars.githubusercontent.com/u/2103562?s=144" width="64" height="64" alt=""><br>
     <sub><b>Dechen Gao</b></sub>
   </a>
 </td>
-<td align="center" valign="top" colspan="4" width="185">
-  <a href="https://github.com/Yzmblog">
-    <img src="https://avatars.githubusercontent.com/u/51486172?s=144" width="64" height="64" alt=""><br>
-    <sub><b>Zhengming Yu</b></sub>
-  </a>
-</td>
 </tr>
 <tr>
+<td align="center" valign="top" colspan="6" width="291">
+  <a href="https://github.com/shanemankiw">
+    <img src="https://avatars.githubusercontent.com/u/34244000?s=144" width="64" height="64" alt=""><br>
+    <sub><b>Jionghao Wang</b></sub>
+  </a>
+</td>
 <td align="center" valign="top" colspan="6" width="291">
   <a href="https://github.com/YIFANK">
     <img src="https://avatars.githubusercontent.com/u/84063730?s=144" width="64" height="64" alt=""><br>
     <sub><b>Yifan Kang</b></sub>
   </a>
 </td>
-<td align="center" valign="top" colspan="6" width="291">
-  <a href="https://github.com/annamei1">
-    <img src="https://avatars.githubusercontent.com/u/55323084?s=144" width="64" height="64" alt=""><br>
-    <sub><b>Anna Mei</b></sub>
-  </a>
-</td>
 </tr>
 <tr>
 <td align="center" valign="top" colspan="4" width="185">
-  <a href="https://github.com/shanemankiw">
-    <img src="https://avatars.githubusercontent.com/u/34244000?s=144" width="64" height="64" alt=""><br>
-    <sub><b>Jionghao Wang</b></sub>
-  </a>
-</td>
-<td align="center" valign="top" colspan="4" width="185">
-  <a href="https://github.com/Evergreen0929">
-    <img src="https://avatars.githubusercontent.com/u/90333984?s=144" width="64" height="64" alt=""><br>
-    <sub><b>Jingdong Zhang</b></sub>
+  <a href="https://github.com/annamei1">
+    <img src="https://avatars.githubusercontent.com/u/55323084?s=144" width="64" height="64" alt=""><br>
+    <sub><b>Anna Mei</b></sub>
   </a>
 </td>
 <td align="center" valign="top" colspan="4" width="185">
@@ -2420,22 +2414,34 @@ python -m pytest tests          # CPU; the equivalence tests compare against thi
     <sub><b>Jiawei Fang</b></sub>
   </a>
 </td>
-</tr>
-<tr>
-<td align="center" valign="top" colspan="6" width="291">
+<td align="center" valign="top" colspan="4" width="185">
   <a href="https://github.com/lauyihong">
     <img src="https://avatars.githubusercontent.com/u/91640327?s=144" width="64" height="64" alt=""><br>
     <sub><b>Sakai</b></sub>
   </a>
 </td>
+</tr>
+<tr>
 <td align="center" valign="top" colspan="6" width="291">
+  <a href="https://github.com/Shimingyi">
+    <img src="https://avatars.githubusercontent.com/u/7709951?s=144" width="64" height="64" alt=""><br>
+    <sub><b>Rubbly</b></sub>
+  </a>
+</td>
+<td align="center" valign="top" colspan="6" width="291">
+  <a href="https://github.com/Yzmblog">
+    <img src="https://avatars.githubusercontent.com/u/51486172?s=144" width="64" height="64" alt=""><br>
+    <sub><b>Zhengming Yu</b></sub>
+  </a>
+</td>
+</tr>
+<tr>
+<td align="center" valign="top" colspan="4" width="185">
   <a href="https://github.com/annadeng8">
     <img src="https://avatars.githubusercontent.com/u/109196929?s=144" width="64" height="64" alt=""><br>
     <sub><b>Anna Deng</b></sub>
   </a>
 </td>
-</tr>
-<tr>
 <td align="center" valign="top" colspan="4" width="185">
   <a href="https://github.com/SherlockZhang666">
     <img src="https://avatars.githubusercontent.com/u/142213135?s=144" width="64" height="64" alt=""><br>
@@ -2446,12 +2452,6 @@ python -m pytest tests          # CPU; the equivalence tests compare against thi
   <a href="https://github.com/TimSong412">
     <img src="https://avatars.githubusercontent.com/u/58266284?s=144" width="64" height="64" alt=""><br>
     <sub><b>Yunzhou Song</b></sub>
-  </a>
-</td>
-<td align="center" valign="top" colspan="4" width="185">
-  <a href="https://github.com/Shimingyi">
-    <img src="https://avatars.githubusercontent.com/u/7709951?s=144" width="64" height="64" alt=""><br>
-    <sub><b>Rubbly</b></sub>
   </a>
 </td>
 </tr>
