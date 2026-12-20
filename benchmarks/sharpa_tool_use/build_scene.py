@@ -22,6 +22,10 @@ each goal pose, its lowest point is found; the strikes are the goals where that 
 deepest point, so that the head touches the nail at the deepest goal. The scene records the strike goals as the custom
 numeric ``strike_goals``.
 
+Saw and Cut (``--tool saw`` or ``knife``, ``--table work``): the tool is built from boxes and stands on the table without
+the nail beside its workpiece (``blade_tools.py``). The workpiece's geom is ``workpiece``; the custom numeric ``cut_line``
+holds the cut line's centre and half its length.
+
 Names the study's code reads: the joints in SimToolReal's order, the actuators ``act_<joint>``, the tool's body ``tool``
 with its free joint ``tool_free``, the nail's geom ``nail`` (on the nail table), the table's geom ``table``, and the sites ``palm`` and
 ``<finger>_tip`` (thumb, index, middle, ring, pinky) at the bodies SimToolReal's observation reads.
@@ -38,6 +42,7 @@ import subprocess
 
 import mujoco
 import numpy as np
+from blade_tools import BLADE_TOOLS, add_tool, add_work
 
 SIMTOOLREAL_COMMIT = "313d5aea1f507c6cfe097b672b62945d7b0bbff5"
 ROBOT_URDF = "assets/urdf/kuka_sharpa_description/iiwa14_left_sharpa_adjusted_restricted.urdf"
@@ -48,6 +53,7 @@ TABLE_URDFS = {
     "nail": "assets/urdf/table_narrow_nail.urdf",
     "plain": "assets/urdf/table_narrow.urdf",
     "strike": "assets/urdf/table_narrow.urdf",  # with the nail added under the strikes
+    "work": "assets/urdf/table_narrow.urdf",  # with Saw's or Cut's workpiece (blade_tools.py)
 }
 TABLE_TOP, NAIL = (0.2375, 0.2, 0.15), (0.015, 0.015, 0.03)  # the boxes' half sizes (m)
 STRIKE_TASK, STRIKE_BAND = "swing_down", 0.015  # the task whose strikes place the nail; the dips counted as strikes (m)
@@ -107,10 +113,10 @@ def build(simtoolreal: str, tool: str, timestep: float, table: str = "nail") -> 
     commit = checkout_commit(simtoolreal)
     if commit != SIMTOOLREAL_COMMIT:
         raise ValueError(f"{simtoolreal} is at {commit}; the study pins SimToolReal at {SIMTOOLREAL_COMMIT}")
-    if tool not in TOOLS:
-        raise ValueError(f"--tool must be one of {sorted(TOOLS)}")
-    if table not in TABLE_URDFS:
-        raise ValueError(f"--table must be one of {sorted(TABLE_URDFS)}")
+    if tool not in TOOLS and tool not in BLADE_TOOLS:
+        raise ValueError(f"--tool must be one of {sorted(TOOLS) + sorted(BLADE_TOOLS)}")
+    if table not in TABLE_URDFS or (table == "work") != (tool in BLADE_TOOLS):
+        raise ValueError(f"--table must be one of {sorted(TABLE_URDFS)}, and work for the saw and the knife only")
     if not 0 < timestep <= CONTROL_DT or abs(CONTROL_DT / timestep - round(CONTROL_DT / timestep)) > 1e-9:
         raise ValueError(f"--timestep must divide the 60 Hz control step, got {timestep}")
 
@@ -166,11 +172,17 @@ def build(simtoolreal: str, tool: str, timestep: float, table: str = "nail") -> 
     for g in geoms:
         g.name = "nail" if g.size[0] < 0.1 else "table"
 
-    category = TOOLS[tool]
-    tool_spec = urdf_spec(os.path.join(simtoolreal, f"assets/urdf/dextoolbench/{category}/{tool}/{tool}_decomposed.urdf"))
-    body = scene.worldbody.add_frame().attach_body(tool_spec.worldbody.first_body(), "tool_", "")
-    body.name = "tool"
-    body.add_freejoint(name="tool_free")
+    if tool in BLADE_TOOLS:
+        add_tool(scene, BLADE_TOOLS[tool])
+        add_work(table_body, BLADE_TOOLS[tool])
+        x, y, z = BLADE_TOOLS[tool].cut
+        scene.add_numeric(name="cut_line", data=[x, y, z, BLADE_TOOLS[tool].stroke], size=4)
+    else:
+        category = TOOLS[tool]
+        tool_spec = urdf_spec(os.path.join(simtoolreal, f"assets/urdf/dextoolbench/{category}/{tool}/{tool}_decomposed.urdf"))
+        body = scene.worldbody.add_frame().attach_body(tool_spec.worldbody.first_body(), "tool_", "")
+        body.name = "tool"
+        body.add_freejoint(name="tool_free")
 
     if table == "strike":
         place_strike_nail(scene, table_body, simtoolreal, tool)
@@ -222,13 +234,13 @@ def place_strike_nail(scene: mujoco.MjSpec, table_body, simtoolreal: str, tool: 
 def main():
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("--simtoolreal", required=True, help=f"a SimToolReal checkout at {SIMTOOLREAL_COMMIT}")
-    p.add_argument("--tool", required=True, choices=sorted(TOOLS))
+    p.add_argument("--tool", required=True, choices=sorted(TOOLS) + sorted(BLADE_TOOLS))
     p.add_argument("--timestep", type=float, default=1 / 240, help="the physics step (s); must divide the 60 Hz control step")
     p.add_argument(
         "--table",
         default="nail",
         choices=sorted(TABLE_URDFS),
-        help="SimToolReal's nail table, the table without the nail, or the nail under the tool's strikes",
+        help="SimToolReal's nail table, the table without the nail, the nail under the tool's strikes, or Saw's and Cut's workpiece",
     )
     p.add_argument("--out", required=True, help="the directory to write <tool>.xml (<tool>_<table>_table.xml) into")
     a = p.parse_args()

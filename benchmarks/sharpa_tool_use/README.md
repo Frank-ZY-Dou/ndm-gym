@@ -91,13 +91,22 @@ Saw and Cut are not in DexToolBench. They are adapted from Grasp to Act's real-w
 | Saw | hand saw, 365 g, fingers through the handle's loop | 12 forward-and-back strokes |
 | Cut | knife, 155 g | 16 forward-and-back strokes |
 
-Their meshes are prepared with SimToolReal's object tools: `interactive_adjust_object.py` and
-`generate_collision_meshes.py`. Their goal sequences come from a recorded demonstration processed with SimToolReal's
-pipeline, or are made with its `interactive_create_task_trajectory.py`. The source is *fixed in the draft pull request*.
-Every file is pinned with its SHA-256 sum.
+Grasp to Act releases no tool models or demonstrations, so both tasks are rebuilt here from the paper's description
+(`blade_tools.py`):
 
-Each workpiece is fixed geometry under the blade's path, so the blade presses on it through real contacts. The forces on
-these tasks are described next.
+- **Tools.** Each tool is built from boxes to the paper's sizes and masses: the saw has a 26 cm blade and a closed loop
+  handle (365 g), and the knife an 8-inch blade (155 g). The blade's edge is a 2 mm capsule, for stable contacts.
+- **Workpieces.** Each is fixed geometry on SimToolReal's table without the nail: a drywall panel standing on edge for
+  Saw, and a cucumber on a cutting board for Cut. The blade presses on them through real contacts. Their friction is 0.3.
+- **Goals.** The tool starts lying flat beside the workpiece. It is lifted, turned upright with the edge down, and
+  lowered onto the cut line, then strokes forward and back along it: 12 strokes of 14 cm for Saw, and 16 of 10 cm for
+  Cut. That gives 109 and 107 goals, 97 of them on the cut line. The goals are written in DexToolBench's format, with
+  the indices of the goals on the cut line.
+- **Scenes.** `build_scene.py --tool saw|knife --table work` builds them.
+
+The first check is `scripted_strokes.py`. The tool alone is driven through the goals and pressed onto the cut line.
+The normal force it measures matches the press within 2% at 2 to 10 N, and friction is 0.27 to 0.30 times the normal
+force ([results](results.md)). The forces on these tasks are described next.
 
 ## Forces
 

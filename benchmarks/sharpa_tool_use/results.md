@@ -162,3 +162,40 @@ The policy reaches the goals and never touches the nail: in the claw hammer's fi
 nothing in SimToolReal's reward asks for contact. With the strike goals gated by the strike rule, its goal fraction would fall to
 62.2% (claw hammer) and 47.2% to 63.9% (mallet), the goals up to the first strike goal. The force requirement is what
 makes the task a strike.
+
+## Stage 4: Saw and Cut, first check
+
+`scripted_strokes.py` checks the scenes from `build_scene.py --table work` and their goals from `blade_tools.py`:
+
+- **Start.** Each tool is dropped from 3 cm above its start pose beside the robot at its home pose. It settles within
+  6 mm and 2.5° of the start pose. The robot does not touch the workpiece.
+- **Goals.** On all 97 goals on the cut line, the edge touches the workpiece. At no goal does the tool go into the
+  workpiece or the table.
+- **Strokes.** The tool alone, with the robot made non-colliding, is driven through the goals at 0.25 m/s by a
+  critically damped wrench, at 5 Hz in position and 10 Hz in rotation. On the cut line it is pressed down above the
+  cut line's centre. There is no resistance or cut depth yet: this is the contact alone.
+
+Mean over the strokes:
+
+| tool | press | normal force | friction along the stroke | stroke speed | edge below the cut line, at most |
+|---|---|---|---|---|---|
+| saw | 2 N | 2.02 N | 0.61 N | 0.24 m/s | 0.8 mm |
+| saw | 5 N | 5.01 N | 1.48 N | 0.24 m/s | 0.9 mm |
+| saw | 10 N | 9.92 N | 2.93 N | 0.22 m/s | 1.8 mm |
+| knife | 2 N | 1.99 N | 0.59 N | 0.24 m/s | 1.4 mm |
+| knife | 5 N | 4.92 N | 1.42 N | 0.22 m/s | 1.8 mm |
+| knife | 10 N | 9.84 N | 2.64 N | 0.18 m/s | 4.4 mm |
+
+The normal force matches the press within 2%, and friction stays at or below the workpieces' 0.3 times the normal
+force. Getting there took three changes to the first design:
+
+- **The press's point.** Pressed at its centre of mass, which lies toward the handle, the knife turned about its single
+  contact with the cucumber and dropped 2 to 3 cm. It is now pressed above the cut line.
+- **The edge capsule.** With the blade's thin box as the edge, the edge sank further into the drywall than the blade's
+  half thickness. Where the saw runs past the panel's end, MuJoCo then pushed it out through the end face, along the
+  stroke: friction read 0.65 times the normal force. A 2 mm capsule as the edge keeps the contact on its round surface.
+- **The drywall's top stays flat.** A round top (a capsule along the cut line) let the blade roll off it sideways.
+
+Saw's handle loop also starts at the blade's mid-height, so that its lower bar clears the drywall at the forward
+stroke's end. Without the robot pressing a tool over the cut, the press here stands in for the hand's. `F_min` and
+`k_res` are still to be set from these strokes.
