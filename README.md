@@ -8,35 +8,40 @@
 <a href="https://huggingface.co/frankzydou/ndm-gym"><img src="https://img.shields.io/badge/Weights-Hugging_Face-ffd21e" alt="Weights on Hugging Face"></a>
 <a href="https://frank-zy-dou.github.io/ndm-gym/"><img src="https://img.shields.io/badge/Docs-online-2f7d32" alt="Documentation"></a>
 
-**Neural Dynamics Modeling Gym**: neural world models for controlling physical agents.
+**Neural Dynamics Modeling Gym** · World models for controlling physical agents
 
-<a href="#-results">Results</a> · <a href="#key-findings">Key findings</a> · <a href="#-installation">Installation</a> · <a href="#-getting-started">Getting started</a> ·
-<a href="https://frank-zy-dou.github.io/ndm-gym/">Documentation</a> · <a href="#-citation">Citation</a>
+<a href="#-leaderboard">Leaderboard</a> · <a href="#gallery">Gallery</a> · <a href="#-speed">Speedups</a> · <a href="#-results">Results</a> ·
+<a href="#key-findings">Key findings</a> · <a href="#-news">News</a><br>
+<a href="#-installation">Installation</a> · <a href="#-getting-started">Getting started</a> ·
+<a href="https://frank-zy-dou.github.io/ndm-gym/">Docs</a> · <a href="#-contributors">Contributors</a> · <a href="#-citation">Citation</a>
 </div>
 
-NDM Gym trains controllers of physical agents through neural dynamics models (NDMs): world models learned from a
-simulator's transitions. The policy learns by backpropagation through the NDM's imagined rollouts. Batched on a GPU, an
-NDM also steps faster than the physics it learned, so NDMs serve as simulators too ([speed](#-speed)).
+NDM Gym trains neural dynamics models (NDMs) on transitions from physics simulators. SuperTrack and SuperMimic learn
+policies by backpropagating through model rollouts. For planning, an NDM can [simulate many candidate trajectories in
+parallel](#-speed) on a GPU.
 
-The algorithms share one pipeline within each task:
+<details>
+<summary><b>Browse tasks</b></summary>
 
-- **Unitree G1** (29 DoF; Isaac Lab 3 with MuJoCo-Warp): LAFAN1 motion tracking, two G1s on a two-person clip, HDMI's
-  human-object interaction.
-- **Muscles:** MuscleVAE's muscle-actuated character (Newton with MuJoCo-Warp).
-- **Hands:** hand-object tracking with the XHand, the Allegro hand and the Inspire hand (MuJoCo-Warp).
-- **Quadrotor:** a racing quadrotor tracking flown trajectories, autonomous and piloted (MuJoCo-Warp).
-- **Adroit hand:** Door, Pen, Hammer and Relocate tracking of DAPG demonstrations, with each task's native actuators
+Where both algorithms are available, SuperTrack and SuperMimic share the training pipeline for that task.
+
+- **Unitree G1** (29 DoF; Isaac Lab 3 with MuJoCo-Warp): [LAFAN1 motion tracking](#lafan1-motion-tracking), [two G1s on a two-person clip](#two-g1s-one-two-person-clip), HDMI's
+  [human-object interaction](#human-object-interaction-hdmis-tasks).
+- **Muscles:** MuscleVAE's [muscle-actuated character](#muscle-actuated-character) (Newton with MuJoCo-Warp).
+- **Hands:** [hand-object tracking](#hand-object-tracking) with the XHand, the Allegro hand and the Inspire hand (MuJoCo-Warp).
+- **Quadrotor:** a racing quadrotor [tracking flown trajectories](#quadrotor-trajectory-tracking), autonomous and piloted (MuJoCo-Warp).
+- **Adroit hand:** [Door](#adroit-door-tracking), [Pen, Hammer and Relocate](#adroit-pen-hammer-and-relocate-tracking) tracking of DAPG demonstrations, with each task's native actuators
   (MuJoCo CPU physics and CUDA learning).
-- **Quadruped:** a Unitree Go2 tracking a Labrador's motion capture, one clip or all 65 (MuJoCo-Warp).
-- **Piano:** two floating Wuji Hand 2 hands playing Eden's *Ode to Joy* on 88 passive keys, with no fingering given
+- **Quadruped:** a Unitree Go2 [tracking a Labrador's motion capture](#quadruped-motion-tracking), one clip or all 65 (MuJoCo-Warp).
+- **Piano:** two floating Wuji Hand 2 hands [playing Eden's *Ode to Joy*](#wuji-hand-piano-playing) on 88 passive keys, with no fingering given
   (MuJoCo-Warp).
-- **Manipulation:** one or two Franka Pandas tracking robomimic's human demonstrations of Lift, Square and Transport, the
+- **Manipulation:** one or two Franka Pandas [tracking robomimic's human demonstrations](#manipulation-demonstration-tracking) of Lift, Square and Transport, the
   objects with them (MuJoCo-Warp).
-- **Animals:** MIMIC-MJX's stick insect tracking its recorded kinematics (MuJoCo-Warp); its rat and fruit fly in progress.
-- **Unitree H1** (19 DoF): one policy tracking 34 LAFAN1 clips (MuJoCo-Warp, without Isaac Lab).
+- **Animals:** MIMIC-MJX's stick insect [tracking its recorded kinematics](#animal-motion-tracking) (MuJoCo-Warp); its rat and fruit fly in progress.
+- **Unitree H1** (19 DoF): [one policy tracking 34 LAFAN1 clips](#humanoid-motion-tracking-on-mujoco-warp-h1) (MuJoCo-Warp, without Isaac Lab).
 - **Deformable interaction:** soft-body and cloth grasping, 4,225–10,201-vertex stiff and two-layer cloth drapes, and
   standalone garment folding and stair climbing (Newton and standalone NeDO; [results](docs/nedo.md)).
-- **Multiphysics IPC:** elastic rods, rigid-soft cube stacks, a 17-link robot hand grasping a free apple, and cloth
+- **[Multiphysics IPC](#multiphysics-ipc-libuipc):** elastic rods, rigid-soft cube stacks, a 17-link robot hand grasping a free apple, and cloth
   draping over a rigid bunny (`libuipc`; [results](docs/libuipc.md)).
 - **Multi-body contact:** toppling dominoes, a mixed rigid pile and pushing a block among clutter with CEM MPC.
   Each RigidFormer also handles more objects than it saw during training (MuJoCo; [results](docs/multibody_contact.md)).
@@ -44,6 +49,7 @@ The algorithms share one pipeline within each task:
 World models also stand in for the physics inside planners: RoboKit's sampling MPC (G1 box carrying, G1 climbing, Go2
 jumping) and mbrl-lib's CEM controller (PETS' cart-pole and pusher) score their candidates on a world model of the task's
 MuJoCo model.
+</details>
 
 <p align="center"><img src="docs/media/teaser.webp" alt="Sixty-six tiles in seventeen blocks: six LAFAN1 clips, a Unitree H1 running and dancing, two G1s boxing, a muscle-actuated character walking and running, twelve of HDMI's human-object interaction tasks, RoboKit's G1 box carrying, G1 climbing and Go2 jumping, the XHand, the Allegro hand and the Inspire hand lifting an apple, a spray bottle, a can, a mustard bottle and a mug, the XHand holding a tube, two of each hand making tea, the Adroit hand opening a door, turning a pen, hammering a nail and relocating a ball, two Wuji hands playing Ode to Joy (two windows of the episode), Panda arms lifting a cube, putting a nut on its peg and handing a hammer over, mbrl-lib's cart-pole and pusher, a racing quadrotor on the race track, the lemniscate and the ellipse and on a pilot's race track, MIMIC-MJX's stick insect walking, NeDO's soft-cube and cloth grasping, Franka T-shirt folding and two-garment stair climb, and libuipc's elastic rods, rigid-soft cube stack, robot hand grasping an apple and cloth draping over a bunny" width="100%"/></p>
 <p align="center"><i>SuperTrack on LAFAN1, two G1s, muscles, Adroit, piano, Lift, Square, Transport, quadrotor, stick insect, 13 hand cases and the H1's run; SuperMimic on 3 hand cases and the H1's dance.<br>HDMI's tasks trained in the world model; RoboKit and mbrl-lib planning on SuperTrack's world model; NeDO on deformable interaction; libuipc multiphysics IPC modeled by RigidFormer and MLP. Each tile's run, error and speed below.</i></p>
@@ -73,43 +79,20 @@ MuJoCo model.
 
 </details>
 
-## ⚡ Speed
-
-<p align="center"><img src="docs/media/speedups.webp" alt="Speedups of the neural dynamics models against physics simulators, and of RoboKit's and mbrl-lib's planning on them" width="760"/></p>
-<p align="center"><sub>Bars: time per step on the same task, the baseline's at full width, at 4,096 parallel worlds (the Adroit door's: 16,384); the planners' rows: planning time. Made by <code>tools/make_speedup_chart.py</code>.</sub></p>
-
-**Why a world model steps faster than a rigid-body solver** (the G1 at 4,096 worlds on one A100 40GB SXM4,
-[results](benchmarks/steel/results.md)):
-
-- A world model's step is one network pass over the batch. The network is 80 % of its kernel time, and the step takes
-  0.28 and 0.29 ms (SuperTrack's and SuperMimic's MLP world models).
-- A solver's step is the robot's dynamics and contacts. [Steel](https://www.skild.ai/blogs/steel) (Skild AI), at its
-  fastest setting that passes the accuracy criteria, spends 47.5 % of its kernel time on articulation dynamics, 25.9 % on
-  collision and 20.3 % on contact rows: 4.68 ms a step.
-- So the world models step 16.9x and 16.1x faster than Steel there, and 42.4x and 40.2x faster than MuJoCo Warp in Isaac
-  Lab. After 32 steps their body errors are 19.6 and 22.8 mm, Steel's 30.2 mm, against the task's simulator, which the world
-  models learned from.
-
-<details>
-<summary>The chart's rows</summary>
-
-| rows | measure | GPU |
-|---|---|---|
-| NDM simulation: HDMI's scenes ([details](benchmarks/ndm_speed/results.md)), two G1s ([details](benchmarks/g1_boxing/results.md#speed)); the RigidFormer on HDMI's scenes | time per step at 4,096 worlds (two G1s: 4,096 pairs), the MLP world model's bf16 copy and the RigidFormer with fused Triton blocks; HDMI's scenes: the median of three tasks | HDMI's scenes: one H100; two G1s: one A100 80GB |
-| NDM simulation: the G1 on LAFAN1's replay windows, beside Steel ([details](benchmarks/steel/results.md)) | control steps per second at 4,096 worlds: SuperTrack's acceleration MLP (`lafan1-supertrack-accurate`) and SuperMimic's semi-implicit MLP (`lafan1-supermimic-accurate`) as bf16 copies with the fused step, 14.80 M and 14.06 M, beside Steel's fastest setting that passes the accuracy criteria, 0.875 M (16.9x, 16.1x); MuJoCo Warp in Isaac Lab 0.349 M (42.4x, 40.2x). On four GPUs 89.2 M and 87.1 M, Steel's 4.13 M. The network is 80 % of the world model's kernel time; articulation dynamics and collision are 73 % of Steel's | one A100 40GB SXM4 (four for the four-GPU numbers) |
-| NDM simulation: the Adroit door ([details](benchmarks/adroit_door/results_a100.md#the-world-model-as-the-simulator)) | world-steps per second at 16,384 worlds: SuperTrack's acceleration model as a bf16 copy, 27.62 M against MuJoCo Warp's 0.396 M (69.7x); SuperMimic's increment model 27.14 M against 0.422 M (64.3x); 1,629x / 1,600x the contributed native MuJoCo collector on eight CPU cores (16,962 world-steps/s). The bf16 step is 64 % / 66 % matrix products, the rest compiled elementwise kernels | one A100 40GB SXM4 |
-| NDM simulation: the racing quadrotor ([details](benchmarks/quadrotor_racing_tracking/results_a100.md#the-world-model-as-the-simulator)) | world-steps per second at 4,096 worlds, the fused step in fp32 (TF32 products) with the network as one kernel: SuperTrack's acceleration model 74.3 M against MuJoCo Warp's 3.26 M (22.8x); SuperMimic's increment model 73.7 M against 3.27 M (22.6x); with the network compiled layer by layer 19.6x / 19.0x. The network is 85 % of the step | one A100 40GB SXM4 |
-| NDM simulation: the Wuji piano ([details](benchmarks/wuji_piano/results_a100.md#the-world-model-as-the-simulator)) | world-steps per second at 4,096 worlds: the horizon-3 SuperTrack run's `PianoDynamics` with its networks in bf16 (compiled, one CUDA graph), 46.24 M against MuJoCo Warp's 30,213 for a control step of the full scene (1,530x; the four seed-0 models, both algorithms at both horizons, 1,523-1,530x). The model steps the policy's 192-number observed state; its due-key error is 0.15 / 0.19 / 0.26 of a key's travel at 1 / 3 / 10 steps, the horizon-3 SuperMimic model's 0.16 / 0.19 / 0.32 | one A100 40GB SXM4 |
-| NDM simulation: robomimic's Transport ([details](benchmarks/robomimic_manipulation_tracking/results.md#the-world-model-as-the-simulator)) | world-steps per second at 4,096 worlds, not engineered: the world models of the configurations' seed-0 runs without the smoothness term (the same network) as bf16 copies (compiled, one CUDA graph), SuperTrack's acceleration model 11.63 M against MuJoCo Warp's 15,196 for a control step of the training's scene (765x), SuperMimic's increment model 11.06 M against 14,614 (757x); Lift 256x / 256x and Square 725x / 736x | one A100 40GB SXM4 |
-| NDM simulation: MIMIC-MJX's stick insect ([details](benchmarks/mimic_mjx_animal_tracking/results.md#the-world-model-as-the-simulator)) | world-steps per second at 4,096 worlds, not engineered: the world models of the configurations' seed-13 runs as bf16 copies (compiled, one CUDA graph), SuperTrack's acceleration model 15.46 M against MuJoCo Warp's 336,357 for a control step of the training's body (46.0x), SuperMimic's increment model 15.48 M against 336,223 (46.1x) | one A100 40GB SXM4 |
-| the G1's forward step and the gradient of a 32-step rollout ([details](benchmarks/ndm_speed/results.md)) | SuperTrack's MLP world model against NablaEngine, MuJoCo Warp with the adjoint of its pull request #1535 and MJX, each in its faster setting | one A100 40GB |
-| RoboKit planning ([details](benchmarks/robokit_ndm/results.md)) | the example's whole planning time at the planner's own worlds on the acceleration and on the increment model, the median over twenty plans (planner seeds 0-9, twice; the acceleration model's G1 box carrying over ten, seeds 0-9 once); the simulation step's speedup beside the task | one A100 40GB SXM4 |
-| mbrl-lib planning ([details](benchmarks/mbrl_lib/results.md)) | the planner's time per executed step on the acceleration and on the increment model, timed in one session, the median over three planner seeds; the step's speedup at 4,096 worlds beside the task | one A100 80GB SXM4 |
-
-The Adroit door: MuJoCo Warp without no-slip and without multi-contact or native CCD, which it refuses with this model's
-margins; the CPU collector and the world models' training data keep no-slip.
-
-</details>
+<a name="gallery"></a>
+<table>
+<tr>
+<td align="center" width="33%"><a href="#lafan1-motion-tracking"><img src="docs/media/final/dance1_subject2.webp" width="100%" alt="A G1 tracking LAFAN1's dance1_subject2"></a><br><sub><b>G1</b> · LAFAN1 dance</sub></td>
+<td align="center" width="33%"><a href="#animal-motion-tracking"><img src="docs/media/animals/stick_st.webp" width="100%" alt="A stick insect tracking its recorded kinematics"></a><br><sub><b>Stick insect</b> · recorded kinematics</sub></td>
+<td align="center" width="33%"><a href="#hand-object-tracking"><img src="docs/media/hand/allegro_supertrack_apple.webp" width="100%" alt="An Allegro hand tracking an apple's motion"></a><br><sub><b>Allegro hand</b> · apple</sub></td>
+</tr>
+<tr>
+<td align="center" width="33%"><a href="#wuji-hand-piano-playing"><img src="docs/media/wuji_piano/ode.webp" width="100%" alt="Two Wuji hands playing Ode to Joy on a simulated keyboard"></a><br><sub><b>Two Wuji hands</b> · <i>Ode to Joy</i></sub></td>
+<td align="center" width="33%"><a href="#ndms-in-robokits-planner"><img src="docs/media/robokit/g1_carry.webp" width="100%" alt="A G1 carrying a box, planned on the world model"></a><br><sub><b>Planning</b> · G1 box carrying on a world model</sub></td>
+<td align="center" width="33%"><a href="docs/nedo.md"><img src="docs/media/nedo/grasp_soft_nedo.webp" width="100%" alt="NeDO on Newton's grasp_soft"></a><br><sub><b>Soft body</b> · NeDO's grasp</sub></td>
+</tr>
+</table>
+<p align="center"><sub>Click a clip for its results. Credits and licenses as under the teaser.</sub></p>
 
 ## 🏆 Leaderboard
 
@@ -180,6 +163,89 @@ re-verified on an A100. Manipulation: Lift / Square / Transport; the target is t
 Its authors' code, unmodified, with its own evaluation (seeds 0-2), first reaches return 0.82 after 14.48 ± 4.31 min
 with its published configuration on an A100 80GB SXM4, and after 18.48 ± 1.72 min with a reduced-memory one on an A100
 40GB SXM4. Not ranked with the table: the evaluators differ ([details](#training-speed)).
+
+## ⚡ Speed
+
+[Jump to the speedup tables](#speedup-tables)
+
+<p align="center"><img src="docs/media/speedups.webp" alt="Speedups of the neural dynamics models against physics simulators, and of RoboKit's and mbrl-lib's planning on them" width="760"/></p>
+<p align="center"><sub>Bars: time per step on the same task, the baseline's at full width, at 4,096 parallel worlds (the Adroit door's: 16,384); the planners' rows: planning time. Made by <code>tools/make_speedup_chart.py</code>.</sub></p>
+
+<a name="speedup-tables"></a>Each pair is SuperTrack's world model, then SuperMimic's: an acceleration model, then an increment
+model (on the G1, SuperMimic's model is semi-implicit).
+
+**Simulation, one step** at 4,096 parallel worlds (the Adroit door: 16,384) on one A100 40GB SXM4:
+
+| task | speedup | against |
+|---|---|---|
+| [G1, LAFAN1 windows](benchmarks/steel/results.md) | 16.9× / 16.1× | Steel's fastest setting that passes the accuracy criteria |
+| [Adroit door](benchmarks/adroit_door/results_a100.md#the-world-model-as-the-simulator) | 69.7× / 64.3× | MuJoCo Warp |
+| [racing quadrotor](benchmarks/quadrotor_racing_tracking/results_a100.md#the-world-model-as-the-simulator) | 22.8× / 22.6× | MuJoCo Warp |
+| [stick insect](benchmarks/mimic_mjx_animal_tracking/results.md#the-world-model-as-the-simulator), not engineered | 46.0× / 46.1× | MuJoCo Warp |
+| [robomimic's Transport](benchmarks/robomimic_manipulation_tracking/results.md#the-world-model-as-the-simulator), not engineered | 765× / 757× | MuJoCo Warp |
+
+Single values:
+
+- [Wuji piano](benchmarks/wuji_piano/results_a100.md#the-world-model-as-the-simulator): 1,523-1,530× MuJoCo Warp, its
+  four seed-0 models (both algorithms, both horizons). A model steps the policy's observed state of 192 numbers. MuJoCo Warp
+  steps the full scene.
+- [HDMI's scenes](benchmarks/ndm_speed/results.md): 45.3× Isaac Lab with MuJoCo-Warp. The MLP world model, on one H100.
+- [Two G1s](benchmarks/g1_boxing/results.md#speed): 27.0× Isaac Lab with MuJoCo-Warp. The MLP world model, 4,096 pairs on
+  one A100 80GB.
+
+**Gradients** of SuperTrack's MLP world model on the G1, 4,096 worlds, one A100 40GB, each simulator in its faster setting
+([details](benchmarks/ndm_speed/results.md)):
+
+| | NablaEngine | MuJoCo Warp² | MJX³ |
+|---|---|---|---|
+| forward step | 6.2× | 23.2× | 98× |
+| gradient of a 32-step rollout | 3.42× | 32.0× | 183× |
+
+² Its gradient with the adjoint of MuJoCo Warp's pull request #1535. ³ Its gradient with MJX's solver as a fixed scan.
+
+**Planning**, not engineered, against the same planner on MuJoCo Warp. RoboKit: the planning time per plan, on one A100
+40GB SXM4. mbrl-lib: the time per executed step, on one A100 80GB SXM4.
+
+| planner and task | speedup |
+|---|---|
+| [RoboKit](benchmarks/robokit_ndm/results.md): G1 box carrying | 3.0× / 3.0× |
+| RoboKit: G1 climbing | 1.8× / 1.8× |
+| RoboKit: Go2 jumping | 2.1× / 2.2× |
+| [mbrl-lib](benchmarks/mbrl_lib/results.md): cart-pole | 20.8× / 20.9× |
+| mbrl-lib: pusher | 9.9× / 10.5× |
+
+**Why a world model steps faster than a rigid-body solver** (the G1 at 4,096 worlds on one A100 40GB SXM4,
+[results](benchmarks/steel/results.md)):
+
+- A world model's step is one network pass over the batch. The network is 80 % of its kernel time, and the step takes
+  0.28 and 0.29 ms (SuperTrack's and SuperMimic's MLP world models).
+- A solver's step is the robot's dynamics and contacts. [Steel](https://www.skild.ai/blogs/steel) (Skild AI), at its
+  fastest setting that passes the accuracy criteria, spends 47.5 % of its kernel time on articulation dynamics, 25.9 % on
+  collision and 20.3 % on contact rows: 4.68 ms a step.
+- So the world models step 16.9x and 16.1x faster than Steel there, and 42.4x and 40.2x faster than MuJoCo Warp in Isaac
+  Lab. After 32 steps their body errors are 19.6 and 22.8 mm, Steel's 30.2 mm, against the task's simulator, which the world
+  models learned from.
+
+<details>
+<summary>The chart's rows</summary>
+
+| rows | measure | GPU |
+|---|---|---|
+| NDM simulation: HDMI's scenes ([details](benchmarks/ndm_speed/results.md)), two G1s ([details](benchmarks/g1_boxing/results.md#speed)); the RigidFormer on HDMI's scenes | time per step at 4,096 worlds (two G1s: 4,096 pairs), the MLP world model's bf16 copy and the RigidFormer with fused Triton blocks; HDMI's scenes: the median of three tasks | HDMI's scenes: one H100; two G1s: one A100 80GB |
+| NDM simulation: the G1 on LAFAN1's replay windows, beside Steel ([details](benchmarks/steel/results.md)) | control steps per second at 4,096 worlds: SuperTrack's acceleration MLP (`lafan1-supertrack-accurate`) and SuperMimic's semi-implicit MLP (`lafan1-supermimic-accurate`) as bf16 copies with the fused step, 14.80 M and 14.06 M, beside Steel's fastest setting that passes the accuracy criteria, 0.875 M (16.9x, 16.1x); MuJoCo Warp in Isaac Lab 0.349 M (42.4x, 40.2x). On four GPUs 89.2 M and 87.1 M, Steel's 4.13 M. The network is 80 % of the world model's kernel time; articulation dynamics and collision are 73 % of Steel's | one A100 40GB SXM4 (four for the four-GPU numbers) |
+| NDM simulation: the Adroit door ([details](benchmarks/adroit_door/results_a100.md#the-world-model-as-the-simulator)) | world-steps per second at 16,384 worlds: SuperTrack's acceleration model as a bf16 copy, 27.62 M against MuJoCo Warp's 0.396 M (69.7x); SuperMimic's increment model 27.14 M against 0.422 M (64.3x); 1,629x / 1,600x the contributed native MuJoCo collector on eight CPU cores (16,962 world-steps/s). The bf16 step is 64 % / 66 % matrix products, the rest compiled elementwise kernels | one A100 40GB SXM4 |
+| NDM simulation: the racing quadrotor ([details](benchmarks/quadrotor_racing_tracking/results_a100.md#the-world-model-as-the-simulator)) | world-steps per second at 4,096 worlds, the fused step in fp32 (TF32 products) with the network as one kernel: SuperTrack's acceleration model 74.3 M against MuJoCo Warp's 3.26 M (22.8x); SuperMimic's increment model 73.7 M against 3.27 M (22.6x); with the network compiled layer by layer 19.6x / 19.0x. The network is 85 % of the step | one A100 40GB SXM4 |
+| NDM simulation: the Wuji piano ([details](benchmarks/wuji_piano/results_a100.md#the-world-model-as-the-simulator)) | world-steps per second at 4,096 worlds: the horizon-3 SuperTrack run's `PianoDynamics` with its networks in bf16 (compiled, one CUDA graph), 46.24 M against MuJoCo Warp's 30,213 for a control step of the full scene (1,530x; the four seed-0 models, both algorithms at both horizons, 1,523-1,530x). The model steps the policy's 192-number observed state; its due-key error is 0.15 / 0.19 / 0.26 of a key's travel at 1 / 3 / 10 steps, the horizon-3 SuperMimic model's 0.16 / 0.19 / 0.32 | one A100 40GB SXM4 |
+| NDM simulation: robomimic's Transport ([details](benchmarks/robomimic_manipulation_tracking/results.md#the-world-model-as-the-simulator)) | world-steps per second at 4,096 worlds, not engineered: the world models of the configurations' seed-0 runs without the smoothness term (the same network) as bf16 copies (compiled, one CUDA graph), SuperTrack's acceleration model 11.63 M against MuJoCo Warp's 15,196 for a control step of the training's scene (765x), SuperMimic's increment model 11.06 M against 14,614 (757x); Lift 256x / 256x and Square 725x / 736x | one A100 40GB SXM4 |
+| NDM simulation: MIMIC-MJX's stick insect ([details](benchmarks/mimic_mjx_animal_tracking/results.md#the-world-model-as-the-simulator)) | world-steps per second at 4,096 worlds, not engineered: the world models of the configurations' seed-13 runs as bf16 copies (compiled, one CUDA graph), SuperTrack's acceleration model 15.46 M against MuJoCo Warp's 336,357 for a control step of the training's body (46.0x), SuperMimic's increment model 15.48 M against 336,223 (46.1x) | one A100 40GB SXM4 |
+| the G1's forward step and the gradient of a 32-step rollout ([details](benchmarks/ndm_speed/results.md)) | SuperTrack's MLP world model against NablaEngine, MuJoCo Warp with the adjoint of its pull request #1535 and MJX, each in its faster setting | one A100 40GB |
+| RoboKit planning ([details](benchmarks/robokit_ndm/results.md)) | the example's whole planning time at the planner's own worlds on the acceleration and on the increment model, the median over twenty plans (planner seeds 0-9, twice; the acceleration model's G1 box carrying over ten, seeds 0-9 once); the simulation step's speedup beside the task | one A100 40GB SXM4 |
+| mbrl-lib planning ([details](benchmarks/mbrl_lib/results.md)) | the planner's time per executed step on the acceleration and on the increment model, timed in one session, the median over three planner seeds; the step's speedup at 4,096 worlds beside the task | one A100 80GB SXM4 |
+
+The Adroit door: MuJoCo Warp without no-slip and without multi-contact or native CCD, which it refuses with this model's
+margins; the CPU collector and the world models' training data keep no-slip.
+
+</details>
 
 ## 🧭 Recommended settings
 
@@ -273,6 +339,9 @@ What the experiments showed (details under [Ablations](#-ablations) and [Trainin
 - **[2026-12] Contributed** by [Sakai](https://github.com/lauyihong) ([#26](https://github.com/Frank-ZY-Dou/ndm-gym/pull/26)).
   A Panda [opens a drawer and folds a three-panel door](#drawer-and-folding-door-checks) by the handle.
   The same handle position can leave two different clearances for a probe.
+<details>
+<summary>October and November 2026</summary>
+
 - **[2026-11] Corrections:** three fixes to the motion checks and the hand evaluation, each with a test ([what
   moved](benchmarks/xhand_tracking/results.md#corrections)). On the XHand, SuperTrack's timed configurations now exceed the
   motion check's bound on the targets' change, so SuperMimic's rows are the fastest that pass on one GPU and on three; four
@@ -329,6 +398,8 @@ What the experiments showed (details under [Ablations](#-ablations) and [Trainin
   reproduction; the [RigidFormer](https://frank-zy-dou.github.io/projects/RigidFormer/) world-model backbone
   (`--wm_backbone rigidformer`). SuperMimic's authors have since released their code:
   [HybridRobotics/supermimic](https://github.com/HybridRobotics/supermimic).
+
+</details>
 
 ## ✨ Features
 
@@ -2262,7 +2333,99 @@ python -m pytest tests          # CPU; the equivalence tests compare against thi
 
 ## 🤝 Contributors
 
-Pull requests from outside contributors, merged with their runs and results where they have them:
+<table align="center">
+<tr>
+<td align="center" valign="top" colspan="4" width="185">
+  <a href="https://github.com/Frank-ZY-Dou">
+    <img src="https://avatars.githubusercontent.com/u/85669675?s=144" width="64" height="64" alt=""><br>
+    <sub><b>Zhiyang Dou</b></sub>
+  </a>
+</td>
+<td align="center" valign="top" colspan="4" width="185">
+  <a href="https://github.com/gaodechen">
+    <img src="https://avatars.githubusercontent.com/u/2103562?s=144" width="64" height="64" alt=""><br>
+    <sub><b>Dechen Gao</b></sub>
+  </a>
+</td>
+<td align="center" valign="top" colspan="4" width="185">
+  <a href="https://github.com/Yzmblog">
+    <img src="https://avatars.githubusercontent.com/u/51486172?s=144" width="64" height="64" alt=""><br>
+    <sub><b>Zhengming Yu</b></sub>
+  </a>
+</td>
+</tr>
+<tr>
+<td align="center" valign="top" colspan="6" width="291">
+  <a href="https://github.com/YIFANK">
+    <img src="https://avatars.githubusercontent.com/u/84063730?s=144" width="64" height="64" alt=""><br>
+    <sub><b>Yifan Kang</b></sub>
+  </a>
+</td>
+<td align="center" valign="top" colspan="6" width="291">
+  <a href="https://github.com/annamei1">
+    <img src="https://avatars.githubusercontent.com/u/55323084?s=144" width="64" height="64" alt=""><br>
+    <sub><b>Anna Mei</b></sub>
+  </a>
+</td>
+</tr>
+<tr>
+<td align="center" valign="top" colspan="4" width="185">
+  <a href="https://github.com/shanemankiw">
+    <img src="https://avatars.githubusercontent.com/u/34244000?s=144" width="64" height="64" alt=""><br>
+    <sub><b>Jionghao Wang</b></sub>
+  </a>
+</td>
+<td align="center" valign="top" colspan="4" width="185">
+  <a href="https://github.com/Evergreen0929">
+    <img src="https://avatars.githubusercontent.com/u/90333984?s=144" width="64" height="64" alt=""><br>
+    <sub><b>Jingdong Zhang</b></sub>
+  </a>
+</td>
+<td align="center" valign="top" colspan="4" width="185">
+  <a href="https://github.com/fangjw-0722">
+    <img src="https://avatars.githubusercontent.com/u/74236567?s=144" width="64" height="64" alt=""><br>
+    <sub><b>Jiawei Fang</b></sub>
+  </a>
+</td>
+</tr>
+<tr>
+<td align="center" valign="top" colspan="6" width="291">
+  <a href="https://github.com/lauyihong">
+    <img src="https://avatars.githubusercontent.com/u/91640327?s=144" width="64" height="64" alt=""><br>
+    <sub><b>Sakai</b></sub>
+  </a>
+</td>
+<td align="center" valign="top" colspan="6" width="291">
+  <a href="https://github.com/annadeng8">
+    <img src="https://avatars.githubusercontent.com/u/109196929?s=144" width="64" height="64" alt=""><br>
+    <sub><b>Anna Deng</b></sub>
+  </a>
+</td>
+</tr>
+<tr>
+<td align="center" valign="top" colspan="4" width="185">
+  <a href="https://github.com/SherlockZhang666">
+    <img src="https://avatars.githubusercontent.com/u/142213135?s=144" width="64" height="64" alt=""><br>
+    <sub><b>Hangxing Zhang</b></sub>
+  </a>
+</td>
+<td align="center" valign="top" colspan="4" width="185">
+  <a href="https://github.com/TimSong412">
+    <img src="https://avatars.githubusercontent.com/u/58266284?s=144" width="64" height="64" alt=""><br>
+    <sub><b>Yunzhou Song</b></sub>
+  </a>
+</td>
+<td align="center" valign="top" colspan="4" width="185">
+  <a href="https://github.com/Shimingyi">
+    <img src="https://avatars.githubusercontent.com/u/7709951?s=144" width="64" height="64" alt=""><br>
+    <sub><b>Rubbly</b></sub>
+  </a>
+</td>
+</tr>
+</table>
+
+<details>
+<summary>Merged contributions</summary>
 
 - [Dechen Gao](https://github.com/gaodechen): the hand-object task with SuperMimic on it, the Allegro and the Inspire
   hand, two hands in one state and five more tasks ([#2](https://github.com/Frank-ZY-Dou/ndm-gym/pull/2),
@@ -2287,6 +2450,8 @@ Pull requests from outside contributors, merged with their runs and results wher
   revision's checksum before reusing it ([#21](https://github.com/Frank-ZY-Dou/ndm-gym/pull/21)).
 - [Sakai](https://github.com/lauyihong) contributed the Panda drawer, guided folding door and passage tests
   ([#26](https://github.com/Frank-ZY-Dou/ndm-gym/pull/26)).
+
+</details>
 
 ## 📄 Papers and repositories
 
