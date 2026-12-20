@@ -1,6 +1,7 @@
 """The Sharpa tool-use study's strike measure (benchmarks/sharpa_tool_use/strike.py), on the CPU."""
 
 import importlib.util
+import json
 import os
 
 import mujoco
@@ -48,6 +49,63 @@ def test_a_strike_needs_speed_and_impulse():
     assert not s.struck_between(0, 5, j_min=0.1, v_min=1.0)
     assert s.struck_between(0, 7, j_min=0.1, v_min=1.0)
     assert s.struck_between(0, 3, j_min=0.1, v_min=0.1)
+
+
+RELEASED = os.path.join(REPO, "tests", "data", "sharpa_tool", "claw_swing_down_released_policy.json")
+
+
+def replay(ep: dict, extra: tuple = ()) -> "strike.Strikes":
+    """An episode's recorded strikes (step, N s, m/s), with ``extra`` strikes, each one control step long."""
+    s = strike.Strikes()
+    for step, j, v in sorted([*ep["strikes"], *extra]):
+        s.update(step, j, v)
+        s.update(step + 1, 0.0)
+    return s
+
+
+def test_goals_with_strikes():
+    # strike goals 2 and 5 of 8; a strike goal's span runs from the goal before it to the goal after it
+    assert strike.strike_goal_spans([10, 20, 30, 40, 50, 60], 70, (2, 5)) == {2: (20, 40), 5: (50, 70)}
+    assert strike.strike_goal_spans([10, 20], 25, (2, 5)) == {2: (20, 25)}  # goal 2 current, goal 5 never
+    assert strike.goals_with_strikes(8, {2: True, 5: True}, (2, 5)) == 8
+    assert strike.goals_with_strikes(8, {2: True, 5: False}, (2, 5)) == 6  # goals 0-5: goal 6 waits for goal 5's strike
+    assert strike.goals_with_strikes(8, {2: False, 5: True}, (2, 5)) == 3
+    assert strike.goals_with_strikes(2, {2: False}, (2, 5)) == 2  # goal 2 not reached: nothing to wait for
+
+
+def test_released_policy_reaches_every_goal_and_misses_every_strike():
+    """Regression: SimToolReal's released policy reaches all 37 goals of the claw hammer's swing_down in all 10 episodes
+    and never strikes the nail, so with the strikes required its episodes stop at the first strike goal, 22."""
+    r = json.load(open(RELEASED))
+    G, goals, j_min, v_min = r["goals"], r["strike_goals"], r["j_min_Ns"], r["v_min_m_s"]
+    assert (G, goals, len(r["episodes"])) == (37, [22, 27, 33], 10)
+    m = [strike.episode_strikes(replay(ep), ep["steps_at_goals"], ep["control_steps"], G, goals, j_min, v_min) for ep in r["episodes"]]
+    assert all(ep["goals_reached"] == G for ep in r["episodes"])  # DexToolBench's goal fraction: 100%
+    assert sum(x["strike_goals_struck"] for x in m) == 0  # 0 of 30
+    assert [x["goals_reached_with_strikes"] for x in m] == [23] * 10
+    assert [x["strike_goal_struck"] for x in m] == [ep["strike_goal_struck"] for ep in r["episodes"]]  # as recorded
+
+
+def test_a_slow_push_past_j_min_still_fails():
+    """In the released policy's first episode, a slow push at goal 22 with ten times J_min does not strike; a fast strike
+    of J_min does, and the episode's goals with strikes then run to the next strike goal, 27."""
+    r = json.load(open(RELEASED))
+    G, goals, j_min, v_min = r["goals"], r["strike_goals"], r["j_min_Ns"], r["v_min_m_s"]
+    ep = r["episodes"][0]
+    at_22 = ep["steps_at_goals"][22]
+
+    def measure(*extra):
+        return strike.episode_strikes(replay(ep, extra), ep["steps_at_goals"], ep["control_steps"], G, goals, j_min, v_min)
+
+    push = measure((at_22, 10 * j_min, 0.3 * v_min))
+    assert push["strike_goal_impulse_Ns"]["22"] == pytest.approx(10 * j_min)
+    assert not push["strike_goal_struck"]["22"] and push["goals_reached_with_strikes"] == 23
+    assert not measure((at_22, 0.5 * j_min, 2 * v_min))["strike_goal_struck"]["22"]  # fast but weak
+    hit = measure((at_22, j_min, v_min))
+    assert hit["strike_goal_struck"] == {"22": True, "27": False, "33": False}
+    assert hit["strike_goals_struck"] == 1 and hit["goals_reached_with_strikes"] == 28
+    # outside goal 22's span (before goal 21 is reached), the same strike does not count for it
+    assert measure((ep["steps_at_goals"][21] - 1, j_min, v_min))["goals_reached_with_strikes"] == 23
 
 
 def drop(dt: float, speed: float) -> float:

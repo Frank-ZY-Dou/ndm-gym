@@ -27,8 +27,9 @@ the task's start pose is the policy's score in this scene. ``--episodes`` with `
 starts shifted in x and y, which shows whether that score is robust or hangs on one contact.
 
 On a strike scene (``build_scene.py --table strike``), the strikes on the nail are measured as ``strike.py`` defines
-them, and each episode records every strike's impulse and speed and, for each strike goal, the largest strike between
-the goals before and after it and whether a strike there reached both ``V_MIN`` and ``J_min``.
+them, and each episode records every strike's impulse and speed; for each strike goal, the largest strike between the
+goals before and after it and whether a strike there reached both ``V_MIN`` and ``J_min``; and the goals reached with each
+strike required (``strike.episode_strikes``, as ``ndm_gym.evaluate_sharpa`` reports them).
 """
 
 from __future__ import annotations
@@ -54,7 +55,7 @@ from isaacgymenvs.utils.observation_action_utils_sharpa import (
     compute_observation,
     create_urdf_object,
 )
-from strike import V_MIN, Strikes, j_min, nail_force, speed_down, striking_point, tool_geoms
+from strike import V_MIN, Strikes, episode_strikes, j_min, nail_force, speed_down, striking_point, tool_geoms
 
 CONTROL_DT = 1 / 60
 N_OBS, N_ACT = 140, 29
@@ -202,18 +203,8 @@ def main():
             "end": reason, "control_steps": steps, "steps_at_goals": goal_steps,
             "closest_to_next_goal_m": float(min_dist) if np.isfinite(min_dist) else None,
         }  # fmt: skip
-        if strike_goals:
-            result["strikes"] = [[s["step"], s["impulse"], s["speed"]] for s in strikes.strikes]  # step, N s, m/s
-            # for each strike goal, the strikes from the previous goal's step to the next goal's (or the episode's
-            # end), as the head may meet the nail just before or just after the strike goal's pose: the largest
-            # impulse, whatever the speed, and whether one strike reached both V_MIN and J_min
-            spans = {
-                g: (goal_steps[g - 1] if 0 < g <= len(goal_steps) else 0,
-                    goal_steps[g + 1] if g + 1 < len(goal_steps) else steps)
-                for g in strike_goals if g <= len(goal_steps)
-            }  # fmt: skip
-            result["strike_goal_impulse_Ns"] = {str(g): strikes.largest_between(*span) for g, span in spans.items()}
-            result["strike_goal_struck"] = {str(g): strikes.struck_between(*span, j_min(model), V_MIN) for g, span in spans.items()}
+        if strike_goals:  # strike.episode_strikes, as ndm_gym.evaluate_sharpa reports them
+            result |= episode_strikes(strikes, goal_steps, steps, len(goals), strike_goals, j_min(model), V_MIN)
         if qpos:
             Path(a.record).parent.mkdir(parents=True, exist_ok=True)
             np.savez_compressed(
@@ -234,7 +225,11 @@ def main():
         "goals": len(goals), "strike_goals": strike_goals, "j_min_Ns": j_min(model) if strike_goals else None,
         "v_min_m_s": V_MIN if strike_goals else None, "start_noise_m": a.start_noise, "z_offset_m": a.z_offset,
         "seed": a.seed,
-        "mean_goal_pct": float(np.mean([e["goal_pct"] for e in episodes])), "episodes": episodes,
+        "mean_goal_pct": float(np.mean([e["goal_pct"] for e in episodes])),
+        **({"mean_goal_pct_with_strikes": float(np.mean([e["goal_pct_with_strikes"] for e in episodes])),
+            "strike_goals_struck": int(sum(e["strike_goals_struck"] for e in episodes)),
+            "strike_goals_total": len(strike_goals) * len(episodes)} if strike_goals else {}),
+        "episodes": episodes,
         "wall_s": time.perf_counter() - t0,
     }  # fmt: skip
     print("result " + json.dumps(row), flush=True)
