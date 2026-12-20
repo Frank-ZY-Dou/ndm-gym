@@ -21,6 +21,7 @@ this repository yet.
 | NeRD | [NVlabs/neural-robot-dynamics](https://github.com/NVlabs/neural-robot-dynamics) | NeRD-style world model *(ongoing)* |
 | NeDO | [paper](https://zhoujingyu.com/nedo.pdf), [zhojyu/nedo](https://github.com/zhojyu/nedo), [newton-neural #8](https://github.com/newton-physics/newton-neural/pull/8) | standalone human-garment / Franka cloth and Newton `SolverNeDO` for robot contact and high-resolution cloth ([results](nedo.md)) |
 | MIMIC-MJX | [paper](https://arxiv.org/abs/2511.20532), [talmolab/vnl-playground](https://github.com/talmolab/vnl-playground) | its stick insect's tracking task, its edits and terminations ([contributed](https://github.com/Frank-ZY-Dou/ndm-gym/pull/8)); its rat and fruit fly, results in progress |
+| PMM | [physicalizing/PMM](https://github.com/physicalizing/PMM), [paper](https://arxiv.org/abs/2612.26671) | its released [real-time locomotion](tasks/pmm_locomotion.md), run from its own code on the CPU ([contributed](https://github.com/Frank-ZY-Dou/ndm-gym/pull/29)) |
 | HDMI | [LeCAR-Lab/HDMI](https://github.com/LeCAR-Lab/HDMI) | its 13 human-object interaction tasks |
 | MuscleVAE | [wangchek/MuscleVAE_](https://github.com/wangchek/MuscleVAE_) | its muscle-actuated character |
 | SPIDER | [facebookresearch/spider](https://github.com/facebookresearch/spider) | hand-object clips and scenes |

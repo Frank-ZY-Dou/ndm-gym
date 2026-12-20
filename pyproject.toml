@@ -34,6 +34,7 @@ sim = [
 ]
 hand = ["mujoco==3.15.0", "mujoco-warp==3.15.0", "warp-lang==1.17.0", "h5py>=3.10"]
 nedo-standalone = ["numpy>=2.0", "scipy>=1.14", "pyyaml>=6.0", "trimesh>=5.1", "warp-lang>=1.10"]  # zhojyu/nedo standalone runner (docs/nedo.md)
+pmm = ["mujoco==3.15.0", "onnxruntime>=1.20"]  # benchmarks/pmm_locomotion: PMM's ONNX networks on the CPU (benchmarks/pmm_locomotion/download.sh)
 render = ["pillow>=10", "matplotlib>=3.8", "imageio-ffmpeg>=0.5"]  # tools/render*.py, plot.py, compare_videos.py (and ffmpeg)
 contacts = ["scipy>=1.11"]  # worldmodels/mjcf.py's contact inputs (fit_mjcf --contacts): the convex hulls of the robot's collision geoms
 docs = ["mkdocs>=1.6,<2", "mkdocs-material>=9.5", "mkdocstrings-python>=1.16"]
