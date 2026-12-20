@@ -44,6 +44,7 @@ SHARPA_DEFAULTS = {"algo": "supermimic", "num_envs": 4096, "iterations": 20_000,
                    "warmup_steps": 32, "wm_only_iters": 300, "horizon": 16, "goal_frames": 3, "wm_hidden": [1024, 1024, 1024],
                    "wm_batches": 4, "amp": "none"}  # fmt: skip
 RESUME_MATCH = ("algo", "tool", "task", "strike", "fused_adam", "update_graphs", "pi_opt", "wm_opt", "pi_ema", "arm_moving_average")
+RESUME_ADDED = {"strike": False}  # RESUME_MATCH's options added after the first runs: a checkpoint without one ran at this
 # hand_fast's options this training does not implement: hand training's own (train_robomimic.HAND_ONLY) and the collection's
 # (its simulator steps with masked resets and a synchronization around the physics)
 NOT_HERE = ("compile_updates", "compile_collect", "compile_rollout", "sm_reuse_input", "st_no_imag_r", "wm_palm_fk", "phase_times",
@@ -196,8 +197,9 @@ def main(argv: list[str] | None = None):
     resume_ck = torch.load(args.resume, map_location=dev, weights_only=False) if args.resume else None
     if resume_ck is not None:
         for k in RESUME_MATCH:
-            if resume_ck["args"][k] != getattr(args, k):
-                raise ValueError(f"--resume: --{k} must match the checkpoint's run ({resume_ck['args'][k]!r})")
+            ran = resume_ck["args"][k] if k in resume_ck["args"] else RESUME_ADDED[k]
+            if ran != getattr(args, k):
+                raise ValueError(f"--resume: --{k} must match the checkpoint's run ({ran!r})")
     if os.path.exists(log_path):
         if resume_ck is None:
             raise ValueError(f"{log_path} exists: continue that run with --resume (its last.pt) or use another --log_dir")
