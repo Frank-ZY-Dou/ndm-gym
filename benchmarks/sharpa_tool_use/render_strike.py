@@ -1,11 +1,12 @@
-"""Render a recorded hammer run (held_strike.py or mujoco_policy_check.py --record) as a video.
+"""Render a recorded hammer run (held_strike.py, mujoco_policy_check.py or ndm_gym.evaluate_sharpa --record) as a video.
 
     MUJOCO_GL=egl python benchmarks/sharpa_tool_use/render_strike.py run.npz out.mp4 --title "claw hammer, arm 1.0"
 
 The video plays the run in real time, then the strike in slow motion: every physics step around the moment the head
 meets the nail (or, if it never does, comes closest to it), at 30 frames per second. The tool is orange and the nail
 red. The labels give the time, the nail's contact force, and the strike's speed and impulse against the strike rule.
-The scene shows collision geometry: the scene file keeps no visual meshes.
+The scene shows collision geometry: the scene file keeps no visual meshes. A run recorded per control step (the
+evaluator's) plays at that rate and labels the current goal; on a scene without the nail it plays in real time only.
 """
 
 from __future__ import annotations
@@ -34,7 +35,8 @@ def scene(path: str, width: int, height: int) -> mujoco.MjModel:
     spec.worldbody.add_light(pos=[0.6, -0.8, 1.8], dir=[-0.3, 0.45, -1], diffuse=[0.7] * 3, castshadow=True)
     spec.worldbody.add_light(pos=[-0.8, 0.6, 1.5], dir=[0.4, -0.3, -1], diffuse=[0.3] * 3, castshadow=False)
     model = spec.compile()
-    tool, nail = model.body("tool").id, model.geom("nail").id
+    tool = model.body("tool").id
+    nail = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, "nail")  # -1 on the plain table
     for g in range(model.ngeom):
         b = model.geom_bodyid[g]
         name = mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_GEOM, g) or ""
@@ -67,12 +69,14 @@ def main():
     qpos, force, dt = run["qpos"], run["nail_force"], float(run["timestep"])
     model = scene(a.scene or str(run["scene"]), a.width, a.height)
     data = mujoco.MjData(model)
-    nail = model.geom("nail").id
+    nail = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, "nail")  # -1 on the plain table
     tool_geoms = np.flatnonzero(model.geom_bodyid == model.body("tool").id)
 
     # the moment of the strike: the first physics step with force on the nail, or the tool's closest approach
     contact = np.flatnonzero(force > 0)
-    if len(contact):
+    if nail < 0:
+        moment = None
+    elif len(contact):
         moment = int(contact[0])
     else:
         gaps = []
@@ -81,7 +85,9 @@ def main():
             mujoco.mj_forward(model, data)
             gaps.append(min(mujoco.mj_geomDistance(model, data, int(g), nail, 0.5, None) for g in tool_geoms))
         moment = 4 * int(np.argmin(gaps))
-    if "strike_impulse" in run.files and float(run["strike_impulse"]) > 0:
+    if "verdict" in run.files:
+        verdict = str(run["verdict"])
+    elif "strike_impulse" in run.files and float(run["strike_impulse"]) > 0:
         speed, impulse, jmin = float(run["strike_speed"]), float(run["strike_impulse"]), float(run["j_min"])
         counts = speed >= 1.0 and impulse >= jmin
         verdict = (f"strike: {speed:.2f} m/s, {impulse:.3f} N s = {impulse / jmin:.1f} x J_min "
@@ -94,8 +100,13 @@ def main():
     renderer = mujoco.Renderer(model, a.height, a.width)
     cam = mujoco.MjvCamera()
     # from the far side of the table from the robot, a little to the side, aimed above the nail to keep the swing in view
-    cam.lookat[:] = model.geom_pos[nail] + model.body_pos[model.geom_bodyid[nail]] + [0.0, 0.05, 0.12]
-    cam.distance, cam.azimuth, cam.elevation = 0.9, 55.0, -12.0
+    if nail >= 0:
+        cam.lookat[:] = model.geom_pos[nail] + model.body_pos[model.geom_bodyid[nail]] + [0.0, 0.05, 0.12]
+    else:  # above the tool's start
+        data.qpos[:] = qpos[0]
+        mujoco.mj_forward(model, data)
+        cam.lookat[:] = data.xpos[model.body("tool").id] + [0.0, 0.0, 0.12]
+    cam.distance, cam.azimuth, cam.elevation = 0.9 if nail >= 0 else 1.2, 55.0, -12.0
     font, small = ImageFont.truetype(FONT, 30), ImageFont.truetype(FONT, 24)
     ffmpeg = None if a.stills is not None else subprocess.Popen(
         [imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
@@ -113,7 +124,9 @@ def main():
         d.rectangle([0, 0, a.width, 104], fill=(255, 255, 255, 190))
         d.rectangle([0, a.height - 64, a.width, a.height], fill=(255, 255, 255, 190))
         d.text((30, 24), a.title, font=font, fill=(20, 20, 24))
-        d.text((30, 64), f"{mode}   t = {i * dt:5.2f} s   nail force {force[i]:7.1f} N", font=small, fill=(60, 60, 70))
+        goal = f"   goal {int(run['goal'][i])}/{int(run['goals'])}" if "goal" in run.files else ""
+        nail_f = f"   nail force {force[i]:7.1f} N" if nail >= 0 else ""
+        d.text((30, 64), f"{mode}   t = {i * dt:5.2f} s{goal}{nail_f}", font=small, fill=(60, 60, 70))
         d.text((30, a.height - 48), verdict, font=small, fill=(150, 30, 30))
         if ffmpeg is not None:
             ffmpeg.stdin.write(img.tobytes())
@@ -129,6 +142,11 @@ def main():
     every = max(1, round(1 / (FPS * dt)))
     for i in range(0, len(qpos), every):
         frame(i, "real time")
+    if moment is None:
+        ffmpeg.stdin.close()
+        ffmpeg.wait()
+        print(f"{a.out}: {len(qpos)} steps; {verdict}")
+        return
     slow = max(1, round(1 / FPS / dt / 8))  # 8x slower than real time where the physics step allows
     lo, hi = max(0, moment - round(SLOW_BEFORE / dt)), min(len(qpos), moment + round(SLOW_AFTER / dt))
     for i in range(lo, hi, slow):

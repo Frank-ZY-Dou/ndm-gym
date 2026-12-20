@@ -53,7 +53,7 @@ def load_strike():
 def main():
     from ndm_gym.policies.robomimic_policy import RobomimicPolicy
     from ndm_gym.sim.rigid.sharpa_sim import SharpaSim
-    from ndm_gym.tasks.sharpa_tool import unflatten_state
+    from ndm_gym.tasks.sharpa_tool import CONTROL_DT, unflatten_state
     from ndm_gym.train_sharpa import REPO, build, default_goals, default_scene
 
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
@@ -71,6 +71,9 @@ def main():
         "e.g. the checkpoint's training tolerance (its 'train_tolerance'), not DexToolBench's score",
     )
     p.add_argument("--out", default=None)
+    p.add_argument("--record", default=None,
+                   help="save the first episode (the start without shift) as an .npz for "
+                        "benchmarks/sharpa_tool_use/render_strike.py; with gated episodes, also <record>_gated.npz")  # fmt: skip
     a = p.parse_args()
 
     dev = "cuda:0"
@@ -90,7 +93,7 @@ def main():
     xy[1:] = rng.uniform(-a.start_noise, a.start_noise, (n - 1, 2))
     pi, G = None, None
 
-    def rollout(gate: bool) -> list[dict]:
+    def rollout(gate: bool, record: str | None = None) -> list[dict]:
         """The episodes from the evaluation's starts, with the policy's task gating the goal after each strike goal or
         not; on the strike table, each episode's strikes measured by strike.py."""
         nonlocal pi, G
@@ -110,6 +113,7 @@ def main():
         strikes = [strike.Strikes() for _ in range(n)] if strike is not None else None
         goal_steps = [[] for _ in range(n)]  # the control step (from 1) at which each goal was reached
         k = 0
+        rec = {"qpos": [sim.qpos[0].cpu().numpy()], "nail_force": [0.0], "goal": [0]}  # the first episode, per control step
         with torch.no_grad():
             while not bool(ended.all()):
                 S, ts = unflatten_state(sim.state(), task.nq), sim.ts
@@ -126,6 +130,10 @@ def main():
                     for i, (ji, vi, li) in enumerate(zip(j.tolist(), speed.tolist(), live.tolist(), strict=True)):
                         if li:
                             strikes[i].update(k, ji, vi)
+                if record and bool(live[0]):
+                    rec["qpos"].append(sim.qpos[0].cpu().numpy())
+                    rec["nail_force"].append(float(j[0]) / CONTROL_DT)  # the step's mean force
+                    rec["goal"].append(int(m["g"][0]))
                 goals = torch.where(live, m["g"], goals)
                 steps = torch.where(live, m["t"], steps)
                 impulse += torch.where(live, j, 0.0)
@@ -142,13 +150,26 @@ def main():
             for i, e in enumerate(eps):
                 assert len(goal_steps[i]) == e["goals_reached"]
                 e |= strike.episode_strikes(strikes[i], goal_steps[i], e["control_steps"], G, meas.strike.goals, meas.j_min, strike.V_MIN)
+        if record:
+            e = eps[0]
+            os.makedirs(os.path.dirname(os.path.abspath(record)), exist_ok=True)
+            extra = {}
+            if strike is not None:
+                verdict = f"goals {e['goals_reached']}/{G}; with strikes required {e['goals_reached_with_strikes']}/{G}; strikes: " + (
+                    ", ".join(f"{v:.2f} m/s {j:.2f} N s ({'counts' if v >= strike.V_MIN and j >= meas.j_min else 'no'})"
+                              for _, j, v in e["strikes"][:3]) or "none")  # fmt: skip
+                extra = {"j_min": meas.j_min, "verdict": verdict}
+            else:
+                extra = {"verdict": f"goals {e['goals_reached']}/{G}, {e['end']}"}
+            np.savez_compressed(record, qpos=np.array(rec["qpos"]), nail_force=np.array(rec["nail_force"]), goal=np.array(rec["goal"]),
+                                goals=G, timestep=CONTROL_DT, scene=scene, **extra)  # fmt: skip
         return eps
 
-    eps = rollout(gate=False)  # DexToolBench's goal advance: its goal fraction
+    eps = rollout(gate=False, record=a.record)  # DexToolBench's goal advance: its goal fraction
     # with strikes required: a policy trained with --strike sees the gate, and strikes when it holds the next goal back, so
     # its episodes are run again with the gate on; strike.py's measure still decides what counts. Any other policy does not
     # see the gate, so its gated episodes would be the same up to the first missed strike: its ungated episodes are used.
-    gated = rollout(gate=True) if strike is not None and trained_strike else None
+    gated = rollout(gate=True, record=a.record and a.record.replace(".npz", "_gated.npz")) if strike is not None and trained_strike else None
     row = {"ckpt": a.ckpt, "iteration": ck.get("iteration"), "sim_steps": ck.get("sim_steps"), "tool": args.tool, "task": args.task, "algo": args.algo, "scene": scene,
            "goals": G, "tolerance": a.tolerance, "train_tolerance": ck.get("tol"), "trained_with_strike": trained_strike,
            "mean_goal_pct": float(np.mean([e["goal_pct"] for e in eps]))}  # fmt: skip
