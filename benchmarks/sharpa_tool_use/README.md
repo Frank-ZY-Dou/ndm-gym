@@ -96,8 +96,9 @@ Grasp to Act releases no tool models or demonstrations, so both tasks are rebuil
 
 - **Tools.** Each tool is built from boxes to the paper's sizes and masses: the saw has a 26 cm blade and a closed loop
   handle (365 g), and the knife an 8-inch blade (155 g). The blade's edge is a 2 mm capsule, for stable contacts.
-- **Workpieces.** Each is fixed geometry on SimToolReal's table without the nail: a drywall panel standing on edge for
-  Saw, and a cucumber on a cutting board for Cut. The blade presses on them through real contacts. Their friction is 0.3.
+- **Workpieces.** Each is fixed geometry on SimToolReal's table without the nail: a 4 cm thick panel standing on edge for
+  Saw, and a cucumber on a cutting board for Cut. Grasp to Act saws 12.7 mm drywall; the panel is thicker so that the
+  blade has room on its top edge. The blade presses on them through real contacts. Their friction is 0.3.
 - **Goals.** The tool starts lying flat beside the workpiece. It is lifted, turned upright with the edge down, and
   lowered onto the cut line, then strokes forward and back along it: 12 strokes of 14 cm for Saw, and 16 of 10 cm for
   Cut. That gives 109 and 107 goals, 97 of them on the cut line. The goals are written in DexToolBench's format, with

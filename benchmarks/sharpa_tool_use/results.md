@@ -191,11 +191,11 @@ force. Getting there took three changes to the first design:
 
 - **The press's point.** Pressed at its centre of mass, which lies toward the handle, the knife turned about its single
   contact with the cucumber and dropped 2 to 3 cm. It is now pressed above the cut line.
-- **The edge capsule.** With the blade's thin box as the edge, the edge sank further into the drywall than the blade's
+- **The edge capsule.** With the blade's thin box as the edge, the edge sank further into the panel than the blade's
   half thickness. Where the saw runs past the panel's end, MuJoCo then pushed it out through the end face, along the
   stroke: friction read 0.65 times the normal force. A 2 mm capsule as the edge keeps the contact on its round surface.
-- **The drywall's top stays flat.** A round top (a capsule along the cut line) let the blade roll off it sideways.
+- **The panel's top stays flat.** A round top (a capsule along the cut line) let the blade roll off it sideways.
 
-Saw's handle loop also starts at the blade's mid-height, so that its lower bar clears the drywall at the forward
+Saw's handle loop also starts at the blade's mid-height, so that its lower bar clears the panel at the forward
 stroke's end. Without the robot pressing a tool over the cut, the press here stands in for the hand's. `F_min` and
 `k_res` are still to be set from these strokes.

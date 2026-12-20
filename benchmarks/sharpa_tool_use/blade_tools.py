@@ -12,14 +12,15 @@ Each tool's frame has x along the blade toward its tip, y from the edge to the s
 across the blade. The origin is at the blade's centre, so the keypoints that the goals compare follow the blade. Each
 part's mass is set, and MuJoCo computes the inertia from the parts. The blade's edge is a capsule of radius EDGE_R below
 the blade's box, for its contacts: the edge sinks up to about 2 mm into the workpiece under a 10 N press (MuJoCo's soft
-contacts), and an edge thinner than that is resolved through the nearest face of the workpiece, which near the drywall's
+contacts), and an edge thinner than that is resolved through the nearest face of the workpiece, which near the panel's
 end is its end face, pushing the saw along the stroke; on the round cucumber a thin box goes through. The edge is thicker
 than the blade (1.5 mm and 2 mm) for this.
 
 The workpieces are fixed geometry on SimToolReal's table without the nail. The material is not simulated (README): the
 blade presses on the workpiece's surface, and the cut depth will be a task variable.
 
-- Saw: a drywall panel standing on edge, 12.7 mm thick, 22 cm long and 10 cm tall. Its top edge is the cut line.
+- Saw: a panel standing on edge, 4 cm thick (PANEL_THICK), 22 cm long and 10 cm tall. Its top edge is the cut line.
+  Grasp to Act saws 12.7 mm drywall; the panel is thicker so that the blade has room on its top edge.
 - Cut: a cucumber, a capsule 4 cm across and 20 cm long, lying on a cutting board. The cut is 5 cm from its end.
 
 The workpieces' friction is a first choice (0.3), and their geom priority makes it the contact's. The resistance to the
@@ -112,17 +113,18 @@ class BladeTool:
 
 BAR = 0.009  # half the width of the saw handle's bars
 EDGE_R = 0.002  # the radius of the blades' edge capsules (m)
+PANEL_THICK = 0.04  # the saw's panel (m)
 SAW = BladeTool(
     task="saw",
     parts=(
         *blade(0.13, -0.0375, 0.0375, 0.00075, 0.160),
-        # the loop from the blade's mid-height up, so that its lower bar clears the drywall at the forward stroke's end
+        # the loop from the blade's mid-height up, so that its lower bar clears the panel at the forward stroke's end
         Part("handle_front", (-0.139, 0.0575, 0.0), (BAR, 0.0575, 0.012), 0.05125),
         Part("handle_grip", (-0.236, 0.0575, 0.0), (BAR, 0.0575, 0.012), 0.05125),
         Part("handle_top", (-0.1875, 0.106, 0.0), (0.0575, BAR, 0.012), 0.05125),
         Part("handle_bottom", (-0.1875, 0.009, 0.0), (0.0575, BAR, 0.012), 0.05125),
     ),
-    work=(WorkGeom("workpiece", "box", (-0.10, 0.0, TABLE_Z + 0.05), (0.00635, 0.11, 0.05), WORK_RGBA),),
+    work=(WorkGeom("workpiece", "box", (-0.10, 0.0, TABLE_Z + 0.05), (PANEL_THICK / 2, 0.11, 0.05), WORK_RGBA),),
     start_xy=(0.10, -0.06),
     cut=(-0.10, 0.0, TABLE_Z + 0.10),
     stroke=0.07,
