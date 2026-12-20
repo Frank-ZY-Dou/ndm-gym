@@ -98,8 +98,16 @@ while the goal is not struck.
 **Log.** The trainer logs the strike goals struck per 1,000 steps, and the impulse model's recall, false-positive rate and
 mean error on the steps in contact, in units of J_min.
 
-**Evaluation.** `evaluate_sharpa --table strike` runs the strike's rule beside the policy's task on the same states, for any
-policy, and reports two measures: the goal fraction with the gate on, and the strike goals struck per episode.
+**Evaluation.** `evaluate_sharpa --table strike` measures the strikes as the stage-2 checks do, for any policy, with
+`strike.py`'s `Strikes` and `episode_strikes`. A strike goal counts as struck only if `Strikes.struck_between` finds a
+strike at least 1 m/s fast and J_min strong between the goals before and after it, so a slow push past J_min fails. The
+goals advance without the gate, and each episode reports three measures:
+- DexToolBench's goal fraction;
+- the goal fraction with each strike required: the goals up to the first strike goal reached without a strike;
+- the strike goals struck.
+
+A policy trained with `--strike` swings when the gate holds the next goal back, so its episodes are also run with the gate
+on. Its last two measures come from those episodes, still decided by `Strikes.struck_between`.
 
 ## Methods
 
@@ -122,5 +130,9 @@ carried by the task's own transition:
 - no noise but a shift of up to 1 cm of the tool's start in x and y;
 - a goal is reached within 1 cm × 1.5 for one step;
 - the score is the fraction of goals reached.
+
+**Interaction count.** `sim_steps`, in the log and in every checkpoint, counts every control step of every world. That
+includes the warmup at each start: a `--resume` refills the replay, which is not saved. The count carries across
+`--resume`, as SimToolReal's rl_games counts and saves its frames.
 
 No named configuration (`--config`) is measured yet.

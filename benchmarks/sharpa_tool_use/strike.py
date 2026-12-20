@@ -6,7 +6,9 @@ over its first ``STRIKE_WINDOW`` control steps (33 ms at 60 Hz), and its speed i
 striking point at the start of that first step. A strike counts when its speed is at least ``V_MIN`` and its impulse at
 least ``J_min``, the tool's mass times ``J_MIN_SPEED``. The speed is the tool's own motion, so an arm pushing a slow head
 into the nail does not make a strike, however large the impulse it presses through the grasp. A strike goal is struck
-when a counting strike starts between the goals before and after it.
+when a counting strike starts between the goals before and after it. With strikes required, the goal after a strike goal
+waits for its strike: an episode's goals count up to the first strike goal it reached without striking
+(``episode_strikes``, which the policy checks and ``ndm_gym.evaluate_sharpa`` both report).
 """
 
 from __future__ import annotations
@@ -89,3 +91,42 @@ class Strikes:
     def struck_between(self, start: int, end: int, j_min: float, v_min: float = V_MIN) -> bool:
         """Whether a strike that starts in [start, end] is at least v_min fast and j_min strong."""
         return any(start <= s["step"] <= end and s["speed"] >= v_min and s["impulse"] >= j_min for s in self.strikes)
+
+
+def strike_goal_spans(goal_steps: list[int], steps: int, strike_goals) -> dict[int, tuple[int, int]]:
+    """For each strike goal that became current, the control steps from the one that reached the goal before it to the one
+    that reached the goal after it (or the episode's last step): the head may meet the nail just before or just after the
+    strike goal's pose. ``goal_steps``: the control step at which each goal was reached, counting steps from 1."""
+    return {
+        g: (goal_steps[g - 1] if 0 < g <= len(goal_steps) else 0, goal_steps[g + 1] if g + 1 < len(goal_steps) else steps)
+        for g in strike_goals
+        if g <= len(goal_steps)
+    }
+
+
+def goals_with_strikes(goals_reached: int, struck: dict[int, bool], strike_goals) -> int:
+    """The goals reached when the goal after each strike goal waits for its strike: those up to and including the first
+    strike goal reached without being struck."""
+    for g in sorted(strike_goals):
+        if g < goals_reached and not struck.get(g, False):
+            return g + 1
+    return goals_reached
+
+
+def episode_strikes(strikes: Strikes, goal_steps: list[int], steps: int, goals: int, strike_goals, j_min: float,
+                    v_min: float = V_MIN) -> dict:  # fmt: skip
+    """An episode's strike measures, from its strikes and the steps at which it reached its goals: every strike (step,
+    N s, m/s); for each strike goal, the largest strike impulse in its span (whatever the speed) and whether a strike there
+    was both v_min fast and j_min strong (``Strikes.struck_between``); the strike goals struck; and the goals reached
+    with each strike required, beside DexToolBench's goals reached (``len(goal_steps)``)."""
+    spans = strike_goal_spans(goal_steps, steps, strike_goals)
+    struck = {g: strikes.struck_between(*span, j_min, v_min) for g, span in spans.items()}
+    with_strikes = goals_with_strikes(len(goal_steps), struck, strike_goals)
+    return {
+        "strikes": [[s["step"], s["impulse"], s["speed"]] for s in strikes.strikes],
+        "strike_goal_impulse_Ns": {str(g): strikes.largest_between(*span) for g, span in spans.items()},
+        "strike_goal_struck": {str(g): x for g, x in struck.items()},
+        "strike_goals_struck": sum(struck.values()),
+        "goals_reached_with_strikes": with_strikes,
+        "goal_pct_with_strikes": 100.0 * with_strikes / goals,
+    }

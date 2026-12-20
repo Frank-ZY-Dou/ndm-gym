@@ -11,12 +11,19 @@
 - an episode ends when every goal is reached, at a termination (the tool below 0.1 m, a fingertip 1.5 m from it), or after
   600 control steps without reaching a goal.
 
-The score is the fraction of the task's goals reached. On the strike table, the strike's rule (tasks.sharpa_tool.StrikeSpec,
-J_min the tool's mass times 1 m/s, v_min 1 m/s) is also run beside the policy's task on the same states, whatever the
-policy: the goals reached with the goal after each strike goal waiting for its strike (the README's force success), and
-the strike goals struck. A policy trained with ``--strike`` sees the strike in its observation; its strike's geometry is the
-strike table's, and on the plain table nothing gates its goals. Writes one JSON with every episode's goals, end, nail
-impulse and strike measures (``--out``, or printed).
+The score is the fraction of the task's goals reached. On the strike table, the strikes are also measured as the study's
+stage-2 checks measure them (benchmarks/sharpa_tool_use/strike.py, ``Strikes`` and ``episode_strikes``), whatever the
+policy: each control step's impulse on the nail and the striking point's downward speed at its start make the strikes;
+a strike goal is struck by a strike at least v_min (1 m/s) fast and J_min (the tool's mass times 1 m/s) strong
+(``Strikes.struck_between``) between the goals before and after it. Each episode reports DexToolBench's goal fraction,
+the goal fraction with each strike required (its goals up to the first strike goal reached without a strike; the
+README's force success), and the strike goals struck. The goals advance as DexToolBench's, without the gate, so the
+first fraction is DexToolBench's. A policy that does not see the strike gets the other two from the same episodes. A
+policy trained with ``--strike`` sees the strike in its observation (the strike table's geometry) and swings when the
+gate holds the next goal back, so its episodes are run again with the gate on (``gated_episodes``), and the other two
+come from those; strike.py's measure still decides what counts there, so a hit the task's rule took but
+``Strikes.struck_between`` does not stops the count at its strike goal. Writes one JSON with every episode's
+goals, end, nail impulse and strike measures (``--out``, or printed).
 
 Run: ``python -m ndm_gym.evaluate_sharpa --ckpt logs/<run>/last.pt --episodes 10``
 """
@@ -24,11 +31,23 @@ Run: ``python -m ndm_gym.evaluate_sharpa --ckpt logs/<run>/last.pt --episodes 10
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import os
 
 import numpy as np
 import torch
+
+
+def load_strike():
+    """benchmarks/sharpa_tool_use/strike.py, the study's strike measure (it also runs in SimToolReal's environment, so it
+    is a file of its own, not part of the package)."""
+    from ndm_gym.train_sharpa import REPO
+
+    spec = importlib.util.spec_from_file_location("sharpa_strike", os.path.join(REPO, "benchmarks", "sharpa_tool_use", "strike.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
 
 
 def main():
@@ -44,6 +63,13 @@ def main():
     p.add_argument("--episodes", type=int, default=10)
     p.add_argument("--start_noise", type=float, default=0.01)
     p.add_argument("--seed", type=int, default=0)
+    p.add_argument(
+        "--tolerance",
+        type=float,
+        default=0.01,
+        help="the goal tolerance (m, times 1.5 for the keypoints): DexToolBench's 0.01; another value is a diagnostic, "
+        "e.g. the checkpoint's training tolerance (its 'train_tolerance'), not DexToolBench's score",
+    )
     p.add_argument("--out", default=None)
     a = p.parse_args()
 
@@ -54,61 +80,91 @@ def main():
     goals_path = args.goals or default_goals(args.tool, args.task)
     trained_strike = bool(getattr(args, "strike", False))
     strike_scene = args.scene or default_scene(args.tool, args.task)  # the training's, which has the nail
-    model, task, start = build(scene, goals_path, dev, args.arm_moving_average, tolerance=0.01, success_steps=1, strike=trained_strike,
-                               strike_scene=strike_scene, strike_gate=a.table == "strike")  # fmt: skip
-    rule = None  # the strike's rule beside the policy's task, on the strike table
+    meas, strike = None, None  # on the strike table: the strike's geometry (the striking point's speed), and strike.py
     if a.table == "strike":
-        _, rule, _ = build(scene, goals_path, dev, args.arm_moving_average, tolerance=0.01, success_steps=1, strike=True)
-    pi = RobomimicPolicy(task.obs_dim, task.goal_frame_dim * args.goal_frames, task.nu).to(dev)
-    pi.load_state_dict(ck["pi"])
-    pi.eval()
+        _, meas, _ = build(scene, goals_path, dev, args.arm_moving_average, tolerance=a.tolerance, success_steps=1, strike=True)
+        strike = load_strike()
     n = a.episodes
-    sim = SharpaSim(model, task, start, n, dev, nconmax=args.nconmax, njmax=args.njmax, goal_timeout=600, z_offset=0.03)
     rng = np.random.default_rng(a.seed)
     xy = np.zeros((n, 2))
     xy[1:] = rng.uniform(-a.start_noise, a.start_noise, (n - 1, 2))
-    sim.reset(torch.ones(n, dtype=torch.bool, device=dev), noise=False, xy=torch.tensor(xy, dtype=torch.float32, device=dev))
-    ended = torch.zeros(n, dtype=torch.bool, device=dev)
-    goals = torch.zeros(n, dtype=torch.long, device=dev)
-    steps = torch.zeros(n, dtype=torch.long, device=dev)
-    reason = ["running"] * n
-    impulse, peak_j = torch.zeros(n, device=dev), torch.zeros(n, device=dev)
-    S0 = unflatten_state(sim.state(), task.nq)
-    rts = rule.start_state(S0, rule.fk(S0[0]), sim.ts.u) if rule is not None else None
-    gated_goals, struck = torch.zeros(n, dtype=torch.long, device=dev), torch.zeros(n, dtype=torch.long, device=dev)
-    with torch.no_grad():
-        while not bool(ended.all()):
-            S, ts = unflatten_state(sim.state(), task.nq), sim.ts
-            fk = task.fk(S[0])
-            u = task.targets(pi(task.obs(S, fk, ts), task.goal(S, fk, ts, args.goal_frames)), ts.u)
-            s1, _, term, done, _, j, m = sim.step(u, reset=False)
-            live = ~ended
-            if rule is not None:
-                S1 = unflatten_state(s1, task.nq)
-                _, rts, _, mr = rule.transition(S1, rule.fk(S1[0]), rts, u, j)
-                gated_goals = torch.where(live, rts.g, gated_goals)
-                struck += (live & mr["struck_now"]).long()
-            goals = torch.where(live, m["g"], goals)
-            steps = torch.where(live, m["t"], steps)
-            impulse += torch.where(live, j, 0.0)
-            peak_j = torch.maximum(peak_j, torch.where(live, j, 0.0))
-            for i in torch.nonzero(done & live).flatten().tolist():
-                reason[i] = "all_goals" if int(m["g"][i]) >= task.num_goals else "terminated" if bool(term[i]) else "timeout"
-            ended |= done
-    G = task.num_goals
-    eps = [{"start_offset_xy_m": xy[i].tolist(), "goals_reached": int(goals[i]), "goal_pct": 100.0 * int(goals[i]) / G, "end": reason[i],
-            "control_steps": int(steps[i]), "nail_impulse_Ns": float(impulse[i]), "largest_step_impulse_Ns": float(peak_j[i]),
-            **({"gated_goals_reached": int(gated_goals[i]), "gated_goal_pct": 100.0 * int(gated_goals[i]) / G,
-                "strike_goals_struck": int(struck[i])} if rule is not None else {})}
-           for i in range(n)]  # fmt: skip
-    row = {"ckpt": a.ckpt, "iteration": ck.get("iteration"), "tool": args.tool, "task": args.task, "algo": args.algo, "scene": scene,
-           "goals": G, "train_tolerance": ck.get("tol"), "trained_with_strike": trained_strike,
+    pi, G = None, None
+
+    def rollout(gate: bool) -> list[dict]:
+        """The episodes from the evaluation's starts, with the policy's task gating the goal after each strike goal or
+        not; on the strike table, each episode's strikes measured by strike.py."""
+        nonlocal pi, G
+        model, task, start = build(scene, goals_path, dev, args.arm_moving_average, tolerance=a.tolerance, success_steps=1,
+                                   strike=trained_strike, strike_scene=strike_scene, strike_gate=gate)  # fmt: skip
+        if pi is None:
+            pi = RobomimicPolicy(task.obs_dim, task.goal_frame_dim * args.goal_frames, task.nu).to(dev)
+            pi.load_state_dict(ck["pi"])
+            pi.eval()
+        sim = SharpaSim(model, task, start, n, dev, nconmax=args.nconmax, njmax=args.njmax, goal_timeout=600, z_offset=0.03)
+        sim.reset(torch.ones(n, dtype=torch.bool, device=dev), noise=False, xy=torch.tensor(xy, dtype=torch.float32, device=dev))
+        ended = torch.zeros(n, dtype=torch.bool, device=dev)
+        goals = torch.zeros(n, dtype=torch.long, device=dev)
+        steps = torch.zeros(n, dtype=torch.long, device=dev)
+        reason = ["running"] * n
+        impulse, peak_j = torch.zeros(n, device=dev), torch.zeros(n, device=dev)
+        strikes = [strike.Strikes() for _ in range(n)] if strike is not None else None
+        goal_steps = [[] for _ in range(n)]  # the control step (from 1) at which each goal was reached
+        k = 0
+        with torch.no_grad():
+            while not bool(ended.all()):
+                S, ts = unflatten_state(sim.state(), task.nq), sim.ts
+                fk = task.fk(S[0])
+                u = task.targets(pi(task.obs(S, fk, ts), task.goal(S, fk, ts, args.goal_frames)), ts.u)
+                speed = meas.striking(S)[1] if meas is not None else None  # at the step's start
+                g_before = ts.g.clone()
+                s1, _, term, done, _, j, m = sim.step(u, reset=False)
+                k += 1
+                live = ~ended
+                for i in torch.nonzero(live).flatten().tolist():
+                    goal_steps[i] += [k] * (int(m["g"][i]) - int(g_before[i]))
+                if strikes is not None:
+                    for i, (ji, vi, li) in enumerate(zip(j.tolist(), speed.tolist(), live.tolist(), strict=True)):
+                        if li:
+                            strikes[i].update(k, ji, vi)
+                goals = torch.where(live, m["g"], goals)
+                steps = torch.where(live, m["t"], steps)
+                impulse += torch.where(live, j, 0.0)
+                peak_j = torch.maximum(peak_j, torch.where(live, j, 0.0))
+                for i in torch.nonzero(done & live).flatten().tolist():
+                    reason[i] = "all_goals" if int(m["g"][i]) >= task.num_goals else "terminated" if bool(term[i]) else "timeout"
+                ended |= done
+        G = task.num_goals
+        eps = [{"start_offset_xy_m": xy[i].tolist(), "goals_reached": int(goals[i]), "goal_pct": 100.0 * int(goals[i]) / G,
+                "end": reason[i], "control_steps": int(steps[i]), "steps_at_goals": goal_steps[i],
+                "nail_impulse_Ns": float(impulse[i]), "largest_step_impulse_Ns": float(peak_j[i])}
+               for i in range(n)]  # fmt: skip
+        if strikes is not None:
+            for i, e in enumerate(eps):
+                assert len(goal_steps[i]) == e["goals_reached"]
+                e |= strike.episode_strikes(strikes[i], goal_steps[i], e["control_steps"], G, meas.strike.goals, meas.j_min, strike.V_MIN)
+        return eps
+
+    eps = rollout(gate=False)  # DexToolBench's goal advance: its goal fraction
+    # with strikes required: a policy trained with --strike sees the gate, and strikes when it holds the next goal back, so
+    # its episodes are run again with the gate on; strike.py's measure still decides what counts. Any other policy does not
+    # see the gate, so its gated episodes would be the same up to the first missed strike: its ungated episodes are used.
+    gated = rollout(gate=True) if strike is not None and trained_strike else None
+    row = {"ckpt": a.ckpt, "iteration": ck.get("iteration"), "sim_steps": ck.get("sim_steps"), "tool": args.tool, "task": args.task, "algo": args.algo, "scene": scene,
+           "goals": G, "tolerance": a.tolerance, "train_tolerance": ck.get("tol"), "trained_with_strike": trained_strike,
            "mean_goal_pct": float(np.mean([e["goal_pct"] for e in eps]))}  # fmt: skip
-    if rule is not None:
-        row |= {"strike_goals": len(rule.strike.goals), "j_min_Ns": rule.j_min, "mean_gated_goal_pct": float(np.mean([e["gated_goal_pct"] for e in eps])),
-                "mean_strike_goals_struck": float(np.mean([e["strike_goals_struck"] for e in eps]))}  # fmt: skip
+    if strike is not None:
+        req = gated if gated is not None else eps  # the episodes whose strikes are required
+        row |= {"strike_goals": list(meas.strike.goals), "j_min_Ns": meas.j_min, "v_min_m_s": strike.V_MIN,
+                "with_strikes_from": "gated episodes" if gated is not None else "the same episodes",
+                "mean_goal_pct_with_strikes": float(np.mean([e["goal_pct_with_strikes"] for e in req])),
+                "strike_goals_struck": int(sum(e["strike_goals_struck"] for e in req)), "strike_goals_total": len(meas.strike.goals) * n}  # fmt: skip
     row["episodes"] = eps
-    print(json.dumps(row, indent=1) if a.out is None else f"mean_goal_pct {row['mean_goal_pct']:.1f}", flush=True)
+    if gated is not None:
+        row["gated_episodes"] = gated
+    summary = f"mean_goal_pct {row['mean_goal_pct']:.1f}"
+    if strike is not None:
+        summary += f" with_strikes {row['mean_goal_pct_with_strikes']:.1f} struck {row['strike_goals_struck']}/{row['strike_goals_total']}"
+    print(json.dumps(row, indent=1) if a.out is None else summary, flush=True)
     if a.out:
         os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
         with open(a.out, "w") as f:

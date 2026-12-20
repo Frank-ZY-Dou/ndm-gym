@@ -386,3 +386,26 @@ def test_simulator_matches_mujoco(setup):
         assert float(impulse[0]) == pytest.approx(J, rel=0.05, abs=1e-4)
         hits += J > 0
     assert hits > 0
+
+
+@GPU
+def test_interaction_count_across_resume(tmp_path, monkeypatch):
+    """train_sharpa's sim_steps counts every control step of every world, each start's warmup too (a resume refills the
+    replay), and carries across --resume, as SimToolReal's rl_games counts and saves its frames."""
+    import csv
+
+    from ndm_gym import train_sharpa
+
+    monkeypatch.setattr(torch, "compile", lambda f=None, **_: f if f is not None else (lambda g: g))
+    n, w = 16, 10  # the warmup fills the world model's 8-step windows
+    base = ["--tool", "claw_hammer", "--task", "swing_down", "--num_envs", str(n), "--warmup_steps", str(w), "--log_every", "1",
+            "--ckpt_every", "100", "--wm_only_iters", "100", "--buffer_steps", "64", "--wm_batch", "64", "--log_dir", str(tmp_path)]  # fmt: skip
+    last = str(tmp_path / "last.pt")
+    train_sharpa.main([*base, "--iterations", "2"])
+    assert torch.load(last, weights_only=False)["sim_steps"] == (w + 2) * n
+    train_sharpa.main([*base, "--iterations", "4", "--resume", last])
+    ck = torch.load(last, weights_only=False)
+    assert ck["iteration"] == 4 and ck["sim_steps"] == (2 * w + 4) * n and ck["sim_steps_with_warmup"]
+    with open(tmp_path / "train_log.csv") as f:
+        logged = [int(float(r["sim_steps"])) for r in csv.DictReader(f)]
+    assert logged == [(w + 1) * n, (w + 2) * n, (2 * w + 3) * n, (2 * w + 4) * n]

@@ -14,7 +14,12 @@ TerminationCfg). The scene is ``benchmarks/sharpa_tool_use/build_scene.py``'s: b
 An iteration is one control step of every world, ``--wm_batches`` world-model steps and, after ``--wm_only_iters``, one
 policy (and critic) update. Writes ``train_log.csv``, ``args.json`` and ``last.pt`` to ``--log_dir`` (``--ckpt_keep``:
 also ``ckpt_<iteration>.pt`` at every ``--ckpt_every``). ``--resume`` continues from a run's ``last.pt``; the replay is
-not saved.
+not saved, so every start, a resume too, refills it with ``--warmup_steps`` control steps before its first iteration.
+
+The interaction count (``sim_steps``, logged and saved in every checkpoint) is every control step of every world: the
+iterations' and every start's warmup, carried across ``--resume``. SimToolReal's training (rl_games) counts its frames
+the same way, every step of every environment, carried in its checkpoints (``frame``), so the conditions' budgets are
+measured alike (benchmarks/sharpa_tool_use/README.md, "Conditions").
 
 Run: ``python -m ndm_gym.train_sharpa --tool claw_hammer --task swing_down --log_dir logs/<run>``
 """
@@ -157,8 +162,8 @@ def build(scene_path: str, goals_path: str, device: str, arm_moving_average: flo
     return model, ToolTask(scene, kin, goals, cfg, tolerance=tolerance, device=device, strike=spec), start
 
 
-def main():
-    args = parse_args()
+def main(argv: list[str] | None = None):
+    args = parse_args(argv)
 
     import torch
 
@@ -210,6 +215,8 @@ def main():
     average = hand_fast.PolicyAverage(algo.pi, args.pi_ema) if args.pi_ema > 0 else None  # --pi_ema
     pi_lr = PolicyLR(args)  # --pi_lr_mult
     start_it, wall_offset, tol_changed, tol = 0, 0.0, 0, args.tolerance  # tol: the task's tolerance (task.tol) on the host
+    N = args.num_envs
+    sim_steps = 0  # every control step of every world, warmups included (the module's docstring)
     if resume_ck is not None:
         algo.load_state_dict(resume_ck if average is None else average.resume(resume_ck))
         pi_lr.load_state_dict(resume_ck)
@@ -217,23 +224,28 @@ def main():
         tol = resume_ck["tol"]
         task.tol.fill_(tol)
         tol_changed = resume_ck["tol_changed"]
+        sim_steps = resume_ck["sim_steps"]
+        if not resume_ck.get("sim_steps_with_warmup", False):  # an older checkpoint: iteration x N, its one warmup left out
+            sim_steps += resume_ck["args"]["warmup_steps"] * N
+            print(f"--resume: the checkpoint's sim_steps left out its warmup; counting it: {sim_steps}", flush=True)
         del resume_ck
     buffer = ReplayBuffer(args.buffer_steps, args.num_envs, dev, fields=replay_fields(task), priorities=False)
     buffer.window_keys = WINDOW_KEYS
     if args.update_graphs:  # the graphs read the replay's write head and fill level on the device
         buffer.use_device_ptr(device_size=True)
-    N = args.num_envs
     acc = {k: torch.zeros((), device=dev) for k in ACC_KEYS}
     last_goals = torch.zeros(N, dtype=torch.long, device=dev)
 
     def collect():
+        nonlocal sim_steps
         collect_step(sim, task, algo, buffer, args, acc, last_goals)
+        sim_steps += N
 
     wm_update, policy_update = hand_fast.update_functions(algo, buffer, args, average)
 
     def save(iteration: int, keep: bool = False):
-        ck = {**algo.state_dict(), **pi_lr.state_dict(), "iteration": iteration, "wall_time": time.time() - t_start, "sim_steps": iteration * N,
-              "tol": tol, "tol_changed": tol_changed, "args": vars(args)}  # fmt: skip
+        ck = {**algo.state_dict(), **pi_lr.state_dict(), "iteration": iteration, "wall_time": time.time() - t_start, "sim_steps": sim_steps,
+              "sim_steps_with_warmup": True, "tol": tol, "tol_changed": tol_changed, "args": vars(args)}  # fmt: skip
         if average is not None:  # --pi_ema: 'pi' is the average (the policy evaluated), 'pi_live' the trained policy
             ck = average.checkpoint(ck)
         last = os.path.join(args.log_dir, "last.pt")
@@ -241,7 +253,8 @@ def main():
         os.replace(last + ".tmp", last)
         if keep:  # what evaluate_sharpa reads of a checkpoint
             torch.save(
-                {k: ck[k] for k in ("pi", "wm", "iteration", "wall_time", "tol", "args")}, os.path.join(args.log_dir, f"ckpt_{iteration:06d}.pt")
+                {k: ck[k] for k in ("pi", "wm", "iteration", "wall_time", "sim_steps", "tol", "args")},
+                os.path.join(args.log_dir, f"ckpt_{iteration:06d}.pt"),
             )
 
     for _ in range(args.warmup_steps):
@@ -275,7 +288,7 @@ def main():
             vals = torch.stack([*(torch.stack(agg[k]).mean() if agg[k] else nan for k in agg), *(acc[k] for k in ACC_KEYS)]).tolist()
             means, a = vals[: len(agg)], dict(zip(ACC_KEYS, vals[len(agg) :], strict=True))
             done, now = max(a["done"], 1.0), time.time()
-            row = [it, (now - t_start) / 3600, it * N, *means, a["r"] / a["steps"], a["ep_goals"] / done, a["ep_lifted"] / done,
+            row = [it, (now - t_start) / 3600, sim_steps, *means, a["r"] / a["steps"], a["ep_goals"] / done, a["ep_lifted"] / done,
                    a["ep_len"] / done, a["term"] / done, 1000 * a["reached"] / a["steps"], a["hit_steps"] / a["steps"], tol,
                    args.log_every / (now - t_log), lr]  # fmt: skip
             row[LOG_COLUMNS.index("struck_per_kstep") : LOG_COLUMNS.index("struck_per_kstep")] = [

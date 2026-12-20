@@ -182,7 +182,9 @@ episode.
 ## Conditions
 
 The conditions share the scenes, the tasks, the forces, the evaluation starts and the interaction budget. Each trains one
-policy per task.
+policy per task. Interaction is counted alike for every condition: every simulator step of every environment, carried
+across resumes. For SimToolReal, that is rl_games' frame count. For SuperTrack and SuperMimic, it is `train_sharpa`'s
+`sim_steps`, which includes the replay's warmup at every start.
 
 - **SuperTrack** and **SuperMimic**, through the library's acceleration and increment world models of the arm, the hand and
   the tool, on MuJoCo-Warp, with the force predictions and terms described under [Forces](#forces). Their objective is
@@ -264,8 +266,11 @@ Perturbed starts are added beside these episodes: arm and finger joints, and the
 **Added measures**, which are not DexToolBench's:
 
 - **held:** whether the tool is still in the hand at the end of the episode;
-- **Hammer, force success:** on `swing_down`, the fraction of goals reached with the strike goals gated by the strike
-  rule, beside DexToolBench's goal fraction without the gate, and the fraction of strike goals struck. Each strike's
+- **Hammer, force success:** on `swing_down`, the fraction of goals reached with each strike required, beside
+  DexToolBench's goal fraction from the same episode, and the strike goals struck. A strike goal is struck when
+  `Strikes.struck_between` finds a strike at least `v_min` fast and `J_min` strong between the goals before and after it.
+  With strikes required, an episode's goals count up to the first strike goal it reached without a strike.
+  (`episode_strikes` in `strike.py`, which both the policy checks and `ndm_gym.evaluate_sharpa` report.) Each strike's
   impulse, speed and peak force are reported beside them;
 - **Saw and Cut, force success:** the cut depth reached at the end of the episode, against its target, and the fraction of
   strokes whose mean normal force exceeds `F_min`. The goal fraction and held are measured with the resistance on;
