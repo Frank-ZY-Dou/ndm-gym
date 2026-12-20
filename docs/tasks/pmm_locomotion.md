@@ -8,6 +8,8 @@ Contributed by [Rubbly](https://github.com/Shimingyi) ([#29](https://github.com/
 <p align="center"><i>PMM's model with its learned world model W in place of the simulator (G, π and W on the CPU, no MuJoCo step), steered by held keys (<code>keys_route.json</code>), G's noise seed 0: run, sprint, a 90° turn, a zigzag of cuts, a sprint reversal, two 135° turns, a stop; 20 s in real time, no fall. The skinned Geno and the ragdoll play the same motion, the body states W predicted; the times are medians per call on 4 CPU threads; the forces are inverse dynamics of the motion W predicts (a non-negative contact fit on Geno's MuJoCo model), as W predicts no forces.</i></p>
 <p align="center"><sub>A render of PMM's networks, trained on LAFAN1-resolved (LAFAN1, © 2018 Ubisoft Entertainment; CC BY-NC-ND 4.0, re-solved onto the Geno character), for non-commercial illustration only; not covered by this repository's MIT license (see <a href="https://github.com/Frank-ZY-Dou/ndm-gym/blob/main/NOTICE">NOTICE</a>).</sub></p>
 
+The video shows the whole key route. The second row of the [home page](../index.md)'s teaser shows three windows of it.
+
 | goal | configuration | result |
 | --- | --- | --- |
 | follow the paper's three benchmark routes in physics | PMM's ONNX export on MuJoCo 3.15.0 (CPU), G's noise seeds 0-2, one character per route and seed | no fall in 9 min; Deliv. 85.0 %, Cover. 96.8 %, Path 19.5 cm |
@@ -26,7 +28,8 @@ python -m benchmarks.pmm_locomotion.evaluate --out pmm/evaluation.json          
 MUJOCO_GL=egl python -m benchmarks.pmm_locomotion.render plain --rollout pmm/tour.npz --out tour.webp --fps 30
 python -m benchmarks.pmm_locomotion.hud --keys benchmarks/pmm_locomotion/keys_route.json --out pmm/route_hud.npz
 MUJOCO_GL=osmesa python -m benchmarks.pmm_locomotion.render hud --rollout pmm/route_hud.npz --out pmm/route_hud.mp4 --jobs 4   # the video above
-MUJOCO_GL=osmesa python -m benchmarks.pmm_locomotion.render hud --rollout pmm/route_hud.npz --out docs/media/pmm/teaser_tile.webp --size 1032 776 --overlay keys,flow --corner tr --key_size 50 --no_mark --no_plan --window 6.6:12.6 --distance 3.4 --look_height 0.85 --smooth 0.25 --jobs 4   # the README teaser's tile
 ```
+
+The teaser tiles' render commands are in the benchmark's [Commands](../../benchmarks/pmm_locomotion/README.md#commands).
 
 The commands, the metrics, every cell, the parity check and the speed: [`benchmarks/pmm_locomotion`](../../benchmarks/pmm_locomotion/README.md). Paper: PMM: Physicalizing the Motion Manifold through Supervised Tracking ([project page](https://physicalizing.github.io/), [arXiv:2612.26671](https://arxiv.org/abs/2612.26671)).

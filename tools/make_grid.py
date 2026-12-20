@@ -52,9 +52,10 @@ The README's grids, from the repository's root:
   python tools/make_grid.py $M/h1/grid.webp --columns 3 --tile 320 180 --quality 50 --hold 0.8 --max_mb 6 --col_labels walk run dance \\
       --row_labels SuperTrack SuperMimic $(for r in st sm; do for t in walk run dance; do echo --clip $M/h1/${t}_$r.webp; done; done)
       (tools/render_humanoid.py's renders of seed 9's rollouts, 8 s windows of walk2_subject3, run1_subject2, dance1_subject1 (--start 16, 59, 56), 640 x 360, --quality 55)
-The teaser: 6 s of the README's own animations in docs/media, eighteen blocks in seven rows of 256 x 192 cells, each tile a box
-that leaves the render's labels and mark out (one mark drawn, --mark); PMM's real-time control a render of 2 x 2 cells' size
-at twice the scale (benchmarks/pmm_locomotion/render.py's teaser tile, 6.6-12.6 s of its held-key route, no mark). Per hand and object,
+The teaser: 6 s of the README's own animations in docs/media, twenty blocks in eight rows of 256 x 192 cells, each tile a box
+that leaves the render's labels and mark out (one mark drawn, --mark); PMM's locomotion a row of three blocks of one 692 x 388
+tile, as tall as two cells, each a render at twice the scale (benchmarks/pmm_locomotion/render.py's teaser tiles: 0.2-6.2 s,
+6.2-12.2 s and 13.4-19.4 s of one run of its held-key route, the held keys in a corner, no mark). Per hand and object,
 the run of the hand grids from the algorithm whose configuration has the lower mean object error (the README's table of the
 teaser's runs); the H1's run from
 SuperTrack's and its dance from SuperMimic's renders, one of each, as the two configurations' return and success are level.
@@ -63,8 +64,8 @@ time and 1.25 times), the Adroit animations at half speed (the hammer from 1 s),
 times real time, the Wuji piano's episode in two windows, the piloted race track a box of the quadrotor grid's SuperTrack tile,
 and dedicated bottom rows of four 2 x 2 NeDO deformable-interaction scenes and four 2 x 2 libuipc multiphysics IPC scenes:
   M=docs/media H=docs/media/hand
-  python tools/make_grid.py $M/teaser.webp --light --mark --columns 4 --row_blocks 4 3 3 4 2 1 1 \\
-      --tile 256 192 --seconds 6 --quality 32 --max_mb 15 \\
+  python tools/make_grid.py $M/teaser.webp --light --mark --columns 4 --row_blocks 4 3 2 3 4 2 1 1 \\
+      --tile 256 192 --seconds 6 --quality 26 --max_mb 15 \\
       --block "LAFAN1 tracking" 3 2 --clip $M/final/dance1_subject2.webp 2.33 40 0 281 211 \\
       --clip $M/final/fight1_subject2.webp 3.42 93 13 245 184 --clip $M/final/jumps1_subject1.webp 2 70 20 248 186 \\
       --clip $M/final/fallAndGetUp2_subject2.webp 1.17 55 34 267 200 --clip $M/final/sprint1_subject2.webp 1.5 61 26 260 195 \\
@@ -73,10 +74,14 @@ and dedicated bottom rows of four 2 x 2 NeDO deformable-interaction scenes and f
       --block "Two G1s" 2 2 --clip $M/boxing/selections_1566.webp 2 2 56 645 484 2 2 \\
       --block Muscles 2 2 --clip $M/musclevae/policies/walk.webp 0.5 0 44 800 298 1 2 \\
       --clip $M/musclevae/policies/run.webp 0.5 0 44 800 298 1 2 \\
-      --block "Real-time control" 2 2 --clip $M/pmm/teaser_tile.webp 0 0 0 1032 776 2 2 \\
-      --block "Human-object interaction" 4 2 --speed 1.5 \\
+      --block "PMM locomotion · start and sprint" 1 1 692 388 --clip $M/pmm/teaser_start.webp 0 0 0 1384 776 \\
+      --block "PMM locomotion · cuts and reversal" 1 1 692 388 --clip $M/pmm/teaser_cuts.webp 0 0 0 1384 776 \\
+      --block "PMM locomotion · sprint and stop" 1 1 692 388 --clip $M/pmm/teaser_stop.webp 0 0 0 1384 776 \\
+      --block "Human-object interaction" 6 2 --speed 1.5 --clip $M/hoi/policies/move_suitcase.webp 0 66 8 268 201 \\
+      --clip $M/hoi/policies/carry_box_over_shoulder.webp 0 36 21 268 201 \\
       --clip $M/hoi/policies/carry_and_place_bread_box.webp 0 30 22 268 201 --clip $M/hoi/policies/move_foam.webp 0 66 8 268 201 \\
       --clip $M/hoi/policies/move_stool-climb.webp 0 66 8 268 201 --clip $M/hoi/policies/push_box.webp 0 39 0 296 222 \\
+      --clip $M/hoi/policies/push_door-hand.webp 0 30 17 268 201 --clip $M/hoi/policies/open_door-feet.webp 0 62 17 268 201 \\
       --clip $M/hoi/policies/open_foldchair-sit.webp 0 36 17 268 201 --clip $M/hoi/policies/roll_ball-hand.webp 0 66 8 268 201 \\
       --clip $M/hoi/policies/topple_wood_board_and_cross.webp 0 32 20 268 201 --clip $M/hoi/policies/truman.webp 0 44 0 268 201 \\
       --block "RoboKit planning" 2 2 --speed 1 --clip $M/robokit/g1_carry.webp 0.2 375 100 343 520 2 1 \\

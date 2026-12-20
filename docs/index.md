@@ -2,6 +2,19 @@
 
 **Neural Dynamics Modeling Gym**: neural world models for controlling physical agents.
 
+[Speedups](speed.md) · [Leaderboard](leaderboard.md) · [Tasks](tasks.md) · [Quickstart](quickstart.md) ·
+[Contributors](#contributors)
+
+<p align="center"><img src="https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/teaser.webp" alt="A grid of looping clips of NDM Gym's tasks, with PMM's real-time locomotion in the second row." width="100%"/></p>
+
+The second row is [PMM's real-time locomotion](tasks/pmm_locomotion.md), steered by held keys with its learned world model
+in place of the simulator. Its three tiles follow one 20 s route from the start and sprint, through the cuts and a reversal, to
+the final sprint and stop.
+
+<sub>The row renders PMM's networks, trained on LAFAN1-resolved (LAFAN1, © 2018 Ubisoft Entertainment; CC BY-NC-ND 4.0), for
+non-commercial illustration only. Like the teaser's other third-party clips, it is not covered by this repository's MIT
+license (see <a href="https://github.com/Frank-ZY-Dou/ndm-gym/blob/main/NOTICE">NOTICE</a>).</sub>
+
 NDM Gym trains controllers of physical agents through neural world models. Algorithms share one pipeline within each task:
 LAFAN1 motion tracking, two G1s on a two-person clip, HDMI's human-object interaction (Isaac Lab 3 with MuJoCo-Warp, the Unitree
 G1 with 29 DoF), MuscleVAE's muscle-actuated character (Newton with MuJoCo-Warp), hand-object tracking with the XHand, the
@@ -66,6 +79,10 @@ See [installation options](installation.md) and the [Quickstart](quickstart.md) 
 The [Leaderboard](leaderboard.md) carries the README's leaderboard and recommended settings; the results with their
 galleries, the ablations and the trained weights are in the [README](https://github.com/Frank-ZY-Dou/ndm-gym#-results) and on
 [Hugging Face](https://huggingface.co/frankzydou/ndm-gym).
+
+## Contributors
+
+{{ readme "🤝 Contributors" }}
 
 ## Citation
 

@@ -11,10 +11,11 @@ draw the NDM Gym mark (``--no_mark``: none).
     MUJOCO_GL=osmesa python -m benchmarks.pmm_locomotion.render hud --rollout pmm/route_hud.npz --out pmm/route_hud.mp4 --jobs 8
     MUJOCO_GL=osmesa python -m benchmarks.pmm_locomotion.render hud --rollout pmm/route_hud.npz --sheet pmm/route_hud_sheet.png \
         --at 3.9,6.0,...
-    MUJOCO_GL=osmesa python -m benchmarks.pmm_locomotion.render hud --rollout pmm/route_hud.npz --out docs/media/pmm/teaser_tile.webp \
-        --size 1032 776 --overlay keys,flow --corner tr --key_size 50 --no_mark --no_plan --window 6.6:12.6 --distance 3.4 \
-        --look_height 0.85 --smooth 0.25 --jobs 8
-        (the README teaser's tile: 2 x 2 of its cells, 516 x 388 px, at twice the size)
+    MUJOCO_GL=osmesa python -m benchmarks.pmm_locomotion.render hud --rollout pmm/route_hud.npz --out docs/media/pmm/teaser_start.webp \
+        --size 1384 776 --overlay keys --corner tr --key_size 50 --no_mark --no_plan --window 0.2:6.2 --distance 2.9 \
+        --look_height 0.66 --smooth 0.25 --quality 60 --jobs 8
+        (the README teaser's three tiles, 692 x 388 px each at twice the size: teaser_start.webp, and with --window 6.2:12.2
+        and 13.4:19.4 teaser_cuts.webp and teaser_stop.webp)
 
 ``plain`` renders a rollout of benchmarks/pmm_locomotion/run.py in the look of tools/render_quadruped.py's ``render_rollout``:
 the character solid and a camera that follows the pelvis from the side; with ``--plan``, G's plan (the motion the tracking

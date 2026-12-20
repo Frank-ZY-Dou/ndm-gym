@@ -5,7 +5,8 @@
 - ``[a] [b]`` outside code is two bracketed texts in these pages, not a reference link (which mkdocstrings' cross-reference
   lookup would try to resolve): the second bracket is escaped.
 - A line ``{{ readme "Title" }}`` is replaced by the README's section ``## Title`` (``readme_section``), so that a page
-  carries what the README carries (the leaderboard, the recommended settings) without a second copy to keep up to date.
+  carries what the README carries (the speedups, the leaderboard, the recommended settings, the contributors) without a
+  second copy to keep up to date.
 
 ``on_nav`` makes the sections' overview pages their sections' own pages (navigation.indexes) without renaming them to index.md.
 """
@@ -13,21 +14,22 @@
 import os
 import re
 
-from mkdocs.structure.pages import Page
-
 OVERVIEWS = {"tasks.md", "tasks/hoi.md", "tasks/muscles.md", "simulators.md", "world_models.md", "algorithms.md"}
 LINK = re.compile(r"\]\((\.\./[^)\s#]+)(#[^)\s]*)?\)")
 FENCE = re.compile(r"^\s*(```|~~~)")
 README = re.compile(r'^\{\{ readme "([^"\n]+)" \}\}$', re.M)
 RELATIVE = re.compile(r"\]\((?!https?://|mailto:|#)([^)\s#]+)(#[^)\s]*)?\)")  # a link to a file of the repository
 ANCHOR = re.compile(r"\]\((#[^)\s]*)\)")  # a link to another section of the README
-
-
-class _OverviewPage(Page):
-    is_index = True  # what the theme's navigation.indexes reads
+MEDIA = re.compile(r'src="(docs/media/[\w/-]+\.webp)"')  # the one relative HTML path a section may hold (no ``..``)
+OWN = re.compile(r'<\w+\s(?:[^>]*\s)?(?:name|id)="([^"]+)"')  # an anchor a section defines
 
 
 def on_nav(nav, config, files):
+    from mkdocs.structure.pages import Page  # here, so that tests/test_docs.py reads the sections without MkDocs
+
+    class _OverviewPage(Page):
+        is_index = True  # what the theme's navigation.indexes reads
+
     def walk(items):
         for item in items:
             if item.is_section:
@@ -42,18 +44,29 @@ def on_nav(nav, config, files):
 def readme_section(title: str, root: str, page_dir: str, repo_url: str) -> str:
     """The README's section ``## title`` without its heading, for a page in ``page_dir``: a link to a file of the repository
     is made relative to the page (a page of the site stays one; any other file then goes to GitHub, as the pages' own
-    ``../`` links do), and a link to another section of the README points at the README on GitHub. A missing section and
-    HTML with a relative path (which would not be rewritten) are errors."""
-    with open(os.path.join(root, "README.md")) as f:
+    ``../`` links do), and a link to another section of the README points at the README on GitHub, while a link to an
+    anchor the section itself defines (``name`` or ``id``) stays in the page. An HTML image of docs/media (WebP, which
+    the site does not copy) is loaded from the repository's main branch, as the pages' own images are. Markdown inside
+    ``<details>`` is rendered (md_in_html). A missing section, a missing image and HTML with any other relative path
+    (which would not be rewritten) are errors."""
+    with open(os.path.join(root, "README.md"), encoding="utf-8") as f:
         parts = re.split(r"^## (.+)\n", f.read(), flags=re.M)
     sections = dict(zip(parts[1::2], parts[2::2]))
     if title not in sections:
         raise KeyError(f"the README has no section '## {title}' (its sections: {sorted(sections)})")
-    body = sections[title].strip("\n")
+
+    def media(m):
+        if not os.path.isfile(os.path.join(root, m.group(1))):
+            raise FileNotFoundError(f"the README's section '## {title}' shows {m.group(1)}, which is not in the repository")
+        return f'src="{repo_url.replace("//github.com/", "//raw.githubusercontent.com/")}/main/{m.group(1)}"'
+
+    body = MEDIA.sub(media, sections[title].strip("\n"))
     if re.search(r'(src|href)="(?!https?://|#)', body):
         raise ValueError(f"the README's section '## {title}' holds HTML with a relative path, which a page of the site cannot include")
+    own = set(OWN.findall(body))
+    body = body.replace("<details>", '<details markdown="1">')
     body = RELATIVE.sub(lambda m: f"]({os.path.relpath(os.path.join(root, m.group(1)), page_dir)}{m.group(2) or ''})", body)
-    return ANCHOR.sub(lambda m: f"]({repo_url}{m.group(1)})", body)
+    return ANCHOR.sub(lambda m: m.group(0) if m.group(1)[1:] in own else f"]({repo_url}{m.group(1)})", body)
 
 
 def on_page_markdown(markdown, page, config, files):

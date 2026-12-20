@@ -46,8 +46,10 @@ MUJOCO_GL=egl python -m benchmarks.pmm_locomotion.render plain --rollout pmm/tou
 # (needs the render extra, scipy and ffmpeg)
 python -m benchmarks.pmm_locomotion.hud --keys benchmarks/pmm_locomotion/keys_route.json --out pmm/route_hud.npz
 MUJOCO_GL=osmesa python -m benchmarks.pmm_locomotion.render hud --rollout pmm/route_hud.npz --out pmm/route_hud.mp4 --jobs 4
-# the README teaser's tile: 6.6-12.6 s, the module flow and the held keys, no mark, 2 x 2 of the teaser's cells at twice the size
-MUJOCO_GL=osmesa python -m benchmarks.pmm_locomotion.render hud --rollout pmm/route_hud.npz --out docs/media/pmm/teaser_tile.webp --size 1032 776 --overlay keys,flow --corner tr --key_size 50 --no_mark --no_plan --window 6.6:12.6 --distance 3.4 --look_height 0.85 --smooth 0.25 --jobs 4
+# the README teaser's three tiles (start, cuts, stop): windows of this one run, the held keys, no mark, 692 x 388 px at twice the size
+for t in start:0.2:6.2 cuts:6.2:12.2 stop:13.4:19.4; do
+  MUJOCO_GL=osmesa python -m benchmarks.pmm_locomotion.render hud --rollout pmm/route_hud.npz --out docs/media/pmm/teaser_${t%%:*}.webp --size 1384 776 --overlay keys --corner tr --key_size 50 --no_mark --no_plan --window ${t#*:} --distance 2.9 --look_height 0.66 --smooth 0.25 --quality 60 --jobs 4
+done
 python -m pytest -q tests/test_pmm_locomotion.py tests/test_pmm_hud.py
 ```
 

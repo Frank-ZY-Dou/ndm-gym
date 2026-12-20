@@ -139,6 +139,7 @@ nav:
           - NablaMimic: algorithms/nablamimic.md
           - NablaPO: algorithms/nablapo.md
   - Benchmarks:
+      - Speedups: speed.md
       - Leaderboard: leaderboard.md
       - Coverage: coverage.md
       - Study reports: benchmarks.md
