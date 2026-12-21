@@ -70,14 +70,20 @@ reference's holding the robots keep. SuperTrack and SuperMimic train the policy,
 - **One state for the pair** (`--shared_state`, with `--paired`, in `ndm-train`; `ndm-eval` takes it from the run's
   `args.json`, else from the checkpoint), behind a flag whose default, off, keeps today's path bit for bit, as
   [#15](https://github.com/Frank-ZY-Dou/ndm-gym/pull/15) put two hands in one state: the pair's two G1s as one
-  instance of the world model and of the policy, for SuperTrack and SuperMimic with the MLP world models. Every batch
-  keeps one robot per row, in pair order (rows j and j + n/2 are an env's two robots, `ndm_gym/pair_order.py`); the
-  networks join each pair's two rows into one input and split their output back into rows. Reward, termination, the
-  losses, the replay's columns, the normalizers, the critic and the per-row kernels stay per robot, so the
-  fused kernels `--st_wm_fused`, `--critic_fused` and `--fused_adam` run with the flag (a GPU test runs them).
+  instance of the world model and of the policy, for SuperTrack and SuperMimic with the MLP and RigidFormer world
+  models. Every batch keeps one robot per row, in pair order (rows j and j + n/2 are an env's two robots,
+  `ndm_gym/pair_order.py`); the networks join each pair's two rows into one input and split their output back into
+  rows. Reward, termination, the losses, the replay's columns, the normalizers, the critic and the per-row kernels stay
+  per robot, so the fused kernels `--st_wm_fused`, `--critic_fused` and `--fused_adam` run with the flag (a GPU test
+  runs them).
   - **The world model** (`pair=True` of the three MLP world models): each robot's features gain the partner's root in
     the robot's heading frame (its position, 3, and its rotation in 6D, 6: 9 terms), and the network reads both robots'
     features and gives both robots' outputs.
+  - **The RigidFormer** (`RigidFormerNet(pair=True)`): each row's tokens are embedded as today, with a side embedding,
+    and the pair's two token sets form one set, of 32 tokens with the `-rf` configurations, so their fused training
+    kernel runs. The rotary positions are in side 1's heading frame, with each robot's registers at its own ground
+    projection. One bias class covers two tokens of different robots. FiLM takes both robots' contexts and partner
+    roots. Each robot is read out on its own, after the set is split back into rows.
   - **The policy** (`PairTrackingPolicy`): one encoder reads both robots' goals and gives one latent, put in both
     rows; one decoder reads that latent and both robots' observation histories and gives both robots' setpoints.
   - **The partner terms** (`PairMDP`): 18 in each robot's observation and in its critic's input, 9 of the partner's
@@ -87,18 +93,23 @@ reference's holding the robots keep. SuperTrack and SuperMimic train the policy,
   - **The replay and the mirror:** the replay draws whole pairs (`ReplayBuffer(pairs=True)`: rows j and j + B/2 are
     partners), `--wm_mirror` mirrors whole pairs (its count rounded down to an even number), and batch sizes count
     robots, as today.
-  - **Refused with a clear error, never a fallback:** `--shared_state` without `--paired`; `--wm_backbone rigidformer`
-    (its pair inputs are left to a later change); `--pi_rollout_clip`, `--imag_fail_starts` and `--wm_fail_windows`
-    and `--wm_sample prioritized`, which pick rows on their own; `--wm_smooth_w`, which calls the world model's
-    network outside the pair's step; `--eprobe_share`, which builds its own policy; `--layout` other than `1GPU`;
-    an odd `--pi_batch` or `--wm_batch`; every other trainer that takes `ndm-train`'s options (`ndm_gym.train_hoi`,
-    `train_hand` and the rest); a resumed run whose `--shared_state` differs from its checkpoint's; and, in
-    `ndm-eval`, a checkpoint with the flag evaluated without `--paired` or with `--group`, and a checkpoint whose
-    flag differs from its run's `args.json` (the task is the pairs' exactly when `args.json` has the flag).
+  - **Refused with a clear error, never a fallback:** `--shared_state` without `--paired`; `--rf_fused_inputs`,
+    `--rf_anchors` above 1 and `--rf_rope_center`; `--rf_fused_train` with a pair of other than 16 or 32 tokens; the G1
+    world models' inference copy and the whole-network inference kernel; `--pi_rollout_clip`, `--imag_fail_starts`
+    and `--wm_fail_windows` and `--wm_sample prioritized`, which pick rows on their own; `--wm_smooth_w`, which calls
+    the world model's network outside the pair's step; `--eprobe_share`, which builds its own policy; `--layout` other
+    than `1GPU`; an odd `--pi_batch` or `--wm_batch`; every other trainer that takes `ndm-train`'s options
+    (`ndm_gym.train_hoi`, `train_hand` and the rest); `tools/wm_diagnose.py`, `tools/grad_stats.py`,
+    `ndm_gym/wmbench/fit.py` and `ndm_gym/wmbench/replay_engine.py`, which would feed the pair's world model rows that
+    are not pairs; a resumed run whose `--shared_state` differs from its checkpoint's; and, in `ndm-eval`, a checkpoint with the flag evaluated without `--paired` or with `--group`, and a
+    checkpoint whose flag differs from its run's `args.json` (the task is the pairs' exactly when `args.json` has the
+    flag).
   - With the flag off, the SuperTrack golden tests and the SuperMimic equivalence tests pass unchanged.
   - Its tests, `tests/test_shared_state.py`: CPU tests of the pair order, the partner terms, the world models, the
-    policy, the replay, the mirror, the algorithms' updates, the refusals and the checkpoints; and, marked slow, a
-    run of each configuration's trainer and its evaluation, and the two-robot scene's rows.
+    RigidFormer's pair inputs, the policy, the replay, the mirror, the algorithms' updates, the refusals and the
+    checkpoints; and, marked slow, a run of each configuration's trainer and its evaluation (the `-rf` runs among
+    them), and the two-robot scene's rows. `tests/test_rf_train.py` (GPU) compares the fused kernels with the plain
+    path for a pair.
 - `tools/pair_hand_gap.py` and `tools/join_hands.py` with their CPU tests (`tests/test_pair_hand_gap.py`,
   `tests/test_join_hands.py`), in this pull request; a CPU test for each new component; a task page in `docs/`,
   `configs.py` entries and renders from `tools/render.py`.

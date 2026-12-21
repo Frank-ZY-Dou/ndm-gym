@@ -59,8 +59,12 @@ def check_shared_state(args) -> None:
     ``args`` take their defaults. The callers check the flag (``Algo``, ``train.parse_args``)."""
     if not getattr(args, "paired", False):
         raise ValueError("--shared_state needs --paired (an env's two robots, one input of the networks)")
-    if getattr(args, "wm_backbone", "mlp") != "mlp":
-        raise ValueError(f"--shared_state: the MLP world model only, not --wm_backbone {args.wm_backbone}")
+    if getattr(args, "wm_backbone", "mlp") == "rigidformer":  # the RigidFormer's pair inputs take one rotary point per body, in the pair's frame
+        for opt, bad, why in (("rf_fused_inputs", getattr(args, "rf_fused_inputs", False), "its kernel writes one robot's inputs"),
+                              ("rf_anchors", getattr(args, "rf_anchors", 1) > 1, "one rotary point per body"),
+                              ("rf_rope_center", getattr(args, "rf_rope_center", False), "the pair's rotary positions are in side 1's frame")):  # fmt: skip
+            if bad:
+                raise ValueError(f"--shared_state: not with --{opt} ({why})")
     for opt, why in _REFUSED.items():
         if getattr(args, opt, 0.0) > 0:
             raise ValueError(f"--shared_state: not with --{opt} ({why})")

@@ -122,7 +122,9 @@ class Scorer:
 
 @torch.no_grad()
 def world_model_states(ckpt: str, win: dict, dev: str, chunk: int = 8192) -> torch.Tensor:
-    """The world model of a training checkpoint rolled over the windows (eager, under the run's autocast): (n, len, 71)."""
+    """The world model of a training checkpoint rolled over the windows (eager, under the run's autocast): (n, len, 71). A
+    ``--shared_state`` checkpoint is refused (ValueError, before any window is stepped): its pair world model would join windows
+    of different robots as pairs."""
     from types import SimpleNamespace
 
     import ndm_gym.core.nets as nets
@@ -130,6 +132,8 @@ def world_model_states(ckpt: str, win: dict, dev: str, chunk: int = 8192) -> tor
     from ndm_gym.wmbench.speed_pair import build_world_model
 
     wm, ta, _ = build_world_model(SimpleNamespace(wm_ckpt=ckpt, wm_args=None), dev)
+    if getattr(ta, "shared_state", False):  # the pair world model joins rows j and j + n/2; the windows are one robot each
+        raise ValueError(f"--shared_state: {ckpt}'s world model steps an env's two robots together, and the recorded windows are one robot's each")
     wm.eval()
     amp = nets.AMP_DTYPE
     nets.AMP_DTYPE = torch.bfloat16 if getattr(ta, "amp", "none") == "bf16" else None
