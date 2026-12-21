@@ -37,7 +37,7 @@ pages for the deformable backends).
 | **Policy ranking in a learned simulator** | Spearman correlation with physics on contact-free and contact tasks | [Policy ranking](ranking.md) |
 | **RoboKit planner on NDMs** | Sampling MPC on G1 box carrying, G1 climbing and Go2 jumping | [results](../benchmarks/robokit_ndm/results.md) |
 | **mbrl-lib planner on NDMs** | CEM controller on PETS cart-pole and pusher | [results](../benchmarks/mbrl_lib/results.md) |
-| **Multi-body contact & CEM MPC** | `domino_cascade`, `rigid_pile`, `clutter_push_mpc` (6–14 objects); RigidFormer and MLP, permuted and ordered | [Multi-body contact](multibody_contact.md) |
+| **Multi-body contact & CEM MPC** | `domino_cascade`, `rigid_pile`, `clutter_push_mpc` (6–32 objects); RigidFormer and MLP, fixed object order | [Multi-body contact](multibody_contact.md) |
 
 ## Deformable and multiphysics backends
 

@@ -41,7 +41,7 @@ setting and 40-42x faster than MuJoCo Warp at 4,096 worlds on an A100 ([results]
   [door](tasks/adroit_door.md) and [pen, hammer and relocate](tasks/adroit_suite.md), and [RoboKit's](tasks/robokit.md) and
   [mbrl-lib's](tasks/mbrl.md) planners on a world model. [PMM's real-time locomotion](tasks/pmm_locomotion.md) runs
   from its own code on the CPU. [Multi-body contact](multibody_contact.md) tests whether a
-  model trained on six blocks can plan pushes among ten.
+  model trained on six blocks can plan pushes among ten and fourteen.
 - [Evaluation](quickstart.md): tracking errors, push robustness, held-out clips, videos and offline world-model fits.
 - [Coverage](coverage.md): every method, simulator, dataset and robot model the library covers, with its link.
 

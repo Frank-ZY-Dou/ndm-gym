@@ -10,7 +10,11 @@ Runs side-by-side comparisons on real MuJoCo multi-body scenes (``domino_cascade
 - Closed-loop receding-horizon CEM planning on real MuJoCo ``ClutterPushEnv`` with both no-model ``heuristic`` and
   MuJoCo ``true_sim`` reference rows, per-episode outcomes, and Wilson 95% confidence intervals;
 - Full run records, per-(scene, net) checkpoints, atomic per-scene JSON writes, no-overwrite checks, and strict
-  single-GPU visibility enforcement when ``--device cuda``.
+  single-GPU visibility enforcement when ``--device cuda``;
+- Options for training to convergence, all off by default (then every number and JSON key is the default path's): a
+  stable-then-anneal schedule stopped by a validation plateau rule (``--plateau-patience``, ``--plateau-min-gain``,
+  ``--plateau-min-steps``, ``--anneal-steps``), per-evaluation curves with wall time, evaluation time and test metrics
+  (``--record-curves``), and RF zero-shot open loop / MPC at several body counts (``--zs-n``, ``--mpc-zs-n``).
 """
 
 from __future__ import annotations
@@ -227,6 +231,24 @@ def paired_bootstrap_diff_ci95(
     return {"n": len(diffs), "mean_diff": round(float(diffs.mean()), 3), "ci95": [round(float(lo), 3), round(float(hi), 3)]}
 
 
+def plateaued(history: list[float], patience: int, min_gain: float) -> bool:
+    """Stop when the best of the last ``patience`` evals is not ``min_gain`` (relative) below the prior best.
+
+    The same rule as ``benchmarks/libuipc/step1_train.py``.
+    """
+    if patience <= 0 or len(history) <= patience:
+        return False
+    return min(history[-patience:]) > (1.0 - min_gain) * min(history[:-patience])
+
+
+def anneal_lr(lr: float, k: int, anneal_steps: int, *, floor_frac: float = 0.05) -> float:
+    """LR of anneal step ``k`` (1-based): cosine from ``lr`` to ``floor_frac * lr`` over ``anneal_steps`` steps."""
+    if anneal_steps < 1 or not 1 <= k <= anneal_steps:
+        raise ValueError(f"anneal step k={k} must satisfy 1 <= k <= anneal_steps={anneal_steps}")
+    eta_min = lr * floor_frac
+    return eta_min + (lr - eta_min) * (1.0 + math.cos(math.pi * (k - 1) / anneal_steps)) / 2.0
+
+
 def collect_scene_episodes(
     scene: str,
     n_episodes: int,
@@ -259,6 +281,14 @@ def stack_episodes(episodes: list[dict[str, Any]], device: torch.device) -> dict
         "dynamic_mask": torch.from_numpy(episodes[0]["dynamic_mask"]).to(device),
         "dt": float(episodes[0]["dt"]),
     }
+
+
+def episode_set_record(episodes: list[dict[str, Any]], *, n_bodies: int, seed_offset: int) -> dict[str, Any]:
+    """Identify an evaluation set (body count, first seed, episode count, sha256 of its stacked float32 q, v and cond)."""
+    h = hashlib.sha256()
+    for key in ("q", "v", "cond"):
+        h.update(np.ascontiguousarray(np.stack([e[key] for e in episodes], axis=0), dtype=np.float32).tobytes())
+    return {"n_bodies": int(n_bodies), "seed_offset": int(seed_offset), "episodes": len(episodes), "sha256": h.hexdigest()}
 
 
 @torch.no_grad()
@@ -537,6 +567,12 @@ def train_world_model(
     mlp_hidden: tuple[int, ...] = (512, 512, 512),
     device: torch.device | None = None,
     record_batch_sample: list[tuple[int, int]] | None = None,
+    plateau_patience: int = 0,
+    plateau_min_gain: float = 0.01,
+    anneal_steps: int = 0,
+    record_curves: bool = False,
+    curve_test_data: dict[str, torch.Tensor] | None = None,
+    plateau_min_steps: int = 0,
 ) -> tuple[MultiBodyWorldModel, dict[str, Any]]:
     if steps < 1:
         raise ValueError(f"steps must be >= 1, got {steps}")
@@ -548,6 +584,23 @@ def train_world_model(
         raise ValueError(f"eval_every must be >= 1, got {eval_every}")
     if select_horizon not in eval_horizons:
         raise ValueError(f"select_horizon={select_horizon} must be included in eval_horizons={eval_horizons}")
+    if plateau_patience < 0:
+        raise ValueError(f"plateau_patience must be >= 0, got {plateau_patience}")
+    wsd = plateau_patience > 0
+    if wsd and anneal_steps < 1:
+        raise ValueError(f"plateau_patience > 0 requires anneal_steps >= 1, got {anneal_steps}")
+    if not wsd and anneal_steps != 0:
+        raise ValueError(f"anneal_steps={anneal_steps} requires plateau_patience > 0")
+    if wsd and not (math.isfinite(plateau_min_gain) and 0.0 <= plateau_min_gain < 1.0):
+        raise ValueError(f"plateau_min_gain must be finite and in [0, 1), got {plateau_min_gain}")
+    if curve_test_data is not None and not record_curves:
+        raise ValueError("curve_test_data requires record_curves=True")
+    if plateau_min_steps < 0:
+        raise ValueError(f"plateau_min_steps must be >= 0, got {plateau_min_steps}")
+    if plateau_min_steps > 0 and not wsd:
+        raise ValueError(f"plateau_min_steps={plateau_min_steps} requires plateau_patience > 0")
+    if plateau_min_steps > steps:
+        raise ValueError(f"plateau_min_steps={plateau_min_steps} exceeds the stable-phase cap steps={steps}")
     dev = torch.device("cpu") if device is None else device
     torch.manual_seed(seed)
     np.random.seed(seed)
@@ -581,7 +634,9 @@ def train_world_model(
     ).to(dev)
 
     opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=1e-4)
-    sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=max(steps, 1), eta_min=lr * 0.05)
+    # Default: cosine to 0.05 * lr over ``steps``. With plateau_patience > 0: constant lr until the plateau rule or the
+    # ``steps`` cap ends the stable phase, then ``anneal_lr`` to the same floor over ``anneal_steps``; no scheduler object then.
+    sched = None if wsd else torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=max(steps, 1), eta_min=lr * 0.05)
 
     # Dedicated minibatch RNG so RF and MLP see identical (e_idx, t_idx) sequences for the same seed.
     batch_gen = torch.Generator(device=dev).manual_seed(seed * 1009 + 17)
@@ -596,9 +651,21 @@ def train_world_model(
     best_step = 0
     best_sd = None
     val_history: list[dict[str, Any]] = []
+    phase = "stable" if wsd else "cosine"
+    stable_curve: list[float] = []
+    plateau_step: int | None = None
+    stop_reason: str | None = None
+    anneal_k = 0
+    lr_used = float(lr)
+    if record_curves and dev.type == "cuda":
+        torch.cuda.synchronize(dev)
     t0 = time.perf_counter()
 
-    for step in range(1, steps + 1):
+    for step in range(1, steps + anneal_steps + 1):
+        if phase == "anneal":
+            anneal_k += 1
+            for group in opt.param_groups:
+                group["lr"] = anneal_lr(lr, anneal_k, anneal_steps)
         model.train()
         e_idx = torch.randint(0, n_ep, (batch,), device=dev, generator=batch_gen)
         t_idx = torch.randint(1, max_start + 1, (batch,), device=dev, generator=batch_gen)
@@ -624,32 +691,80 @@ def train_world_model(
         opt.zero_grad(set_to_none=True)
         loss.backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+        if record_curves:
+            lr_used = float(opt.param_groups[0]["lr"])
         opt.step()
-        sched.step()
+        if sched is not None:
+            sched.step()
 
-        if step % eval_every == 0 or step == steps:
+        at_stable_cap = wsd and phase == "stable" and step == steps
+        at_end = (step == plateau_step + anneal_steps) if (wsd and plateau_step is not None) else (not wsd and step == steps)
+        if step % eval_every == 0 or at_stable_cap or at_end:
+            if record_curves:
+                if dev.type == "cuda":
+                    torch.cuda.synchronize(dev)
+                t_eval0 = time.perf_counter()
             vm = eval_open_loop(model, val_d, horizons=eval_horizons)
             metric_val = float(vm[select_key])
-            val_history.append({"step": step, "train_loss": round(float(loss.detach()), 6), "val": vm})
+            if wsd and not math.isfinite(metric_val):
+                # A non-finite validation value stops the run loudly (the plateau rule cannot order it).
+                raise FloatingPointError(
+                    f"Non-finite validation {select_key}={metric_val!r} at step {step} ({phase} phase) for {scene}/{net} seed={seed}"
+                )
+            rec: dict[str, Any] = {"step": step, "train_loss": round(float(loss.detach()), 6), "val": vm}
+            if record_curves:
+                if dev.type == "cuda":
+                    torch.cuda.synchronize(dev)
+                t_val1 = time.perf_counter()
+                # Recorded only: the test set never selects a checkpoint or stops a run.
+                if curve_test_data is not None:
+                    rec["test"] = eval_open_loop(model, curve_test_data, horizons=(8, 16, 32))
+                if dev.type == "cuda":
+                    torch.cuda.synchronize(dev)
+                t_now = time.perf_counter()
+                rec.update(
+                    wall_s=round(t_now - t0, 4),
+                    eval_s=round(t_now - t_eval0, 4),
+                    val_s=round(t_val1 - t_eval0, 4),
+                    test_s=round(t_now - t_val1, 4) if curve_test_data is not None else 0.0,
+                    lr=lr_used,
+                    phase=phase,
+                )
+            val_history.append(rec)
             if metric_val < best_val:
                 best_val = metric_val
                 best_step = step
                 best_sd = {k: val.detach().cpu().clone() for k, val in model.state_dict().items()}
+            if wsd and phase == "stable":
+                stable_curve.append(metric_val)
+                # the rule is checked only from plateau_min_steps on; every stable evaluation still enters the curve
+                if step >= plateau_min_steps and plateaued(stable_curve, plateau_patience, plateau_min_gain):
+                    stop_reason = "plateau"
+                elif step == steps:
+                    stop_reason = "stable_cap"
+                if stop_reason is not None:
+                    plateau_step = step
+                    phase = "anneal"
+        if at_end:
+            break
 
     if best_sd is not None:
         model.load_state_dict({k: val.to(dev) for k, val in best_sd.items()})
     model.eval()
     wall_s = time.perf_counter() - t0
-    prior_vals = [float(rec["val"][select_key]) for rec in val_history if int(rec["step"]) <= steps - 500]
-    if steps >= 500 and prior_vals:
+    if wsd and plateau_step is None:
+        raise RuntimeError("stable-then-anneal schedule ended without a plateau step (internal error)")
+    steps_run = plateau_step + anneal_steps if (wsd and plateau_step is not None) else steps
+    prior_vals = [float(rec["val"][select_key]) for rec in val_history if int(rec["step"]) <= steps_run - 500]
+    if steps_run >= 500 and prior_vals:
         best_prior = min(prior_vals)
         last_500_val_gain_pct: float | None = round(100.0 * (best_prior - best_val) / max(best_prior, 1e-9), 3)
     else:
         last_500_val_gain_pct = None
     late_improvement_flag = bool(
-        steps >= 500 and best_step >= steps - 100 and last_500_val_gain_pct is not None and last_500_val_gain_pct > 1.0
+        steps_run >= 500 and best_step >= steps_run - 100 and last_500_val_gain_pct is not None and last_500_val_gain_pct > 1.0
     )
-    return model, {
+    info: dict[str, Any] = {
         "net": net,
         "lr": float(lr),
         "params": count_parameters(model),
@@ -661,9 +776,23 @@ def train_world_model(
         "last_500_val_gain_pct": last_500_val_gain_pct,
         "late_improvement_flag": late_improvement_flag,
         "train_wall_s": round(wall_s, 2),
-        "ms_per_step": round(1e3 * wall_s / steps, 3),
+        "ms_per_step": round(1e3 * wall_s / steps_run, 3),
         "val_history": val_history,
     }
+    if wsd:
+        info.update(
+            schedule="wsd_plateau",
+            plateau_patience=int(plateau_patience),
+            plateau_min_gain=float(plateau_min_gain),
+            plateau_min_steps=int(plateau_min_steps),
+            anneal_steps=int(anneal_steps),
+            stable_cap=int(steps),
+            plateau_step=plateau_step,
+            stop_reason=stop_reason,
+            steps_run=int(steps_run),
+            converged=stop_reason == "plateau",
+        )
+    return model, info
 
 
 def heuristic_push_action(q_cur: np.ndarray, target_slot: int, goal_xy: np.ndarray, max_speed: float) -> np.ndarray:
@@ -945,6 +1074,56 @@ def _paired_mpc_summary(a: dict[str, Any], b: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _validate_convergence_args(args: argparse.Namespace) -> None:
+    """Refuse unsupported combinations of the plateau, curve and zero-shot options loudly, before any data collection."""
+    patience = int(args.plateau_patience)
+    if patience < 0:
+        raise ValueError(f"--plateau-patience must be >= 0, got {patience}")
+    if patience > 0:
+        if args.anneal_steps < 1:
+            raise ValueError(f"--plateau-patience > 0 requires --anneal-steps >= 1, got {args.anneal_steps}")
+        gain = 0.01 if args.plateau_min_gain is None else float(args.plateau_min_gain)
+        if not (math.isfinite(gain) and 0.0 <= gain < 1.0):
+            raise ValueError(f"--plateau-min-gain must be finite and in [0, 1), got {args.plateau_min_gain}")
+    else:
+        if args.anneal_steps != 0:
+            raise ValueError(f"--anneal-steps {args.anneal_steps} requires --plateau-patience > 0")
+        if args.plateau_min_gain is not None:
+            raise ValueError("--plateau-min-gain requires --plateau-patience > 0")
+    if args.plateau_min_steps < 0:
+        raise ValueError(f"--plateau-min-steps must be >= 0, got {args.plateau_min_steps}")
+    if args.plateau_min_steps > 0 and patience <= 0:
+        raise ValueError("--plateau-min-steps requires --plateau-patience > 0")
+    if args.plateau_min_steps > args.steps:
+        raise ValueError(f"--plateau-min-steps {args.plateau_min_steps} exceeds the stable-phase cap --steps {args.steps}")
+    if args.mpc_refs_only and (patience > 0 or args.record_curves or args.zs_n is not None or args.mpc_zs_n is not None):
+        raise ValueError("--mpc-refs-only trains nothing: refusing --plateau-patience, --record-curves, --zs-n and --mpc-zs-n with it")
+    for flag, n_list in (("--zs-n", args.zs_n), ("--mpc-zs-n", args.mpc_zs_n)):
+        if n_list is None:
+            continue
+        if len(args.scenes) != 1:
+            raise ValueError(f"{flag} needs exactly one scene in --scenes, got {list(args.scenes)}")
+        if "rigidformer" not in args.nets:
+            raise ValueError(f"{flag} evaluates the RF zero-shot; --nets {list(args.nets)} has no rigidformer")
+        if args.skip_zero_shot or args.skip_test:
+            raise ValueError(f"{flag} cannot be combined with --skip-zero-shot or --skip-test")
+        scene = args.scenes[0]
+        n_train = int(args.train_n) if args.train_n is not None else SCENE_DEFAULTS[scene][0]
+        if any(int(n) < 1 for n in n_list):
+            raise ValueError(f"{flag} body counts must be >= 1, got {list(n_list)}")
+        if len(set(n_list)) != len(n_list):
+            raise ValueError(f"{flag} repeats a body count: {list(n_list)}")
+        if n_train in n_list:
+            raise ValueError(f"{flag} {list(n_list)} includes the training count N={n_train} (zero-shot means another N)")
+    if args.mpc_zs_n is not None:
+        if list(args.scenes) != ["clutter_push_mpc"]:
+            raise ValueError(f"--mpc-zs-n needs --scenes clutter_push_mpc, got {list(args.scenes)}")
+        if args.skip_mpc:
+            raise ValueError("--mpc-zs-n cannot be combined with --skip-mpc")
+        if args.run_mpc_refs:
+            raise ValueError("--mpc-zs-n with --run-mpc-refs: run the references at each N as separate --mpc-refs-only --train-n N runs")
+
+
 def run_benchmark(args: argparse.Namespace) -> dict[str, Any]:
     out_path = Path(args.out_json)
     if not args.overwrite and out_path.exists():
@@ -957,6 +1136,7 @@ def run_benchmark(args: argparse.Namespace) -> dict[str, Any]:
 
     if args.mpc_refs_only and "clutter_push_mpc" not in args.scenes:
         raise ValueError("--mpc-refs-only requires 'clutter_push_mpc' in --scenes")
+    _validate_convergence_args(args)
 
     if not args.mpc_refs_only:
         if args.steps < 1:
@@ -1070,11 +1250,32 @@ def run_benchmark(args: argparse.Namespace) -> dict[str, Any]:
         },
         "scenes": {},
     }
+    opt_in = (
+        args.plateau_patience != 0
+        or args.anneal_steps != 0
+        or args.plateau_min_gain is not None
+        or args.plateau_min_steps != 0
+        or args.record_curves
+        or args.zs_n is not None
+        or args.mpc_zs_n is not None
+    )
+    if opt_in:
+        results["hyperparams"].update(
+            plateau_patience=int(args.plateau_patience),
+            plateau_min_gain=(0.01 if args.plateau_min_gain is None else float(args.plateau_min_gain)) if args.plateau_patience > 0 else None,
+            plateau_min_steps=int(args.plateau_min_steps),
+            anneal_steps=int(args.anneal_steps),
+            record_curves=bool(args.record_curves),
+            zs_n=None if args.zs_n is None else [int(n) for n in args.zs_n],
+            mpc_zs_n=None if args.mpc_zs_n is None else [int(n) for n in args.mpc_zs_n],
+        )
 
     for scene in args.scenes:
         default_train_n, n_zs = SCENE_DEFAULTS[scene]
         n_train = int(args.train_n) if args.train_n is not None else default_train_n
-        run_zs = (not args.skip_zero_shot) and (not args.skip_test) and (n_train != n_zs)
+        # --zs-n / --mpc-zs-n replace the scene's single zero-shot N (open loop / MPC); without them both run as before.
+        run_zs = (not args.skip_zero_shot) and (not args.skip_test) and (n_train != n_zs) and args.zs_n is None
+        run_mpc_zs = run_zs and args.mpc_zs_n is None
         eval_seeds = [args.mpc_seed_offset + i for i in range(args.mpc_episodes)]
 
         scene_out: dict[str, Any] = {
@@ -1083,6 +1284,10 @@ def run_benchmark(args: argparse.Namespace) -> dict[str, Any]:
             "permute_slots": permute_slots,
             "models": {},
         }
+        if args.zs_n is not None:
+            scene_out["n_zero_shot_list"] = [int(n) for n in args.zs_n]
+        if args.mpc_zs_n is not None:
+            scene_out["n_mpc_zero_shot_list"] = [int(n) for n in args.mpc_zs_n]
         results["scenes"][scene] = scene_out
 
         if scene == "clutter_push_mpc" and (args.run_mpc_refs or args.mpc_refs_only):
@@ -1144,26 +1349,38 @@ def run_benchmark(args: argparse.Namespace) -> dict[str, Any]:
                 scene, args.val_eps, seed_offset=args.val_seed_offset, n_bodies=n_train, permute_slots=permute_slots
             )
             val_d = stack_episodes(val_eps, device)
-            test_d = (
+            test_np = (
                 None
                 if args.skip_test
-                else stack_episodes(
-                    collect_scene_episodes(
-                        scene, args.test_eps, seed_offset=args.test_seed_offset, n_bodies=n_train, permute_slots=permute_slots
-                    ),
-                    device,
+                else collect_scene_episodes(
+                    scene, args.test_eps, seed_offset=args.test_seed_offset, n_bodies=n_train, permute_slots=permute_slots
                 )
             )
-            zs_d = (
-                stack_episodes(
-                    collect_scene_episodes(
-                        scene, args.test_eps, seed_offset=args.zs_seed_offset, n_bodies=n_zs, permute_slots=permute_slots
-                    ),
-                    device,
-                )
+            test_d = None if test_np is None else stack_episodes(test_np, device)
+            zs_np = (
+                collect_scene_episodes(scene, args.test_eps, seed_offset=args.zs_seed_offset, n_bodies=n_zs, permute_slots=permute_slots)
                 if run_zs
                 else None
             )
+            zs_d = None if zs_np is None else stack_episodes(zs_np, device)
+            zs_by_n: dict[int, dict[str, Any]] = {}
+            zs_by_n_rec: dict[str, dict[str, Any]] = {}
+            for n_z in args.zs_n or []:
+                zs_n_np = collect_scene_episodes(
+                    scene, args.test_eps, seed_offset=args.zs_seed_offset, n_bodies=int(n_z), permute_slots=permute_slots
+                )
+                zs_by_n[int(n_z)] = stack_episodes(zs_n_np, device)
+                zs_by_n_rec[str(int(n_z))] = episode_set_record(zs_n_np, n_bodies=int(n_z), seed_offset=args.zs_seed_offset)
+            if opt_in:
+                # which episodes each open-loop set holds, so sets can be matched across runs (test at N against zero-shot at N)
+                scene_out["eval_sets"] = {
+                    "test": None
+                    if test_np is None
+                    else episode_set_record(test_np, n_bodies=n_train, seed_offset=args.test_seed_offset),
+                    "zero_shot_by_n": zs_by_n_rec,
+                }
+                if zs_np is not None:
+                    scene_out["eval_sets"]["zero_shot_N"] = episode_set_record(zs_np, n_bodies=n_zs, seed_offset=args.zs_seed_offset)
             scene_out["collect_s"] = round(time.perf_counter() - t_c0, 2)
 
             ckpt_dir.mkdir(parents=True, exist_ok=True)
@@ -1194,6 +1411,12 @@ def run_benchmark(args: argparse.Namespace) -> dict[str, Any]:
                     rf_deltas=tuple(args.rf_deltas),
                     mlp_hidden=tuple(args.mlp_hidden),
                     device=device,
+                    plateau_patience=int(args.plateau_patience),
+                    plateau_min_gain=0.01 if args.plateau_min_gain is None else float(args.plateau_min_gain),
+                    anneal_steps=int(args.anneal_steps),
+                    record_curves=bool(args.record_curves),
+                    curve_test_data=test_d if args.record_curves else None,
+                    plateau_min_steps=int(args.plateau_min_steps),
                 )
                 cp_path = ckpt_dir / f"best_{scene}_{net}.pt"
                 tmp_cp = ckpt_dir / f"best_{scene}_{net}.pt.tmp.{os.getpid()}"
@@ -1223,6 +1446,8 @@ def run_benchmark(args: argparse.Namespace) -> dict[str, Any]:
                     entry["test_in_dist"] = eval_open_loop(model, test_d, horizons=(8, 16, 32))
                 if net == "rigidformer" and zs_d is not None:
                     entry["test_zero_shot_N"] = eval_open_loop(model, zs_d, horizons=(8, 16, 32))
+                if net == "rigidformer" and zs_by_n:
+                    entry["test_zero_shot_by_n"] = {str(n_z): eval_open_loop(model, d, horizons=(8, 16, 32)) for n_z, d in zs_by_n.items()}
                 if scene == "clutter_push_mpc" and not args.skip_mpc:
                     entry["mpc_in_dist"] = eval_clutter_push_mpc(
                         model,
@@ -1236,7 +1461,23 @@ def run_benchmark(args: argparse.Namespace) -> dict[str, Any]:
                         cem_iters=args.mpc_cem_iters,
                         device=device,
                     )
-                    if net == "rigidformer" and run_zs:
+                    if net == "rigidformer" and args.mpc_zs_n is not None:
+                        entry["mpc_zero_shot_by_n"] = {
+                            str(int(n_z)): eval_clutter_push_mpc(
+                                model,
+                                n_blocks=int(n_z),
+                                eval_seeds=eval_seeds,
+                                permute_slots=permute_slots,
+                                max_steps=args.mpc_steps,
+                                horizon=args.mpc_horizon,
+                                n_knots=args.mpc_knots,
+                                n_candidates=args.mpc_candidates,
+                                cem_iters=args.mpc_cem_iters,
+                                device=device,
+                            )
+                            for n_z in args.mpc_zs_n
+                        }
+                    if net == "rigidformer" and run_mpc_zs:
                         entry["mpc_zero_shot_N"] = eval_clutter_push_mpc(
                             model,
                             n_blocks=n_zs,
@@ -1279,6 +1520,14 @@ def run_benchmark(args: argparse.Namespace) -> dict[str, Any]:
                 )
                 if "test_zero_shot_N" in entry:
                     print(f"[{scene} | {net}] zero_shot N={n_zs}: {entry['test_zero_shot_N']}", flush=True)
+                for n_key, zs_m in entry.get("test_zero_shot_by_n", {}).items():
+                    print(f"[{scene} | {net}] zero_shot N={n_key}: {zs_m}", flush=True)
+                for n_key, mpc_m in entry.get("mpc_zero_shot_by_n", {}).items():
+                    print(
+                        f"[{scene} | {net}] MPC zero-shot N={n_key}: succ={mpc_m['success_rate']:.2f} "
+                        f"CI95={mpc_m['success_ci95_wilson']} final={mpc_m['mean_final_dist_mm']:.1f}mm",
+                        flush=True,
+                    )
                 if "mpc_in_dist" in entry:
                     print(
                         f"[{scene} | {net}] MPC N={n_train}: succ={entry['mpc_in_dist']['success_rate']:.2f} "
@@ -1318,7 +1567,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         action="store_true",
         help="Required for reportable seed offsets (>= 13000); refuses dirty/unknown git trees and dev eval offsets.",
     )
-    p.add_argument("--steps", type=int, default=2000)
+    p.add_argument("--steps", type=int, default=2000, help="Training steps; with --plateau-patience > 0, the stable-phase cap.")
     p.add_argument("--batch", type=int, default=64)
     p.add_argument("--window", type=int, default=12)
     p.add_argument("--lr", type=float, default=2e-3)
@@ -1354,6 +1603,30 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--run-mpc-refs", action="store_true", help="Run CPU heuristic & true_sim_cem reference rows on clutter_push_mpc.")
     p.add_argument("--mpc-refs-only", action="store_true", help="Run ONLY the CPU heuristic & true_sim_cem reference rows (no training).")
     p.add_argument("--device", default="cpu")
+    p.add_argument(
+        "--plateau-patience",
+        type=int,
+        default=0,
+        help="End the constant-LR stable phase when the best of the last P validation evaluations is not "
+        "--plateau-min-gain below the best before them, then anneal (0 = off: cosine over --steps).",
+    )
+    p.add_argument("--plateau-min-gain", type=float, default=None, help="Relative gain of the plateau rule (0.01 when not given).")
+    p.add_argument(
+        "--plateau-min-steps",
+        type=int,
+        default=0,
+        help="The plateau rule is checked only at evaluations from this step on (needs --plateau-patience; <= --steps).",
+    )
+    p.add_argument(
+        "--anneal-steps", type=int, default=0, help="Cosine anneal to 0.05 * lr after the stable phase (needs --plateau-patience)."
+    )
+    p.add_argument(
+        "--record-curves",
+        action="store_true",
+        help="Record wall_s, eval_s, val_s, test_s, lr, phase and the in-distribution test metrics at every evaluation (never used to select).",
+    )
+    p.add_argument("--zs-n", type=int, nargs="+", default=None, help="RF zero-shot open-loop body counts (replace the scene's single N).")
+    p.add_argument("--mpc-zs-n", type=int, nargs="+", default=None, help="RF zero-shot MPC block counts on clutter_push_mpc.")
     p.add_argument("--out-json", required=True, help="Output JSON path (written atomically per scene; refuses to overwrite).")
     p.add_argument("--overwrite", action="store_true", help="Allow overwriting existing output JSON and checkpoints.")
     return p.parse_args(argv)

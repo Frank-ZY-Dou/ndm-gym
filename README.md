@@ -44,7 +44,7 @@ Where both algorithms are available, SuperTrack and SuperMimic share the trainin
 - **[Multiphysics IPC](#multiphysics-ipc-libuipc):** elastic rods, rigid-soft cube stacks, a 17-link robot hand grasping a free apple, and cloth
   draping over a rigid bunny (`libuipc`; [results](docs/libuipc.md)).
 - **Multi-body contact:** toppling dominoes, a mixed rigid pile and pushing a block among clutter with CEM MPC.
-  Each RigidFormer also handles more objects than it saw during training (MuJoCo; [results](docs/multibody_contact.md)).
+  One token per object lets one model run on more objects than it saw in training (MuJoCo; [results](docs/multibody_contact.md)).
 - **CPU real-time control:** PMM's released locomotion controller [steered by a joystick](#pmm-real-time-locomotion), in
   MuJoCo or in its own world model (ONNX Runtime on the CPU).
 
@@ -240,8 +240,8 @@ re-verified on an A100. Manipulation: Lift / Square / Transport; the target is t
 | **[Deformable interaction](docs/nedo.md)**, a learned inner-update optimizer (NeDO†) beside Newton's block-descent solver (VBD) on four base and four high-resolution Newton scenes (a fifth not measured), and NeDO alone on two standalone cloth scenes, one A100 40GB | ⏱ time to the target, not engineered | lowest 4/4 passing (substeps × iterations) cell per solver: NeDO† 2×5 / 2×5 / 2×5 / 5×8, VBD 5×6 / – / 2×5 / 2×5; standalone `zhojyu/nedo` `infer.py` (`2026-12-05.pt`) | lowest passing ms/frame (`grasp_soft` / `grasp_cloth` / `cloth_on_boxes` / `box_on_soft`; passing cells differ in dt): NeDO† **3.27 / 5.53 / 5.39 / 11.14**, VBD **5.47 / none / 5.58 / 1.30**; at equal settings VBD is lower in 18 of 24 cells; standalone `franka` **2.31×** and `two-layers` **0.91×** real time ([results](docs/nedo.md)) |
 |  | ⏱ time to the target, not engineered (4,225–10,201-vertex stiff & two-layer cloth drapes) | lowest 4/4 passing cell on the 7-cell grid per solver: NeDO `2×5` / `2×10` / `2×5`, VBD `5×10` / `5×20` / `5×10` (1× A100 40GB) | lowest passing ms/frame (`cloth_drape_4k_stiff` / `cloth_drape_10k_stiff` / `multilayer_cloth_5k`, not engineered): NeDO **4.76 / 13.85 / 6.17**, VBD **11.40 / 30.33 / 19.15** (VBD/NeDO 2.40× / 2.19× / 3.11× on this grid). At equal settings VBD takes 0.57–0.91× NeDO's time; `grasp_cloth_4k_stiff` 0/4 both; `soft_beam_4k_stiff` not measured (NeDO's TF32 check at `64911417` stops it; VBD not run; [results](docs/nedo.md#high-resolution-high-stiffness-and-multi-layer-newton-scenes-422510201-vertices)) |
 | **[Multiphysics IPC](#multiphysics-ipc-libuipc)**, four `libuipc` scenes (five arms: rods, ABD+FEM stack base and floor channel, robot hand grasping apple, cloth draping on bunny), one A100 40GB | 🎯 most accurate | token-level `RigidFormer` (`UipcWorldModel` and Patch-NDM `BunnyClothWorldModel`, 0.62–1.41M params) beside flattened `MLP` (0.85–6.10M params), converged 12,000-step budget | 32-frame open-loop RMSE (`rods` / `stack base` / `stack floor` / `hand+apple` / `bunny_cloth`, seeds 7–9): RigidFormer **3.72 / 39.53 / 38.82 / 62.66 / 38.70 mm** beside MLP 28.58 / 68.42 / 69.30 / 65.25 / 66.37 mm (8-frame **0.74 / 6.22 / 6.18 / 5.59 / 14.03** beside 5.60 / 13.13 / 13.32 / 6.41 / 16.62 mm; RigidFormer lower on all 15 seed pairs with 1.4–4.3× fewer parameters; [results](docs/libuipc.md)) |
-| **[Multi-body contact & CEM MPC](docs/multibody_contact.md)**, dominoes / a pile / clutter (8 / 8 / 6 objects, ordered) | 🎯 most accurate at a fixed budget | `MultiBodyRigidFormer` (0.36–0.63M parameters) and `MultiBodyMLP` (0.68–1.40M), 2,000 updates, seeds 0–2, 1× A100 40GB | 32-frame position RMSE in mm, RigidFormer **37.1 / 60.2 / 55.9**, MLP **80.1 / 77.0 / 116.8**. On the pile, seed 0's best validation checkpoint was at update 300. RigidFormer took 3.1–4.2× as long per update across the study. |
-| | 🎯 most accurate, planning success | CEM MPC with models trained and tested on 10 blocks, ordered / permuted, seeds 0–2, 1× A100 40GB | RigidFormer **46.7% / 40.0%**, MLP **1.7% / 0.0%**. Trained with 6 blocks, RigidFormer reached **26.7%** in both orders. On the same 20 episodes the CPU heuristic reached 25.0% and MuJoCo CEM 95.0%. |
+| **[Multi-body contact & CEM MPC](docs/multibody_contact.md)**, dominoes / a pile / clutter (8 / 8 / 6 objects, fixed order) | 🎯 most accurate | `MultiBodyRigidFormer` (0.55 m contact cutoff); both models train until their validation error stops falling, seeds 0–4, 1× A100 40GB SXM4 | 32-frame position RMSE **28.517 ± 2.150 / 59.932 ± 28.459 / 50.586 ± 7.528 mm**, `MultiBodyMLP` 76.989 ± 3.825 / 75.853 ± 2.027 / 118.650 ± 5.535 mm. On the pile 2 of 5 seeds are above the MLP. 4.50 / 4.37 / 4.41× the MLP's time per training step; the MLP reaches its own final validation error before the RigidFormer does on 12 of 15 seeds (time to the target, not engineered). |
+| | 🎯 most accurate, planning success | CEM MPC on `MultiBodyRigidFormer` trained and tested on 10 blocks, 60 episodes, seeds 0–4, 1× A100 40GB SXM4 | **66.67 ± 6.12 %**, `MultiBodyMLP` 0.33 ± 0.75 %. Trained on 6 blocks, the RigidFormer reaches 46.33 ± 10.63 % at 10 and 36.00 ± 6.93 % at 14 blocks. On the same episodes CEM on MuJoCo reaches 98.33 % and the CPU heuristic 20.00 % (10 blocks). |
 
 *† NeDO's rigid bodies use upstream's experimental learned rigid optimizer.*
 
@@ -310,6 +310,9 @@ What the experiments showed (details under [Ablations](#-ablations) and [Trainin
   algorithms, since a stop can fall on a dip of the run's evaluations
   ([what moved](benchmarks/robomimic_manipulation_tracking/results.md#results)). On Transport the success is 100.0 and 99.9 %
   (SuperTrack / SuperMimic; it was 99.9 and 89.2 %), and both algorithms' runs reach the target.
+  Multi-body contact: both models now train until their validation error stops falling, under one rule and on five seeds.
+  The [new numbers](docs/multibody_contact.md) are for the fixed object order and replace those at a fixed 2,000 updates.
+  The rows with shuffled object order are no longer listed.
 - **[2026-12] Tasks:** [human-object interaction](#human-object-interaction-hdmis-tasks): results on HDMI's 13 tasks, both
   algorithms with three training seeds each ([every seed](benchmarks/hdmi_hoi/results.md)). Success is level, 0.9984 and 0.9977
   (SuperTrack / SuperMimic). SuperTrack's configuration has the lower keypoint error on all 13 tasks, SuperMimic's reaches the
@@ -330,10 +333,11 @@ What the experiments showed (details under [Ablations](#-ablations) and [Trainin
   stack with and without a floor-clearance channel, robot hand grasping an apple, and cloth draping over a Stanford Bunny;
   1× A100 40GB, seeds 7-9); token-level RigidFormer lowers 8-, 16- and 32-frame open-loop RMSE below the flattened MLP on
   all 15 seed pairs across both training budgets while using 1.4-4.3× fewer parameters.
-  [Multi-body contact & CEM MPC](docs/multibody_contact.md): RigidFormer beside a flat MLP on three MuJoCo scenes
-  (3 seeds, 1× A100 40GB). Its 32-frame error is 0.38–0.78× the MLP's on the 8 / 8 / 6 object scenes after 2,000 updates.
-  RigidFormer takes 3.1–4.2 times as long per training update as the MLP across the study.
-  Its CEM success is 21.7–46.7% (MLP 0.0–1.7%, heuristic 15–25%, true simulator 90–95%).
+  [Multi-body contact & CEM MPC](docs/multibody_contact.md): RigidFormer beside a flat MLP on three MuJoCo scenes, both
+  trained until their validation error stops falling (5 seeds, 1× A100 40GB SXM4). Its 32-frame error is 0.37–0.79× the
+  MLP's on the 8 / 8 / 6 object scenes; on the pile 2 of 5 seeds are above the MLP. Each training step takes 4.37–4.50 times
+  as long (time to the target, not engineered). Its CEM success is 36.00–66.67% (MLP 0.33–3.00%, heuristic 5.00–20.00%,
+  CEM on MuJoCo 95.00–98.33%).
 - **[2026-12] Contributed** by [Dechen Gao](https://github.com/gaodechen): [NablaPO](https://github.com/sailab-ai/NablaPO)'s
   own code timed on LAFAN1, its default recipe and five speed options on an A100 80GB SXM4
   ([results](benchmarks/g1_lafan1_tracking/results.md#nablapos-own-code-timed)); the hand tasks for it on NablaEngine, a
