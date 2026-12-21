@@ -182,9 +182,12 @@ class G1InferenceModel(nn.Module):
 def inference_copy(wm: nn.Module, dtype: torch.dtype | None = torch.bfloat16, attention: str | None = "token", fused: bool = False,
                    check: bool = True) -> G1InferenceModel:  # fmt: skip
     """An inference copy of the G1 world model ``wm`` (module docstring); with ``check``, compared with ``wm`` on the
-    device first (``check_copy``)."""
+    device first (``check_copy``). A world model with ``pair`` (--shared_state, either backbone) is refused: the copy has no pair
+    inputs and its rows are one robot each."""
     if not isinstance(wm, (AccelWorldModel, IncrementWorldModel)):
         raise TypeError(f"expected an AccelWorldModel or IncrementWorldModel, got {type(wm).__name__}")
+    if wm.pair:
+        raise ValueError("--shared_state: no inference copy of a pair world model (the benchmark's --inference_copy, --rf_kernels whole)")
     rf = isinstance(wm.net, RigidFormerNet)
     if type(wm.net) not in (RigidFormerNet, nn.Sequential):
         raise TypeError(f"the world model's network must be as trained (a RigidFormerNet or the MLP), got {type(wm.net).__name__}")
@@ -257,7 +260,8 @@ def check_copy(wm: nn.Module, m: G1InferenceModel, n: int = 64):
             # the model's step with its network's output fixed to y
             proxy = types.SimpleNamespace(in_norm=lambda x: x, inputs=lambda *s: torch.zeros(n, 1, device=dev), net=lambda x: y, amp=False,
                                           net_out=lambda x, taps=None: (y, None), out_norm=wm.out_norm,
-                                          pos_coef=getattr(wm, "pos_coef", None))  # fmt: skip
+                                          pos_coef=getattr(wm, "pos_coef", None),
+                                          pair=getattr(wm, "pair", False))  # fmt: skip
             if getattr(wm, "structured", False):  # the semi-implicit model's step integrates through its own methods
                 proxy.DRIFT_W = wm.DRIFT_W
                 proxy.drift = lambda *s: type(wm).drift(proxy, *s)

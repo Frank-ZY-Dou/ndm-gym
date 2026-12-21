@@ -16,7 +16,7 @@ import torch
 import torch.nn as nn
 from test_paired_tracking import HAVE_ISAACLAB, HAVE_SIM, REPO, _pair_motion, run, write_pairs
 
-from ndm_gym.core.rotations import so3_exp
+from ndm_gym.core.rotations import so3_exp, yaw_mat
 from ndm_gym.pair_order import PARTNER_DIM, pair_rows, partner, relative_root, unpair_rows
 
 
@@ -34,7 +34,7 @@ def pair_states(motion, P: int, seed: int):
     p, R, v, w, q, qd = motion.ref_state(f)
     rn = lambda *s: torch.randn(*s, generator=g)  # noqa: E731
     S = (p + 0.05 * rn(n, 3), so3_exp(0.1 * rn(n, 3)) @ R, v + 0.3 * rn(n, 3), w + 0.3 * rn(n, 3), q + 0.1 * rn(n, 29), qd + 0.5 * rn(n, 29))
-    xi = torch.cat((0.3 + 0.9 * torch.rand(n, 1, generator=g), 0.02 * torch.rand(n, 29, generator=g) - 0.01, 0.1 * torch.rand(n, 3, generator=g) - 0.05), -1)
+    xi = torch.cat((0.3 + 0.9 * torch.rand(n, 1, generator=g), 0.02 * torch.rand(n, 29, generator=g) - 0.01, 0.1 * torch.rand(n, 3, generator=g) - 0.05), -1)  # fmt: skip
     return f, S, xi
 
 
@@ -122,21 +122,44 @@ def _pair_world_models(**kw):
     return [cls(hidden=(32, 32), **kw) for cls in (AccelWorldModel, IncrementWorldModel, SemiImplicitIncrementWorldModel)]
 
 
+RF_WM = dict(dim=32, layers=2, heads=2, registers=2, merge="joints")
+
+
+def _pair_rf_world_models(kin):
+    """The acceleration and the increment models with a RigidFormer (RF_WM's size, joint tokens) and ``pair=True``."""
+    from ndm_gym.worldmodels.accel import AccelWorldModel
+    from ndm_gym.worldmodels.increment import IncrementWorldModel
+
+    return [cls(rigidformer={"kin": kin, **RF_WM}, pair=True) for cls in (AccelWorldModel, IncrementWorldModel)]
+
+
+def _pair_models(backbone, kin):
+    return _pair_world_models(pair=True) if backbone == "mlp" else _pair_rf_world_models(kin)
+
+
 def _fit_pair_model(wm, S, a, xi):
-    """The last layer drawn at std 0.05 (it starts at zero), the input norm fit on the pairs' inputs."""
-    nn.init.normal_(wm.net[-1].weight, std=0.05)
+    """What starts at zero drawn (the MLP's last layer at std 0.05, the RigidFormer's ``_draw_zero_init``), the input norm fit on
+    the pairs' inputs."""
+    if hasattr(wm.net, "root_head"):
+        _draw_zero_init(wm.net)
+    else:
+        nn.init.normal_(wm.net[-1].weight, std=0.05)
     wm.in_norm.update(wm.inputs(S, a, xi))
     return wm
 
 
-def test_world_model_pair_locality(kin, tmp_path):
+@pytest.mark.parametrize("backbone", ["mlp", "rigidformer"])
+def test_world_model_pair_locality(kin, tmp_path, backbone):
     motion = _pair_motion(kin, tmp_path)
     P = 3
     _, S, xi = pair_states(motion, P, 1)
     a = torch.randn(2 * P, 29)
     torch.manual_seed(0)
-    for wm in _pair_world_models(pair=True):
-        assert wm.pair and wm.in_dim == 142 and wm.net[0].in_features == 284 and wm.net[-1].out_features == 2 * wm.out_norm.mean.shape[-1]
+    for wm in _pair_models(backbone, kin):
+        if backbone == "mlp":
+            assert wm.pair and wm.in_dim == 142 and wm.net[0].in_features == 284 and wm.net[-1].out_features == 2 * wm.out_norm.mean.shape[-1]
+        else:
+            assert wm.pair and wm.net.pair and wm.in_dim == 733 and wm.in_dim == wm.net.in_dim
         _fit_pair_model(wm, S, a, xi)
         base = wm.step(S, a, xi)
         S2 = tuple(x.clone() for x in S)
@@ -147,22 +170,26 @@ def test_world_model_pair_locality(kin, tmp_path):
         assert (diff > 0).nonzero().flatten().tolist() == [0, 3], type(wm).__name__
 
 
-def test_world_model_pair_batches(kin, tmp_path):
+@pytest.mark.parametrize("backbone", ["mlp", "rigidformer"])
+def test_world_model_pair_batches(kin, tmp_path, backbone):
     motion = _pair_motion(kin, tmp_path)
     P = 3
     _, S, xi = pair_states(motion, P, 2)
     a = torch.randn(2 * P, 29)
-    S, a, xi = tuple(x.double() for x in S), a.double(), xi.double()
+    mlp = backbone == "mlp"  # the MLP in float64 within 1e-12; the RigidFormer's rotary angles are fp32, so float32 within 1e-5
+    if mlp:
+        S, a, xi = tuple(x.double() for x in S), a.double(), xi.double()
     torch.manual_seed(0)
-    for wm in _pair_world_models(pair=True):
-        wm.double()
+    for wm in _pair_models(backbone, kin):
+        if mlp:
+            wm.double()
         _fit_pair_model(wm, S, a, xi)
         full = wm.step(S, a, xi)
         for j in range(P):
             rows = [j, j + P]
             alone = wm.step(tuple(x[rows] for x in S), a[rows], xi[rows])
             for x, y in zip(full, alone):
-                assert (x[rows] - y).abs().max() < 1e-12, type(wm).__name__
+                assert (x[rows] - y).abs().max() < (1e-12 if mlp else 1e-5), type(wm).__name__
 
 
 def test_world_model_pair_refusals(kin, tmp_path):
@@ -170,15 +197,312 @@ def test_world_model_pair_refusals(kin, tmp_path):
     from ndm_gym.worldmodels.increment import IncrementWorldModel
     from ndm_gym.worldmodels.semi_implicit import SemiImplicitIncrementWorldModel
 
-    for cls in (AccelWorldModel, IncrementWorldModel, SemiImplicitIncrementWorldModel):
-        with pytest.raises(ValueError, match="--shared_state.*--wm_backbone mlp"):
-            cls(hidden=(32, 32), rigidformer={}, pair=True)
+    rf = {"kin": kin, **RF_WM}
+    for pair in (True, False):  # the semi-implicit model is the MLP's, with the flag or without
+        with pytest.raises(ValueError, match="--wm_structured"):
+            SemiImplicitIncrementWorldModel(rigidformer=rf, pair=pair)
+    for wm in _pair_rf_world_models(kin):
+        assert wm.pair and wm.net.pair
+    for cls in (AccelWorldModel, IncrementWorldModel):  # pair=False builds today's network
+        assert not cls(rigidformer=rf).net.pair
     motion = _pair_motion(kin, tmp_path)
     _, S, xi = pair_states(motion, 2, 3)
     a = torch.randn(4, 29)
-    for wm in _pair_world_models(pair=True):
+    for wm in _pair_world_models(pair=True) + _pair_rf_world_models(kin):
         with pytest.raises(ValueError, match="deferred"):
             wm.step(S, a, xi, taps=[])
+
+
+RF_PAIR = dict(dim=32, layers=2, heads=2, registers=2)
+
+
+def _draw_zero_init(net):
+    """What starts at zero drawn, as test_rigidformer_backbone.randomize_zero_init draws it, so that every path carries signal:
+    the heads (the root's, and the joints' or every body's own) and every block's FiLM at std 0.1, the tree bias (if any) at
+    std 1."""
+    g = torch.Generator().manual_seed(5)
+    heads = [net.root_head.weight, net.root_head.bias]
+    heads += [net.body_head_w, net.body_head_b] if net.readout_per_token else [net.joint_head.weight, net.joint_head.bias]
+    with torch.no_grad():
+        for t in heads + [t for blk in net.blocks for t in (blk.film.weight, blk.film.bias)]:
+            t.copy_(0.1 * torch.randn(t.shape, generator=g))
+        if net.rel_bias is not None:
+            net.rel_bias.copy_(torch.randn(net.rel_bias.shape, generator=g))
+    return net
+
+
+def _pair_net(kin, **kw):
+    """A RigidFormerNet with the pair (6 root outputs, 1 per joint; RF_PAIR's size unless ``kw`` says otherwise), built under
+    seed 0, what starts at zero drawn."""
+    from ndm_gym.worldmodels.rigidformer import RigidFormerNet
+
+    torch.manual_seed(0)
+    return _draw_zero_init(RigidFormerNet(kin, 6, 1, pair=True, **{**RF_PAIR, **kw}))
+
+
+def _net_x(net, S, a, xi):
+    """The network's input: its input norm, fit on its inputs, applied to them."""
+    from ndm_gym.state import normalize_xi
+
+    x = net.inputs(S, a, normalize_xi(xi))
+    norm = net.make_input_norm()
+    norm.update(x)
+    return norm(x)
+
+
+def _turned_pair(S1, a1, xi1):
+    """2P rows in pair order from P rows of side 1: side 2 is side 1 turned by pi about the vertical through its pelvis, then
+    moved 1 m along its heading h (the first column of yaw_mat(R)), so that its state is p + h, Rz(pi) R, Rz(pi) v, Rz(pi) w,
+    with the same q and qd; it has side 1's setpoints and context."""
+    p, R, v, w, q, qd = S1
+    Rz = torch.diag(torch.tensor([-1.0, -1.0, 1.0]))  # a half turn about the vertical axis
+    S2 = (p + yaw_mat(R)[..., :, 0], Rz @ R, v @ Rz.T, w @ Rz.T, q, qd)
+    return tuple(torch.cat((x, y)) for x, y in zip(S1, S2)), torch.cat((a1, a1)), torch.cat((xi1, xi1))
+
+
+def test_rigidformer_pair_inputs(kin, tmp_path):
+    """Side 2 turned to face its partner 1 m ahead (Review Focus 2). The inputs (one token per body): side 2's token features
+    are side 1's (a robot moved as a whole), each side's partner is 1 m ahead, side 1's rotary points are its token positions
+    and side 2's are side 1's turned by a half turn, 1 m ahead (in side 1's frame). The positions the blocks rotate by (joint
+    tokens; the rotary embedding's input): each pair's tokens, row j's then row j + 3's, a robot's merged tokens at the rotary
+    points of their last bodies and its registers at its pelvis's ground projection in side 1's frame (side 1's at 0, side 2's
+    1 m ahead)."""
+    from ndm_gym.state import normalize_xi
+
+    motion = _pair_motion(kin, tmp_path)
+    _, S, xi = pair_states(motion, 3, 4)
+    a = torch.randn(6, 29, generator=torch.Generator().manual_seed(4))
+    S, a, xi = _turned_pair(tuple(c[:3] for c in S), a[:3], xi[:3])
+    ahead = torch.tensor([1.0, 0.0, 0.0])
+    x = _pair_net(kin, merge="none").inputs(S, a, normalize_xi(xi))
+    assert x.shape == (6, 733)
+    assert (x[3:, :630] - x[:3, :630]).abs().max() < 1e-5
+    assert (x[:, 634:637] - ahead).abs().max() < 1e-5
+    rot, tok_pos = x[:, 643:].view(6, 30, 3), x[:, :630].view(6, 30, 21)[..., :3]
+    assert (rot[:3] - tok_pos[:3]).abs().max() < 1e-6
+    assert (rot[3:] - (rot[:3] * torch.tensor([-1.0, -1.0, 1.0]) + ahead)).abs().max() < 1e-5
+    net = _pair_net(kin, merge="joints")
+    seen = []
+    net.rope.register_forward_hook(lambda m, i, o: seen.append(i[0]))
+    net(_net_x(net, S, a, xi))
+    tok = net.inputs(S, a, normalize_xi(xi))[:, 643:].view(6, 30, 3)[:, net.rep]  # (6, 14, 3)
+    want = torch.cat((tok[:3], torch.zeros(3, 2, 3), tok[3:], ahead.expand(3, 2, 3)), 1)
+    assert len(seen) == 1 and seen[0].shape == want.shape == (3, 32, 3)
+    assert (seen[0] - want).abs().max() < 1e-5
+
+
+def test_rigidformer_pair_invariance(kin, tmp_path):
+    """A pair moved or turned as a whole (Review Focus 1), both robots turned by 0.7 rad about the world's vertical axis and
+    moved by (1, -2, 0): the same inputs, and the same outputs through the input norm fit on the unmoved inputs; one token per
+    body and joint tokens."""
+    from ndm_gym.core.rotations import axis_angle_to_mat
+    from ndm_gym.state import normalize_xi
+
+    motion = _pair_motion(kin, tmp_path)
+    _, S, xi = pair_states(motion, 3, 5)
+    a, xi_n = torch.randn(6, 29, generator=torch.Generator().manual_seed(5)), normalize_xi(xi)
+    Rz = axis_angle_to_mat(torch.tensor([0.0, 0.0, 1.0]), torch.tensor(0.7))
+    p, R, v, w, q, qd = S
+    moved = (p @ Rz.T + torch.tensor([1.0, -2.0, 0.0]), Rz @ R, v @ Rz.T, w @ Rz.T, q, qd)
+    for merge in ("none", "joints"):
+        net = _pair_net(kin, merge=merge)
+        x, x2 = net.inputs(S, a, xi_n), net.inputs(moved, a, xi_n)
+        assert (x2 - x).abs().max() < 2e-5, merge
+        norm = net.make_input_norm()
+        norm.update(x)
+        assert (net(norm(x2)) - net(norm(x))).abs().max() < 1e-4, merge
+
+
+def test_rigidformer_pair_locality(kin, tmp_path):
+    """A change to row 3 (pair 0's side 2) changes rows 0 and 3 of the output, row 0 by more than 1e-4, and leaves the others
+    exactly as they were: +0.5 on its token features (the attention between the robots), on its sim context (the pair's FiLM
+    context) and on its rotary points (5 cm: the rotary positions between the robots); one token per body and joint tokens."""
+    motion = _pair_motion(kin, tmp_path)
+    _, S, xi = pair_states(motion, 3, 6)
+    a = torch.randn(6, 29, generator=torch.Generator().manual_seed(6))
+    for merge in ("none", "joints"):
+        net = _pair_net(kin, merge=merge)
+        x = _net_x(net, S, a, xi)
+        base = net(x)
+        for what, cols in (("token features", slice(0, 630)), ("sim context", slice(630, 634)), ("rotary points", slice(733, 823))):
+            x2 = x.clone()
+            x2[3, cols] += 0.5
+            diff = (net(x2) - base).abs().amax(1)
+            assert diff[0] > 1e-4, (merge, what)
+            assert (diff > 0).nonzero().flatten().tolist() == [0, 3], (merge, what)
+
+
+def test_rigidformer_pair_batches(kin, tmp_path):
+    """Three pairs at once equal each pair alone (float32), the inputs and the outputs: one token per body; joint tokens; joint
+    tokens read out per token through folded heads; joint tokens without the tree bias and the rotary positions
+    (--rf_no_tree_bias, --rf_no_rope). Five rows are refused, naming the pair order."""
+    from ndm_gym.state import normalize_xi
+
+    motion = _pair_motion(kin, tmp_path)
+    _, S, xi = pair_states(motion, 3, 7)
+    a, xi_n = torch.randn(6, 29, generator=torch.Generator().manual_seed(7)), normalize_xi(xi)
+    for kw in ({"merge": "none"}, {"merge": "joints"}, {"merge": "joints", "readout_per_token": True, "readout_fold_heads": True},
+               {"merge": "joints", "tree_bias": False, "rope": False}):  # fmt: skip
+        net = _pair_net(kin, **kw)
+        x = _net_x(net, S, a, xi)
+        inputs, full = net.inputs(S, a, xi_n), net(x)
+        for j in range(3):
+            rows = [j, j + 3]
+            assert (net.inputs(tuple(c[rows] for c in S), a[rows], xi_n[rows]) - inputs[rows]).abs().max() < 1e-5, kw
+            assert (net(x[rows]) - full[rows]).abs().max() < 1e-5, kw
+        with pytest.raises(ValueError, match="pair order"):
+            net.inputs(tuple(c[:5] for c in S), a[:5], xi_n[:5])
+        with pytest.raises(ValueError, match="pair order"):
+            net(x[:5])
+
+
+def test_rigidformer_pair_layout(kin):
+    """The pair's network against the same network without it (joint tokens): 733 input columns (the partner's root and the
+    rotary points after today's), in_norm 823 wide (the rotary points passed through); the same parameters and buffers but
+    side_emb (2, 32), FiLM's context network on the pair's 26 context columns and a tree bias class for two tokens of different
+    robots; the tree classes (32, 32): the robot's table on both diagonal blocks, that class everywhere else. In the blocks'
+    input, each robot's registers carry its side's embedding."""
+    from ndm_gym.worldmodels.rigidformer import RigidFormerNet
+
+    net, plain = _pair_net(kin, merge="joints"), RigidFormerNet(kin, 6, 1, merge="joints", **RF_PAIR)
+    assert net.pair and not plain.pair
+    assert net.in_dim == 733 and plain.in_dim == 634 and torch.equal(net.pos_index, torch.arange(643, 733))
+    assert net.make_input_norm()(torch.randn(4, 733)).shape == (4, 823)
+    sd, plain_sd = net.state_dict(), plain.state_dict()
+    assert [k for k in sd if k != "side_emb"] == list(plain_sd) and sd["side_emb"].shape == (2, 32)
+    assert [k for k in plain_sd if sd[k].shape != plain_sd[k].shape] == ["rel_bias", "ctx_net.0.weight"]
+    assert net.ctx_net[0].in_features == 26 and plain.ctx_net[0].in_features == 4
+    assert net.rel_bias.shape == (2, plain.rel_bias.shape[1] + 1)
+    T, cross = plain.rel.shape[0], int(plain.rel.max()) + 1
+    assert T == 16 and net.rel.shape == (32, 32)
+    assert torch.equal(net.rel[:T, :T], plain.rel) and torch.equal(net.rel[T:, T:], plain.rel)
+    assert (net.rel[:T, T:] == cross).all() and (net.rel[T:, :T] == cross).all()
+    seen = []
+    net.blocks[0].register_forward_pre_hook(lambda m, args: seen.append(args[0]))
+    net(torch.randn(4, 823, generator=torch.Generator().manual_seed(0)))
+    reg = net.registers[0]  # (2, 32): side 1's registers are the pair's tokens 14-15, side 2's 30-31
+    assert seen[0].shape == (2, 32, 32)
+    assert torch.equal(seen[0][:, 14:16], (reg + net.side_emb[0]).expand(2, -1, -1))
+    assert torch.equal(seen[0][:, 30:], (reg + net.side_emb[1]).expand(2, -1, -1))
+
+
+def test_rigidformer_pair_refusals(kin):
+    """Refused with the pair when the network is built (Review Focus 3), naming --shared_state and the option: the fused inputs,
+    anchors, rope_center and FiLM off; and, with the fused training kernel, a pair whose 2T tokens are not 16 or 32 (the
+    kernel's default tiles): one token per body (64), distal merging (52), joint tokens without registers (28). Joint tokens
+    with 2 registers (32) build (on CPU, where no kernel runs)."""
+    for kw, opt in (({"fused_inputs": True}, "--rf_fused_inputs"), ({"anchors": 4}, "--rf_anchors"),
+                    ({"rope_center": True}, "--rf_rope_center"), ({"film": False}, "film")):  # fmt: skip
+        with pytest.raises(ValueError, match=f"--shared_state.*{opt}"):
+            _pair_net(kin, **kw)
+    fused = dict(fused_train=True, dim=128, heads=4)
+    for kw, n in (({"merge": "none"}, 64), ({"merge": "distal"}, 52), ({"merge": "joints", "registers": 0}, 28)):
+        with pytest.raises(ValueError, match=f"--rf_fused_train.*--shared_state.* {n} tokens"):
+            _pair_net(kin, **fused, **kw)
+    net = _pair_net(kin, **fused, merge="joints")
+    assert net.pair and net.fused_train and 2 * (net.n_tok + net.n_reg) == 32
+
+
+def test_pair_readout_checkpoint_is_kept_when_fused(kin, monkeypatch):
+    """With checkpoint="frozen_readout", frozen parameters and gradients on, the pair network's read-out stays checkpointed
+    whether or not the fused read-out is on: the fused read-out would save the split copies of the pairs' features, a second
+    copy of what the blocks keep (design, builder call 6). The unpaired network's read-out is checkpointed only when it is not
+    fused (the fused one saves the blocks' own features). The fused read-out runs on a GPU only, so its decision is stubbed: true
+    where forward asks, false for the read-out's own question, which keeps the CPU read-out."""
+    from ndm_gym.worldmodels.rigidformer import RigidFormerNet
+
+    pair = _pair_net(kin, merge="joints", checkpoint="frozen_readout")
+    torch.manual_seed(0)
+    plain = RigidFormerNet(kin, 6, 1, merge="joints", checkpoint="frozen_readout", **RF_PAIR)
+    calls = []
+    real = torch.utils.checkpoint.checkpoint
+
+    def recording(fn, *args, **kw):
+        calls.append(getattr(fn, "__name__", None))
+        return real(fn, *args, **kw)
+
+    monkeypatch.setattr(torch.utils.checkpoint, "checkpoint", recording)
+    for net, fused_in_forward, expect in ((pair, True, ["_readout"]), (pair, False, ["_readout"]), (plain, True, []),
+                                          (plain, False, ["_readout"])):  # fmt: skip
+        for p in net.parameters():
+            p.requires_grad_(False)
+        monkeypatch.setattr(net, "_fused_readout_now", lambda f=fused_in_forward: f and sys._getframe(1).f_code.co_name == "forward")
+        x = torch.randn(4, net.in_dim + 3 * net.n_body, generator=torch.Generator().manual_seed(0)).requires_grad_()
+        calls.clear()
+        net(x)
+        assert calls == expect, (net.pair, fused_in_forward, calls)
+
+
+def test_rigidformer_side_embedding_reaches_every_token(kin):
+    """The first block's input is the same network's with side_emb zeroed plus side_emb[0] at every token of the pair's first T
+    (a robot's body tokens and registers alike) and side_emb[1] at every token of its last T: not the registers' alone, not one
+    side's alone."""
+    net = _pair_net(kin, merge="joints")
+    with torch.no_grad():
+        net.side_emb.copy_(torch.randn(2, 32, generator=torch.Generator().manual_seed(1)))
+    x = torch.randn(4, net.in_dim + 3 * net.n_body, generator=torch.Generator().manual_seed(0))
+    seen = []
+    net.blocks[0].register_forward_pre_hook(lambda m, args: seen.append(args[0].detach().clone()))
+    net(x)
+    side = net.side_emb.detach().clone()
+    with torch.no_grad():
+        net.side_emb.zero_()
+    net(x)
+    with_side, without = seen
+    T = net.n_tok + net.n_reg
+    assert with_side.shape == (2, 2 * T, 32) and T == 16
+    for rows, row in ((slice(0, T), side[0]), (slice(T, 2 * T), side[1])):
+        assert torch.allclose(with_side[:, rows] - without[:, rows], row.expand(2, T, -1), atol=1e-6)
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="the fused blocks need a CUDA GPU")
+def test_fused_copy_checks_pair_blocks_at_pair_size(kin, tmp_path, monkeypatch):
+    """fused_copy(wm), the blocks as fused kernels, of a pair RigidFormer world model: each FusedBlock's self-check runs at the
+    2T tokens its blocks run at in a pair (T = 16 per robot with joint tokens: 32), not at one robot's T; and its step on pair rows
+    is within bf16 rounding of the original's (the fp32 original's error is the reference, as test_g1_inference's)."""
+    pytest.importorskip("triton")
+    from triton.errors import TritonError
+
+    import ndm_gym.core.nets as nets
+    import ndm_gym.kernels.rf_block as rf_block
+    from ndm_gym.worldmodels.accel import AccelWorldModel
+
+    P = 64
+    motion = _pair_motion(kin, tmp_path)
+    _, S, xi = pair_states(motion, P, 3)
+    a = torch.randn(2 * P, 29, generator=torch.Generator().manual_seed(3))
+    torch.manual_seed(0)
+    wm = AccelWorldModel(rigidformer={"kin": kin, **{**RF_WM, "dim": 128, "heads": 4}}, pair=True)
+    _fit_pair_model(wm, S, a, xi)
+    wm = wm.cuda().requires_grad_(False)
+    S, a, xi = tuple(x.cuda() for x in S), a.cuda(), xi.cuda()
+    sizes, check = [], rf_block.self_check
+    monkeypatch.setattr(rf_block, "self_check", lambda ref, fused, T, *rest: (sizes.append(T), check(ref, fused, T, *rest))[1])
+    try:
+        fused = rf_block.fused_copy(wm)
+    except TritonError as e:  # a setting this GPU cannot compile (OutOfResources: shared memory)
+        pytest.skip(f"the fused block does not fit this GPU: {type(e).__name__}: {e}")
+    assert sizes == [32] * len(wm.net.blocks), sizes
+    assert all(isinstance(b, rf_block.FusedBlock) for b in fused.net.blocks)
+
+    def step(model, amp):
+        saved, nets.AMP_DTYPE = nets.AMP_DTYPE, amp
+        try:
+            with torch.no_grad():
+                return torch.cat([t.flatten(1) for t in model.step(S, a, xi)], 1).float()
+        finally:
+            nets.AMP_DTYPE = saved
+
+    tf32, torch.backends.cuda.matmul.allow_tf32 = torch.backends.cuda.matmul.allow_tf32, False
+    try:
+        with torch.autocast("cuda", enabled=False):
+            ref32 = step(wm, None)
+    finally:
+        torch.backends.cuda.matmul.allow_tf32 = tf32
+    ref16, y = step(wm, torch.bfloat16), step(fused, torch.bfloat16)
+    err = lambda u: ((u - ref32).abs().amax().item(), (u - ref32).abs().mean().item())  # noqa: E731
+    (fmax, fmean), (rmax, rmean) = err(y), err(ref16)
+    assert torch.isfinite(y).all() and fmax <= 1.5 * rmax and fmean <= rmean, f"fused vs fp32 (max, mean) {fmax, fmean}, autocast {rmax, rmean}"
 
 
 def _pair_policy(dtype=torch.float32):
@@ -293,7 +617,7 @@ def test_replay_draws_pairs():
         ReplayBuffer(T, 7, "cpu", pairs=True)
     for call in (lambda: buf.sample_windows_prioritized(6, 3, 0.6), lambda: buf.sample_windows_multi(2, 6, 3),
                  lambda: buf.pre_failure_points(6, 5, lambda s1, f: torch.ones_like(f, dtype=torch.bool)),
-                 lambda: buf.pre_failure_windows(6, 3, 5, lambda s1, f: torch.ones_like(f, dtype=torch.bool))):
+                 lambda: buf.pre_failure_windows(6, 3, 5, lambda s1, f: torch.ones_like(f, dtype=torch.bool))):  # fmt: skip
         with pytest.raises(ValueError, match="pair"):
             call()
 
@@ -373,11 +697,15 @@ def _pair_algo(name: str, kin, motion, **kw):
 
 
 def _fit_pair_algo(algo, buf):
-    """The world model's last layer (zero at initialization) and the policy decoder's (a hundredth of its draw) drawn at std 0.05,
+    """The world model's last layer (zero at initialization; a RigidFormer's zero-start parameters by ``_draw_zero_init``) and the
+    policy decoder's (a hundredth of its draw) drawn at std 0.05,
     and the normalizers fit on the replay a step at a time (each step's rows in pair order), as collect() fits them."""
     from ndm_gym.state import unflatten_state
 
-    nn.init.normal_(algo.wm.net[-1].weight, std=0.05)
+    if hasattr(algo.wm.net, "root_head"):
+        _draw_zero_init(algo.wm.net)
+    else:
+        nn.init.normal_(algo.wm.net[-1].weight, std=0.05)
     nn.init.normal_(algo.pi.dec[-1].weight, std=0.05)
     d = buf.data
     for t in range(buf.T):
@@ -439,7 +767,8 @@ def test_rollout_critic_inputs(eager, kin, tmp_path):
     assert torch.equal(plain._rollout_critic_inputs(S0, Ss, F_all, G_all, xi_n), today)
 
 
-def test_world_model_inputs_pair_dim(kin, tmp_path):
+@pytest.mark.parametrize("backbone", ["mlp", "rigidformer"])
+def test_world_model_inputs_pair_dim(kin, tmp_path, backbone):
     """The world models' inputs on (H + 1, B) states with the rows along dim 1 (``pair_dim=1``) equal each step's (rows along
     dim 0), stacked: the acceleration and the increment models (the semi-implicit model's are the increment model's)."""
     from ndm_gym.state import normalize_xi
@@ -450,16 +779,21 @@ def test_world_model_inputs_pair_dim(kin, tmp_path):
     S = tuple(torch.stack([s[1][i] for s in steps]) for i in range(6))
     xi = normalize_xi(torch.stack([s[2] for s in steps]))
     a = torch.randn(H + 1, 2 * P, 29, generator=torch.Generator().manual_seed(0))
-    for wm in _pair_world_models(pair=True)[:2]:
+    for wm in _pair_models(backbone, kin)[:2]:
         x = wm.inputs(S, a, xi, pair_dim=1)
         want = torch.stack([wm.inputs(tuple(c[t] for c in S), a[t], xi[t]) for t in range(H + 1)])
         assert x.shape == (H + 1, 2 * P, wm.in_dim), type(wm).__name__
-        assert (x - want).abs().max() < 1e-6, type(wm).__name__
+        assert (x - want).abs().max() < (1e-6 if backbone == "mlp" else 1e-5), type(wm).__name__
 
 
+RF_ARGS = dict(wm_backbone="rigidformer", wm_hidden=[2048, 2048, 2048], rf_dim=32, rf_layers=1, rf_heads=2, rf_registers=2,
+               rf_no_tree_bias=False, rf_no_rope=False, rf_merge="joints")  # fmt: skip
+
+
+@pytest.mark.parametrize("backbone", ["mlp", "rigidformer"])
 @pytest.mark.parametrize("graphable", [False, True], ids=["eager", "graphable"])
 @pytest.mark.parametrize("name", ["supertrack", "supermimic"])
-def test_updates_with_shared_state(eager, kin, tmp_path, name, graphable):
+def test_updates_with_shared_state(eager, kin, tmp_path, name, graphable, backbone):
     """With --shared_state, a world-model update and a policy update on a replay of pairs, eagerly and as --update_graphs runs
     them (--fused_adam --no_sync), SuperMimic with two-g1-supermimic's options (test_critic_compile.PUBLISHED: --pi_encode_once,
     the semi-implicit world model), both with the two-G1 recipe's mirror of half of each world-model batch, whole pairs: the
@@ -467,7 +801,8 @@ def test_updates_with_shared_state(eager, kin, tmp_path, name, graphable):
     from test_critic_compile import GRAPHABLE, PUBLISHED, _update
 
     motion = _pair_motion(kin, tmp_path)
-    kw = {**(PUBLISHED if name == "supermimic" else {}), **(GRAPHABLE if graphable else {})}
+    published = {k: v for k, v in PUBLISHED.items() if backbone == "mlp" or k != "wm_structured"}  # --wm_structured: the MLP only
+    kw = {**(published if name == "supermimic" else {}), **(GRAPHABLE if graphable else {}), **(RF_ARGS if backbone == "rigidformer" else {})}
     algo = _pair_algo(name, kin, motion, wm_mirror=0.5, **kw)
     assert algo.mirror.pairs
     buf = pair_replay(motion, 24, 16, seed=5)
@@ -483,6 +818,29 @@ def test_updates_with_shared_state(eager, kin, tmp_path, name, graphable):
     assert all(bool(torch.isfinite(x)) for x in losses), losses
     for old, m in zip(before, (algo.wm, algo.pi)):
         assert all(not torch.equal(p0, p) for p0, p in zip(old, m.parameters())), type(m).__name__
+
+
+def test_inference_paths_refuse_pairs(kin):
+    """A --shared_state checkpoint in an inference path is refused, naming the flag (Review Focus 5): the G1 inference copy of
+    either backbone's pair model (the whole-network kernel's refusal is the next test's, which needs Triton). The models are
+    built first, so that a refusal when building can't pass for the copy's."""
+    from ndm_gym.worldmodels.g1_infer import inference_copy
+
+    mlp, rf = _pair_world_models(pair=True)[0], _pair_rf_world_models(kin)[0]
+    with pytest.raises(ValueError, match="--shared_state"):
+        inference_copy(mlp, attention=None)
+    with pytest.raises(ValueError, match="--shared_state"):
+        inference_copy(rf)
+
+
+def test_whole_network_kernel_refuses_pairs(kin):
+    """The whole-network inference kernel of a pair network is refused, naming the flag (Review Focus 5; needs Triton)."""
+    pytest.importorskip("triton")
+    from ndm_gym.kernels.rf_block import FusedG1RigidFormerNet
+
+    net = _pair_net(kin, merge="joints")
+    with pytest.raises(ValueError, match="--shared_state"):
+        FusedG1RigidFormerNet.from_net(net)
 
 
 def test_shared_state_refusals(eager, kin, tmp_path):
@@ -501,7 +859,10 @@ def test_shared_state_refusals(eager, kin, tmp_path):
     check_shared_state(SimpleNamespace(**ok))
     check_shared_state(SimpleNamespace(**ok, wm_backbone="mlp", layout="1GPU", wm_sample="uniform", pi_rollout_clip=0.0,
                                        imag_fail_starts=0.0, wm_fail_windows=0.0, wm_smooth_w=0.0, eprobe_share=0.0))  # fmt: skip
-    for bad, opt in ((dict(paired=False), "--paired"), (dict(wm_backbone="rigidformer"), "--wm_backbone rigidformer"),
+    for bad, opt in ((dict(paired=False), "--paired"),
+                     (dict(wm_backbone="rigidformer", rf_fused_inputs=True), "--rf_fused_inputs"),
+                     (dict(wm_backbone="rigidformer", rf_anchors=4), "--rf_anchors"),
+                     (dict(wm_backbone="rigidformer", rf_rope_center=True), "--rf_rope_center"),
                      (dict(pi_rollout_clip=2.0), "--pi_rollout_clip"), (dict(imag_fail_starts=0.1), "--imag_fail_starts"),
                      (dict(wm_fail_windows=0.1), "--wm_fail_windows"), (dict(wm_smooth_w=0.1), "--wm_smooth_w"),
                      (dict(eprobe_share=0.15), "--eprobe_share"), (dict(wm_sample="prioritized"), "--wm_sample prioritized"),
@@ -509,6 +870,8 @@ def test_shared_state_refusals(eager, kin, tmp_path):
                      (dict(wm_batch=1023), "--wm_batch")):  # fmt: skip
         with pytest.raises(ValueError, match=f"--shared_state.*{opt}"):
             check_shared_state(SimpleNamespace(**{**ok, **bad}))
+    check_shared_state(SimpleNamespace(**ok, wm_backbone="rigidformer"))  # the RigidFormer takes the pair
+    check_shared_state(SimpleNamespace(**ok, wm_backbone="rigidformer", rf_fused_inputs=False, rf_anchors=1, rf_rope_center=False))
     with pytest.raises(ValueError, match="--shared_state.*--paired"):  # without --paired's argument: off
         check_shared_state(SimpleNamespace(pi_batch=2048, wm_batch=1024))
     motion = _pair_motion(kin, tmp_path)
@@ -596,11 +959,14 @@ def test_evaluation_reads_the_runs_flag(tmp_path):
 
 @pytest.mark.slow
 @pytest.mark.skipif(not HAVE_SIM, reason="the trainer needs a GPU and Isaac Lab")
-@pytest.mark.parametrize("config, grip", [("two-g1-supertrack", True), ("two-g1-supermimic", False)], ids=["supertrack-grip", "supermimic"])
+@pytest.mark.parametrize("config, grip", [("two-g1-supertrack", True), ("two-g1-supermimic", False), ("two-g1-supertrack-rf", True),
+                                          ("two-g1-supermimic-rf", False)],
+                         ids=["supertrack-grip", "supermimic", "supertrack-rf-grip", "supermimic-rf"])  # fmt: skip
 def test_shared_state_trains_and_evaluates(tmp_path, config, grip):
     """--shared_state in train.py and ndm_gym.evaluate: a run of the configuration on the hold pair (test_grip.write_hold_pair,
     300 frames) with its systems options (two-g1-supertrack's --st_wm_fused, two-g1-supermimic's --critic_fused, both
-    --fused_adam), with the grip for two-g1-supertrack, 64 robots, 8 iterations, a checkpoint every 4: the three graphs
+    --fused_adam; the -rf configurations' --rf_fused_train --rf_bptt_keep_blocks --rf_fit_keep_ops), with the grip for the
+    SuperTrack configurations (two-g1-supertrack and two-g1-supertrack-rf), 64 robots, 8 iterations, a checkpoint every 4: the three graphs
     captured, no row non-finite, --shared_state in args.json; the last checkpoint evaluated with --paired (and the run's grip),
     both sides' results finite. Refused, a non-zero exit naming the flag: the checkpoint evaluated without --paired (Review
     Focus 2)."""
@@ -764,3 +1130,38 @@ def test_grad_stats_run_arguments_refuse_shared_state():
         tool.run_arguments({**ck_args, "shared_state": True, "paired": True}, [], set())
     with pytest.raises(ValueError, match="--shared_state"):
         tool.run_arguments(ck_args, ["shared_state=1"], set())
+
+
+def test_replay_engine_refuses_shared_state(tmp_path, monkeypatch):
+    """ndm_gym.wmbench.replay_engine steps a checkpoint's world model over recorded windows of one robot each, so a --shared_state
+    checkpoint's pair world model (rows j and j + n/2 are an env's two robots) would join unrelated windows as pairs. It is refused
+    with an error naming the flag, after the model is built (its arguments say) and before any window is stepped; a checkpoint
+    without the flag is stepped as before. The builder itself, which the speed benchmark times on the pair scene, does not refuse."""
+    from types import SimpleNamespace
+
+    import ndm_gym.wmbench.speed_pair as speed_pair
+    from ndm_gym.wmbench.replay_engine import world_model_states
+
+    stepped = []
+
+    class Model:
+        def eval(self):
+            return self
+
+        def step(self, S, a, xi):
+            stepped.append(len(a))
+            return S
+
+    ck = str(tmp_path / "last.pt")
+    for shared in (True, False):
+        monkeypatch.setattr(speed_pair, "build_world_model", lambda args, dev, s=shared: (Model(), SimpleNamespace(shared_state=s), "stub"))
+        stepped.clear()
+        win = {"s0": torch.zeros(2, 71), "a": torch.zeros(2, 3, 29), "xi": torch.zeros(2, 33)}
+        if shared:
+            with pytest.raises(ValueError, match=r"--shared_state.*last\.pt"):
+                world_model_states(ck, win, "cpu")
+            assert not stepped
+        else:
+            monkeypatch.setattr("ndm_gym.state.flatten_state", lambda S: torch.zeros(2, 71))
+            monkeypatch.setattr("ndm_gym.state.unflatten_state", lambda x: x)
+            assert world_model_states(ck, win, "cpu").shape == (2, 3, 71) and stepped == [2, 2, 2]

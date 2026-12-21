@@ -8,7 +8,8 @@ context, and per-body read-out heads in reduced coordinates (exact joint constra
 RigidFormer's Kabsch projection). Design and measurements: ``docs/rigidformer_backbone.md``.
 
 Shapes (N rollouts, B = 30 bodies in kinematic-tree order, J = 29 joints in G1 order, F = token width):
-    net.inputs(S, a [N,J], xi_n [N,XI_DIM], f=None) -> x [N, D], D = B*F + GLOBAL_DIM  raw features, fit by in_norm
+    net.inputs(S, a [N,J], xi_n [N,XI_DIM], f=None, pair_dim=0) -> x [N, D], D = B*F + GLOBAL_DIM  raw features, fit by in_norm
+        (with ``pair`` x has ROOT_DIM + 3B more columns, and the rows' dim is ``pair_dim``; see below)
     in_norm(x) (TokenInputNorm)                      -> [N, D + 3B]  normalized x, then body positions / POS_SCALE
     net(in_norm(x))                                  -> y [N, root_out + J*joint_out]  normalized outputs
 With K > 1 anchors per body (``anchors``, RigidFormer's anchor RoPE), x also holds P rotary points of every body after
@@ -19,6 +20,14 @@ anchors; see ``Rope3d``. The rotary positions are those of the inputs (heading f
 projection, where the registers sit), or with ``rope_center`` relative to their centroid over all bodies (and anchors).
 The world models' ``step`` is unchanged: its optional input noise (normalized units) also jitters the rotary positions,
 by input_noise * POS_SCALE metres (each rotary point independently).
+With ``pair`` (``--shared_state``: N even, rows j and j + N/2 an env's side 1 and side 2, ``ndm_gym.pair_order``), x also
+holds after the global context the partner's root in the robot's heading frame (ROOT_DIM, ``pair_order.relative_root``),
+then every body's link origin in the heading frame of its pair's side-1 robot, origin at that robot's pelvis's ground
+projection (a side-1 row's are its token positions), which in_norm passes through instead of the body positions
+(D + ROOT_DIM + 3B and D + ROOT_DIM + 6B). The blocks see each pair's two token sets as one set of 2T tokens (T a robot's
+tokens and registers; row j's, then row j + N/2's) whose rotary positions are those points, a robot's registers at its
+pelvis's ground projection in that frame; the read-out splits the set back into the two rows, so that inputs and outputs
+stay one row per robot.
 ``y`` holds the root components first, then each joint component over the J joints: (6, 29 x 1) is ``ACC_OUT`` of the
 acceleration model, (12, 29 x 2) is ``WM_OUT`` of the increment model.
 
@@ -46,6 +55,7 @@ from ..core.kinematics import mat_mat as _mm
 from ..core.kinematics import mat_vec as _mv
 from ..core.normalizer import RunningNorm
 from ..core.rotations import axis_angle_to_mat, mat_to_6d, yaw_mat
+from ..pair_order import ROOT_DIM, pair_rows, partner, relative_root
 from ..robots.g1 import G1_JOINT_NAMES, NUM_J, action_scale, default_joint_pos_list, kd, kinematics, kp, motor_of
 
 TOKEN_DIM = 3 + 6 + 3 + 3 + 6
@@ -338,7 +348,8 @@ class RigidFormerNet(nn.Module):
             gather of the tokens' features to the bodies.
         fused_readout: with fused_train, the read-out's passes under bf16 autocast while its parameters are frozen (the
             policy's BPTT) as the fused kernels of ``ndm_gym.kernels.rf_head`` (the same function up to float rounding;
-            they keep nothing but the read-out's inputs, so "frozen_readout" then recomputes nothing). Off by default. With
+            they keep nothing but the read-out's inputs, so "frozen_readout" then recomputes nothing; with ``pair`` the read-out is still
+            checkpointed, since the kernels would keep the split copies of the pairs' features). Off by default. With
             readout_per_token the kernels of its own (``_head_ptok_fwd_kernel``, ``_head_ptok_bwd_kernel``).
         fused_inputs: ``inputs`` on a GPU as one kernel (``g1_fused.rf_inputs``: the forward kinematics and every
             token's features) with a hand-written backward pass in a second kernel, in place of the compiled kinematics
@@ -364,6 +375,14 @@ class RigidFormerNet(nn.Module):
             between tokens in the tree of tokens (a group's inner joints not counted). The read-out gives every body
             the features of its token plus a learned embedding of the body (bodies sharing a token only), then the
             SwiGLU fusion and heads as without merging. The inputs, the step and the outputs are unchanged.
+        pair: ``--shared_state``: the rows in pair order, N even (``ndm_gym.pair_order``; an odd N is a ValueError), an env's
+            two robots one input of the blocks (see the module doc). ``inputs`` gives every row its partner's root in its
+            heading frame and its bodies' rotary points in its pair's side-1 frame (``pair_dim``: the rows' dim). Each row's
+            tokens are embedded as without the pair, plus a learned embedding of its side (``side_emb``, registers included);
+            the blocks run on the pair's 2T tokens, with a tree bias class of its own for two tokens of different robots and
+            FiLM on the pair's context (both rows' global context and partner root); the read-out reads each robot out as
+            without the pair. Refuses fused_inputs, anchors other than 1, rope_center and film=False, and with fused_train a
+            pair of other than 16 or 32 tokens (the kernel's default tiles). Off by default.
     """
 
     def __init__(self, kin: ArticulationKinematics, root_out: int, joint_out: int, dim: int = 128, layers: int = 3,
@@ -373,8 +392,20 @@ class RigidFormerNet(nn.Module):
                  anchor_mode: str = "mean", rope_center: bool = False, keep_ops: bool = False, merge: str = "none",
                  fused_readout: bool = False, fused_inputs: bool = False, bptt_keep_qkvg: bool = False,
                  bwd_fuse_norm: bool = False, readout_fold_heads: bool = False, readout_hidden: int | None = None,
-                 readout_per_token: bool = False):  # fmt: skip
+                 readout_per_token: bool = False, pair: bool = False):  # fmt: skip
         super().__init__()
+        if pair:  # --shared_state: what the pair's inputs and blocks do not take, refused before anything is built
+            if fused_inputs:
+                raise ValueError("--shared_state (pair=True): not with --rf_fused_inputs (fused_inputs), whose kernel writes one robot's inputs, "
+                                 "without the partner's root and the rotary points in the pair's side-1 frame")  # fmt: skip
+            if anchors != 1:
+                raise ValueError(f"--shared_state (pair=True): one rotary point per body (its link origin), not --rf_anchors {anchors!r}")
+            if rope_center:
+                raise ValueError("--shared_state (pair=True): not with --rf_rope_center (rope_center), the pair's rotary positions being in its "
+                                 "side-1 frame, each robot's registers at its own pelvis's ground projection")  # fmt: skip
+            if not film:
+                raise ValueError("--shared_state (pair=True) needs FiLM conditioning (film=True), which takes the pair's context")
+        self.pair = pair
         B = kin.num_bodies
         assert kin.parent[0] == -1 and all(p >= 0 for p in kin.parent[1:]), kin.parent
         assert sorted(kin.joint_idx[1:]) == list(range(NUM_J)), kin.joint_idx
@@ -390,8 +421,14 @@ class RigidFormerNet(nn.Module):
             raise ValueError("merge needs FiLM conditioning (film=True), one rotary point per body (anchors=1) and no rope_center")
         if fused_train:  # the fused kernels' shapes (kernels/rf_train.py, check_block), refused here before any training
             p2 = lambda n: n > 0 and n & (n - 1) == 0  # noqa: E731
-            T, hd = self.n_tok + registers, dim // heads
-            if not (p2(T) and T >= 16 and p2(dim) and p2(hd) and hd >= 32 and int(ffn_mult * dim) % 32 == 0):
+            T, hd = (2 if pair else 1) * (self.n_tok + registers), dim // heads  # with pair the kernel sees a pair's set: 2T tokens
+            supported = p2(T) and T >= 16 and p2(dim) and p2(hd) and hd >= 32 and int(ffn_mult * dim) % 32 == 0
+            if pair and not (supported and T <= 32):  # the kernel's default tiles (rf_block_train's block_m) take 16 or 32 tokens a set
+                raise ValueError(f"fused_train (--rf_fused_train) with --shared_state runs a pair's two token sets as one set of 2 x ({self.n_tok} "
+                                 f"body tokens + {registers} registers) = {T} tokens, which must be 16 or 32 (the kernel's default tiles), "
+                                 f"with a width and head width that are powers of two (head width >= 32) and a SwiGLU width that is a "
+                                 f"multiple of 32; got width {dim}, head width {hd}, SwiGLU width {int(ffn_mult * dim)}")  # fmt: skip
+            if not supported:
                 raise ValueError(f"fused_train (--rf_fused_train) supports token counts, widths and head widths that are powers of two (T "
                                  f">= 16, head width >= 32) and a SwiGLU width that is a multiple of 32; got {self.n_tok} body tokens + "
                                  f"{registers} registers, width {dim}, head width {hd}, SwiGLU width {int(ffn_mult * dim)}")  # fmt: skip
@@ -429,6 +466,8 @@ class RigidFormerNet(nn.Module):
         # feature), the anchors' centroid with "mean", the K anchors with "concat"
         self.n_rot_pts = 0 if anchors == 1 else anchors if anchor_mode == "concat" else 1
         self.in_dim = B * self.tok_dim + GLOBAL_DIM + 3 * B * self.n_rot_pts
+        if pair:  # after the global context the partner's root, then every body's rotary point in its pair's side-1 frame
+            self.in_dim += ROOT_DIM + 3 * B
         self.kin = TreeKinematics(kin)
         joint_of_body = torch.tensor(kin.joint_idx[1:])
         self.register_buffer("joint_of_body", joint_of_body, persistent=False)  # (B-1,) joint of tokens 1..B-1
@@ -446,6 +485,8 @@ class RigidFormerNet(nn.Module):
         if anchors > 1:  # each body's K anchors in its link frame (saved with the model); in_norm passes the rotary points on
             self.register_buffer("anchor_pts", kin.anchors(anchors).cpu())  # (B, K, 3)
             self.register_buffer("pos_index", torch.arange(B * self.tok_dim + GLOBAL_DIM, self.in_dim), persistent=False)
+        elif pair:  # in_norm passes on the rotary points in the pair's side-1 frame, the last 3B columns
+            self.register_buffer("pos_index", torch.arange(self.in_dim - 3 * B, self.in_dim), persistent=False)
         else:
             self.register_buffer("pos_index", (torch.arange(B).unsqueeze(-1) * self.tok_dim + torch.arange(3)).flatten(),
                                  persistent=False)  # fmt: skip
@@ -458,7 +499,8 @@ class RigidFormerNet(nn.Module):
             self.register_buffer("tok_of_body", tok_of_body, persistent=False)
             self.register_buffer("shared", torch.tensor([[float(len(groups[int(t)]) > 1)] for t in tok_of_body]), persistent=False)
 
-        self.ctx_net = nn.Sequential(nn.Linear(GLOBAL_DIM, 64), nn.SiLU()) if film else None
+        ctx_dim = 2 * (GLOBAL_DIM + ROOT_DIM) if pair else GLOBAL_DIM  # with pair the pair's: both rows' global context and partner root
+        self.ctx_net = nn.Sequential(nn.Linear(ctx_dim, 64), nn.SiLU()) if film else None
         self.embed = nn.Linear(self.tok_dim * (1 if merge == "none" else G) + (0 if film else GLOBAL_DIM), dim)
         self.body_emb = nn.Parameter(0.5 * torch.randn(self.n_tok, dim))  # one per token (per body without merging)
         self.registers = nn.Parameter(0.02 * torch.randn(1, registers, dim)) if registers else None
@@ -476,8 +518,11 @@ class RigidFormerNet(nn.Module):
             T = self.n_tok + registers
             rel = torch.full((T, T), int(hops.max()) + 1, dtype=torch.long)  # register pairs: their own class
             rel[: self.n_tok, : self.n_tok] = hops
+            if pair:  # the pair's 2T tokens: a robot's table on each diagonal block, a class of its own between the robots' tokens
+                cross = torch.full((T, T), int(hops.max()) + 2, dtype=torch.long)
+                rel = torch.cat((torch.cat((rel, cross), 1), torch.cat((cross, rel), 1)))
             self.register_buffer("rel", rel, persistent=False)
-            self.rel_bias = nn.Parameter(torch.zeros(heads, int(hops.max()) + 2))
+            self.rel_bias = nn.Parameter(torch.zeros(heads, int(hops.max()) + 2 + int(pair)))
         self.head_layers = tuple(head_layers) if head_layers is not None else (0, layers)
         assert all(0 <= i <= layers for i in self.head_layers), self.head_layers
         hidden = int(ffn_mult * dim) if readout_hidden is None else readout_hidden
@@ -504,6 +549,8 @@ class RigidFormerNet(nn.Module):
             cols[col[col >= 0]] = (col >= 0).flatten().nonzero().squeeze(1)
             self.register_buffer("fold_row", row, persistent=False)
             self.register_buffer("fold_col", cols, persistent=False)
+        if pair:  # each robot's side (rows j < N/2: side 1), added to all of its tokens; drawn after all the other parameters
+            self.side_emb = nn.Parameter(0.5 * torch.randn(2, dim))
 
     @property
     def out_dim(self) -> int:
@@ -530,7 +577,7 @@ class RigidFormerNet(nn.Module):
     def hidden_matrices(self) -> list[nn.Parameter]:
         """Muon's parameters with ``--wm_opt muon`` (``core.muon.MuonAdam``): every block's weight matrices as stored
         (``block_matrices``). Adam keeps the rest: the token embedding and the context network, the body, register and
-        read-out embeddings, the tree bias, the norms, the biases, FiLM, and the read-out's SwiGLU fusion and heads."""
+        read-out embeddings, the pair's side embedding, the tree bias, the norms, the biases, FiLM, and the read-out's SwiGLU fusion and heads."""
         return block_matrices(self.blocks)
 
     def _apply(self, fn, recurse=True):
@@ -558,11 +605,12 @@ class RigidFormerNet(nn.Module):
 
             self._fk = g1_fused.body_tables(self.kin, self.q0, self.alpha, self.kp, self.kd, self.tau_max, dev)
 
-    def inputs(self, S, a, xi_n, f=None):
+    def inputs(self, S, a, xi_n, f=None, pair_dim: int = 0):
         """Flat raw features (N, in_dim) of states S, normalized setpoints a (N, J) and normalized sim context xi_n.
 
         f: the external forces, whose ``wrench_h`` (N, B, 6) holds every body's force and torque about its link origin
         in the root's heading frame; required with ``ext_wrench``, must be None without.
+        pair_dim: with ``pair``, the rows' dim (counted from the front, as ``pair_order.partner``'s); ignored without.
         """
         p, R, v, w, q, qd = S
         if self.fused_inputs and p.is_cuda:  # one kernel forward, one backward (g1_fused); CPU and other dtypes: below
@@ -600,10 +648,17 @@ class RigidFormerNet(nn.Module):
             pts = self.anchor_pts if self.anchor_mode == "concat" else self.anchor_pts.mean(1, keepdim=True)  # (B, P, 3)
             rp = _mv(Ht.unsqueeze(-3), P.unsqueeze(-2) + _mv(Rb.unsqueeze(-3), pts) - origin.unsqueeze(-2))
             return torch.cat((tok.flatten(-2), xi_n[..., :1], xi_n[..., 1 + NUM_J :], rp.flatten(-3)), -1)
+        if self.pair:  # the partner's root in the robot's heading frame, then every body's link origin in its pair's side-1 frame
+            root = relative_root(p, R, partner(p, pair_dim), partner(R, pair_dim))
+            n = p.shape[pair_dim] // 2  # even: partner checked it
+            H1, o1 = Ht.narrow(pair_dim, 0, n), origin.narrow(pair_dim, 0, n)  # side 1's heading frame and origin
+            rot = torch.cat((pos.narrow(pair_dim, 0, n), _mv(H1, P.narrow(pair_dim, n, n) - o1)), pair_dim)  # side 1's: its token positions
+            return torch.cat((tok.flatten(-2), xi_n[..., :1], xi_n[..., 1 + NUM_J :], root, rot.flatten(-2)), -1)
         return torch.cat((tok.flatten(-2), xi_n[..., :1], xi_n[..., 1 + NUM_J :]), -1)
 
     def forward(self, x):
-        """x (N, in_dim + 3B), or (N, in_dim + 3BP) with P rotary points per body, from TokenInputNorm -> y (N, out_dim)."""
+        """x (N, in_dim + 3B), or (N, in_dim + 3BP) with P rotary points per body, from TokenInputNorm -> y (N, out_dim). With
+        ``pair``, N even and the rows in pair order."""
         pts = (self.n_body, self.n_rot_pts, 3) if self.n_rot_pts > 1 else (self.n_body, 3)
         x, pos = x[:, : self.in_dim], POS_SCALE * x[:, self.in_dim :].unflatten(-1, pts)
         if self.rope_center:  # RigidFormer's rope_center_positions (RigidFormer/src/models/decoder.py:239-255): registers at the centroid
@@ -614,7 +669,8 @@ class RigidFormerNet(nn.Module):
             pos = pos.detach()
         if recompute and torch.is_grad_enabled():
             return torch.utils.checkpoint.checkpoint(self._trunk, x, pos, use_reentrant=False, preserve_rng_state=False)
-        if self.checkpoint == "frozen_readout" and frozen and torch.is_grad_enabled() and not self._fused_readout_now():
+        # the fused read-out keeps the blocks' own features, but a pair's are split first (_readout): that second copy is not kept
+        if self.checkpoint == "frozen_readout" and frozen and torch.is_grad_enabled() and (self.pair or not self._fused_readout_now()):
             return torch.utils.checkpoint.checkpoint(self._readout, *self._blocks(x, pos), use_reentrant=False, preserve_rng_state=False)
         return self._trunk(x, pos)
 
@@ -627,10 +683,14 @@ class RigidFormerNet(nn.Module):
         return self._readout(*self._blocks(x, pos))
 
     def _blocks(self, x, pos):
-        """The tokens' embedding and the blocks -> the token features of the ``head_layers`` ((N, T, dim) each)."""
+        """The tokens' embedding and the blocks -> the token features of the ``head_layers`` ((N, T, dim) each); with ``pair``
+        the pairs' ((N/2, 2T, dim) each: row j's tokens, then row j + N/2's)."""
         N, B = x.shape[0], self.n_body
         tok = x[:, : B * self.tok_dim].unflatten(-1, (B, self.tok_dim))
-        ctx = x[:, B * self.tok_dim : B * self.tok_dim + GLOBAL_DIM] if self.n_anchor > 1 else x[:, B * self.tok_dim :]
+        if self.pair:  # one context per pair: both rows' global context and partner root (not the rotary points' normalized copies)
+            ctx = pair_rows(x[:, B * self.tok_dim : B * self.tok_dim + GLOBAL_DIM + ROOT_DIM])
+        else:
+            ctx = x[:, B * self.tok_dim : B * self.tok_dim + GLOBAL_DIM] if self.n_anchor > 1 else x[:, B * self.tok_dim :]
         c = None
         if self.ctx_net is None:
             tok = torch.cat((tok, ctx.unsqueeze(1).expand(-1, B, -1)), -1)
@@ -642,7 +702,14 @@ class RigidFormerNet(nn.Module):
         h = self.embed(tok).float() + self.body_emb
         if self.n_reg:
             h = torch.cat((h, self.registers.expand(N, -1, -1)), 1)
-            pos = torch.cat((pos, pos.new_zeros(N, self.n_reg, *pos.shape[2:])), 1)
+            if self.pair:  # at the pelvis's rotary point (token 0's, merged or not), height 0: its ground projection in side 1's frame
+                reg = torch.cat((pos[:, :1, :2], torch.zeros_like(pos[:, :1, 2:])), -1).expand(-1, self.n_reg, -1)
+            else:
+                reg = pos.new_zeros(N, self.n_reg, *pos.shape[2:])
+            pos = torch.cat((pos, reg), 1)
+        if self.pair:  # each pair's two token sets as one (row j's, then row j + N/2's), every token with its side's embedding
+            h1, h2 = h.chunk(2)
+            h, pos = torch.cat((h1 + self.side_emb[0], h2 + self.side_emb[1]), 1), torch.cat(pos.chunk(2), 1)
         cos, sin = self.rope(pos) if self.rope is not None else (None, None)
         bias = self.rel_bias[:, self.rel].unsqueeze(0) if self.rel_bias is not None else None
         hs = [h]
@@ -660,7 +727,10 @@ class RigidFormerNet(nn.Module):
         return [hs[i] for i in self.head_layers]
 
     def _readout(self, *hs):
-        """The read-out of the head layers' token features: SwiGLU fusion of the body tokens, root and joint heads."""
+        """The read-out of the head layers' token features: SwiGLU fusion of the body tokens, root and joint heads. With ``pair``,
+        each pair's set (N/2, 2T, dim) is first split back into its rows (N, T, dim), rows j < N/2 from its first T tokens."""
+        if self.pair:
+            hs = [torch.cat(h.chunk(2, 1)) for h in hs]
         B = self.n_body
         if self._fused_readout_now():
             from ..kernels.rf_head import rf_readout

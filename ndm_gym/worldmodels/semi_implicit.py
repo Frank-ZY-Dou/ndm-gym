@@ -54,8 +54,6 @@ class SemiImplicitIncrementWorldModel(IncrementWorldModel):
 
     def __init__(self, hidden=(2048, 2048, 2048), act: str = "silu", layer_norm: bool = True, rigidformer: dict | None = None,
                  pair: bool = False):
-        if pair and rigidformer is not None:
-            raise ValueError("--shared_state: the MLP world model only (--wm_backbone mlp)")
         if rigidformer is not None:
             raise ValueError("--wm_structured: the MLP world model only")
         super().__init__(hidden, act, layer_norm, pair=pair)
