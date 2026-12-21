@@ -21,6 +21,9 @@ After training, the RigidFormer's 32-frame error is below the MLP's on every see
 five seeds for the pile, at about 4.4 times the MLP's time per training step, with the MLP first to its own final error on
 12 of 15 seeds (time to the target, not engineered).
 
+<p align="center"><img src="https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/multibody/grid.webp" alt="Top: 32 toppling dominoes in MuJoCo and as predicted open loop by the RigidFormer trained on 8 and by the MLP trained on 32. Bottom: one start among 10 blocks, the pusher's moves planned by CEM on MuJoCo, on the RigidFormer and on the MLP, both trained on 10, and executed in MuJoCo; the disc marks the goal" width="100%"/></p>
+<p align="center"><sub>Top: 32 dominoes, one 32-frame window from the true state. Bottom: 10 blocks, each plan executed in MuJoCo.<br>Each model at its seed with the median 32-frame error, on the first test and planning episodes, at half speed.</sub></p>
+
 ## Why one model fits any number of objects
 
 - **One token per object, shared weights.** Every object is a token, and every token goes through the same weights.

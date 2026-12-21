@@ -52,10 +52,18 @@ The README's grids, from the repository's root:
   python tools/make_grid.py $M/h1/grid.webp --columns 3 --tile 320 180 --quality 50 --hold 0.8 --max_mb 6 --col_labels walk run dance \\
       --row_labels SuperTrack SuperMimic $(for r in st sm; do for t in walk run dance; do echo --clip $M/h1/${t}_$r.webp; done; done)
       (tools/render_humanoid.py's renders of seed 9's rollouts, 8 s windows of walk2_subject3, run1_subject2, dance1_subject1 (--start 16, 59, 56), 640 x 360, --quality 55)
-The teaser: 6 s of the README's own animations in docs/media, twenty blocks in eight rows of 256 x 192 cells, each tile a box
+  python tools/make_grid.py $M/multibody/grid.webp --columns 3 --tile 320 240 --fps 25 \\
+      --names "MuJoCo, 32 dominoes" "RigidFormer, trained on 8" "MLP, trained on 32" \\
+              "CEM on MuJoCo, 10 blocks" "CEM on the RigidFormer, trained on 10" "CEM on the MLP, trained on 10" \\
+      --clip truth.webp --clip rf.webp --clip mlp.webp --clip cem_mujoco.webp --clip cem_rf.webp --clip cem_mlp.webp
+      (640 x 480 renders at 25 fps, half speed, in tools/render_mbrl.py's look: the first 32-frame window of the first test episode at
+      32 dominoes, played three times, and the first planning episode at 10 blocks, each model at the seed with its median 32-frame error)
+The teaser: 6 s of the README's own animations in docs/media, twenty-one blocks in eight rows of 256 x 192 cells, each tile a box
 that leaves the render's labels and mark out (one mark drawn, --mark); PMM's locomotion a row of three blocks of one 692 x 388
 tile, as tall as two cells, each a render at twice the scale (benchmarks/pmm_locomotion/render.py's teaser tiles: 0.2-6.2 s,
-6.2-12.2 s and 13.4-19.4 s of one run of its held-key route, the held keys in a corner, no mark). Per hand and object,
+6.2-12.2 s and 13.4-19.4 s of one run of its held-key route, the held keys in a corner, no mark); multi-body contact a block
+of one 244 x 388 tile, a render at twice the scale (docs/media/multibody/teaser_dominoes.webp: the RigidFormer trained on 8
+dominoes predicting a chain of 32, open loop, the grid's middle top clip at 488 x 776, no mark). Per hand and object,
 the run of the hand grids from the algorithm whose configuration has the lower mean object error (the README's table of the
 teaser's runs); the H1's run from
 SuperTrack's and its dance from SuperMimic's renders, one of each, as the two configurations' return and success are level.
@@ -64,8 +72,8 @@ time and 1.25 times), the Adroit animations at half speed (the hammer from 1 s),
 times real time, the Wuji piano's episode in two windows, the piloted race track a box of the quadrotor grid's SuperTrack tile,
 and dedicated bottom rows of four 2 x 2 NeDO deformable-interaction scenes and four 2 x 2 libuipc multiphysics IPC scenes:
   M=docs/media H=docs/media/hand
-  python tools/make_grid.py $M/teaser.webp --light --mark --columns 4 --row_blocks 4 3 2 3 4 2 1 1 \\
-      --tile 256 192 --seconds 6 --quality 26 --max_mb 15 \\
+  python tools/make_grid.py $M/teaser.webp --light --mark --columns 4 --row_blocks 4 3 2 3 5 2 1 1 \\
+      --tile 256 192 --seconds 6 --quality 26 --max_mb 15.5 \\
       --block "LAFAN1 tracking" 3 2 --clip $M/final/dance1_subject2.webp 2.33 40 0 281 211 \\
       --clip $M/final/fight1_subject2.webp 3.42 93 13 245 184 --clip $M/final/jumps1_subject1.webp 2 70 20 248 186 \\
       --clip $M/final/fallAndGetUp2_subject2.webp 1.17 55 34 267 200 --clip $M/final/sprint1_subject2.webp 1.5 61 26 260 195 \\
@@ -101,6 +109,7 @@ and dedicated bottom rows of four 2 x 2 NeDO deformable-interaction scenes and f
       --clip $M/adroit_suite/v2/relocate.webp 0 0 62 516 387 \\
       --block "Wuji piano" 2 2 --speed 1 --clip $M/wuji_piano/ode.webp 1 60 55 540 201 1 2 \\
       --clip $M/wuji_piano/ode.webp 5.5 60 55 540 201 1 2 \\
+      --block "Multi-body contact" 1 1 244 388 --clip $M/multibody/teaser_dominoes.webp 0 0 0 488 776 \\
       --block Manipulation 2 2 --clip $M/robomimic/lift_st.webp 0 140 14 372 279 \\
       --speed 1.5 --clip $M/robomimic/square_st.webp 0 140 14 372 279 --speed 1 --clip $M/robomimic/transport_st.webp 3 0 68 640 238 1 2 \\
       --block "mbrl-lib planning" 1 2 --clip $M/mbrl/grid.webp 0 0 24 371 278 --clip $M/mbrl/grid.webp 0 410 24 371 278 \\

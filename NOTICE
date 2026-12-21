@@ -79,7 +79,7 @@ abd_fem_cube_stack, robot_hand_grasp_apple, and bunny_cloth. Upstream meshes and
 render depicts the Stanford Bunny (Stanford Computer Graphics Laboratory) for non-commercial illustration only and is not
 covered by the MIT license in LICENSE.
 
-docs/media/teaser.webp puts 6 s of renders from docs/media in twenty blocks, each tile cut from one of them. The LAFAN1
+docs/media/teaser.webp puts 6 s of renders from docs/media in twenty-one blocks, each tile cut from one of them. The LAFAN1
 tracking block holds docs/media/final renders, under the terms of that paragraph, the H1 tracking block docs/media/h1 renders,
 under the terms of that paragraph, the Two G1s block the docs/media/boxing render, under CC BY-NC-SA 4.0, and the Muscles
 block the docs/media/musclevae renders, under the terms of that paragraph. The three PMM locomotion blocks hold the
@@ -92,7 +92,8 @@ paragraph names. The Racing quadrotor block holds docs/media/quadrotor renders, 
 the Stick insect tracking block a docs/media/animals render, under the sources and terms that paragraph names. The Adroit
 hand block holds the docs/media/adroit_door preview and docs/media/adroit_suite renders, under the sources and terms of the
 Adroit Door and Adroit suite paragraphs below, and the Wuji piano block the docs/media/wuji_piano render, under the sources
-and terms that paragraph names. The Manipulation block holds docs/media/robomimic renders, under the sources and terms that
+and terms that paragraph names. The Multi-body contact block holds the docs/media/multibody teaser tile, a render of this
+repository's own procedural MuJoCo scenes. The Manipulation block holds docs/media/robomimic renders, under the sources and terms that
 paragraph names. The mbrl-lib planning block holds the docs/media/mbrl renders, the Deformable interaction block holds docs/media/nedo
 renders, and the Multiphysics IPC block holds docs/media/libuipc renders, under the sources and terms that those
 paragraphs name; no other part of it is covered by the MIT license in LICENSE.
