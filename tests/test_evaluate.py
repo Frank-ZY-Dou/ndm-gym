@@ -1,8 +1,8 @@
 """ndm_gym.evaluate's CUDA-graph loop (--graph, _loop_graph) against the eager functions: at every step the observation,
 action, reward and tracking metrics of the step are those the eager functions give for the state the step read, and the
 accumulated return, step counts and errors are their sums. Runs in a process of this file (``--worker``) on the
-synthetic clips of tests/data/supertrack_golden.pt; marked slow, needs a GPU and Isaac Lab. Also the watcher's mean over
---repeats and its --shard split."""
+synthetic clips of tests/data/supertrack_golden.pt; marked slow, needs a GPU and Isaac Lab. Also track_metrics given the
+kinematics, the watcher's mean over --repeats and its --shard split."""
 
 import argparse
 import importlib.util
@@ -104,6 +104,25 @@ def test_graph_loop_matches_the_eager_functions(tmp_path):
     assert all(worst[k] == 0 for k in EXACT_KEYS), worst
     assert all(v <= 1e-5 for k, v in worst.items() if k not in EXACT_KEYS), worst
     assert all(v <= 1e-4 for v in res["sums"].values()), res["sums"]
+
+
+@pytest.mark.skipif(importlib.util.find_spec("isaaclab") is None, reason="ndm_gym.evaluate imports Isaac Lab's launcher")
+def test_track_metrics_given_the_kinematics(kin, synthetic_motion, monkeypatch):
+    """Given ``kin.forward(*S)`` (evaluate()'s eager loop computes it once a step, for the tracking errors and the partner
+    dance's measures), track_metrics gives the errors it gives without it, and computes no kinematics of its own."""
+    from ndm_gym.evaluate import track_metrics
+
+    m, g = synthetic_motion, torch.Generator().manual_seed(0)
+    f = torch.arange(0, len(m.q), 9)
+    n, J = len(f), m.q.shape[1]
+    S = (m.root_p[f] + 0.02 * torch.randn(n, 3, generator=g), m.root_R[f], torch.randn(n, 3, generator=g), torch.randn(n, 3, generator=g),
+         m.q[f] + 0.1 * torch.randn(n, J, generator=g), torch.randn(n, J, generator=g))  # fmt: skip
+    want = track_metrics(kin, m, S, f)
+    fk = kin.forward(*S)
+    monkeypatch.setattr(kin, "forward", lambda *a, **k: pytest.fail("track_metrics computed the kinematics it was given"))
+    got = track_metrics(kin, m, S, f, fk)
+    assert got.keys() == want.keys()
+    assert all(torch.equal(got[k], want[k]) for k in want), {k: float((got[k] - want[k]).abs().max()) for k in want}
 
 
 @pytest.mark.skipif(importlib.util.find_spec("isaaclab") is None, reason="ndm_gym.evaluate imports Isaac Lab's launcher")

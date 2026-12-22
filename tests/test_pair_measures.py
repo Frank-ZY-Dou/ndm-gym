@@ -150,11 +150,12 @@ def ref_state(motion, f):
     return motion.root_p[f], motion.root_R[f], z, z.clone(), motion.q[f], torch.zeros(len(f), motion.q.shape[1])
 
 
-def play(pm, motion, clip_of, T, down_from=None, move=None, outs=None, rise=0.0):
-    """Steps ``pm`` through t = 0 to T - 2 with the robots on the reference (f = clip_start[clip_of] + t, f1 = f + 1). ``move(k)``:
-    side 2's root moves that many metres, at frame k = t + 1, along the horizontal unit vector from p1's reference pelvis to p2's;
-    ``rise``: side 2's root is also raised that many metres at every frame; ``down_from``: side 2 is down from that step on;
-    ``outs(k)``: the grip outputs, (1,) each."""
+def play(pm, kin, motion, clip_of, T, down_from=None, move=None, outs=None, rise=0.0, poses=None):
+    """Steps ``pm`` through t = 0 to T - 2 with the robots on the reference (f = clip_start[clip_of] + t, f1 = f + 1), each step
+    given the tracked bodies' poses at its state ``S1``, ``kin.forward(*S1)[:2]``, as the evaluation gives the measures its
+    tracking errors' (``poses(S1)`` in their place). ``move(k)``: side 2's root moves that many metres, at frame k = t + 1, along
+    the horizontal unit vector from p1's reference pelvis to p2's; ``rise``: side 2's root is also raised that many metres at
+    every frame; ``down_from``: side 2 is down from that step on; ``outs(k)``: the grip outputs, (1,) each."""
     n = len(clip_of)
     P = n // 2
     for t in range(T - 1):
@@ -170,7 +171,8 @@ def play(pm, motion, clip_of, T, down_from=None, move=None, outs=None, rise=0.0)
         alive = torch.ones(n, dtype=torch.bool)
         if down_from is not None and t >= down_from:
             alive[P:] = False
-        pm.step(tuple(S1), f1, alive, {} if outs is None else outs(t + 1))
+        S1 = tuple(S1)
+        pm.step(S1, f1, alive, {} if outs is None else outs(t + 1), kin.forward(*S1)[:2] if poses is None else poses(S1))
 
 
 def pair_measures(tmp_path, kin, surf, clips=(HOLD,), **kw):
@@ -182,7 +184,7 @@ def pair_measures(tmp_path, kin, surf, clips=(HOLD,), **kw):
 
 def test_pair_measures_on_the_reference(tmp_path, kin, surf500):
     motion, clip_of, pm = pair_measures(tmp_path, kin, surf500, turn=(0.2, 0.4))
-    play(pm, motion, clip_of, len(GAPS))
+    play(pm, kin, motion, clip_of, len(GAPS))
     (r,) = pm.results()
     assert r["held_hands"] == ["p1 right", "p2 left"]
     assert (r["hold_frames"], r["held_frames"], r["hold_share"]) == (19, 19, 1.0)
@@ -193,7 +195,7 @@ def test_pair_measures_on_the_reference(tmp_path, kin, surf500):
 
 def test_pair_measures_without_a_turn(tmp_path, kin, surf500):
     motion, clip_of, pm = pair_measures(tmp_path, kin, surf500)
-    play(pm, motion, clip_of, len(GAPS))
+    play(pm, kin, motion, clip_of, len(GAPS))
     (r,) = pm.results()
     assert not any("turn" in k for k in r)
 
@@ -201,31 +203,50 @@ def test_pair_measures_without_a_turn(tmp_path, kin, surf500):
 def test_pair_measures_down(tmp_path, kin, surf500):
     """A robot down in the middle of a hold: the later hold frames count as not held, and the offset error stops counting."""
     motion, clip_of, pm = pair_measures(tmp_path, kin, surf500)
-    play(pm, motion, clip_of, len(GAPS), down_from=20)
+    play(pm, kin, motion, clip_of, len(GAPS), down_from=20)
     (r,) = pm.results()
     assert (r["held_frames"], r["hold_frames"], r["hold_share"]) == (15, 19, 0.7895)
     assert r["offset_err"] == 0.0
     # down from step 5 and moved 1 m after it: the steps after the fall are a majority, and none counts
     (tmp_path / "late").mkdir()
     motion, clip_of, pm = pair_measures(tmp_path / "late", kin, surf500)
-    play(pm, motion, clip_of, len(GAPS), down_from=5, move=lambda k: 1.0 if k > 5 else 0.0)
+    play(pm, kin, motion, clip_of, len(GAPS), down_from=5, move=lambda k: 1.0 if k > 5 else 0.0)
     assert pm.results()[0]["offset_err"] == 0.0
 
 
 def test_pair_measures_offset_is_horizontal(tmp_path, kin, surf500):
     """Side 2 raised 0.3 m: the offset error, over the horizontal plane, stays 0 (the hands part, so the hold share falls)."""
     motion, clip_of, pm = pair_measures(tmp_path, kin, surf500)
-    play(pm, motion, clip_of, len(GAPS), rise=0.3)
+    play(pm, kin, motion, clip_of, len(GAPS), rise=0.3)
     (r,) = pm.results()
     assert r["offset_err"] < 1e-6 and r["held_frames"] < r["hold_frames"]
 
 
 def test_pair_measures_apart(tmp_path, kin, surf500):
     motion, clip_of, pm = pair_measures(tmp_path, kin, surf500)
-    play(pm, motion, clip_of, len(GAPS), move=lambda k: 0.1 if k >= 11 else 0.0)
+    play(pm, kin, motion, clip_of, len(GAPS), move=lambda k: 0.1 if k >= 11 else 0.0)
     (r,) = pm.results()
     assert (r["held_frames"], r["hold_share"]) == (9, 0.4737)
     assert abs(r["offset_err"] - 0.1) < 1e-5
+
+
+def test_pair_measures_place_the_hands_by_the_given_poses(tmp_path, kin, surf500):
+    """The measures place the hands by the poses they are given (in the evaluation, its tracking errors'), not by the state:
+    side 2's bodies moved 0.1 m away in the poses alone part the hands at every frame, while the offset error, from the state's
+    roots, stays 0."""
+    motion, clip_of, pm = pair_measures(tmp_path, kin, surf500)
+
+    def apart(S1):
+        bp, bR = kin.forward(*S1)[:2]
+        u = S1[0][1, :2] - S1[0][0, :2]
+        bp = bp.clone()
+        bp[1, :, :2] += 0.1 * u / u.norm()
+        return bp, bR
+
+    play(pm, kin, motion, clip_of, len(GAPS), poses=apart)
+    (r,) = pm.results()
+    assert (r["hold_frames"], r["held_frames"]) == (19, 0)
+    assert abs(r["offset_err"]) < 1e-6
 
 
 def test_pair_measures_two_envs(tmp_path, kin, surf500):
@@ -248,7 +269,8 @@ def test_pair_measures_two_envs(tmp_path, kin, surf500):
             alive = torch.ones(len(rows), dtype=torch.bool)
             for row, step in (down or {}).items():
                 alive[row] = t < step
-            pm.step(tuple(S1), f1, alive, {})
+            S1 = tuple(S1)
+            pm.step(S1, f1, alive, {}, kin.forward(*S1)[:2])
         return pm.results()
 
     r0, r1 = run_envs(clip_of, down={3: 10}, move={0: lambda k: 0.1 if k >= 11 else 0.0})
@@ -266,7 +288,8 @@ def test_pair_measures_two_envs(tmp_path, kin, surf500):
     for t in range(len(GAPS) - 1):
         f = torch.minimum(motion.clip_start[clip_of] + t, motion.clip_end[clip_of] - 1)
         alive = motion.clip_start[clip_of] + t + 1 <= motion.clip_end[clip_of]
-        pm.step(tuple(ref_state(motion, f + 1)), f + 1, alive, {})
+        S1 = ref_state(motion, f + 1)
+        pm.step(S1, f + 1, alive, {}, kin.forward(*S1)[:2])
     r0, r1 = pm.results()
     assert (r0["held_frames"], r0["hold_frames"], r1["held_frames"], r1["hold_frames"]) == (19, 19, 9, 9)
 
@@ -283,7 +306,7 @@ def test_pair_measures_grip(tmp_path, kin, surf500):
         }
 
     motion, clip_of, pm = pair_measures(tmp_path, kin, surf500, grip=True)
-    play(pm, motion, clip_of, len(GAPS), move=lambda k: 0.1 if 16 <= k <= 18 else 0.0, outs=outs)
+    play(pm, kin, motion, clip_of, len(GAPS), move=lambda k: 0.1 if 16 <= k <= 18 else 0.0, outs=outs)
     (r,) = pm.results()
     assert (r["gripped_frames"], r["grip_share"], r["held_frames"], r["grip_releases"]) == (17, 0.8947, 16, 1)
     forces = [k for k in range(30) if on(k)]
@@ -291,14 +314,14 @@ def test_pair_measures_grip(tmp_path, kin, surf500):
     assert abs(r["grip_force_p99"] - np.percentile(forces, 99)) < 1e-3
     motion, clip_of, pm = pair_measures(tmp_path, kin, surf500, grip=True)
     with pytest.raises(ValueError, match="grip"):
-        play(pm, motion, clip_of, len(GAPS))
+        play(pm, kin, motion, clip_of, len(GAPS))
 
 
 def test_pair_measures_without_hold_frames(tmp_path, kin, surf500):
     """A reference without hold frames: the shares are None, not a division by zero."""
     off = lambda k: {"grip_on": torch.tensor([False]), "grip_force": torch.tensor([0.0]), "grip_released": torch.tensor([False])}  # noqa: E731
     motion, clip_of, pm = pair_measures(tmp_path, kin, surf500, clips=[("apart", [0.2] * 10, None)], turn=(0.0, 0.1), grip=True)
-    play(pm, motion, clip_of, 10, outs=off)
+    play(pm, kin, motion, clip_of, 10, outs=off)
     (r,) = pm.results()
     assert r["hold_frames"] == 0 and r["hold_share"] is None and r["hold_share_turn"] is None and r["grip_share"] is None
     assert r["grip_force_median"] is None and r["grip_force_p99"] is None

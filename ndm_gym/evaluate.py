@@ -31,12 +31,13 @@ class PushCfg:
     seed: int  # seed of the push directions
 
 
-def track_metrics(kin, motion, S, f) -> dict:
-    """Per-env tracking errors of state S against reference frame f (tracked bodies; m, rad, m/s, rad/s)."""
+def track_metrics(kin, motion, S, f, fk=None) -> dict:
+    """Per-env tracking errors of state S against reference frame f (tracked bodies; m, rad, m/s, rad/s). ``fk``: ``kin.forward(*S)``,
+    when the caller has it (evaluate()'s eager loop, which also gives its poses to the partner dance's measures)."""
     from ndm_gym.core.rotations import rot_angle_sq
 
     p, R, v, w, q, qd = S
-    bp, bR, bv, bw = kin.forward(p, R, v, w, q, qd)
+    bp, bR, bv, bw = kin.forward(p, R, v, w, q, qd) if fk is None else fk
     rbp, rp = motion.body_p[f], motion.root_p[f]
     return {
         "mpjpe_g": (bp - rbp).norm(dim=-1).mean(-1),
@@ -217,13 +218,14 @@ def evaluate(
             ret += torch.where(alive, out["r"], 0.0)
             steps += alive.float()
             S1 = unflatten_state(out["s1"])
-            m = track_metrics(kin, motion, S1, out["f"] + 1)
+            fk = kin.forward(*S1)  # the tracked bodies after the step, once: for the tracking errors and the measures
+            m = track_metrics(kin, motion, S1, out["f"] + 1, fk)
             m["r_track"] = out["terms"]["track"] / MAX_STEP_REWARD  # tracking part of the reward, in [0, 1]
             m["action_rate"], m["joint_limit"] = out["terms"]["action_rate"], out["terms"]["joint_limit"]  # unweighted
             for k, v in m.items():
                 err[k] += torch.where(alive, v, 0.0)
             if measures is not None:
-                measures.step(S1, out["f"] + 1, alive, out)
+                measures.step(S1, out["f"] + 1, alive, out, fk[:2])
             env.f = torch.minimum(env.f, clip_end - 1)  # finished clips keep stepping; keep f+1 in range
     norm = ret / ((clip_len - 1).float() * MAX_STEP_REWARD)
     err = {k: v / steps for k, v in err.items()}
