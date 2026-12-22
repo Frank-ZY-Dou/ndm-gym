@@ -111,8 +111,9 @@ reference's holding the robots keep. SuperTrack and SuperMimic train the policy,
     them), and the two-robot scene's rows. `tests/test_rf_train.py` (GPU) compares the fused kernels with the plain
     path for a pair.
 - `tools/pair_hand_gap.py` and `tools/join_hands.py` with their CPU tests (`tests/test_pair_hand_gap.py`,
-  `tests/test_join_hands.py`), in this pull request; a CPU test for each new component; a task page in `docs/`,
-  `configs.py` entries and renders from `tools/render.py`.
+  `tests/test_join_hands.py`), the measures in the evaluation (`ndm_gym/pair_measures.py`, `tests/test_pair_measures.py`),
+  in this pull request; a CPU test for each new component; a task page in `docs/`, `configs.py` entries and renders from
+  `tools/render.py`.
 
 ## Measures
 
@@ -134,12 +135,28 @@ Per evaluation, from the clip's first frame, both robots at once:
 - **Time:** the grip's and the shared state's time per iteration beside today's two-G1 path, with the GPU type and the
   settings.
 
+`ndm-eval --paired` gives these measures in every evaluation in the two-robot scene. Each pair's result gains `mpjpe_l`,
+`held_hands` (the held pair), `hold_frames`, `held_frames`, `hold_share` and `offset_err`; with `--grip`, `gripped_frames`,
+`grip_share`, `grip_releases`, `grip_force_median` and `grip_force_p99`. `hold_frames` counts the reference's hold frames
+among the counted ones (frame 0, the reset pose, is not counted) and `held_frames` those the robots hold within 5 cm.
+`--turn FROM [TO]`, in seconds, adds `turn_frames`, `held_turn_frames` and `hold_share_turn`: the same two counts and
+their share, inside the span from FROM to TO (to the clip's end without TO). `turn_frames` is the hold frames in the span,
+not the span's length (1995's twirl: 108 hold frames in its 110). Use `--turn 4.1 6.3` for 1995's twirl and `--turn 3.46`
+for 2255; `--turn` needs a library of one two-person clip. With `--ckpt`, `--out_json` is the list of each evaluation's
+result, one per `--repeats` and `--push_mag`. In the watcher and the all-checkpoint mode, each checkpoint's
+`ckpt_<iteration>_eval.json` holds the means of the shares, the offset error and the grip's measures over the `--repeats`
+evaluations (`eval.csv`'s columns are unchanged). A step counts for a pair while both its robots were up at the step's
+start. "Within 5 cm" is a gap under 5 cm. The held pair is checked against the clip's hold record, and a clip whose record
+names another pair stops the evaluation with an error. The gaps are computed in `ndm_gym/pair_measures.py` from the wrist
+yaw links' poses, at 500 points per mesh, and `tests/test_pair_measures.py` pins them to `tools/pair_hand_gap.py`'s.
+
 ## Rules
 
 Fixed before the runs, the same for both algorithms.
 
 - **Conditions:** the task's configuration has the grip and the shared state. Beside it, today's two-G1 path (neither)
   runs on every clip, and each one alone on 1995 and 2255, all at the configuration the round below selects.
+  Every condition, today's path included, tracks the joined clips (`data/interhuman_hold/`).
 - **Configurations:** for each algorithm, one of five candidates from the Two G1s configurations (`two-g1-supertrack`,
   `two-g1-supermimic`) with the grip and the shared state: the configuration itself and four single changes of the
   algorithm's options.
@@ -186,7 +203,7 @@ python tools/pair_hand_gap.py data/interhuman/interhuman_2255.npz      # the ref
 python tools/join_hands.py data/interhuman/interhuman_2255.npz --out data/interhuman_hold/interhuman_2255.npz   # the pass
 python tools/join_hands.py data/interhuman/interhuman_2544.npz --frames 550 1310 \
   --out data/interhuman_hold/interhuman_2544_11to26.npz                 # the pass on 2544's stretch
-ndm-eval --run_dir logs/<run> --ckpt <ckpt> --motions interhuman --paired --motion_dir data/interhuman/interhuman_2255.npz \
+ndm-eval --run_dir logs/<run> --ckpt <ckpt> --motions interhuman --paired --motion_dir data/interhuman_hold/interhuman_2255.npz \
   --record logs/<run>/eval.npz                                          # a recorded evaluation of both robots
 python tools/pair_hand_gap.py logs/<run>/eval.npz --csv logs/<run>/hand_gaps.csv   # its gaps beside its reference's
 python -m pytest tests/test_pair_hand_gap.py tests/test_join_hands.py   # the tools' CPU tests
@@ -200,4 +217,7 @@ ndm-train --config two-g1-supertrack --motion_dir data/interhuman_hold/interhuma
 ndm-eval --run_dir logs/<run> --ckpt <ckpt> --motions interhuman --paired --grip \
   --motion_dir data/interhuman_hold/interhuman_2255.npz                 # its evaluation: the flag is the run's
 python -m pytest tests/test_shared_state.py   # the shared state's tests: CPU, and with a GPU and Isaac Lab the runs' (slow)
+ndm-eval --run_dir logs/<run> --ckpt <ckpt> --motions interhuman --paired --grip --turn 3.46 --repeats 3 \
+  --motion_dir data/interhuman_hold/interhuman_2255.npz --out_json logs/<run>/eval.json   # the measures: one result per evaluation, three
+python -m pytest tests/test_pair_measures.py   # the measures' CPU tests
 ```
