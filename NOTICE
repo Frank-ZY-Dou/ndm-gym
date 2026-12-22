@@ -7,6 +7,10 @@ docs/media/boxing holds a render of InterHuman clip 1566 (https://github.com/tr3
 retargeted to the G1 with HoloRetarget and rendered. It is shared under CC BY-NC-SA 4.0
 (https://creativecommons.org/licenses/by-nc-sa/4.0/) and is not covered by the MIT license in LICENSE.
 
+docs/media/partner_dance holds a render of InterHuman clip 2255 (https://github.com/tr3e/InterGen; CC BY-NC-SA 4.0), both
+people retargeted to the G1 with HoloRetarget, their held hands joined by tools/join_hands.py, and rendered. It is shared
+under CC BY-NC-SA 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/) and is not covered by the MIT license in LICENSE.
+
 docs/media/musclevae holds renders of policies tracking the walk and run clips of MuscleVAE
 (https://github.com/wangchek/MuscleVAE_, whose repository has no license): LAFAN1 motions (© 2018 Ubisoft Entertainment;
 CC BY-NC-ND 4.0) retargeted to its skeleton, drawn with the bone meshes of MASS (https://github.com/lsw9021/MASS;

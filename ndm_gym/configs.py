@@ -55,6 +55,11 @@ AWL3 = "--layout AWL"  # three GPUs: actor | world-model learner | policy learne
 # same accuracy at the published budget within the seeds' spread
 TWO_G1_ST_FAST = f"{TWO_G1_ST.replace('--pi_batch 4096', '--pi_batch 2048')} --st_wm_fused"
 TWO_G1_SM_FAST = f"{TWO_G1_SM.replace('--pi_batch 2048', '--pi_batch 1024')} --critic_compile --compile_norms --critic_fused"
+# the partner dance (benchmarks/g1_partner_dance/README.md): each Two G1s configuration with the grip between the held hands and one
+# state for the pair, to the benchmark's cap of 15,000 iterations (a checkpoint every 1,000, as Two G1s')
+TWO_G1_HOLD_ST, TWO_G1_HOLD_SM = (
+    f"{o.replace('--iterations 9396', '--iterations 15000')} --grip --shared_state" for o in (TWO_G1_ST_FAST, TWO_G1_SM_FAST)
+)
 MUSCLE_RECIPE = ("--pi_ema 0.995 --lr 4e-4 --pi_opt muon --wm_opt muon --wm_only_iters 0 --pi_batch 2048 --lr_decay_len 300 --lr_decay_by 1400 "
                  "--wm_hidden 1024 1024 1024")  # fmt: skip
 MUSCLE_SYS = "--no_sync --fused_adam --update_graphs --graph_early --collect_graph --reset_masked --ckpt_light"
@@ -176,6 +181,18 @@ CONFIGS = {
                               "MPJPE 45.3 / 16.0 mm global / root-relative with the policy batch of 2,048 (seeds 0-2, A100 40GB SXM4; for 0.3 h, "
                               "6,264 iterations: 0.9042 +- 0.0015, 47.5 / 16.1 mm; before the goal was encoded once, which computes the same "
                               "values up to float rounding), 0.9053 +- 0.0007, 45.6 / 16.2 mm with 1,024 (seeds 0-2)"),
+        "two-g1-hold-supertrack": (TWO_G1_HOLD_ST,
+                                   "the partner dance: two G1s holding hands, on an InterHuman clip joined by tools/join_hands.py (add "
+                                   "--motion_dir data/interhuman_hold/interhuman_<clip>.npz); two-g1-supertrack's options with the grip "
+                                   "(--grip) and one state for the pair (--shared_state), to the benchmark's cap of 15,000 iterations "
+                                   "(benchmarks/g1_partner_dance/README.md). Not measured yet: the tuning round may change one option, "
+                                   "and the results will be added here"),
+        "two-g1-hold-supermimic": (TWO_G1_HOLD_SM,
+                                   "the partner dance: two G1s holding hands, on an InterHuman clip joined by tools/join_hands.py (add "
+                                   "--motion_dir data/interhuman_hold/interhuman_<clip>.npz); two-g1-supermimic's options with the grip "
+                                   "(--grip) and one state for the pair (--shared_state), to the benchmark's cap of 15,000 iterations "
+                                   "(benchmarks/g1_partner_dance/README.md). Not measured yet: the tuning round may change one option, "
+                                   "and the results will be added here"),
         "two-g1-supertrack-3gpu": (f"{TWO_G1_ST_FAST} {AWL3}",
                                    "two G1s on three A100 40GB SXM4 (CUDA_VISIBLE_DEVICES of three GPUs; add --motion_dir): actor, world-model "
                                    "learner and policy learner one GPU each, two-g1-supertrack's options; return 0.88 after 1.63 +- 0.15 min, "

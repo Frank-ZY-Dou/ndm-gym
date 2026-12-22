@@ -994,6 +994,39 @@ def test_shared_state_trains_and_evaluates(tmp_path, config, grip):
 
 
 @pytest.mark.slow
+@pytest.mark.skipif(not HAVE_SIM, reason="the trainer needs a GPU and Isaac Lab")
+@pytest.mark.parametrize("config", ["two-g1-hold-supertrack", "two-g1-hold-supermimic"], ids=["supertrack", "supermimic"])
+def test_hold_configurations_train_and_evaluate(tmp_path, config):
+    """The partner dance's configurations as they are launched, the grip and the shared state from their options alone (neither
+    on the command line): a run on the hold pair (test_grip.write_hold_pair, 300 frames), 64 robots, 8 iterations, a checkpoint
+    every 4, records both flags in args.json, captures its three graphs and has no row non-finite; its last checkpoint,
+    evaluated with --paired --grip (the shared state from args.json), gives finite results and the pair's measures with the
+    grip's. two-g1-hold-supermimic is SuperMimic's only run with the grip (test_shared_state_trains_and_evaluates runs
+    two-g1-supermimic without it)."""
+    from test_grip import write_hold_pair
+
+    pair, log = tmp_path / "pair", tmp_path / "run"
+    write_hold_pair(pair, T=300, window=(10, 290))  # 300 frames, as test_shared_state_trains_and_evaluates's
+    clips = ["--motions", "interhuman", "--motion_dir", str(pair)]
+    r = run("-m", "ndm_gym.train", "--config", config, *clips, "--num_envs", "64", "--pi_batch", "256", "--wm_batch", "256",
+            "--warmup_steps", "16", "--wm_only_iters", "1", "--log_every", "1", "--ckpt_every", "4", "--iterations", "8",
+            "--log_dir", str(log))  # fmt: skip
+    for what in ("one collection step", "the world-model update", "the policy update"):
+        assert f"captured {what}" in r.stdout, what
+    rows = list(csv.DictReader(open(log / "train_log.csv")))
+    assert [int(x["iteration"]) for x in rows] == list(range(1, 9)) and all(x["nonfinite"] == "0" for x in rows)
+    args = json.load(open(log / "args.json"))
+    assert args["config"] == config and args["grip"] is True and args["shared_state"] is True, args
+    out = tmp_path / "eval.json"
+    run("-m", "ndm_gym.evaluate", "--run_dir", str(log), "--ckpt", str(log / "ckpt_000008.pt"), *clips, "--paired", "--grip",
+        "--out_json", str(out))  # fmt: skip
+    res = json.load(open(out))
+    assert len(res) == 1 and all(math.isfinite(v) for v in res[0]["per_clip"].values()), res
+    p = res[0]["pairs"]["hold"]
+    assert isinstance(p["hold_share"], float) and isinstance(p["grip_share"], float) and p["grip_releases"] >= 0, p
+
+
+@pytest.mark.slow
 @pytest.mark.skipif(not HAVE_SIM, reason="the scene needs a GPU and Isaac Lab")
 def test_scene_rows_are_pairs(tmp_path):
     """The collector's rows are in the order the networks assume (Review Focus 4): the two-robot scene in evaluation mode, the
