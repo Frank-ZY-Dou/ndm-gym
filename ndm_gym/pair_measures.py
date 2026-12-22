@@ -94,7 +94,7 @@ class PairMeasures:
     def __init__(self, kin, motion, clip_of: torch.Tensor, turn: tuple[float, float | None] | None = None, grip: bool = False,
                  near: float = NEAR, points: int = POINTS):  # fmt: skip
         n = len(clip_of)
-        self.kin, self.motion, self.near, self.grip, self.turn = kin, motion, near, grip, turn
+        self.motion, self.near, self.grip, self.turn = motion, near, grip, turn
         self.P = P = n // 2
         self.clip_of = clip_of.to(motion.clip_start.device)
         if turn is not None:
@@ -139,9 +139,10 @@ class PairMeasures:
         if a >= T or b > T:
             raise ValueError(f"--turn {turn[0]} {turn[1] if turn[1] is not None else ''} gives the frames {a} to {b}, outside the clip's {T} frames")
 
-    def step(self, S1, f1: torch.Tensor, alive: torch.Tensor, out: dict) -> None:
+    def step(self, S1, f1: torch.Tensor, alive: torch.Tensor, out: dict, poses: tuple[torch.Tensor, torch.Tensor]) -> None:
         """One evaluation step: ``S1`` the state after it, ``f1`` (2P,) the library frames after it, ``alive`` (2P,) bool, up at
-        its start, ``out`` its outputs."""
+        its start, ``out`` its outputs, ``poses`` the tracked bodies' positions (2P, B, 3) and rotations (2P, B, 3, 3) at ``S1``,
+        ``kin.forward(*S1)[:2]``: the evaluation gives its tracking errors', so the measures compute no kinematics."""
         if self.grip:
             missing = [k for k in ("grip_on", "grip_force", "grip_released") if k not in out]
             if missing:
@@ -156,7 +157,7 @@ class PairMeasures:
         held = torch.zeros(P, dtype=torch.bool)
         want = at_hold.nonzero().flatten()
         if len(want):
-            bp, bR = self.kin.forward(*S1)[:2]
+            bp, bR = poses
             for pair in self.pair[want].unique().tolist():
                 idx = want[self.pair[want] == pair]
                 di = idx.to(bp.device)
