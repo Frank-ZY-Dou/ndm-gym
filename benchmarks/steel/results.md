@@ -17,6 +17,11 @@ The world models learned from the task's simulator; Steel did not. Its error is 
 Skild AI's post reports Steel's speed against PhysX and MuJoCo Warp over 20 Isaac Lab tasks; this page measures one
 workload, with Steel's accuracy checked beside its speed.
 
+Steel can also be the simulator LAFAN1's policy trains on ([below](#training-on-steel)). On its fastest passing setting,
+the fast configurations reach a return of 0.82 after 3.9 and 3.7 min, against 4.8 and 4.1 min on MuJoCo Warp. Their errors
+at that point are 20.6 and 25.7 mm, against 20.5 and 25.9 mm (SuperTrack's and SuperMimic's, seeds 0-2, one A100 40GB PCIe;
+time to the target, not engineered).
+
 ## One GPU
 
 Control steps per second over all worlds, in millions: the median of three runs, their range in parentheses. The body
@@ -117,6 +122,73 @@ The world models' fastest paths, ms per control step:
   0.3 ms step also has idle gaps between its kernels (their times sum to 86-87 % of it), and the graph's input copies take
   as long as the integration.
 
+## Training on Steel
+
+Here Steel takes MuJoCo Warp's place in training: it steps the policy's rollouts, whose transitions the world model learns
+from. Each policy is scored on the task's simulator, MuJoCo Warp in Isaac Lab. The measure is the training minutes from
+iteration 50 to the first checkpoint that returns 0.82 there, with the tracking error (MPJPE-local) of that checkpoint beside
+it. Seeds 0, 1 and 2, each run on one A100 40GB PCIe; time to the target, not engineered.
+
+| configuration | trained on | minutes, seeds 0 / 1 / 2 | mean (range) | MPJPE-local there (mm), seeds 0 / 1 / 2 | mean (range) |
+|---|---|---|---|---|---|
+| `lafan1-supertrack-fast`* | MuJoCo Warp in Isaac Lab | 4.9 / 4.6 / 4.9 | 4.8 (4.6–4.9) | 19.8 / 20.6 / 21.2 | 20.5 (19.8–21.2) |
+| `lafan1-supertrack-fast`* | Steel at the task's physics | 4.9 / 5.2 / 4.9 | 5.0 (4.9–5.2) | 20.1 / 19.3 / 19.6 | 19.7 (19.3–20.1) |
+| `lafan1-supertrack-fast`* | Steel, fastest passing setting, merged inertia corrected | 4.0 / 3.7 / 4.0 | 3.9 (3.7–4.0) | 21.0 / 20.7 / 20.2 | 20.6 (20.2–21.0) |
+| `lafan1-supermimic-fast`* | MuJoCo Warp in Isaac Lab | 3.7 / 4.0 / 4.6 | 4.1 (3.7–4.6) | 26.8 / 26.2 / 24.6 | 25.9 (24.6–26.8) |
+| `lafan1-supermimic-fast`* | Steel at the task's physics | 4.6 / 4.3 / 4.6 | 4.5 (4.3–4.6) | 24.7 / 26.3 / 25.1 | 25.4 (24.7–26.3) |
+| `lafan1-supermimic-fast`* | Steel, fastest passing setting, merged inertia corrected | 3.7 / 4.0 / 3.4 | 3.7 (3.4–4.0) | 25.3 / 25.2 / 26.5 | 25.7 (25.2–26.5) |
+
+The iterations behind those times, and the return of the same checkpoint on the simulator it trained on:
+
+| configuration | trained on | iterations to 0.82, mean (range) | iterations per second | return on its training simulator, mean (range) |
+|---|---|---|---|---|
+| `lafan1-supertrack-fast`* | MuJoCo Warp in Isaac Lab | 1,988 (1,906–2,030) | 6.72 | – |
+| `lafan1-supertrack-fast`* | Steel at the task's physics | 1,842 (1,805–1,913) | 5.94 | 0.830 (0.810–0.847) |
+| `lafan1-supertrack-fast`* | Steel, fastest passing setting, merged inertia corrected | 1,957 (1,864–2,008) | 8.04 | 0.821 (0.803–0.833) |
+| `lafan1-supermimic-fast`* | MuJoCo Warp in Isaac Lab | 1,765 (1,594–1,973) | 6.99 | – |
+| `lafan1-supermimic-fast`* | Steel at the task's physics | 1,718 (1,644–1,755) | 6.18 | 0.827 (0.823–0.834) |
+| `lafan1-supermimic-fast`* | Steel, fastest passing setting, merged inertia corrected | 1,953 (1,795–2,110) | 8.50 | 0.817 (0.814–0.824) |
+
+\* Without the options that Steel's training simulator does not have, as listed in the setup below.
+
+- **The fastest passing setting trains sooner on average:** 3.9 and 3.7 min, against 4.8 and 4.1 min on MuJoCo Warp.
+  SuperTrack's configuration is sooner in every seed, SuperMimic's in one, with the other two equal. Training there runs 20
+  and 22 % more iterations per second (8.04 and 8.50 against 6.72 and 6.99) and takes about as many of them (SuperTrack's) or
+  11 % more (SuperMimic's).
+- **Why its iteration is faster.** Its control step takes 4.68 ms at 4,096 worlds, MuJoCo Warp's 11.7 ms and Steel's at
+  the task's physics 21.4 ms ([one GPU](#one-gpu)). Against the latter it sweeps the constraint rows once instead of 12
+  times, collides once per control step instead of every substep, recomputes the mass matrix and its factor every fourth
+  substep, uses point friction and merges fixed links into their parents. The world-model and policy updates of an
+  iteration stay the same, so the iteration gains less than the step.
+- **At the task's physics, training takes longer:** 5.0 and 4.5 min. It needs 7 and 3 % fewer iterations than on MuJoCo
+  Warp, but 12 % fewer of them run per second: its control step runs 12 solver iterations and collides on each of 4 substeps.
+- **Time and error between the two configurations.** SuperMimic's reaches the target sooner: its mean is 0.2-0.7 min lower
+  on each simulator, and it is sooner in 8 of the 9 pairs of runs. SuperTrack's has the lower error at the target in all 9
+  pairs, 19.3-21.2 against 24.6-26.8 mm.
+- **How far the times carry.** Three seeds, with checkpoints 0.3 min apart. The seeds of one row lie up to 0.9 min apart, so
+  means a few tenths of a minute apart are within that spread.
+
+Setup of these runs:
+
+- **Configurations.** `lafan1-supertrack-fast` and `lafan1-supermimic-fast` (the README's
+  [Training speed](../../README.md#training-speed)), the same on every simulator. They run without the options Steel's
+  training simulator does not have: the captured collection and masked resets (`--collect_graph`, `--reset_masked`) and the
+  evaluation-guided reset sweeps (`--eprobe_*`). They also run without the lean options (`$LEAN`). The options left out are
+  the same for both. So these times differ from the Training speed table's.
+- **Simulators.** MuJoCo Warp 3.15 in Isaac Lab 3, the task's simulator. Steel as on this page (Skild AI's Newton fork at
+  `baffc2a`, warp-lang 1.19.0's CUDA 12 build), at the task's physics and at the fastest passing setting.
+- **The merged inertia corrected.** The fastest passing setting merges fixed links into their parents. For training,
+  each merged body takes the composite inertia of its parts about their common center of mass
+  ([the merged inertia](#setup)). This changes values, not the work of a step. Its error after 32 steps is 29.6 mm.
+- **Randomization.** The task's, on every simulator: each world's friction, the torso's center-of-mass offset and the joint
+  offsets. On the merged torso, the offset moves its center of mass and inertia as it moves the unmerged torso's.
+- **Measure.** Each run trains 0.25 h, with a checkpoint every 0.005 h (0.3 min). After training, the checkpoints are
+  evaluated in order on MuJoCo Warp, on all 40 clips, four times each; the first whose four evaluations average 0.82 counts.
+  The error is that checkpoint's MPJPE-local, the mean over the clips and the four evaluations. A Steel run's checkpoint there
+  is also evaluated once on its training simulator. All 18 runs reached the target.
+- **GPUs.** One A100 40GB PCIe per run, its evaluation after it on the same GPU. No other process ran on that GPU while it
+  trained.
+
 ## Setup
 
 - **GPUs.** A100 40GB SXM4, driver 565.57.01; one GPU for the one-GPU rows, four for the four-GPU rows, nothing else
@@ -216,6 +288,7 @@ The world models' fastest paths, ms per control step:
   python benchmarks/steel/table.py out                   # the tables above
   ```
 
+- **Training on Steel** uses a Steel tracking simulator that is not in this repository yet *(ongoing)*.
 - **Not distributed:** the recording and its windows (they come from LAFAN1's motions; `run.sh record` makes them again).
 - **One change since the timed runs:** the four-GPU runs used an earlier barrier that could start the processes a few
   milliseconds apart. The barrier here writes a single start. A process times only its own steps, so a skew could only

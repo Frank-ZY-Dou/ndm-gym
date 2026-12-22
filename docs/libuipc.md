@@ -43,6 +43,23 @@ budget.*
 
 *Ground-truth `libuipc` trajectories (`pyuipc==0.0.30`) rendered with `tools/render_libuipc_rollout.py`.*
 
+### Open-loop predictions
+
+| `kirchhoff_rod_bending`, predicted | `abd_fem_cube_stack` (base), predicted | `bunny_cloth`, predicted |
+|---|---|---|
+| ![Kirchhoff rod bending, predicted by RigidFormer](https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/libuipc/kirchhoff_rod_bending_rigidformer.webp) | ![ABD-FEM cube stack, predicted by RigidFormer](https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/libuipc/abd_fem_cube_stack_rigidformer.webp) | ![Cloth draping on Stanford Bunny, predicted by RigidFormer](https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/libuipc/bunny_cloth_rigidformer.webp) |
+
+*RigidFormer's open-loop predictions (seed 7) of each scene's first test episode, from its first two recorded frames, with
+no later correction.*
+
+Each clip runs past the 32 frames of the tables below, and its error ends higher. The model learns contact from data and
+has no barrier against penetration: small spots of the bunny show through the cloth from about frame 34, cubes overlap
+from about frame 45, and the bunny's ears come through the cloth from about frame 76.
+
+`robot_hand_grasp_apple` has no predicted clip, because the predicted apple does not stay in the hand: rolled out from
+the grasp (frame 149) to the end of the 8 test episodes, it ends on average 739.7 ± 77.8 mm from its recorded position
+with RigidFormer and 1,153.0 ± 439.2 mm with the MLP (seeds 7–9, 1× A100 40GB).
+
 ### Side-by-side summary (converged 12,000-step budget)
 
 Every run below stopped naturally on the validation plateau criterion (`patience=4`, `min_gain=0.01` every 250 steps;

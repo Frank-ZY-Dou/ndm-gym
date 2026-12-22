@@ -75,28 +75,34 @@ redistributed; the two-layers render is for non-commercial illustration only and
 
 docs/media/libuipc holds renders of libuipc (https://github.com/spiriMirror/libuipc, Apache-2.0) trajectories on scenes adapted
 from libuipc-samples (https://github.com/spiriMirror/libuipc-samples @ 6f53ba00b4, Apache-2.0): kirchhoff_rod_bending,
-abd_fem_cube_stack, robot_hand_grasp_apple, and bunny_cloth. Upstream meshes and URDFs are not redistributed; the bunny_cloth
-render depicts the Stanford Bunny (Stanford Computer Graphics Laboratory) for non-commercial illustration only and is not
+abd_fem_cube_stack, robot_hand_grasp_apple, and bunny_cloth. The *_rigidformer.webp files are renders of this
+repository's RigidFormers predicting three of these scenes. Upstream meshes and URDFs are not redistributed; the bunny_cloth
+renders depict the Stanford Bunny (Stanford Computer Graphics Laboratory) for non-commercial illustration only and are not
 covered by the MIT license in LICENSE.
 
-docs/media/teaser.webp puts 6 s of renders from docs/media in twenty-one blocks, each tile cut from one of them. The LAFAN1
-tracking block holds docs/media/final renders, under the terms of that paragraph, the H1 tracking block docs/media/h1 renders,
-under the terms of that paragraph, the Two G1s block the docs/media/boxing render, under CC BY-NC-SA 4.0, and the Muscles
-block the docs/media/musclevae renders, under the terms of that paragraph. The three PMM locomotion blocks hold the
-docs/media/pmm teaser tile renders, under the terms of the docs/media/pmm paragraph below. The
-XHand, Allegro hand and Inspire hand blocks hold docs/media/hand renders, under the terms of that paragraph: the pour tube tile
-under CC BY-SA 4.0 and the making tea tiles under CC BY-NC 4.0, as it says. The Human-object interaction block, renders of
-twelve of HDMI's tasks, is under the terms of the docs/media/hoi paragraph, and the RoboKit planning block, the
-docs/media/robokit renders of its three examples (G1 box carrying tracks the OMOMO clip), under the sources and terms that
-paragraph names. The Racing quadrotor block holds docs/media/quadrotor renders, under CC BY 4.0 as that paragraph says, and
+docs/media/teaser.webp puts 6 s of renders from docs/media in twenty-four blocks, each tile cut from one of them. The LAFAN1
+tracking block holds docs/media/final renders, under the terms of that paragraph, the H1 tracking and H1 walking blocks
+docs/media/h1 renders, under the terms of that paragraph, the Two G1s block the docs/media/boxing render, under
+CC BY-NC-SA 4.0, and the Muscles block the docs/media/musclevae renders, under the terms of that paragraph. The three PMM
+locomotion blocks hold the docs/media/pmm teaser tile renders, under the terms of the docs/media/pmm paragraph below. The
+XHand, Allegro hand, Inspire hand, and XHand and apple blocks hold docs/media/hand renders, under the terms of that
+paragraph: the pour tube tile under CC BY-SA 4.0 and the making tea tiles under CC BY-NC 4.0, as it says. The
+Human-object interaction block, renders of twelve of HDMI's tasks, is under the terms of the docs/media/hoi paragraph, and
+the RoboKit planning block, the docs/media/robokit renders of its three examples (G1 box carrying tracks the OMOMO clip),
+under the sources and terms that paragraph names. The Racing quadrotor and Piloted flights blocks hold
+docs/media/quadrotor renders, under CC BY 4.0 as that paragraph says, and
 the Stick insect tracking block a docs/media/animals render, under the sources and terms that paragraph names. The Adroit
 hand block holds the docs/media/adroit_door preview and docs/media/adroit_suite renders, under the sources and terms of the
 Adroit Door and Adroit suite paragraphs below, and the Wuji piano block the docs/media/wuji_piano render, under the sources
-and terms that paragraph names. The Multi-body contact block holds the docs/media/multibody teaser tile, a render of this
-repository's own procedural MuJoCo scenes. The Manipulation block holds docs/media/robomimic renders, under the sources and terms that
-paragraph names. The mbrl-lib planning block holds the docs/media/mbrl renders, the Deformable interaction block holds docs/media/nedo
-renders, and the Multiphysics IPC block holds docs/media/libuipc renders, under the sources and terms that those
-paragraphs name; no other part of it is covered by the MIT license in LICENSE.
+and terms that paragraph names. The Multi-body contact block holds the docs/media/multibody teaser tile, and the Block pushing,
+planned block a tile of the docs/media/multibody grid, renders of this repository's own procedural MuJoCo scenes. The
+Manipulation block holds docs/media/robomimic renders, under the sources and terms that paragraph names. The mbrl-lib planning
+block holds the docs/media/mbrl renders, and the Deformable interaction block holds docs/media/nedo renders, under the sources
+and terms that those paragraphs name; no other part of it is covered by the MIT license in LICENSE.
+
+docs/media/home.webp puts 6 s of the teaser's renders of policies and planners in eighteen blocks, under the sources and terms
+that the paragraph above names, with a tile of the docs/media/multibody grid, a render of this repository's own procedural
+MuJoCo scenes; no other part of it is covered by the MIT license in LICENSE.
 
 The Adroit Door preview in docs/media/adroit_door shows a policy trained here to track a physical replay of DAPG's
 clip 23 from door-v0_demos.pickle (https://github.com/aravindr93/hand_dapg, commit

@@ -58,21 +58,23 @@ The README's grids, from the repository's root:
       --clip truth.webp --clip rf.webp --clip mlp.webp --clip cem_mujoco.webp --clip cem_rf.webp --clip cem_mlp.webp
       (640 x 480 renders at 25 fps, half speed, in tools/render_mbrl.py's look: the first 32-frame window of the first test episode at
       32 dominoes, played three times, and the first planning episode at 10 blocks, each model at the seed with its median 32-frame error)
-The teaser: 6 s of the README's own animations in docs/media, twenty-one blocks in eight rows of 256 x 192 cells, each tile a box
+The teaser: 6 s of the README's own animations in docs/media, twenty-four blocks in eight rows of 256 x 192 cells, each tile a box
 that leaves the render's labels and mark out (one mark drawn, --mark); PMM's locomotion a row of three blocks of one 692 x 388
 tile, as tall as two cells, each a render at twice the scale (benchmarks/pmm_locomotion/render.py's teaser tiles: 0.2-6.2 s,
 6.2-12.2 s and 13.4-19.4 s of one run of its held-key route, the held keys in a corner, no mark); multi-body contact a block
 of one 244 x 388 tile, a render at twice the scale (docs/media/multibody/teaser_dominoes.webp: the RigidFormer trained on 8
 dominoes predicting a chain of 32, open loop, the grid's middle top clip at 488 x 776, no mark). Per hand and object,
 the run of the hand grids from the algorithm whose configuration has the lower mean object error (the README's table of the
-teaser's runs); the H1's run from
-SuperTrack's and its dance from SuperMimic's renders, one of each, as the two configurations' return and success are level.
+teaser's runs); the XHand's apple from SuperMimic's, as none of SuperTrack's three runs is within the motion check's bounds; the H1's run
+from SuperTrack's and its dance and walk from SuperMimic's renders, as the two configurations' return and success are level.
 HDMI's tasks and Square at 1.5 times their animations' speed, the hands' pour tube and making tea at 2 and 2.5 times (real
 time and 1.25 times), the Adroit animations at half speed (the hammer from 1 s), Transport from 3 s of its animation at four
 times real time, the Wuji piano's episode in two windows, the piloted race track a box of the quadrotor grid's SuperTrack tile,
-and dedicated bottom rows of four 2 x 2 NeDO deformable-interaction scenes and four 2 x 2 libuipc multiphysics IPC scenes:
+a row of four 2 x 2 NeDO deformable-interaction scenes, and a last row of the H1's walk, the XHand's apple, the piloted ellipse and
+lemniscate (boxes of the quadrotor grid's SuperTrack tiles) and the block pushing planned on the RigidFormer (a box of the
+multi-body grid):
   M=docs/media H=docs/media/hand
-  python tools/make_grid.py $M/teaser.webp --light --mark --columns 4 --row_blocks 4 3 2 3 5 2 1 1 \\
+  python tools/make_grid.py $M/teaser.webp --light --mark --columns 4 --row_blocks 4 3 2 3 5 2 1 4 \\
       --tile 256 192 --seconds 6 --quality 26 --max_mb 15.5 \\
       --block "LAFAN1 tracking" 3 2 --clip $M/final/dance1_subject2.webp 2.33 40 0 281 211 \\
       --clip $M/final/fight1_subject2.webp 3.42 93 13 245 184 --clip $M/final/jumps1_subject1.webp 2 70 20 248 186 \\
@@ -120,9 +122,19 @@ and dedicated bottom rows of four 2 x 2 NeDO deformable-interaction scenes and f
       --block "Deformable interaction" 8 2 --speed 1 --clip $M/nedo/grasp_soft_nedo.webp 0 52 0 588 442 2 2 \\
       --clip $M/nedo/grasp_cloth_nedo.webp 0 52 8 588 442 2 2 --clip $M/nedo/franka_nedo.webp 0 44 4 592 445 2 2 \\
       --clip $M/nedo/two_layers_nedo.webp 0 44 5 592 445 2 2 \\
-      --block "Multiphysics IPC" 8 2 --speed 1 --clip $M/libuipc/kirchhoff_rod_bending.webp 0 36 10 580 435 2 2 \\
-      --clip $M/libuipc/abd_fem_cube_stack.webp 0 24 0 592 444 2 2 --clip $M/libuipc/robot_hand_grasp_apple.webp 0 32 14 576 432 2 2 \\
-      --clip $M/libuipc/bunny_cloth.webp 0 26 2 592 444 2 2
+      --block "H1 walking" 2 2 --clip $M/h1/walk_sm.webp 0 130 20 404 304 2 2 \\
+      --block "XHand and apple" 3 2 --clip $H/xhand_supermimic_apple.webp 0 60 95 800 400 2 3 \\
+      --block "Piloted flights" 1 2 --clip $M/quadrotor/grid.webp 0 125 392 240 180 --clip $M/quadrotor/grid.webp 0 449 392 240 180 \\
+      --block "Block pushing, planned" 2 2 --speed 1 --clip $M/multibody/grid.webp 0 340 292 292 219 2 2
+The home page's figure: the teaser's policies and planners only, eighteen blocks in six rows, policies first and planners last.
+It is the teaser's command for $M/home.webp with --row_blocks 4 3 2 3 2 4: the first two rows stay, and then come the teaser's
+blocks Human-object interaction, Manipulation, XHand, Allegro hand, Inspire hand, Racing quadrotor, Stick insect tracking,
+Adroit hand and Wuji piano, each clip at its speed there, and two blocks of planners, RoboKit's two G1 clips and then its Go2,
+mbrl-lib's two and the block pushing planned on the RigidFormer (a box of the multi-body grid):
+      --block "RoboKit planning" 2 2 --speed 1 --clip $M/robokit/g1_carry.webp 0.2 375 100 343 520 2 1 \\
+      --clip $M/robokit/g1_climb.webp 1 245 0 412 624 2 1 \\
+      --block "World-model planning" 2 2 --clip $M/robokit/go2_jump.webp 1 150 80 640 480 --clip $M/mbrl/grid.webp 0 0 24 371 278 \\
+      --clip $M/mbrl/grid.webp 0 410 24 371 278 --clip $M/multibody/grid.webp 0 340 292 292 219
 """
 
 import argparse

@@ -83,7 +83,8 @@ python -m ndm_gym.train_door_full --method supertrack --seed 0 \
 Repeat for seeds 1 and 2 and for `--method supermimic`, using independent output
 directories. Each seed trains for 20,000 iterations in 2,048 worlds with four model updates per iteration.
 After 300 model-only iterations the policy uses batches of 4,096, a horizon of 16 and five future goal frames.
-SuperMimic also fits a lambda-return critic. Both methods use native joint states, a finite clip, streaming
+Both train the policy through imagined rollouts of the learned model; SuperMimic also fits a lambda-return critic.
+Both methods use native joint states, a finite clip, streaming
 normalization, phase initialization, replay on the GPU, fused Adam and cosine learning-rate decay.
 
 Collection uses native CPU physics with bounded persistent workers and a compiled

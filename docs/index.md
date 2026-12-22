@@ -5,14 +5,15 @@
 [Speedups](speed.md) · [Leaderboard](leaderboard.md) · [Tasks](tasks.md) · [Quickstart](quickstart.md) ·
 [Contributors](#contributors)
 
-<p align="center"><img src="https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/teaser.webp" alt="A grid of looping clips of NDM Gym's tasks, with PMM's real-time locomotion in the second row." width="100%"/></p>
+<p align="center"><img src="https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/home.webp" alt="A grid of looping clips of NDM Gym's tasks: policies trained inside a learned world model and run in the physics simulator, PMM's real-time locomotion in the second row, and planners that search on a learned world model in the last two blocks." width="100%"/></p>
+<p align="center"><sub>Policies are trained inside a learned world model and run in the physics simulator.<br>In the second row, the model replaces the simulator. In the last two blocks, planners search on a learned model.</sub></p>
 
 The second row is [PMM's real-time locomotion](tasks/pmm_locomotion.md), steered by held keys with its learned world model
 in place of the simulator. Its three tiles follow one 20 s route from the start and sprint, through the cuts and a reversal, to
 the final sprint and stop.
 
 <sub>The row renders PMM's networks, trained on LAFAN1-resolved (LAFAN1, © 2018 Ubisoft Entertainment; CC BY-NC-ND 4.0), for
-non-commercial illustration only. Like the teaser's other third-party clips, it is not covered by this repository's MIT
+non-commercial illustration only. Like the figure's other third-party clips, it is not covered by this repository's MIT
 license (see <a href="https://github.com/Frank-ZY-Dou/ndm-gym/blob/main/NOTICE">NOTICE</a>).</sub>
 
 NDM Gym trains controllers of physical agents through neural world models. Algorithms share one pipeline within each task:
@@ -23,7 +24,8 @@ capture, two Wuji hands playing the piano, Franka Panda arms tracking robomimic'
 tracking its recorded kinematics and a Unitree H1 tracking LAFAN1 (all seven MuJoCo-Warp), and the Adroit hand tracking DAPG's
 door, pen, hammer and relocate demonstrations (MuJoCo on the CPU). The neural dynamics models (NDMs) also serve as simulators,
 for instance in RoboKit's MPC planner and mbrl-lib's CEM planner. On the G1 they step 16-17x faster than Steel's fastest passing
-setting and 40-42x faster than MuJoCo Warp at 4,096 worlds on an A100 ([results](../benchmarks/steel/results.md)).
+setting and 40-42x faster than MuJoCo Warp at 4,096 worlds on an A100 ([results](../benchmarks/steel/results.md)). Steel
+can also be LAFAN1's training simulator ([results](../benchmarks/steel/results.md#training-on-steel)).
 
 - [Leaderboard](leaderboard.md): each task's fastest and most accurate configuration, and the named configurations ([all study reports](benchmarks.md)).
 - [Simulators](simulators.md): physics engines and neural solvers — Isaac Lab, MuJoCo-Warp, Newton (`SolverVBD`), Steel,

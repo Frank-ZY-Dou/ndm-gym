@@ -4,6 +4,7 @@ MuscleVAE's character: 23 bodies, 284 Hill-type muscles with fatigue, on Newton 
 Lab; `ndm_gym/sim/rigid/muscle_sim.py`), tracking MuscleVAE's three LAFAN1 clips. The world models predict the
 character's state and the muscles' fatigue; the RigidFormer has a token per body and per muscle
 (`--rf_muscle_tokens all`) or per body, with the muscles' wrench and pooled encodings (`--rf_muscle_tokens body`).
+SuperTrack and SuperMimic train the policy through the world model's imagined rollouts.
 
 ```bash
 bash tools/download_musclevae.sh && python tools/convert_musclevae.py   # character, muscles, motions (not redistributed)

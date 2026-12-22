@@ -53,9 +53,9 @@ jumping) and mbrl-lib's CEM controller (PETS' cart-pole and pusher) score their 
 MuJoCo model.
 </details>
 
-<p align="center"><img src="docs/media/teaser.webp" alt="Seventy tiles in twenty-one blocks show six LAFAN1 clips, a Unitree H1 running and dancing, two G1s boxing, a muscle-actuated character walking and running, a row of three windows of one real-time run of PMM's locomotion controller steering its Geno character by held keys with its learned world model in place of a simulator (start and sprint, cuts and reversal, sprint and stop, each with the skinned Geno beside its ragdoll and the held keys), twelve of HDMI's human-object interaction tasks, RoboKit's G1 box carrying, G1 climbing and Go2 jumping, the XHand, the Allegro hand and the Inspire hand lifting an apple, a spray bottle, a can, a mustard bottle and a mug, the XHand holding a tube, two of each hand making tea, the Adroit hand opening a door, turning a pen, hammering a nail and relocating a ball, two Wuji hands playing Ode to Joy (two windows of the episode), a RigidFormer trained on eight dominoes predicting a chain of 32, Panda arms lifting a cube, putting a nut on its peg and handing a hammer over, mbrl-lib's cart-pole and pusher, a racing quadrotor on the race track, the lemniscate and the ellipse and on a pilot's race track, MIMIC-MJX's stick insect walking, NeDO's soft-cube and cloth grasping, Franka T-shirt folding and two-garment stair climb, and libuipc's elastic rods, rigid-soft cube stack, robot hand grasping an apple and cloth draping over a bunny" width="100%"/></p>
-<p align="center"><i>SuperTrack is shown on LAFAN1, two G1s, muscles, Adroit, piano, Lift, Square, Transport, quadrotor, stick insect, 13 hand cases and the H1's run, and SuperMimic on 3 hand cases and the H1's dance. In the second row, PMM's released locomotion controller steers the Geno character by held keys, with its learned world model in place of a simulator.<br>HDMI's tasks are trained in the world model, RoboKit and mbrl-lib plan on SuperTrack's world model, NeDO runs deformable interaction, RigidFormer and an MLP model libuipc's multiphysics IPC, and a RigidFormer trained on 8 dominoes predicts a chain of 32. Each tile's run, error and speed are listed below.</i></p>
-<p align="center"><sub>Renders of LAFAN1 (© 2018 Ubisoft Entertainment; CC BY-NC-ND 4.0), MuscleVAE, InterHuman (CC BY-NC-SA 4.0), SPIDER's hand retargets of HRDexDB, OakInk and DexYCB and of GigaHands (CC BY-NC 4.0), HDMI and RoboKit (with an OMOMO clip), and of PMM's networks, trained on LAFAN1-resolved (LAFAN1 re-solved onto the Geno character), for non-commercial illustration only; of SPIDER's retarget of OakInk2 (CC BY-SA 4.0); and of Race Against the Machine's flights (CC BY 4.0), DAPG's door, pen, hammer and relocate demonstrations in Gymnasium-Robotics' scenes and Eden's <i>Ode to Joy</i> on RoboPianist's keyboard (Apache-2.0) with Wuji Technology's hands (MIT), of robomimic's demonstrations (MIT) in robosuite 1.5.0's scenes (MIT), of mbrl-lib's cart-pole and pusher (MIT), of MIMIC-MJX's clips (MIT) with vnl-playground's stick insect (BSD-3-Clause), of NeDO's Newton and standalone scenes (Apache-2.0; two-layers uses D-LAYERS assets for non-commercial illustration only), and of libuipc's multiphysics IPC scenes (Apache-2.0; bunny_cloth depicts the Stanford Bunny for non-commercial illustration only); not covered by this repository's MIT license (<a href="NOTICE">see NOTICE</a>).</sub></p>
+<p align="center"><img src="docs/media/teaser.webp" alt="Seventy-one tiles in twenty-four blocks show six LAFAN1 clips, a Unitree H1 running and dancing, two G1s boxing, a muscle-actuated character walking and running, a row of three windows of one real-time run of PMM's locomotion controller steering its Geno character by held keys with its learned world model in place of a simulator (start and sprint, cuts and reversal, sprint and stop, each with the skinned Geno beside its ragdoll and the held keys), twelve of HDMI's human-object interaction tasks, RoboKit's G1 box carrying, G1 climbing and Go2 jumping, the XHand, the Allegro hand and the Inspire hand lifting an apple, a spray bottle, a can, a mustard bottle and a mug, the XHand holding a tube, two of each hand making tea, the Adroit hand opening a door, turning a pen, hammering a nail and relocating a ball, two Wuji hands playing Ode to Joy (two windows of the episode), a RigidFormer trained on eight dominoes predicting a chain of 32, Panda arms lifting a cube, putting a nut on its peg and handing a hammer over, mbrl-lib's cart-pole and pusher, a racing quadrotor on the race track, the lemniscate and the ellipse and on a pilot's race track, MIMIC-MJX's stick insect walking, NeDO's soft-cube and cloth grasping, Franka T-shirt folding and two-garment stair climb, a Unitree H1 walking, the XHand lifting an apple, the racing quadrotor on a pilot's ellipse and lemniscate, and a pusher moving a block to its goal among other blocks, planned on a RigidFormer" width="100%"/></p>
+<p align="center"><i>Policies are trained inside a learned world model and run in the physics simulator (57 tiles).<br>In the other tiles, a controller runs in its learned model (3), planners search on a learned model (6), and learned dynamics run without a policy (5).</i></p>
+<p align="center"><sub>Renders of LAFAN1 (© 2018 Ubisoft Entertainment; CC BY-NC-ND 4.0), MuscleVAE, InterHuman (CC BY-NC-SA 4.0), SPIDER's hand retargets of HRDexDB, OakInk and DexYCB and of GigaHands (CC BY-NC 4.0), HDMI and RoboKit (with an OMOMO clip), and of PMM's networks, trained on LAFAN1-resolved (LAFAN1 re-solved onto the Geno character), for non-commercial illustration only; of SPIDER's retarget of OakInk2 (CC BY-SA 4.0); and of Race Against the Machine's flights (CC BY 4.0), DAPG's door, pen, hammer and relocate demonstrations in Gymnasium-Robotics' scenes and Eden's <i>Ode to Joy</i> on RoboPianist's keyboard (Apache-2.0) with Wuji Technology's hands (MIT), of robomimic's demonstrations (MIT) in robosuite 1.5.0's scenes (MIT), of mbrl-lib's cart-pole and pusher (MIT), of MIMIC-MJX's clips (MIT) with vnl-playground's stick insect (BSD-3-Clause), and of NeDO's Newton and standalone scenes (Apache-2.0; two-layers uses D-LAYERS assets for non-commercial illustration only); not covered by this repository's MIT license (<a href="NOTICE">see NOTICE</a>).</sub></p>
 
 <details>
 <summary>The teaser's runs and errors</summary>
@@ -79,7 +79,10 @@ MuJoCo model.
 | Racing quadrotor | `quadrotor-supertrack-accurate`, seed 0, 6,000 iterations, trained on an A100 40GB SXM4; from the unperturbed start, in real time: the race track, the lemniscate and the ellipse flown autonomously (its task page's animations) and the piloted race track (its section's grid) | position 1.98, 1.89, 3.06 and 2.75 mm (the configuration's mean of seeds 0-2 on A100 40GB SXM4 GPUs, over 256 perturbed starts) |
 | Stick insect tracking | `stick-supertrack`, seed 14, stopped by the benchmark's rule at 3,500 iterations on an A100 40GB SXM4: clip 3 from its first frame, in real time, its last frame held | bodies 0.255 mm on clips 0-9 (that run; the configuration's mean of seeds 13-15 0.256 mm) |
 | Deformable interaction | NeDO† on Newton's `grasp_soft` and `grasp_cloth` (passing repeat 0 at 5 × 10, 0.67× speed) and standalone `zhojyu/nedo` `infer.py` (`2026-12-05.pt`, 5 iterations, dt 1/300 s) on `franka` (5.7× speed) and `two-layers` (2.25× speed) on an A100 40GB ([results](docs/nedo.md)) | lowest 4/4 passing ms/frame: NeDO† 3.27 and 5.53 (2 × 5); standalone 2.31× and 0.91× real time |
-| Multiphysics IPC | ground-truth `libuipc` (`pyuipc==0.0.30`) trajectories on `kirchhoff_rod_bending`, `abd_fem_cube_stack`, `robot_hand_grasp_apple` and `bunny_cloth` ([results](docs/libuipc.md)) | 32-frame open-loop RMSE, RigidFormer / MLP (mm, seeds 7-9, A100 40GB): 3.72 / 28.58, 39.53 / 68.42, 62.66 / 65.25 and 38.70 / 66.37 |
+| H1 walking | seed 9 of `h1-supermimic` on walk2_subject3 (a contributed run on an H200): the first 6 s of the clip's window in its section (from 16 s), the rollout from the unperturbed start, in real time | return 0.929 ± 0.002, MPJPE 22.9 ± 0.5 mm about the pelvis and 52 ± 2 mm in the world (the configuration, seeds 9-11) |
+| XHand and apple | SuperMimic's `hand-supermimic-fast --action_noise 0.2 --target_rate_w 4 --iterations 20000`, training seed 2, as none of the three runs of SuperTrack's configuration is within the motion check's bounds ([the runs](benchmarks/xhand_tracking/results.md#the-readmes-animations)); from the unperturbed start, at half speed, its last frame held | object position 3.6 mm, the configuration's mean over training seeds 0-2 (SuperTrack's configuration 2.9 mm; A100 40GB) |
+| Piloted flights | `quadrotor-supertrack-accurate`, seed 0, on the piloted ellipse and lemniscate (its section's grid), from the unperturbed start, in real time | position 1.11 and 0.99 mm (the configuration's mean of seeds 0-2 on A100 40GB SXM4 GPUs, over 256 perturbed starts) |
+| Block pushing, planned | CEM planning on `MultiBodyRigidFormer` trained on 10 blocks, each plan executed in MuJoCo: the first planning episode at 10 blocks, at the seed with the median 32-frame error among seeds 0-4 (its page's grid); at half speed, its last frame held | success in 66.67 ± 6.12 % of 60 episodes (seeds 0-4, A100 40GB SXM4), 98.33 % with CEM on MuJoCo ([results](docs/multibody_contact.md)) |
 
 </details>
 
@@ -160,6 +163,19 @@ Single values:
   Lab. After 32 steps their body errors are 19.6 and 22.8 mm, Steel's 30.2 mm, against the task's simulator, which the world
   models learned from.
 
+**Training on a faster solver** (LAFAN1, `lafan1-supertrack-fast` and `lafan1-supermimic-fast`, means of seeds 0-2, one
+A100 40GB PCIe; time to the target, not engineered; [results](benchmarks/steel/results.md#training-on-steel)):
+
+| training simulator | minutes to return 0.82 | MPJPE-local there | iterations per second |
+|---|---|---|---|
+| Steel, fastest passing setting | 3.9 and 3.7 | 20.6 and 25.7 mm | 8.04 and 8.50 |
+| MuJoCo Warp in Isaac Lab | 4.8 and 4.1 | 20.5 and 25.9 mm | 6.72 and 6.99 |
+| Steel at the task's physics | 5.0 and 4.5 | 19.7 and 25.4 mm | 5.94 and 6.18 |
+
+Steel's fastest passing setting steps the G1 2.5x as fast as MuJoCo Warp (4,096 worlds, A100 40GB SXM4). The training
+iteration runs 1.2x as fast: its world-model and policy updates stay the same. SuperMimic's configuration is sooner at the
+target, SuperTrack's has the lower error there.
+
 <details>
 <summary>The chart's rows</summary>
 
@@ -200,6 +216,7 @@ re-verified on an A100. Manipulation: Lift / Square / Transport; the target is t
 | **LAFAN1 tracking**, 40 clips, MLP world model, four GPUs | 🚀 fastest | `lafan1-supertrack-fast-4gpu` and `lafan1-supermimic-fast-4gpu` ([XMimic](docs/algorithms/xmimic.md)'s layout AWL: actor, world model, policy and probe sweeps on a GPU each; the kinematics as fused kernels) | return 0.82 after **1.47 ± 0.05** and **1.42 ± 0.09 min**, MPJPE-local there **21.9 ± 0.5** and **26.9 ± 0.4 mm**, on four A100 40GB SXM4 (seeds 3-5); XMimic's own code, run here on the same GPUs with its evaluator: 1.81 ± 0.13 min (not ranked) |
 | **LAFAN1 tracking**, RigidFormer world model | 🎯 lowest pose error | `lafan1-supertrack-rf-accurate` (the small RigidFormer: one token per anatomical joint, width 128, 2 blocks), 3 h on an A100 40GB SXM4 | MPJPE-local **11.4 ± 0.1 mm**, joint angle **2.09 ± 0.03°**, return 0.890 ± 0.003 (seeds 12-14); `lafan1-supermimic-rf-accurate` **17.4 ± 0.3 mm**, **3.19 ± 0.01°** |
 |  | 📈 highest return | `lafan1-supermimic-rf-accurate`, 3 h on an A100 40GB SXM4 | return **0.904 ± 0.002**, MPJPE-local 17.4 ± 0.3 mm (seeds 12-14); `lafan1-supertrack-rf-accurate` **0.890 ± 0.003** |
+| **[LAFAN1 tracking, trained on Steel](#ndms-beside-steel-the-g1)**, 40 clips, MLP world model, one GPU | ⏱ time to the target, not engineered | `lafan1-supertrack-fast` and `lafan1-supermimic-fast` on Steel's fastest passing setting, merged inertia corrected, without the options Steel's training simulator lacks ([which](benchmarks/steel/results.md#training-on-steel)) | return 0.82 on the task's simulator after **3.9 (3.7-4.0)** and **3.7 (3.4-4.0) min**, MPJPE-local there **20.6 (20.2-21.0)** and **25.7 (25.2-26.5) mm**; trained on MuJoCo Warp 4.8 (4.6-4.9) and 4.1 (3.7-4.6) min, 20.5 and 25.9 mm; at Steel's task physics 5.0 (4.9-5.2) and 4.5 (4.3-4.6) min, 19.7 and 25.4 mm (an A100 40GB PCIe, seeds 0-2) |
 | **[Two G1s](#two-g1s-one-two-person-clip)**, one two-person clip | 🚀 fastest, one GPU | `two-g1-supertrack` and `two-g1-supermimic` (each algorithm's [fused kernels](#two-g1s-one-two-person-clip) and a halved policy batch) | return 0.88 after **3.48 ± 0.49** and **2.70 ± 0.27 min**, root-relative MPJPE there **16.8 ± 0.9** and **20.5 ± 0.4 mm**, on an A100 40GB SXM4 (MLP world model, seeds 0-3) |
 |  | 🚀 fastest, three GPUs | `two-g1-supertrack-3gpu` and `two-g1-supermimic-3gpu` (the same with layout AWL: actor, world model and policy on a GPU each) | return 0.88 after **1.63 ± 0.15** and **1.48 ± 0.16 min**, level within the seeds' spread; root-relative MPJPE there **16.1 ± 0.3** and **20.6 ± 0.5 mm**, on three A100 40GB SXM4 (seeds 0-2) |
 |  | 🎯 lowest pose error (root-relative) | `two-g1-supertrack` | root-relative MPJPE **14.1 ± 0.2 mm** (MLP world model, seeds 0-2, 9,396 iterations) |
@@ -339,6 +356,10 @@ What the experiments showed (details under [Ablations](#-ablations) and [Trainin
   MLP's on the 8 / 8 / 6 object scenes; on the pile 2 of 5 seeds are above the MLP. Each training step takes 4.37–4.50 times
   as long (time to the target, not engineered). Its CEM success is 36.00–66.67% (MLP 0.33–3.00%, heuristic 5.00–20.00%,
   CEM on MuJoCo 95.00–98.33%).
+- **[2026-12] Speed:** [training on Steel](#ndms-beside-steel-the-g1) in MuJoCo Warp's place on LAFAN1. On its fastest
+  passing setting the fast configurations reach return 0.82 after 3.9 and 3.7 min with 20.6 and 25.7 mm of error, on
+  MuJoCo Warp after 4.8 and 4.1 min with 20.5 and 25.9 mm (SuperTrack / SuperMimic, seeds 0-2, A100 40GB PCIe; time to the
+  target, not engineered).
 - **[2026-12] Contributed** by [Dechen Gao](https://github.com/gaodechen): [NablaPO](https://github.com/sailab-ai/NablaPO)'s
   own code timed on LAFAN1, its default recipe and five speed options on an A100 80GB SXM4
   ([results](benchmarks/g1_lafan1_tracking/results.md#nablapos-own-code-timed)); the hand tasks for it on NablaEngine, a
@@ -431,7 +452,8 @@ What the experiments showed (details under [Ablations](#-ablations) and [Trainin
   pusher, planned on world models.
 - **NDMs as simulators:** throughput and open-loop accuracy against physics on HDMI's scenes, with fused Triton inference
   kernels; the G1's step and rollout gradient against differentiable simulators ([results](benchmarks/ndm_speed/results.md));
-  the G1's world models beside Steel and MuJoCo Warp, on one and four GPUs ([results](benchmarks/steel/results.md));
+  the G1's world models beside Steel and MuJoCo Warp, on one and four GPUs, and Steel as LAFAN1's training simulator
+  ([results](benchmarks/steel/results.md));
   world models inside RoboKit's and mbrl-lib's planners ([RoboKit](benchmarks/robokit_ndm/results.md),
   [mbrl-lib](benchmarks/mbrl_lib/results.md)).
 - **Evaluation:** tracking errors on every clip, push robustness, held-out clips (`--clips`), side-by-side videos and an
@@ -870,6 +892,7 @@ systems options, one run at a time on A100 40GB SXM4 GPUs, seeds 0-2 on one GPU 
 - **Clock:** from iteration 50, after compilation and graph capture, to the first checkpoint whose four evaluations on
   all 40 clips average 0.82.
 - **Evaluation:** every checkpoint, one per 100 iterations, after training.
+- **Another training simulator:** Steel in MuJoCo Warp's place, [beside Steel](#ndms-beside-steel-the-g1).
 
 | minutes to return 0.82 (MPJPE-local there) | SuperTrack | SuperMimic |
 |---|---|---|
@@ -2010,15 +2033,17 @@ One H100 80GB, 4096 environments, million env-steps per second, the ratio to phy
 A world model steps the G1 in place of a rigid-body solver: [Steel](https://www.skild.ai/blogs/steel) (Skild AI's GPU solver
 in Newton) and MuJoCo Warp, on replay windows of LAFAN1 tracking (32 control steps of 20 ms from recorded states).
 Steel's fastest passing setting is the cheapest that passes accuracy criteria set by Steel's own most exact setting and the
-recording ([criteria](benchmarks/steel/results.md#setup)).
+recording ([criteria](benchmarks/steel/results.md#setup)). Steel also serves as LAFAN1's training simulator, in MuJoCo
+Warp's place; the policies are scored on MuJoCo Warp.
 
 | goal | configuration | result |
 |---|---|---|
 | fastest | SuperTrack's acceleration model and SuperMimic's semi-implicit model (`lafan1-supertrack-accurate`, `lafan1-supermimic-accurate`), MLPs as bf16 copies with the fused step | 14.80 M and 14.06 M control steps/s at 4,096 worlds, 16.9x and 16.1x Steel's fastest passing setting, 42.4x and 40.2x MuJoCo Warp in Isaac Lab; peaks 28.16 M and 27.95 M at 524,288 worlds; 89.2 M and 87.1 M on four GPUs (A100 40GB SXM4, medians of three runs) |
+| time to the target, not engineered | `lafan1-supertrack-fast` and `lafan1-supermimic-fast` trained on Steel's fastest passing setting, merged inertia corrected, without the options Steel's training simulator lacks | return 0.82 on MuJoCo Warp after 3.9 (3.7-4.0) and 3.7 (3.4-4.0) min, MPJPE-local there 20.6 and 25.7 mm; trained on MuJoCo Warp 4.8 and 4.1 min, 20.5 and 25.9 mm (A100 40GB PCIe, seeds 0-2) |
 
 **In short:** at 4,096 worlds on one A100, the MLP world models step the G1 16-17x faster than Steel's fastest passing
 setting and 40-42x faster than MuJoCo Warp. Their step is one network pass; Steel's is mostly articulation dynamics and
-collision.
+collision. Trained on Steel's fastest passing setting, the policies reach the target sooner on average than on MuJoCo Warp.
 
 One A100 40GB SXM4, 4,096 worlds, control steps per second (median of three runs), and the body position error after 32
 steps against the task's simulator, which the world models learned from ([details](benchmarks/steel/results.md)):
@@ -2031,6 +2056,24 @@ steps against the task's simulator, which the world models learned from ([detail
 | Steel at the task's physics (4 substeps, 12 iterations) | 0.191 M | 24.9 mm |
 | MuJoCo Warp 3.17 in Newton, on Steel's model | 0.357 M | 0.20 mm |
 | MuJoCo Warp 3.15 in Isaac Lab 3, the task's simulator | 0.349 M | the reference |
+
+Training on Steel, minutes to return 0.82 on MuJoCo Warp from iteration 50, and MPJPE-local at that checkpoint (seeds 0-2,
+mean and range; one A100 40GB PCIe; time to the target, not engineered). Both configurations run without the options
+Steel's training simulator lacks ([details](benchmarks/steel/results.md#training-on-steel)):
+
+| training simulator | `lafan1-supertrack-fast` | `lafan1-supermimic-fast` |
+|---|---|---|
+| MuJoCo Warp in Isaac Lab | 4.8 (4.6-4.9) min, 20.5 mm | 4.1 (3.7-4.6) min, 25.9 mm |
+| Steel at the task's physics | 5.0 (4.9-5.2) min, 19.7 mm | 4.5 (4.3-4.6) min, 25.4 mm |
+| Steel, fastest passing setting, merged inertia corrected | 3.9 (3.7-4.0) min, 20.6 mm | 3.7 (3.4-4.0) min, 25.7 mm |
+
+- **Steel's fastest passing setting:** 20 and 22 % more iterations per second than on MuJoCo Warp. Its step sweeps the
+  constraint rows once and collides once per control step. The mean time is lower for both: SuperTrack's in every seed,
+  SuperMimic's in one, the other two equal.
+- **Steel at the task's physics:** 12 % fewer iterations per second for both. Its step runs 12 solver iterations and a
+  collision pass on each of 4 substeps.
+- **Time and error:** SuperMimic's configuration is sooner at the target in 8 of the 9 pairs of runs, SuperTrack's has the
+  lower error there in all 9 (19.3-21.2 against 24.6-26.8 mm).
 
 ### NDMs in RoboKit's planner
 
@@ -2319,7 +2362,7 @@ The documentation site: [frank-zy-dou.github.io/ndm-gym](https://frank-zy-dou.gi
 | [`benchmarks/hdmi_hoi/results.md`](benchmarks/hdmi_hoi/results.md) | human-object interaction on HDMI's 13 tasks: setup, results, every seed, the runs' options |
 | [`benchmarks/musclevae/results.md`](benchmarks/musclevae/results.md) | the muscle-actuated character: setup, tuning and results |
 | [`benchmarks/ndm_speed/`](benchmarks/ndm_speed/) | NDMs as simulators: throughput and accuracy against physics on HDMI's scenes; the G1 against differentiable simulators |
-| [`benchmarks/steel/results.md`](benchmarks/steel/results.md) | the G1's world models beside Steel and MuJoCo Warp: throughput on one and four GPUs, per-phase time, errors |
+| [`benchmarks/steel/results.md`](benchmarks/steel/results.md) | the G1's world models beside Steel and MuJoCo Warp: throughput on one and four GPUs, per-phase time, errors; training on Steel |
 | [`benchmarks/xhand_tracking/`](benchmarks/xhand_tracking/) | hand-object tracking on the XHand, the Allegro hand and the Inspire hand: tasks and results |
 | [`benchmarks/quadrotor_racing_tracking/`](benchmarks/quadrotor_racing_tracking/) | a racing quadrotor on Race Against the Machine's flights: tasks and results |
 | [`benchmarks/robokit_ndm/`](benchmarks/robokit_ndm/results.md) | RoboKit's planner on a world model: setup, step and planning times, commands |
@@ -2662,9 +2705,10 @@ Simulation and planning:
 - **IPC:** M. Li, Z. Ferguson, T. Schneider, T. Langlois, D. Zorin, D. Panozzo, C. Jiang, D. M. Kaufman. *Incremental
   Potential Contact: Intersection- and Inversion-Free, Large-Deformation Dynamics.* ACM Transactions on Graphics 39(4),
   2020. [DOI](https://doi.org/10.1145/3386569.3392425)
-- **Steel** (timed beside the G1's world models): Skild AI, in collaboration with NVIDIA. *Steel: Scaling Simulation Across
-  Robots, Tasks, and Worlds.* 2026. [post](https://www.skild.ai/blogs/steel) · [code](https://github.com/skild-ai/newton)
-  (Skild AI's Newton fork, run at `baffc2a`) · [documentation](https://github.com/skild-ai/steel)
+- **Steel** (timed beside the G1's world models; LAFAN1's training simulator): Skild AI, in collaboration with NVIDIA.
+  *Steel: Scaling Simulation Across Robots, Tasks, and Worlds.* 2026. [post](https://www.skild.ai/blogs/steel) ·
+  [code](https://github.com/skild-ai/newton) (Skild AI's Newton fork, run at `baffc2a`) ·
+  [documentation](https://github.com/skild-ai/steel)
 - **∇Mimic** and its simulator **NablaEngine** (the differentiable-simulator comparison; ∇Mimic's own code timed on
   LAFAN1): W. Lu, Y. Chen. *∇Mimic: Ultra-Efficient Humanoid Control with Differentiable Simulation.* arXiv preprint, 2026.
   [arXiv:2610.41654](https://arxiv.org/abs/2610.41654) · [code](https://github.com/sailab-ai/NablaMimic) ·

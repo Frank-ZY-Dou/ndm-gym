@@ -32,7 +32,7 @@ pages for the deformable backends).
 | Study | Scope | Report |
 |---|---|---|
 | **NDMs as simulators** | NDM batched throughput beside MuJoCo-Warp, MJX, NablaEngine and Genesis | [results](../benchmarks/ndm_speed/results.md) |
-| **NDMs beside Steel** | G1 world models beside Skild AI Steel on 1 and 4 A100 GPUs, per-phase timing | [results](../benchmarks/steel/results.md) |
+| **NDMs beside Steel** | G1 world models beside Skild AI Steel on 1 and 4 A100 GPUs, per-phase timing; LAFAN1 trained on Steel | [results](../benchmarks/steel/results.md) |
 | **Open-loop drift** | How 1- to 128-step open-loop drift relates to closed-loop tracking accuracy | [results](../benchmarks/ndm_drift/results.md) |
 | **Policy ranking in a learned simulator** | Spearman correlation with physics on contact-free and contact tasks | [Policy ranking](ranking.md) |
 | **RoboKit planner on NDMs** | Sampling MPC on G1 box carrying, G1 climbing and Go2 jumping | [results](../benchmarks/robokit_ndm/results.md) |
