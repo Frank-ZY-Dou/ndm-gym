@@ -119,6 +119,45 @@ def test_mean_of_repeats():
 
 
 @pytest.mark.skipif(importlib.util.find_spec("isaaclab") is None, reason="ndm_gym.evaluate imports Isaac Lab's launcher")
+def test_mean_of_repeats_pairs():
+    """--paired --repeats: each pair measure present in some evaluation is averaged over the evaluations where it is not None
+    (None where it is None in all); one in none is left out; today's keys are as without pairs."""
+    from ndm_gym.evaluate import METRICS, mean_of_repeats
+
+    reps = [{"norm_return": 0.8, "norm_return_framew": 0.7, "n_failed": 1, "failed": ["b"], **{k: 1.0 for k in METRICS},
+             "pair_success": 1.0, "hold_share": 0.5, "grip_force_median": 10.0, "hold_share_turn": None},
+            {"norm_return": 0.9, "norm_return_framew": 0.8, "n_failed": 2, "failed": ["b", "a"], **{k: 3.0 for k in METRICS},
+             "pair_success": 0.0, "hold_share": 0.7, "grip_force_median": None, "hold_share_turn": None}]  # fmt: skip
+    m = mean_of_repeats(reps)
+    assert m["pair_success"] == 0.5 and m["hold_share"] == pytest.approx(0.6) and m["grip_force_median"] == 10.0
+    assert "hold_share_turn" in m and m["hold_share_turn"] is None
+    assert "offset_err" not in m and "grip_share" not in m
+    assert m["norm_return"] == pytest.approx(0.85) and m["n_failed"] == 1.5 and m["failed"] == ["a", "b"] and m["repeats"] is reps
+    assert all(m[k] == 2.0 for k in METRICS)
+
+
+@pytest.mark.skipif(importlib.util.find_spec("isaaclab") is None, reason="ndm_gym.evaluate imports Isaac Lab's launcher")
+def test_turn_option(tmp_path, monkeypatch, capsys):
+    """--turn FROM [TO]: one or two seconds, with --paired; refused with exit 2, naming --turn, without --paired, with three
+    values, below 0 and with TO not after FROM."""
+    from ndm_gym import evaluate
+
+    def parse(*argv):
+        monkeypatch.setattr(sys, "argv", ["ndm-eval", "--run_dir", str(tmp_path), *argv])
+        return evaluate.parse_args()
+
+    paired = ("--paired", "--motions", "interhuman")
+    assert parse(*paired, "--turn", "3.46").turn == [3.46]
+    assert parse(*paired, "--turn", "4.1", "6.3").turn == [4.1, 6.3]
+    assert parse(*paired).turn is None
+    for argv in (["--turn", "1.0"], [*paired, "--turn", "1", "2", "3"], [*paired, "--turn", "-1"], [*paired, "--turn", "3", "1"]):
+        with pytest.raises(SystemExit) as e:
+            parse(*argv)
+        err = capsys.readouterr().err
+        assert e.value.code == 2 and "--turn" in err and "unrecognized arguments" not in err, (argv, err)
+
+
+@pytest.mark.skipif(importlib.util.find_spec("isaaclab") is None, reason="ndm_gym.evaluate imports Isaac Lab's launcher")
 def test_shards_partition_the_checkpoints():
     """--shard I/N: the N shards of a run's checkpoints are disjoint and cover them all."""
     from ndm_gym.evaluate import in_shard

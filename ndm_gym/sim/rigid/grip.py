@@ -122,14 +122,17 @@ def nearest(A: torch.Tensor, B: torch.Tensor) -> tuple[torch.Tensor, torch.Tenso
     return gap, A[w, k // B.shape[1]], B[w, k % B.shape[1]]
 
 
-def hand_points(mjcf: str, side: str, points: int = POINTS) -> np.ndarray:
-    """Hand ``side``'s surface as tools/pair_hand_gap.py takes it, (n, 3) in the frame of ``{side}_rubber_hand``: the
-    vertices of the visual meshes (group 1, or every mesh without them) of ``{side}_wrist_yaw_link`` and the bodies below
-    it, which are welded to it, at most ``points`` per mesh by the tool's stride."""
+def hand_points(mjcf: str, side: str, points: int = POINTS, frame: str = "rubber_hand") -> np.ndarray:
+    """Hand ``side``'s surface as tools/pair_hand_gap.py takes it, (n, 3) in the frame of ``{side}_rubber_hand`` (``frame``
+    ``"rubber_hand"``, the default) or of ``{side}_wrist_yaw_link`` (``"wrist_yaw_link"``): the vertices of the visual
+    meshes (group 1, or every mesh without them) of ``{side}_wrist_yaw_link`` and the bodies below it, which are welded to
+    it, at most ``points`` per mesh by the tool's stride."""
     import mujoco
 
     if side not in SIDES:
         raise ValueError(f"side {side!r} is not one of {SIDES}")
+    if frame not in ("rubber_hand", "wrist_yaw_link"):
+        raise ValueError(f'frame {frame!r} is not "rubber_hand" or "wrist_yaw_link"')
     if points < 1:
         raise ValueError(f"points {points} must be at least 1")
     m = mujoco.MjModel.from_xml_path(mjcf)
@@ -158,7 +161,8 @@ def hand_points(mjcf: str, side: str, points: int = POINTS) -> np.ndarray:
             X.append(v[:: max(1, -(-len(v) // points))].astype(np.float64) @ d.geom_xmat[g].reshape(3, 3).T + d.geom_xpos[g])
     if not X:
         raise ValueError(f"{mjcf}: no mesh vertices on {side}_wrist_yaw_link or below it")
-    return (np.concatenate(X) - d.xpos[hand]) @ d.xmat[hand].reshape(3, 3)
+    body = hand if frame == "rubber_hand" else wrist
+    return (np.concatenate(X) - d.xpos[body]) @ d.xmat[body].reshape(3, 3)
 
 
 class Grip:
