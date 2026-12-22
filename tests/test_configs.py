@@ -48,6 +48,57 @@ def test_the_command_line_takes_precedence_and_errors():
     assert configs.expand(["--algo", "supertrack"], "train") == ["--algo", "supertrack"]  # no --config: unchanged
 
 
+CLIP = ["--motion_dir", "clip.npz"]
+# the partner dance's configurations and the Two G1s configuration each is built from (benchmarks/g1_partner_dance/README.md, "Rules")
+HOLD = {"two-g1-hold-supertrack": "two-g1-supertrack", "two-g1-hold-supermimic": "two-g1-supermimic"}
+# the tuning round's candidates (the same rules): each option the round changes, its value in the configuration, and the change
+ROUND = {
+    "two-g1-hold-supertrack": [
+        ("st_fail_w", 5.0, "10"),
+        ("st_balance_w", 4.0, "2"),
+        ("lr", 4e-4, "2e-4"),
+        ("imag_start_perturb", 0.0, "0.3"),
+    ],
+    "two-g1-hold-supermimic": [
+        ("reward_std_scale", 0.7, "0.5"),
+        ("action_noise", 0.3, "0.2"),
+        ("lr", 4e-4, "2e-4"),
+        ("imag_start_perturb", 0.3, "0"),
+    ],
+}
+
+
+@pytest.mark.parametrize("name", list(HOLD))
+def test_the_hold_configurations_are_two_g1s_with_the_grip_and_the_shared_state(name):
+    """Each partner-dance configuration parses to its Two G1s configuration's arguments with the grip, the shared state and the
+    benchmark's cap of 15,000 iterations (a checkpoint kept every 1,000, as Two G1s'), and nothing else."""
+    got, two = vars(parse("train", ["--config", name, *CLIP])), vars(parse("train", ["--config", HOLD[name], *CLIP]))
+    assert {k for k in got if got[k] != two[k]} == {"config", "grip", "shared_state", "iterations"}
+    assert got["grip"] and got["shared_state"] and (got["iterations"], two["iterations"], got["ckpt_every"]) == (15000, 9396, 1000)
+
+
+@pytest.mark.parametrize("name, opt, start, value", [(n, *c) for n, cands in ROUND.items() for c in cands])
+def test_each_round_candidate_changes_one_option(name, opt, start, value):
+    """The configuration holds the rules' starting value, and the candidate (the configuration and one option on the command
+    line) differs from it in that option alone, among all the parsed arguments."""
+    base = vars(parse("train", ["--config", name, *CLIP]))
+    cand = vars(parse("train", ["--config", name, *CLIP, f"--{opt}", value]))
+    assert base[opt] == start and cand[opt] == float(value)
+    assert {k for k in base if base[k] != cand[k]} == {opt}
+
+
+def test_the_task_page_lists_the_round():
+    """The partner dance's page (docs/tasks/g1_partner_dance.md) has a table row per configuration that gives each of the tuning
+    round's single changes as the option and value a run is launched with."""
+    import os
+
+    page = open(os.path.join(os.path.dirname(__file__), "..", "docs", "tasks", "g1_partner_dance.md")).read()
+    rows = {line.split("|")[1].strip(" `"): line for line in page.splitlines() if line.startswith("| `two-g1-hold-")}
+    assert set(rows) == set(ROUND)
+    for name, cands in ROUND.items():
+        assert all(f"`--{opt} {value}`" in rows[name] for opt, _, value in cands), rows[name]
+
+
 # the arguments of the muscles' 3 h RigidFormer runs, seed 1's without the seed (benchmarks/musclevae/results.md)
 MUSCLE_RF_RUNS = {
     "muscles-supertrack-rf": (

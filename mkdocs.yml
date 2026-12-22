@@ -97,6 +97,7 @@ nav:
           - LAFAN1 (G1): tasks/lafan1.md
           - Humanoid (H1): tasks/humanoid.md
           - Two G1s: tasks/two_g1s.md
+          - Partner dance: tasks/g1_partner_dance.md
           - Human-object (HDMI):
               - tasks/hoi.md
               - Design: hoi_design.md
