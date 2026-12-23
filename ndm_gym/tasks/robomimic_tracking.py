@@ -22,12 +22,13 @@ import torch
 import torch.nn as nn
 
 from ..core.rotations import mat_to_6d, quat_to_mat, rot_angle_sq
+from ..robots.aloha_scenes import GRASP_RATIO, INSERTION_LATERAL, INSERTION_X, TRANSFER_OPENING, TRANSFER_REACH, TRANSFER_Z
 from ..robots.robomimic_scenes import (KEYPOINT_BODIES, LIFT_HEIGHT, LIFT_TABLE_TOP, SQUARE_REACH, SQUARE_TABLE_TOP, SQUARE_XY, SQUARE_Z,
                                        RobomimicScene)  # fmt: skip
 from ..worldmodels.mjcf import MjcfLayout, MjcfWorldModel
 
-CONTROL_DT = 0.05  # robosuite's control_freq 20
-HOLD = 10  # frames of the last state appended to a demonstration (0.5 s)
+CONTROL_DT = 0.05  # robosuite's control_freq 20 (a scene's own control step: RobomimicScene.control_dt)
+HOLD = 10  # frames of the last state appended to a demonstration (0.5 s at CONTROL_DT)
 
 
 def flatten_state(S) -> torch.Tensor:
@@ -67,9 +68,9 @@ class Contacts(NamedTuple):
 
 
 class RobomimicReference(NamedTuple):
-    """Demonstrations at the control rate, (T, ...) per field: the state, the actuators' joint positions (the servos'
-    reference targets), the keypoints, the tracked objects' positions and rotations, and the first and the last frame of each
-    frame's demonstration."""
+    """Demonstrations at the control rate, (T, ...) per field: the state, the actuators' joint positions, the keypoints, the
+    tracked objects' positions and rotations, the first and the last frame of each frame's demonstration, and the position
+    targets that the demonstration itself recorded (``target``: those that led to a frame; None if it recorded none)."""
 
     qpos: torch.Tensor
     qvel: torch.Tensor
@@ -79,6 +80,7 @@ class RobomimicReference(NamedTuple):
     obj_R: torch.Tensor
     start: torch.Tensor
     end: torch.Tensor
+    target: torch.Tensor | None
 
     @property
     def frames(self) -> int:
@@ -99,16 +101,22 @@ def object_poses(scene: RobomimicScene, qpos: torch.Tensor) -> tuple[torch.Tenso
     return p, R
 
 
-def build_reference(qpos, qvel, scene: RobomimicScene, kin: SceneKinematics, device: str) -> RobomimicReference:
+def build_reference(qpos, qvel, scene: RobomimicScene, kin: SceneKinematics, device: str, target=None, hold: int = HOLD) -> RobomimicReference:
     """The reference of demonstrations' states, (T, nq) and (T, nv) arrays or lists of them (one per demonstration, one after
-    the other), each demonstration's last state held for ``HOLD`` frames at rest."""
+    the other), each demonstration's last state held for ``hold`` frames at rest. ``target``: the position targets the
+    demonstrations recorded, (T, nu) each, a frame's being those that led to it."""
     if not isinstance(qpos, (list, tuple)):
-        qpos, qvel = [qpos], [qvel]
-    qs, vs, starts, ends, offset = [], [], [], [], 0
-    for q, v in zip(qpos, qvel, strict=True):
+        qpos, qvel, target = [qpos], [qvel], None if target is None else [target]
+    qs, vs, us, starts, ends, offset = [], [], [], [], [], 0
+    for k, (q, v) in enumerate(zip(qpos, qvel, strict=True)):
         q, v = torch.as_tensor(q, dtype=torch.float32), torch.as_tensor(v, dtype=torch.float32)
-        qs.append(torch.cat((q, q[-1:].expand(HOLD, -1)), 0))
-        vs.append(torch.cat((v, torch.zeros(HOLD, v.shape[-1])), 0))
+        qs.append(torch.cat((q, q[-1:].expand(hold, -1)), 0))
+        vs.append(torch.cat((v, torch.zeros(hold, v.shape[-1])), 0))
+        if target is not None:
+            u = torch.as_tensor(target[k], dtype=torch.float32)
+            if u.shape != (q.shape[0], scene.nu):
+                raise ValueError(f"a demonstration's targets are {tuple(u.shape)}, its states {q.shape[0]} frames of {scene.nu} actuators")
+            us.append(torch.cat((u, u[-1:].expand(hold, -1)), 0))
         n = len(qs[-1])
         starts.append(torch.full((n,), offset)), ends.append(torch.full((n,), offset + n - 1))
         offset += n
@@ -117,7 +125,8 @@ def build_reference(qpos, qvel, scene: RobomimicScene, kin: SceneKinematics, dev
     obj_p, obj_R = object_poses(scene, qpos)
     with torch.no_grad():
         keypoints = kin(qpos)
-    return RobomimicReference(qpos, qvel, ctrl, keypoints, obj_p, obj_R, torch.cat(starts).to(device), torch.cat(ends).to(device))
+    return RobomimicReference(qpos, qvel, ctrl, keypoints, obj_p, obj_R, torch.cat(starts).to(device), torch.cat(ends).to(device),
+                              torch.cat(us).to(device) if us else None)  # fmt: skip
 
 
 @dataclass
@@ -150,7 +159,19 @@ class RobomimicTask:
         dev = ref.qpos.device
         long = lambda x: torch.tensor(x, dtype=torch.long, device=dev)  # noqa: E731
         f32 = lambda x: torch.tensor(x, dtype=torch.float32, device=dev)  # noqa: E731
-        self.nq, self.nv, self.nu = scene.nq, scene.nv, scene.nu
+        self.nq, self.nv, self.nu, self.control_dt = scene.nq, scene.nv, scene.nu, scene.control_dt
+        # the policy's action: one value per actuator, a mirrored pair's second actuator following its first's with the sign
+        # changed (na < nu; ``spread`` (nu, na) takes an action to the actuators' offsets)
+        followers = {j: i for i, j in scene.mirror}
+        own = [i for i in range(scene.nu) if i not in followers]
+        self.na, self.spread = len(own), None
+        if followers:
+            spread = torch.zeros(scene.nu, len(own), device=dev)
+            for col, i in enumerate(own):
+                spread[i, col] = 1.0
+            for j, i in followers.items():
+                spread[j, own.index(i)] = -1.0
+            self.spread = spread
         self.act_q, self.act_d = long(scene.act_q), long(scene.act_d)
         self.u_lo, self.u_hi, self.scale = f32(scene.act_lo), f32(scene.act_hi), f32(scene.act_scale)
         self.arm = long([i for i, a in enumerate(scene.arm) if a])  # the actuators of arm joints, and of gripper fingers
@@ -166,21 +187,31 @@ class RobomimicTask:
         self.num_keypoints, self.num_objects, self.num_arms = len(scene.keypoint_bodies), len(scene.objects), scene.num_arms
         self.state_dim = scene.nq + scene.nv
         kps, objs, arms, acts = self.num_keypoints, self.num_objects, self.num_arms, self.nu
-        self.obs_dim = acts + acts + 3 * kps + objs * (3 * arms + 6 + 3 + 3) + acts
+        self.obs_dim = acts + acts + 3 * kps + objs * (3 * arms + 6 + 3 + 3) + self.na
         self.goal_frame_dim = acts + objs * (3 + 6) + 3 * kps
-        self.max_step_reward = (cfg.w_keypoint + cfg.w_joint + cfg.w_object_pos + cfg.w_object_ori) * CONTROL_DT
+        self.max_step_reward = (cfg.w_keypoint + cfg.w_joint + cfg.w_object_pos + cfg.w_object_ori) * self.control_dt
         # smooth_cost's constant: each actuator's target change per unit of action over its tracking kernel's width (an arm joint's
         # over joint_std; a finger's, which the keypoints track, over keypoint_std)
         width = f32([cfg.joint_std if a else cfg.keypoint_std for a in scene.arm])
         self.rate_k = self.scale / width
+        if scene.success_kind == "aloha_transfer":  # the left gripper's (the first's) finger joints, whose distance is its opening
+            self.left_fingers = [q for q, a in zip(scene.act_q, scene.arm, strict=True) if not a][:2]
 
     def fk(self, qpos: torch.Tensor) -> torch.Tensor:
         return self.kin(qpos)
 
     def setpoint(self, a: torch.Tensor, f: torch.Tensor) -> torch.Tensor:
-        """The actuators' position targets for policy output ``a`` in [-1, 1] at frame ``f``: offsets about the next frame's
-        joint positions."""
+        """The actuators' position targets for policy output ``a`` in [-1, 1] at frame ``f``: offsets about the reference's
+        joint positions at the next frame."""
+        if self.spread is not None:
+            a = a @ self.spread.T
         return torch.clamp(self.ref.ctrl[self.ref.next_frame(f)] + self.scale * a, self.u_lo, self.u_hi)
+
+    def recorded_setpoint(self, f: torch.Tensor) -> torch.Tensor:
+        """The position targets the demonstration recorded for the step at frame ``f`` (those that led to its next frame)."""
+        if self.ref.target is None:
+            raise ValueError("the demonstrations recorded no position targets")
+        return torch.clamp(self.ref.target[self.ref.next_frame(f)], self.u_lo, self.u_hi)
 
     def _objects(self, S):
         qpos, qvel = S
@@ -239,16 +270,17 @@ class RobomimicTask:
             r = r + c.w_action_rate * (a - a_prev).pow(2).mean(-1)
         else:  # --target_rate_w: the target-rate cost in its place, the one smoothness term of both algorithms
             r = r - cost
-        return r * CONTROL_DT
+        return r * self.control_dt
 
     def smooth_cost(self, a: torch.Tensor, a_prev: torch.Tensor) -> torch.Tensor | None:
-        """The smoothness cost of action ``a`` after ``a_prev`` (per step, before CONTROL_DT), or None when it is off
+        """The smoothness cost of action ``a`` after ``a_prev`` (per step, before the control step's length), or None when it is off
         (``w_target_rate`` 0): the weight times the mean over the actuators of the policy's part of the target's change,
         scale (a - a_prev), over the actuator's kernel width, squared. A change of the width on every actuator costs the weight,
         and following the reference costs nothing. With it on, the reward carries it in the place of ``w_action_rate``'s term."""
         if not self.cfg.w_target_rate:
             return None
-        return self.cfg.w_target_rate * (self.rate_k * (a - a_prev)).pow(2).mean(-1)
+        d = a - a_prev if self.spread is None else (a - a_prev) @ self.spread.T  # (a mirrored pair: each actuator's own change)
+        return self.cfg.w_target_rate * (self.rate_k * d).pow(2).mean(-1)
 
     def termination(self, S, fk: torch.Tensor, f: torch.Tensor) -> torch.Tensor:
         e = self.errors(S, fk, f)
@@ -284,6 +316,41 @@ class RobomimicTask:
                 ok = ok & (torch.zeros(xpos.shape[0], device=xpos.device).index_add_(0, world, hit.float()) > 0)
             return ok
         raise NotImplementedError(f"success of {kind!r}")
+
+    def final_state(self, S, fk: torch.Tensor | None = None) -> torch.Tensor:
+        """ACT's tasks: the state test of the last stage as a function of the state (bool, ...; robots.aloha_scenes), which
+        the evaluation reports beside ACT's reward and training's log as its success. ``fk``: the state's keypoints, if
+        computed already."""
+        p, R = object_poses(self.scene, S[0])
+        kind = self.scene.success_kind
+        if kind == "aloha_transfer":  # the cube off the table, at the left gripper's grasp point, the gripper closed on it
+            fk = self.fk(S[0]) if fk is None else fk
+            link, between = fk[..., 0, :], 0.5 * (fk[..., 1, :] + fk[..., 2, :])  # the left gripper's link, between its fingers' links
+            grasp = link + GRASP_RATIO * (between - link)
+            opening = S[0][..., self.left_fingers[0]] - S[0][..., self.left_fingers[1]]
+            near = torch.linalg.vector_norm(p[..., 0, :] - grasp, dim=-1) < TRANSFER_REACH
+            return (p[..., 0, 2] > TRANSFER_Z) & near & (opening < TRANSFER_OPENING)
+        if kind == "aloha_insertion":  # the peg's centre in the socket's frame: its end at the pin's, within the opening
+            rel = ((p[..., 0, :] - p[..., 1, :]).unsqueeze(-2) @ R[..., 1, :, :]).squeeze(-2)
+            return (rel[..., 0].abs() < INSERTION_X) & (rel[..., 1:].abs().amax(-1) < INSERTION_LATERAL)
+        raise NotImplementedError(f"a state test of {kind!r}")
+
+    def staged_reward(self, touch: torch.Tensor) -> torch.Tensor:
+        """ACT's reward of a state, 0 to 4 (..., long), from whether a pair of each of the scene's contact groups touches
+        (..., G, bool; the groups of robots.aloha_scenes.CONTACTS, read off the simulator's contacts)."""
+        kind, r = self.scene.success_kind, torch.zeros(touch.shape[:-1], dtype=torch.long, device=touch.device)
+        if kind == "aloha_transfer":  # TransferCubeTask.get_reward
+            left, right, table = touch.unbind(-1)
+            for stage, met in enumerate((right, right & ~table, left, left & ~table), 1):
+                r = torch.where(met, stage, r)
+            return r
+        if kind == "aloha_insertion":  # InsertionTask.get_reward
+            left, right, peg_table, socket_table, peg_socket, pin = touch.unbind(-1)
+            lifted = ~peg_table & ~socket_table
+            for stage, met in enumerate((left & right, left & right & lifted, peg_socket & lifted, pin), 1):
+                r = torch.where(met, stage, r)
+            return r
+        raise NotImplementedError(f"a staged reward of {kind!r}")
 
     def critic_features(self, S, fk: torch.Tensor, f: torch.Tensor, a_prev: torch.Tensor, goal_frames: int) -> torch.Tensor:
         return torch.cat((self.obs(S, fk, a_prev), self.goal(S, fk, f, goal_frames)), -1)
