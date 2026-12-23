@@ -45,6 +45,12 @@ The README's grids, from the repository's root:
       $(for r in st sm; do for t in lift square transport; do echo --clip $M/robomimic/${t}_$r.webp; done; done)
       (tools/render_robomimic.py's renders of each case's run with the lowest object error among those whose own unperturbed
       rollout passes the success test and the motion check, 640 x 360 at 20 fps, Transport at --speed 4 and --quality 55)
+  python tools/make_grid.py $M/aloha/grid.webp --columns 2 --tile 320 180 --quality 50 --hold 0.8 --max_mb 6 \\
+      --col_labels "Transfer Cube" Insertion --row_labels SuperTrack SuperMimic \\
+      $(for r in st sm; do for t in transfer_cube insertion; do echo --clip $M/aloha/${t}_$r.webp; done; done)
+      (tools/render_robomimic.py's renders of each case's stopped checkpoint's unperturbed rollout, from the seed with the highest
+      success and then the lowest object error among those whose own unperturbed rollout plays the whole demonstration, 640 x 360
+      at 20 fps)
   python tools/make_grid.py $M/animals/grid.webp --columns 2 --tile 512 288 --quality 50 --hold 0.8 --max_mb 6 \\
       --col_labels SuperTrack SuperMimic --clip $M/animals/stick_st.webp --clip $M/animals/stick_sm.webp
       (tools/render_animal.py's renders, 640 x 360 at 20 fps, of each algorithm's run with the lowest bodies' error on clips

@@ -113,6 +113,7 @@ nav:
           - Adroit Door: tasks/adroit_door.md
           - Adroit suite: tasks/adroit_suite.md
           - Manipulation (robomimic): tasks/robomimic.md
+          - Bimanual manipulation (ALOHA): tasks/aloha.md
           - Drawer and folding door: tasks/folding_doors.md
       - Aerial:
           - Quadrotor: tasks/quadrotor.md
