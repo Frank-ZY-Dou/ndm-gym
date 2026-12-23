@@ -167,7 +167,9 @@ Fixed before the runs, the same for both algorithms.
 
   Each runs on 1995 and 2255 with training seed 5, stopped by the rule below on that seed. The rule: among the
   candidates whose evaluations all succeed, the highest hold share averaged over the two clips; within one point of it,
-  the lower global MPJPE.
+  the lower global MPJPE. A candidate's evaluations are the six at its two stop checkpoints (three per clip, as in
+  "Evaluation"), and one succeeds when neither robot fails. If no candidate's six all succeed, the pick is among those
+  with the most that do, in the same order.
 - **Seeds:** training seeds 6-8, which no choice has seen: the round uses seed 5, and a trial before this plan, at a
   fixed budget, used seeds 0-2 and informed the plan (the bridging of the hold windows, for one). Per clip and
   condition: the mean and sample SD over the seeds (each seed the mean of its three evaluations), and every seed; the
@@ -178,9 +180,17 @@ Fixed before the runs, the same for both algorithms.
   evaluations at i, i - 1,000 and i - 2,000. The runs of one algorithm, condition and clip stop at the first i from
   6,000 on where H(i) < H(i - 3,000) + 3 points and E(i) > 0.97 E(i - 3,000): the hold share rose by less than 3
   points and the error fell by less than 3% over 3,000 iterations. Otherwise they run to the cap. The checkpoint at the
-  stop, not the best one, is each run's result.
+  stop, not the best one, is each run's result. Each run trains to the cap, and the rule is applied to its kept
+  checkpoints afterwards: it picks the checkpoint at which stopping would have ended the run. A window with a non-finite
+  value stops nothing.
 - **Evaluation:** each run's stop checkpoint, evaluated three more times from the clip's first frame (not the stop
   rule's evaluations), without exploration noise; the measures above.
+- **Runs that break:** a run whose training stops with an error before the cap counts as failing and is not run again:
+  three failed evaluations on its clip, holding nothing. An evaluation whose global MPJPE is not finite fails too. A run
+  stopped by the cluster (a preemption, a node fault) starts over and is not counted; a CUDA error counts as a node
+  fault once, and a second one, on another node, as the run breaking. If every run of an algorithm breaks with the same
+  error, the fault is in the code: it is fixed, and all the runs are made again on the fixed code. An error in an
+  evaluation, not the training, is fixed and the evaluations are made again.
 - **Runs:** 20 for the round (five candidates, two algorithms, two clips) and 108 for the results: 84 for the task's
   configuration and today's path on the seven clips, and 24 for each component alone on two clips.
 
@@ -220,4 +230,9 @@ python -m pytest tests/test_shared_state.py   # the shared state's tests: CPU, a
 ndm-eval --run_dir logs/<run> --ckpt <ckpt> --motions interhuman --paired --grip --turn 3.46 --repeats 3 \
   --motion_dir data/interhuman_hold/interhuman_2255.npz --out_json logs/<run>/eval.json   # the measures: one result per evaluation, three
 python -m pytest tests/test_pair_measures.py   # the measures' CPU tests
+bash benchmarks/g1_partner_dance/run.sh two-g1-hold-supertrack data/interhuman_hold/interhuman_2255.npz 5 \
+  logs/round/st_base_2255_s5                                            # one run: its training, then its checkpoints' evaluations
+python benchmarks/g1_partner_dance/stop_rule.py logs/round/st_base_2255_s5   # the stop rule over a group, the stop's evaluations, the records
+python benchmarks/g1_partner_dance/summarize.py round                   # the round's table and picks, from a100_runs/round
+python -m pytest tests/test_partner_dance_round.py                      # their CPU tests
 ```
