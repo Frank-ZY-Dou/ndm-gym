@@ -30,16 +30,16 @@ import mujoco_warp as mjw
 import warp as wp
 from mujoco_warp._src.types import ContactType
 
-from ...tasks.robomimic_tracking import CONTROL_DT, Contacts, RobomimicTask, unflatten_state
+from ...tasks.robomimic_tracking import Contacts, RobomimicTask, unflatten_state
 
 
 class RobomimicSim:
     def __init__(self, model: mujoco.MjModel, task: RobomimicTask, num_envs: int, device: str, nconmax: int = 64, njmax: int = 512,
                  episode: int = 200, joint_noise: float = 0.01, stagger: bool = False):  # fmt: skip
         self.task, self.ref, self.N, self.device, self.episode, self.joint_noise = task, task.ref, num_envs, device, episode, joint_noise
-        self.substeps = round(CONTROL_DT / model.opt.timestep)
-        if abs(self.substeps * model.opt.timestep - CONTROL_DT) > 1e-9:
-            raise ValueError(f"the physics step {model.opt.timestep} does not divide the control step {CONTROL_DT}")
+        self.substeps = round(task.control_dt / model.opt.timestep)
+        if abs(self.substeps * model.opt.timestep - task.control_dt) > 1e-9:
+            raise ValueError(f"the physics step {model.opt.timestep} does not divide the control step {task.control_dt}")
         if (model.nq, model.nv, model.nu) != (task.nq, task.nv, task.nu):
             raise ValueError("the model is not the task's scene")
         self.arm_q = task.act_q[task.arm]  # the arms' joints, which the starts perturb
@@ -63,6 +63,10 @@ class RobomimicSim:
         self.contact_geom, self.contact_world = wp.to_torch(self.data.contact.geom), wp.to_torch(self.data.contact.worldid)
         self.contact_type = wp.to_torch(self.data.contact.type)
         self.contact_slot = torch.arange(self.contact_geom.shape[0], device=device)
+        # the geom pairs of the scene's contact groups, each as one key (the smaller geom id first) with its group
+        pairs = [(min(a, b) * model.ngeom + max(a, b), g) for g, group in enumerate(task.scene.contacts) for a, b in group]
+        self.ngeom, self.pair_key = model.ngeom, torch.tensor([k for k, _ in pairs], dtype=torch.long, device=device)
+        self.pair_group = torch.tensor([g for _, g in pairs], dtype=torch.long, device=device)
         self.f = torch.zeros(num_envs, dtype=torch.long, device=device)
         self.last = torch.zeros(num_envs, dtype=torch.long, device=device)  # the frame each world's episode ends at
         self.reset(torch.ones(num_envs, dtype=torch.bool, device=device))
@@ -131,6 +135,22 @@ class RobomimicSim:
     def state(self) -> torch.Tensor:
         """The flat state (N, nq + nv): MuJoCo's qpos and qvel."""
         return torch.cat((self.qpos, self.qvel), -1)
+
+    @torch.no_grad()
+    def touching(self) -> torch.Tensor:
+        """Whether each world has a pair of each of the scene's contact groups in contact (N, G, bool), in a collision pass
+        at the present state: MuJoCo's contact list of a state, which ACT's reward reads after a control step."""
+        with wp.ScopedDevice(self.device):
+            mjw.kinematics(self.model, self.data)
+            mjw.collision(self.model, self.data)
+        wp.synchronize_device(self.device)
+        n = int(self.nacon[0])
+        geom, world = self.contact_geom[:n].long(), self.contact_world[:n].long()
+        key = geom.amin(-1) * self.ngeom + geom.amax(-1)
+        c, p = torch.nonzero(key.unsqueeze(-1) == self.pair_key, as_tuple=True)
+        out = torch.zeros(self.N, len(self.task.scene.contacts), dtype=torch.bool, device=self.device)
+        out[world[c], self.pair_group[p]] = True
+        return out
 
     def _after(self, s: torch.Tensor, fk):
         """The next state (the state before the step where it is non-finite) and whether each episode terminated."""
