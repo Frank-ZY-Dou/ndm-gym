@@ -1,6 +1,7 @@
 # Partner dance
 
-Two G1s dance holding hands: one policy tracks a two-person InterHuman clip in which the two people hold hands. A grip
+Two G1s dance holding hands: one policy tracks a two-person InterHuman clip in which the two people hold hands.
+SuperTrack and SuperMimic train the policy through imagined rollouts of the learned world model. A grip
 (`--grip`) joins the held hands, a ball joint switched on where the reference holds them and the hands are within 5 cm,
 and let go past 100 N; one state for the pair (`--shared_state`) makes the two robots one input of the world model and of
 the policy ([the benchmark](../../benchmarks/g1_partner_dance/README.md)). InterHuman (CC BY-NC-SA 4.0) and SMPL are not
