@@ -107,6 +107,11 @@ class RobomimicScene:
     success_bodies: tuple[int, ...] = ()  # Lift: the cube's body; Square: each nut's body
     pegs: tuple[int, ...] = ()  # Square: each nut's peg, body ids
     contact_pairs: tuple[tuple[tuple[int, ...], int], ...] = ()  # Transport: per test, an object's contact geoms and its bin's base geom
+    control_dt: float = 0.05  # the control step (robosuite's control_freq 20)
+    # actuator pairs (i, j) driven by one action: j's target offset is the negative of i's (a gripper's two mirrored fingers)
+    mirror: tuple[tuple[int, int], ...] = ()
+    # groups of geom pairs whose contacts the task's staged reward reads (ACT's: robots.aloha_scenes.CONTACTS)
+    contacts: tuple[tuple[tuple[int, int], ...], ...] = ()
 
     @staticmethod
     def from_model(m: mujoco.MjModel, task: str) -> RobomimicScene:
@@ -155,7 +160,7 @@ class RobomimicScene:
 
     @property
     def num_arms(self) -> int:
-        return sum(self.arm) // 7
+        return len(self.keypoint_bodies) // len(KEYPOINT_BODIES)  # (an arm has one gripper)
 
 
 def _id(m: mujoco.MjModel, kind, name: str) -> int:

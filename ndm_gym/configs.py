@@ -83,6 +83,14 @@ ROBOMIMIC_SM = f"--algo supermimic --bptt_decay 0.95 --target_rate_w 64 {HAND_SY
 # the benchmark's runs (benchmarks/robomimic_manipulation_tracking): a cap of 6,000 iterations with the learning rate's decay over
 # it, the solver at 20 iterations, a checkpoint kept every 250 for the stop rule (stop_rule.py) and the time to the target
 ROBOMIMIC_RUN = "--solver_iterations 20 --iterations 6000 --lr_decay_iters 6000 --ckpt_every 250 --ckpt_keep"
+# bimanual demonstration tracking (benchmarks/aloha_bimanual_tracking): the options its runs used, the manipulation task's
+# starting point (the hand task's settings and systems options; not ROBOMIMIC_ST's and ROBOMIMIC_SM's tuned ones), with episodes
+# of up to 500 control steps (10 s at ACT's 50 Hz, the manipulation task's 200 steps at 20 Hz): its three tuning rounds' choice
+# for both algorithms; the benchmark's runs: 12,000 iterations with the cosine over them (its second round's choice for both),
+# the solver at 20 iterations, a checkpoint kept every 200
+ALOHA_ST = f"--algo supertrack --lr 4e-4 --st_fail_w 2 --st_task_weights {HAND_SYSTEMS}"
+ALOHA_SM = f"--algo supermimic {HAND_SYSTEMS}"
+ALOHA_RUN = "--episode 500 --solver_iterations 20 --iterations 12000 --lr_decay_iters 12000 --ckpt_every 200 --ckpt_keep"
 # the animals' settings (benchmarks/mimic_mjx_animal_tracking): the hand task's fast configurations with a world-model rate of 2e-3
 # (SuperTrack's on LAFAN1, here for both), a policy batch of 2,048 and the fused forward kinematics; one policy on clips 0-9 of a
 # body's reference. A run's length is its cap (the learning rate decayed over it) and a checkpoint kept every ANIMAL_EVERY
@@ -267,6 +275,20 @@ CONFIGS = {
                                  "(stop_rule.py): smooth targets (--target_rate_w 64), success 100 / 100 / 89.2 %, object 1.01 / 2.55 / 4.50 mm on "
                                  "Lift / Square / Transport; the target in 1.11 / 4.53 min, Transport not reached (seeds 10-12, 256 perturbed "
                                  "rollouts, A100 40GB SXM4)"),
+        "aloha-supertrack": (f"{ALOHA_ST} {ALOHA_RUN}",
+                             "one demonstration of ACT's simulated ALOHA tasks (add --task aloha_transfer_cube or aloha_insertion; --demo 0 by "
+                             "default, the benchmark's Insertion runs --demo 4), 12,000 iterations; the benchmark's runs go on until they have "
+                             "settled (--iterations 48000 is the cap) and stop at 12,000 / 12,000 / 12,000 iterations on Transfer Cube: success 100 "
+                             "/ 100 / 100 % with the cube within 1.66 / 1.82 / 1.15 mm; at 13,600 / 19,000 / 12,000 on Insertion: 0 / 0 / 0 % with "
+                             "the objects within 4.96 / 4.11 / 7.19 mm and every rollout at ACT's reward of 3 (seeds 0 / 1 / 2, 256 perturbed "
+                             "rollouts, A100 80GB SXM4)"),
+        "aloha-supermimic": (f"{ALOHA_SM} {ALOHA_RUN}",
+                             "one demonstration of ACT's simulated ALOHA tasks (add --task aloha_transfer_cube or aloha_insertion; --demo 0 by "
+                             "default, the benchmark's Insertion runs --demo 4), 12,000 iterations; the benchmark's runs go on until they have "
+                             "settled (--iterations 48000 is the cap) and stop at 16,600 / 18,400 / 48,000 (the cap, not settled) iterations on "
+                             "Transfer Cube: success 98.8 / 100 / 3.1 % with the cube within 9.25 / 4.48 / 13.34 mm; at 12,000 / 13,000 / 12,000 on "
+                             "Insertion: 0 / 1.2 / 0 % with the objects within 7.84 / 13.75 / 9.49 mm and 100 / 39.5 / 0 % of the rollouts at ACT's "
+                             "reward of 3 (seeds 0 / 1 / 2, 256 perturbed rollouts, A100 80GB SXM4)"),
     },
     "train_hoi": {
         "hoi-supertrack": (HOI_ST, "HDMI's 13 tasks (add --task; roll_ball-hand also --st_contact_all, traverse_door also --st_contact_lead 32 "

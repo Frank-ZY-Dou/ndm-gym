@@ -46,6 +46,9 @@ docs/media/robomimic holds renders (and a grid of them) of policies tracking pro
 (https://huggingface.co/datasets/robomimic/robomimic_datasets; MIT; Mandlekar et al., CoRL 2021) in the scenes they were
 recorded in, drawn with the models, meshes and textures of robosuite 1.5.0 (https://github.com/ARISE-Initiative/robosuite;
 MIT), the demonstration laid over each in translucent blue.
+docs/media/aloha holds renders (and a grid of them) of policies tracking demonstrations of ACT's scripted policies in ACT's
+simulated ALOHA scenes, drawn with ACT's models and meshes (https://github.com/tonyzhaozh/act; MIT, Copyright (c) 2023 Tony
+Z. Zhao; Zhao et al., RSS 2023), the demonstration laid over each in translucent blue.
 
 docs/media/animals holds renders (and a grid of them) of policies tracking reference clips of MIMIC-MJX
 (https://huggingface.co/datasets/talmolab/MIMIC-MJX; MIT; Zhang, Yang et al., arXiv 2511.20532), drawn with the stick
