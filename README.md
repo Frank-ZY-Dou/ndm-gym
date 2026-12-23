@@ -37,6 +37,8 @@ Where both algorithms are available, SuperTrack and SuperMimic share the trainin
   (MuJoCo-Warp).
 - **Manipulation:** one or two Franka Pandas [tracking robomimic's human demonstrations](#manipulation-demonstration-tracking) of Lift, Square and Transport, the
   objects with them (MuJoCo-Warp).
+- **Bimanual manipulation:** ALOHA's two arms tracking demonstrations of ACT's simulated Transfer Cube and Insertion, the
+  objects with them (MuJoCo-Warp).
 - **Animals:** MIMIC-MJX's stick insect [tracking its recorded kinematics](#animal-motion-tracking) (MuJoCo-Warp); its rat and fruit fly in progress.
 - **Unitree H1** (19 DoF): [one policy tracking 34 LAFAN1 clips](#humanoid-motion-tracking-on-mujoco-warp-h1) (MuJoCo-Warp, without Isaac Lab).
 - **Deformable interaction:** soft-body and cloth grasping, 4,225–10,201-vertex stiff and two-layer cloth drapes, and
@@ -205,7 +207,12 @@ of 0.99 with the object within 10 mm. Quadrotor: ellipse / lemniscate / race tra
 the position within 20 mm. Adroit Pen, Hammer
 and Relocate: native final success and normalized tracking RMSE over 256 starts, from contributed runs on an L40S, not
 re-verified on an A100. Manipulation: Lift / Square / Transport; the target is the hand task's, a success of 0.99
-(robosuite's test at the last frame, a tracking proxy) with the object within 10 mm. Commands:
+(robosuite's test at the last frame, a tracking proxy) with the object within 10 mm. Bimanual manipulation: Transfer
+Cube / Insertion; the same target, with success as ACT's reward of 4 read off the simulator's contacts; each run trains
+until it has settled (its last five checkpoints agree; from 12,000 iterations on, the cap 48,000): eleven of the twelve
+runs settled and one of SuperMimic's on Transfer Cube had not at the cap, so no comparison between the algorithms is
+drawn there.
+Commands:
 [Recommended settings](#-recommended-settings), [Results](#-results).
 
 | Task | Goal | Configuration | Result |
@@ -241,6 +248,8 @@ re-verified on an A100. Manipulation: Lift / Square / Transport; the target is t
 | **[Wuji Hand piano](#wuji-hand-piano-playing)**, two hands, Eden's *Ode to Joy* | 🎯 most accurate | `run.sh supertrack --horizon 3 --st-reg 0.01` | Eden F1 **0.903 ± 0.015** on 256 held-out starts, SuperMimic's `--horizon 3 --gamma 0.95 --bptt-decay 0.95` **0.833 ± 0.079** (seeds 0-2, A100 40GB); in an earlier set of finals with the same configurations, seeds and GPU type, 0.804 ± 0.140 and 0.708 ± 0.115, with SuperTrack's horizon-8 configuration the most accurate (0.888 ± 0.092) |
 | **[Manipulation demonstration tracking](#manipulation-demonstration-tracking)**, one or two Pandas, robomimic's Lift / Square / Transport | ⏱ time to the target, not engineered | `robomimic-supertrack` | **1.03 / 2.12 / 7.90 min** on Lift / Square / Transport, every run, at an object error of 0.58 / 5.02 / 4.69 mm there (seeds 10-12, A100 40GB SXM4; `robomimic-supermimic` 1.11 / 4.53 / 21.93 min at 2.68 / 5.34 / 2.73 mm) |
 |  | 🎯 most accurate | `robomimic-supertrack` | object position **0.25 / 0.86 / 2.05 mm** at a success of 100 / 100 / 100 % (seeds 10-12, A100 40GB SXM4; `robomimic-supermimic` 0.58 / 1.97 / 2.68 mm at 100 / 100 / 99.9 %) |
+| **[Bimanual demonstration tracking](#bimanual-demonstration-tracking)**, ALOHA's two arms, ACT's Transfer Cube / Insertion | ⏱ time to the target, not engineered | `aloha-supertrack`, `aloha-supermimic` | 10.0 min / not reached, and 32.1 min (2 of 3 runs) / not reached, each run trained until it has settled (seeds 0-2, each run alone on an A100 80GB SXM4) |
+|  | 🎯 most accurate | `aloha-supertrack`, `aloha-supermimic` | object position 1.54 / 5.42 mm and 9.02 / 10.4 mm at a success of 100 / 0 % and 67.3 / 0.4 % (seeds 0 / 1 / 2: 100 / 100 / 100 and 0 / 0 / 0 %; 98.8 / 100 / 3.1 and 0 / 1.2 / 0 %; on Insertion 100 / 100 / 100 and 100 / 39.5 / 0 % of the rollouts reach the reward of 3, the peg on the socket; eleven of the twelve runs settled, SuperMimic's seed 2 on Transfer Cube had not at the cap of 48,000 iterations; the demonstration's recorded targets alone: 100 / 100 %; each run at the checkpoint it stops at, A100 80GB SXM4) |
 | **[Animal motion tracking](#animal-motion-tracking)**, MIMIC-MJX's stick insect, ten clips, smooth targets | 🎯 most accurate | `stick-supertrack` | bodies **0.256 mm** with no episode ended, held-out clips 0.552 mm with none ended (seeds 13-15, A100 40GB SXM4); `stick-supermimic` **0.283 mm**, held-out 0.644 mm with 3.3 % ended |
 |  | ⏱ time to the target | not measured | |
 | **[Humanoid motion tracking on MuJoCo-Warp](#humanoid-motion-tracking-on-mujoco-warp-h1)**, a Unitree H1, one policy on 34 LAFAN1 clips; contributed runs on an H200, not re-verified on an A100 | 🎯 most accurate | `h1-supertrack` and `h1-supermimic` | return **0.929 ± 0.003** / **0.929 ± 0.002**, success 0.969 ± 0.022 / 0.975 ± 0.023, MPJPE about the pelvis 16.0 ± 0.4 / 22.9 ± 0.5 mm (SuperTrack / SuperMimic, seeds 9-11, 16,000 iterations, 42.8 / 47.8 min on an H200) |
@@ -309,6 +318,7 @@ tasks each, with options beside them); both methods are on offer for every task.
 | | most accurate, Hammer | `--method supertrack`: 100.0 %, 0.0485 | `--method supermimic --nail-tracking-std .001`: 73.0 %, 0.0762 |
 | | most accurate, Relocate | `--method supertrack`: 100.0 %, 0.0508 | `--method supermimic`: 100.0 %, 0.2059 |
 | **Manipulation**, smooth targets, one demonstration (`train_robomimic`, add `--task`) | most accurate, and time to the target | `robomimic-supertrack`: object 0.25 / 0.86 / 2.05 mm at a success of 100 / 100 / 100 % (Lift / Square / Transport); the target in 1.03 / 2.12 / 7.90 min (A100 40GB SXM4) | `robomimic-supermimic`: 0.58 / 1.97 / 2.68 mm at 100 / 100 / 99.9 %; 1.11 / 4.53 / 21.93 min |
+| **Bimanual manipulation**, one demonstration (`train_robomimic`, add `--task aloha_transfer_cube` or `aloha_insertion`) | most accurate, trained until settled (12,000 iterations and on, the cap 48,000) | `aloha-supertrack`: object 1.54 / 5.42 mm at a success of 100 / 0 % (Transfer Cube / Insertion; seeds 0-2, A100 80GB SXM4; 3 and 3 of 3 runs settled) | `aloha-supermimic`: 9.02 / 10.4 mm at 67.3 / 0.4 % (2 and 3 of 3 runs settled) |
 | **Stick insect**, smooth targets, clips 0-9 (`train_animal`) | most accurate | `stick-supertrack`: bodies 0.256 mm, held-out clips 0.552 mm, no episode ended (seeds 13-15, A100 40GB SXM4) | `stick-supermimic`: 0.283 mm, held-out 0.644 mm with 3.3 % ended |
 | **Wuji piano** (`benchmarks/wuji_piano/run.sh`) | most accurate, horizon 3 | `supertrack --horizon 3 --st-reg 0.01`: Eden F1 0.903 (A100 40GB) | `supermimic --horizon 3 --gamma 0.95 --bptt-decay 0.95`: 0.833 |
 | | horizon 8 | `supertrack --horizon 8 --st-imag-noise 0.1 --st-reg 0.01`: 0.801 | `supermimic --horizon 8 --gamma 0.95 --bptt-decay 0.95 --critic-epochs 10`: 0.820 |
@@ -446,7 +456,8 @@ What the experiments showed (details under [Ablations](#-ablations) and [Trainin
   fatigue; a floating XHand, Allegro hand or Inspire hand tracking human hand-object demonstrations; a racing quadrotor tracking
   flown trajectories of up to 21.7 m/s; the Adroit hand opening a door, turning a pen, hammering a nail and relocating a ball, each from one demonstration; a Unitree Go2 tracking a Labrador's walks, runs, jumps and play; two
   Wuji hands playing Eden's *Ode to Joy* with no fingering given; one or two Panda arms tracking robomimic's
-  human demonstrations of lifting, nut assembly and a two-arm hand-over; MIMIC-MJX's stick insect tracking its recorded
+  human demonstrations of lifting, nut assembly and a two-arm hand-over; ALOHA's two arms tracking demonstrations of ACT's
+  simulated cube hand-over and peg insertion; MIMIC-MJX's stick insect tracking its recorded
   kinematics; a Unitree H1 tracking 34 LAFAN1 clips on MuJoCo-Warp; RoboKit's G1 box carrying,
   G1 climbing and Go2 jumping, and PETS' cart-pole and
   pusher, planned on world models.
@@ -686,6 +697,27 @@ MUJOCO_GL=egl python tools/render_robomimic.py --rollout logs/square_st/eval/rol
 
 # the benchmark's runs (three tasks, both algorithms, seeds 10-12)
 benchmarks/robomimic_manipulation_tracking/run_formal.sh
+```
+
+</details>
+
+<details>
+<summary><b>Bimanual demonstration tracking</b></summary>
+
+```bash
+pip install -e '.[hand]'                             # MuJoCo-Warp
+# the demonstrations: ACT's scenes and its scripted policies, in an environment of its own with MuJoCo 2.3.7
+python -m venv /tmp/act-mujoco && /tmp/act-mujoco/bin/pip install mujoco==2.3.7 numpy
+/tmp/act-mujoco/bin/python tools/make_aloha_demos.py   # into data/aloha: 10 demonstrations per task, pinned
+
+# one demonstration: train (SuperTrack, then SuperMimic), evaluate from perturbed starts beside the open-loop targets, render
+python -m ndm_gym.train_robomimic --config aloha-supertrack --task aloha_insertion --demo 4 --log_dir logs/insertion_st
+python -m ndm_gym.train_robomimic --config aloha-supermimic --task aloha_insertion --demo 4 --log_dir logs/insertion_sm
+python -m ndm_gym.evaluate_robomimic --ckpt logs/insertion_st/last.pt --out logs/insertion_st/eval
+MUJOCO_GL=egl python tools/render_robomimic.py --rollout logs/insertion_st/eval/rollout_4.npz --out insertion.webp --title SuperTrack
+
+# the benchmark's runs (two tasks, both algorithms, seeds 0-2; each trained to the cap, its stop found afterwards)
+benchmarks/aloha_bimanual_tracking/run_formal.sh
 ```
 
 </details>
@@ -1770,6 +1802,70 @@ not reach, a held object's slip at most 1 mm per step more than in the demonstra
 Every seed (10 / 11 / 12): Lift and Square, 100 % in every run of both; Transport, SuperTrack 100 % in every run and SuperMimic
 100 / 100 / 99.6 %.
 
+### Bimanual demonstration tracking
+
+ALOHA's two ViperX 300 arms (Zhao et al., RSS 2023) track a demonstration of [ACT](https://github.com/tonyzhaozh/act)'s two
+simulated tasks on MuJoCo-Warp, in ACT's scenes: the arms' joints, the grippers and the objects. The demonstrations are
+generated with ACT's scripted policies, with the simulator's whole state kept. Transfer Cube: the right arm picks a cube up
+and hands it to the left arm in the air. Insertion: each arm picks up one part, and the peg goes into the socket in the air
+until it touches the pin inside.
+
+| goal | configuration (`train_robomimic`) | result |
+|---|---|---|
+| most accurate | `--config aloha-supertrack`, `--config aloha-supermimic` | object position 1.54 / 5.42 mm and 9.02 / 10.4 mm at a success of 100 / 0 % and 67.3 / 0.4 % on Transfer Cube / Insertion, each run at the checkpoint it stops at (seeds 0-2, 256 perturbed rollouts each, A100 80GB SXM4) |
+| time to the target, not engineered | the same | a success of 0.99 with the objects within 10 mm, held up to the run's stop: 10.0 ± 1.4 min / not reached, and 32.1 ± 2.2 min (2 of 3 runs) / not reached (seeds 0-2, each run alone on an A100 80GB SXM4) |
+
+**In short:** each run trains until it has settled (below). SuperTrack's three runs on Transfer Cube settled at 12,000
+iterations with every rollout succeeding (seeds 0 / 1 / 2: 100 / 100 / 100 %) and the cube within 1.2 to 1.8 mm, and
+stay there: 176 / 180 / 180 of each run's 180 later checkpoints have a success within 0.05 of the stop's. SuperMimic's
+seeds 0 and 1 settled at 16,600 and 18,400 iterations with 98.8 and 100 % and do not stay there (27 of 157 and 7 of 148
+later checkpoints within 0.05); its seed 2 had not settled at the cap of 48,000 (3.1 %), so no comparison between the
+algorithms is drawn on Transfer Cube. On Insertion, on a demonstration whose recorded targets reach ACT's reward of 4 on
+MuJoCo-Warp, the six runs settled and no stopped checkpoint touches the pin (0 / 0 / 0 % and 0 / 1.2 / 0 %). Every
+SuperTrack rollout reaches the reward of 3 (the peg touches the socket) with the peg and the socket within 4.1 to 7.2
+mm, and none ends early; 100 / 39.5 / 0 % of SuperMimic's reach it, within 7.8 to 13.7 mm. A checkpoint's rollouts
+mostly all touch the pin or none does: 5 / 47 / 0 of a SuperTrack run's 240 checkpoints meet the target, and its seed 0
+run repeated on an empty kernel cache settled at a success of 100 %.
+
+<p align="center"><img src="docs/media/aloha/grid.webp" alt="SuperTrack and SuperMimic tracking demonstrations of ACT's Transfer Cube and Insertion with ALOHA's two arms" width="100%"/></p>
+<p align="center"><i>Transfer Cube and Insertion with SuperTrack and SuperMimic from the unperturbed start, the whole demonstration (in both Insertion rollouts the peg meets the socket off the table and does not touch the pin); per case, among the seeds whose unperturbed rollout plays the whole demonstration, the one with the highest success, then the lowest object error.<br>The demonstration's arms and objects are the translucent blue ghost (<a href="docs/tasks/aloha.md">the task</a>).</i></p>
+<p align="center"><sub>Renders of policies tracking demonstrations of ACT's scripted policies in ACT's scenes (MIT); see <a href="NOTICE">NOTICE</a>.</sub></p>
+
+- **Runs:** Transfer Cube's demonstration 0 and Insertion's demonstration 4 (per task the first whose recorded targets,
+  replayed open loop, reach ACT's reward of 4 on MuJoCo-Warp), 2,048 worlds, the solver at 20 iterations; 12,000
+  iterations with the learning rate's cosine over them for both algorithms, then on at the learning rate it ends on
+  until the run has settled. The checkpoint a run stops at plays 256 rollouts of the whole demonstration from perturbed
+  starts. A rollout succeeds if it never terminates and reaches ACT's reward of 4, read off the simulator's contacts
+  (the cube touches the left gripper's finger and not the table; the peg touches the pin). The rollouts track one
+  demonstration: the number is not ACT's success rate of an imitation policy
+  ([results](benchmarks/aloha_bimanual_tracking/results.md), [task](docs/tasks/aloha.md)).
+- **Configurations:** the manipulation task's algorithm options as they were before that task's own tuning
+  (`aloha-supertrack` and `aloha-supermimic` keep them), with episodes of up to 500 control steps: the choice, for both
+  algorithms, of one tuning round of the same four variants on demonstration 1 of each task. The 12,000 iterations are
+  the choice, for both, of a second round there (12,000 or 24,000 iterations, with or without the policy's average). A
+  third round, asked for in review, tried each algorithm's own option (`--st_imag_noise 0.2`, `--bptt_decay 0.95`) and
+  the exploration noise (`--action_noise 0.3`) on other demonstrations than the reported ones, and left the
+  configurations as they are.
+- **Stopping:** a run has settled at a checkpoint if it and the four before it (one every 200 iterations) agree: their
+  successes within 0.05 and their objects' errors within 1 mm or a quarter of their mean. A run stops at the first such
+  checkpoint from 12,000 iterations on, and the cap is 48,000; a run that has not settled there is reported so, and no
+  comparison is drawn from its case. The earlier runs (12,000 and 6,000 iterations, the last checkpoint, demonstration 0
+  of both tasks) stay on the results page.
+
+| | Transfer Cube | Insertion |
+|---|---|---|
+| seeds | 0, 1, 2 | 0, 1, 2 |
+| success ↑, SuperTrack / SuperMimic | 100.0 / 67.3 % | 0.0 / 0.4 % |
+| success per seed, SuperTrack; SuperMimic | 100 / 100 / 100 %; 98.8 / 100 / 3.1 % | 0 / 0 / 0 %; 0 / 1.2 / 0 % |
+| reached ACT's reward of 3 per seed (Insertion: the peg touches the socket), SuperTrack; SuperMimic | 100 / 100 / 100 %; 100 / 100 / 48.8 % | 100 / 100 / 100 %; 100 / 39.5 / 0 % |
+| runs settled, SuperTrack / SuperMimic | 3 of 3 / 2 of 3 | 3 of 3 / 3 of 3 |
+| stopped at iteration, SuperTrack; SuperMimic | 12,000 / 12,000 / 12,000; 16,600 / 18,400 / 48,000 (the cap, not settled) | 13,600 / 19,000 / 12,000; 12,000 / 13,000 / 12,000 |
+| open loop, success: the reference's joint positions; the demonstration's recorded targets | 0 %; 100 % | 0 %; 100 % |
+| object position ↓, SuperTrack / SuperMimic | 1.54 / 9.02 mm | 5.42 / 10.4 mm |
+| episodes ended ↓, SuperTrack / SuperMimic | 0 / 32.7 % | 0 / 9.4 % |
+| training to the stop (min), SuperTrack / SuperMimic, each run alone on an A100 80GB SXM4 | 19.8 / 52.5 | 28.9 / 26.9 |
+| to the target ↓, SuperTrack / SuperMimic | 10.0 min / 32.1 min (2 of 3 runs) | not reached / not reached |
+
 ### Animal motion tracking
 
 MIMIC-MJX's stick insect (Zhang, Yang et al., [arXiv:2511.20532](https://arxiv.org/abs/2511.20532)) tracks ten clips of its
@@ -2387,8 +2483,8 @@ The documentation site: [frank-zy-dou.github.io/ndm-gym](https://frank-zy-dou.gi
 | Path | What |
 |---|---|
 | `ndm_gym/core/` | rotations, differentiable articulation FK, MLPs, running normalizers, Muon |
-| `ndm_gym/robots/` | Unitree G1 29-DoF spec (`g1.py`); MuscleVAE's character and muscles (`musclevae_char.py`, `muscles.py`); dexterous hands on a floating palm (`hands.py`); objects (`objects.py`); a racing quadrotor (`quadrotor.py`); robomimic's scenes (`robomimic_scenes.py`); MIMIC-MJX's animals (`animals.py`) |
-| `ndm_gym/motion/` | motion library (50 Hz goals) and loaders (`sources/lafan1.py`, `hoi.py`, `musclevae.py`, `interhuman.py`, `spider.py`, `drone_racing.py`, `robomimic.py`, `mimic_mjx.py`) |
+| `ndm_gym/robots/` | Unitree G1 29-DoF spec (`g1.py`); MuscleVAE's character and muscles (`musclevae_char.py`, `muscles.py`); dexterous hands on a floating palm (`hands.py`); objects (`objects.py`); a racing quadrotor (`quadrotor.py`); robomimic's scenes (`robomimic_scenes.py`); ACT's ALOHA scenes (`aloha_scenes.py`); MIMIC-MJX's animals (`animals.py`) |
+| `ndm_gym/motion/` | motion library (50 Hz goals) and loaders (`sources/lafan1.py`, `hoi.py`, `musclevae.py`, `interhuman.py`, `spider.py`, `drone_racing.py`, `robomimic.py`, `mimic_mjx.py`, `aloha.py`) |
 | `ndm_gym/sim/` | Isaac Lab 3 + MuJoCo-Warp tracking simulator, one or two G1s (`rigid/isaaclab_mjwarp.py`); HDMI's scenes (`rigid/hdmi_sim.py`); MuscleVAE on Newton (`rigid/muscle_sim.py`); a hand and an object on MuJoCo-Warp (`rigid/hand_sim.py`); a quadrotor on MuJoCo-Warp (`rigid/quadrotor_sim.py`); robomimic's scenes on MuJoCo-Warp (`rigid/robomimic_sim.py`); an animal on MuJoCo-Warp (`rigid/animal_sim.py`); Isaac Lab's launcher; RoboKit's simulator on a world model and its recordings (`robokit_ndm.py`, `robokit_rec.py`); mbrl-lib's environments on a world model (`mbrl_envs.py`, `mbrl_ndm.py`) |
 | `ndm_gym/tasks/` | `tracking.py` (SuperMimic's setup), `contact.py`; `hdmi.py`, `hdmi_tasks.py` (HDMI's 13 tasks); `muscle_tracking.py`; `hand_tracking.py`; `quadrotor_tracking.py`; `robomimic_tracking.py`; `animal_tracking.py` |
 | `ndm_gym/worldmodels/` | `accel.py` (SuperTrack), `increment.py` (SuperMimic), `semi_implicit.py` (BlinkMimic), `rigidformer.py` (backbone), `hoi.py`, `muscle.py`, `hand.py`, `quadrotor.py`, `animal.py`, `mjcf.py` (MuJoCo models in generalized coordinates); inference copies (`g1_infer.py`) |
@@ -2620,6 +2716,10 @@ Data:
   R. Martín-Martín, A. Joshi, K. Lin, A. Maddukuri, S. Nasiriany, Y. Zhu. *robosuite: A Modular Simulation Framework and
   Benchmark for Robot Learning.* arXiv preprint, 2020. [arXiv:2009.12293](https://arxiv.org/abs/2009.12293) ·
   [code](https://github.com/ARISE-Initiative/robosuite) (v1.5.0)
+- **ALOHA and ACT** (the bimanual scenes and the scripted policies of their demonstrations): T. Z. Zhao, V. Kumar,
+  S. Levine, C. Finn. *Learning Fine-Grained Bimanual Manipulation with Low-Cost Hardware.* RSS 2023.
+  [arXiv:2304.13705](https://arxiv.org/abs/2304.13705) · [code](https://github.com/tonyzhaozh/act) ·
+  [project](https://tonyzhaozh.github.io/aloha/)
 - **MIMIC-MJX** (the animal clips, the bodies' edits and terminations): Zhang, Yang et al. *MIMIC-MJX: Neuromechanical
   Emulation of Animal Behavior.* arXiv preprint, 2025. [arXiv:2511.20532](https://arxiv.org/abs/2511.20532) ·
   [data](https://huggingface.co/datasets/talmolab/MIMIC-MJX) · [bodies](https://github.com/talmolab/vnl-playground)
