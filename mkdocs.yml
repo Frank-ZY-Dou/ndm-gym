@@ -122,7 +122,9 @@ nav:
   - Simulators:
       - simulators.md
       - NeDO: nedo.md
-      - libuipc: libuipc.md
+      - libuipc:
+          - libuipc.md
+          - Every seed: libuipc_seeds.md
   - World models:
       - world_models.md
       - RigidFormer: rigidformer_backbone.md

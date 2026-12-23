@@ -24,7 +24,7 @@ physics loop itself, accelerating implicit-Euler iterations while keeping the ph
 - **[NeDO](nedo.md):** Newton `SolverNeDO` beside classical `SolverVBD` on four base and four high-resolution deformable
   scenes (a fifth not measured) and standalone `zhojyu/nedo` on Franka T-shirt folding and two-layer stair climbing.
 - **[libuipc](libuipc.md):** coupled ABD, Neo-Hookean FEM, thin cloth, and Kirchhoff elastic rod IPC scenes, with
-  side-by-side RigidFormer and MLP world-model accuracy across all 15 A100 seeds.
+  RigidFormer beside MLP world models at equal steps and at equal training time (seeds 10–15, 1× A100 40GB PCIe).
 
 Python wrapper interfaces are documented in [API: Simulator](api/sim.md); the complete list of external engines,
 datasets, and robot models is in [Coverage](coverage.md).

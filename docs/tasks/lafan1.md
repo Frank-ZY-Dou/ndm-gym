@@ -15,4 +15,6 @@ ndm-eval --run_dir logs/st --watch
 Selected configurations and results: [README](../../README.md#lafan1-motion-tracking), [`results.md`](../../benchmarks/g1_lafan1_tracking/results.md),
 [ablations](../../benchmarks/g1_lafan1_tracking/ablations.md). The world models as the simulator, timed beside Steel and
 MuJoCo Warp: [results](../../benchmarks/steel/results.md). Training on Steel in MuJoCo Warp's place:
-[results](../../benchmarks/steel/results.md#training-on-steel).
+[results](../../benchmarks/steel/results.md#training-on-steel). On clips not seen in training, MLP and RigidFormer show no
+significant difference for either algorithm (3 h, seeds 7-9):
+[every seed](../../benchmarks/g1_lafan1_tracking/results.md#unseen-motions-the-four-accurate-configurations-at-3-h).

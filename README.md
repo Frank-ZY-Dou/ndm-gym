@@ -257,7 +257,8 @@ re-verified on an A100. Manipulation: Lift / Square / Transport; the target is t
 | **[NDM as the simulator](#ndms-as-simulators-hdmis-scenes)**, HDMI's move_suitcase, 4096 worlds on an H100 | ⏱ throughput, not engineered | the MLP world model (acceleration parameterization) as a bf16 copy | **16.28 M env-steps/s**, 45.9x the physics engine's 0.35 M; RigidFormer 2.30 M, 6.5x; the increment parameterization was not timed ([results](benchmarks/ndm_speed/results.md)) |
 | **[Deformable interaction](docs/nedo.md)**, a learned inner-update optimizer (NeDO†) beside Newton's block-descent solver (VBD) on four base and four high-resolution Newton scenes (a fifth not measured), and NeDO alone on two standalone cloth scenes, one A100 40GB | ⏱ time to the target, not engineered | lowest 4/4 passing (substeps × iterations) cell per solver: NeDO† 2×5 / 2×5 / 2×5 / 5×8, VBD 5×6 / – / 2×5 / 2×5; standalone `zhojyu/nedo` `infer.py` (`2026-12-05.pt`) | lowest passing ms/frame (`grasp_soft` / `grasp_cloth` / `cloth_on_boxes` / `box_on_soft`; passing cells differ in dt): NeDO† **3.27 / 5.53 / 5.39 / 11.14**, VBD **5.47 / none / 5.58 / 1.30**; at equal settings VBD is lower in 18 of 24 cells; standalone `franka` **2.31×** and `two-layers` **0.91×** real time ([results](docs/nedo.md)) |
 |  | ⏱ time to the target, not engineered (4,225–10,201-vertex stiff & two-layer cloth drapes) | lowest 4/4 passing cell on the 7-cell grid per solver: NeDO `2×5` / `2×10` / `2×5`, VBD `5×10` / `5×20` / `5×10` (1× A100 40GB) | lowest passing ms/frame (`cloth_drape_4k_stiff` / `cloth_drape_10k_stiff` / `multilayer_cloth_5k`, not engineered): NeDO **4.76 / 13.85 / 6.17**, VBD **11.40 / 30.33 / 19.15** (VBD/NeDO 2.40× / 2.19× / 3.11× on this grid). At equal settings VBD takes 0.57–0.91× NeDO's time; `grasp_cloth_4k_stiff` 0/4 both; `soft_beam_4k_stiff` not measured (NeDO's TF32 check at `64911417` stops it; VBD not run; [results](docs/nedo.md#high-resolution-high-stiffness-and-multi-layer-newton-scenes-422510201-vertices)) |
-| **[Multiphysics IPC](#multiphysics-ipc-libuipc)**, four `libuipc` scenes (five arms: rods, ABD+FEM stack base and floor channel, robot hand grasping apple, cloth draping on bunny), one A100 40GB | 🎯 most accurate | token-level `RigidFormer` (`UipcWorldModel` and Patch-NDM `BunnyClothWorldModel`, 0.62–1.41M params) beside flattened `MLP` (0.85–6.10M params), converged 12,000-step budget | 32-frame open-loop RMSE (`rods` / `stack base` / `stack floor` / `hand+apple` / `bunny_cloth`, seeds 7–9): RigidFormer **3.72 / 39.53 / 38.82 / 62.66 / 38.70 mm** beside MLP 28.58 / 68.42 / 69.30 / 65.25 / 66.37 mm (8-frame **0.74 / 6.22 / 6.18 / 5.59 / 14.03** beside 5.60 / 13.13 / 13.32 / 6.41 / 16.62 mm; RigidFormer lower on all 15 seed pairs with 1.4–4.3× fewer parameters; [results](docs/libuipc.md)) |
+| **[Multiphysics IPC](#multiphysics-ipc-libuipc)**, four `libuipc` scenes (five arms: rods, ABD+FEM stack base and floor channel, robot hand grasping apple, cloth draping on bunny), one A100 40GB PCIe | 🎯 most accurate | token-level `RigidFormer` (`UipcWorldModel` and Patch-NDM `BunnyClothWorldModel`, 0.62–1.41M params) beside flattened `MLP` (0.85–6.10M params), each run at its own stop | 32-frame open-loop RMSE (`rods` / `stack base` / `stack floor` / `hand+apple` / `bunny_cloth`, seeds 10–15): RigidFormer **3.78 / 39.04 / 38.73 / 61.94 / 37.97 mm** beside MLP 29.03 / 71.59 / 69.56 / 65.55 / 66.71 mm (8-frame **0.79 / 6.10 / 6.08 / 5.57 / 14.00** beside 5.79 / 13.46 / 13.49 / 6.47 / 16.60 mm; RigidFormer lower on all 30 seed pairs with 1.4–4.3× fewer parameters; [results](docs/libuipc.md)) |
+|  | ⏱ time to the target, not engineered | both networks, trained with `--no-sync --fused-adamw --amp bf16 --compile --cuda-graph` | training time to the weaker network's best validation error (the same arms and seeds): MLP **4.1 / 14.2 / 12.9 / 1.3 / 16.8 s**, RigidFormer **3.0 / 30.5 / 25.4 / 2.2 / 2.8 s**. At equal training time the RigidFormer's 32-frame error is 75.2% lower on the rods, 21.4 / 15.5% higher on the two stacks, 5.9% lower on the hand and 43.0% lower on the cloth ([results](docs/libuipc.md#equal-training-time)) |
 | **[Multi-body contact & CEM MPC](docs/multibody_contact.md)**, dominoes / a pile / clutter (8 / 8 / 6 objects, fixed order) | 🎯 most accurate | `MultiBodyRigidFormer` (0.55 m contact cutoff); both models train until their validation error stops falling, seeds 0–4, 1× A100 40GB SXM4 | 32-frame position RMSE **28.517 ± 2.150 / 59.932 ± 28.459 / 50.586 ± 7.528 mm**, `MultiBodyMLP` 76.989 ± 3.825 / 75.853 ± 2.027 / 118.650 ± 5.535 mm. On the pile 2 of 5 seeds are above the MLP. 4.50 / 4.37 / 4.41× the MLP's time per training step; the MLP reaches its own final validation error before the RigidFormer does on 12 of 15 seeds (time to the target, not engineered). |
 | | 🎯 most accurate, planning success | CEM MPC on `MultiBodyRigidFormer` trained and tested on 10 blocks, 60 episodes, seeds 0–4, 1× A100 40GB SXM4 | **66.67 ± 6.12 %**, `MultiBodyMLP` 0.33 ± 0.75 %. Trained on 6 blocks, the RigidFormer reaches 46.33 ± 10.63 % at 10 and 36.00 ± 6.93 % at 14 blocks. On the same episodes CEM on MuJoCo reaches 98.33 % and the CPU heuristic 20.00 % (10 blocks). |
 
@@ -337,7 +338,9 @@ What the experiments showed (details under [Ablations](#-ablations) and [Trainin
   target in fewer iterations on two. [LAFAN1 tracking](#lafan1-motion-tracking): the four accurate configurations on fresh
   seeds 12-14 ([every seed](benchmarks/g1_lafan1_tracking/results.md#the-four-accurate-configurations-seeds-12-14)). In the
   same 3 h, each RigidFormer configuration scores 0.009 below its MLP in return. Under 2 m/s pushes SuperTrack-RF fails fewer
-  clips than SuperTrack's MLP (14.7 against 21.7 of 40) and is level with SuperMimic-RF.
+  clips than SuperTrack's MLP (14.7 against 21.7 of 40) and is level with SuperMimic-RF. On clips not seen in training, MLP
+  and RigidFormer show no significant difference for either algorithm (3 h, seeds 7-9;
+  [every seed](benchmarks/g1_lafan1_tracking/results.md#unseen-motions-the-four-accurate-configurations-at-3-h)).
   [Humanoid motion tracking on MuJoCo-Warp](#humanoid-motion-tracking-on-mujoco-warp-h1): one policy on a Unitree H1 tracks
   34 LAFAN1 clips. Return and success are level, 0.929 and 0.929, 0.969 and 0.975 (SuperTrack / SuperMimic, seeds 9-11, H200).
   [Deformable interaction](docs/nedo.md): a learned inner-update optimizer (NeDO; its rigid bodies use upstream's
@@ -347,10 +350,9 @@ What the experiments showed (details under [Ablations](#-ablations) and [Trainin
   On three 4,225–10,201-vertex stiff and two-layer drapes (1× A100 40GB), the lowest passing ms/frame is NeDO's
   (4.76, 13.85, 6.17 beside VBD's 11.40, 30.33, 19.15; not engineered); at equal settings VBD takes 0.57–0.91× NeDO's time.
   Neither passes the stiff 4K grasp; the stiff soft beam was not measured.
-  [Multiphysics IPC](docs/libuipc.md): offline world-model benchmark on four `libuipc` scenes (elastic rods, ABD+FEM cube
-  stack with and without a floor-clearance channel, robot hand grasping an apple, and cloth draping over a Stanford Bunny;
-  1× A100 40GB, seeds 7-9); token-level RigidFormer lowers 8-, 16- and 32-frame open-loop RMSE below the flattened MLP on
-  all 15 seed pairs across both training budgets while using 1.4-4.3× fewer parameters.
+  [Multiphysics IPC](docs/libuipc.md): RigidFormer beside an MLP on four `libuipc` scenes, five arms in all (seeds 10-15,
+  1× A100 40GB PCIe). At equal steps its open-loop error is lower on all five. At equal training time it is lower on the
+  rods, the hand and the cloth. On the two 128-cube stacks the MLP is ahead for the first 10-20 s of training.
   [Multi-body contact & CEM MPC](docs/multibody_contact.md): RigidFormer beside a flat MLP on three MuJoCo scenes, both
   trained until their validation error stops falling (5 seeds, 1× A100 40GB SXM4). Its 32-frame error is 0.37–0.79× the
   MLP's on the 8 / 8 / 6 object scenes; on the pile 2 of 5 seeds are above the MLP. Each training step takes 4.37–4.50 times
@@ -2155,16 +2157,17 @@ thin cloth shells, and Kirchhoff elastic rods inside one intersection-free conta
 strong contact or elastic coupling, a flattened MLP mixes all coordinates into one dense vector, whereas a token-level
 attention backbone (**RigidFormer**) represents each physical unit (rod vertex, rigid/soft cube, hand link, or geodesic
 cloth patch) as a token with shared pairwise interaction weights. Here NDM Gym compares both backbones side by side on
-four randomized [`libuipc`](https://github.com/spiriMirror/libuipc) (`pyuipc==0.0.30`) scenes (five arms, seeds 7–9,
-1× A100-SXM4-40GB; [full results and commands](docs/libuipc.md)).
+four randomized [`libuipc`](https://github.com/spiriMirror/libuipc) (`pyuipc==0.0.30`) scenes (five arms, seeds 10–15,
+1× A100 40GB PCIe; [full results and commands](docs/libuipc.md)).
 
 | goal | configuration | result |
 |---|---|---|
-| most accurate across all five arms | token-level `RigidFormer` (`UipcWorldModel` and Patch-NDM `BunnyClothWorldModel`, 0.62–1.41M params) | 32-frame open-loop RMSE lower on **15 of 15** seed pairs (−4.0% to −87.0% relative to the flattened MLP) with 1.4–4.3× fewer parameters; seeds 7–9, 1× A100 40GB |
+| most accurate | token-level `RigidFormer` (`UipcWorldModel` and Patch-NDM `BunnyClothWorldModel`, 0.62–1.41M params) | 32-frame open-loop RMSE at each run's own stop lower on **30 of 30** seed pairs (−5.5% to −87.0% relative to the flattened MLP) with 1.4–4.3× fewer parameters; seeds 10–15, 1× A100 40GB PCIe |
+| time to the target, not engineered | both networks, trained with `--no-sync --fused-adamw --amp bf16 --compile --cuda-graph` | training time to the weaker network's best validation error, MLP / RigidFormer: rods **4.1 / 3.0 s**, stack base **14.2 / 30.5 s**, stack floor **12.9 / 25.4 s**, hand **1.3 / 2.2 s**, cloth **16.8 / 2.8 s**; seeds 10–15, 1× A100 40GB PCIe |
 
-**In short:** the stronger the multi-body contact or elastic coupling, the larger RigidFormer's lead over the flattened
-MLP — from −87.0% on elastic rods and −42% to −44% on 128 rigid/soft cubes and draped cloth down to −4.0% when only one
-free body moves.
+**In short:** at equal steps the RigidFormer is lower on all five arms. At equal training time it is lower on the rods, the
+hand and the cloth. On the two 128-cube stacks the MLP is ahead during the first 10–20 s of training, and the RigidFormer
+from 40 s on.
 
 | `kirchhoff_rod_bending` (6 elastic rods) | `abd_fem_cube_stack` (64 ABD + 64 FEM cubes) |
 |---|---|
@@ -2174,23 +2177,30 @@ free body moves.
 
 <p align="center"><sub>Ground-truth <code>libuipc</code> trajectories (<code>pyuipc==0.0.30</code>, Apache-2.0; <code>bunny_cloth</code> depicts the Stanford Bunny for non-commercial illustration only, <a href="NOTICE">see NOTICE</a>).</sub></p>
 
-Side-by-side open-loop position RMSE (converged 12,000-step budget, plateau stopping, mean ± std over seeds 7–9, 1× A100 40GB):
+Open-loop position RMSE in mm, MLP / RigidFormer (mean over seeds 10–15, 1× A100 40GB PCIe). Each pair of runs is read at the
+step, and at the training time, at which the first of the two stops:
 
-| scene arm | params (MLP → **RigidFormer**) | 8-frame RMSE (MLP → **RF**, mm) | 16-frame RMSE (MLP → **RF**, mm) | 32-frame RMSE (MLP → **RF**, mm) | 32-frame change |
-|---|---|---:|---:|---:|---:|
-| `kirchhoff_rod_bending` (6 rods, 48 nodes) | 0.85M → **0.62M** | 5.60 → **0.74** | 14.70 → **1.88** | 28.58 → **3.72** | **−87.0%** |
-| `abd_fem_cube_stack` base (128 cubes) | 6.04M → **1.41M** | 13.13 → **6.22** | 28.92 → **14.60** | 68.42 → **39.53** | **−42.2%** |
-| `abd_fem_cube_stack` floor† (128 cubes) | 6.10M → **1.41M** | 13.32 → **6.18** | 29.58 → **14.46** | 69.30 → **38.82** | **−44.0%** |
-| `bunny_cloth`§ (cloth on bunny, 32 patches) | 1.27M → **0.63M** | 16.62 → **14.03** | 31.40 → **22.43** | 66.37 → **38.70** | **−41.7%** |
-| `robot_hand_grasp_apple`‡ (17 links + apple) | 1.12M → **0.63M** | 6.41 → **5.59** | 20.35 → **19.15** | 65.25 → **62.66** | **−4.0%** |
+| scene arm | 8 frames, equal steps | 8 frames, equal training time | 32 frames, equal steps | 32 frames, equal training time | one RigidFormer step, in MLP steps |
+|---|---:|---:|---:|---:|---:|
+| `kirchhoff_rod_bending` (6 rods) | 5.78 / **0.85** −85.4% | 5.79 / **1.81** −68.7% | 29.02 / **4.02** −86.2% | 29.03 / **7.20** −75.2% | 6.7 |
+| `abd_fem_cube_stack` base (128 cubes) | 13.46 / **7.05** −47.6% | 13.46 / 14.72 +9.4%, mixed 1:5 | 71.59 / **43.07** −39.8% | **71.59** / 86.87 +21.4% | 7.9 |
+| `abd_fem_cube_stack` floor† (128 cubes) | 13.49 / **6.90** −48.8% | 13.49 / 14.12 +4.7%, level 2:4 | 69.56 / **41.81** −39.9% | **69.56** / 80.34 +15.5% | 7.6 |
+| `robot_hand_grasp_apple`‡ (17 links + apple) | 6.31 / **5.57** −11.8% | 6.47 / **5.54** −14.3% | 65.67 / **61.94** −5.7% | 65.55 / **61.71** −5.9% | 4.9 |
+| `bunny_cloth`§ (cloth on bunny, 32 patches) | 16.60 / **14.00** −15.7% | 16.60 / **13.98** −15.8% | 68.46 / **37.97** −44.5% | 66.71 / **38.01** −43.0% | 2.4 |
 
-- **Equal setup, both budgets:** MLP and RigidFormer share identical trajectories, rollout windows, AdamW + cosine
-  schedule, and plateau stopping within each budget; an earlier 4,000-step sweep shows the same 15/15 ordering
-  ([all 60 runs and per-seed numbers](docs/libuipc.md)).
-- **Disclosures:** † `abd_fem_cube_stack` base and floor-clearance arms use separately collected CUDA datasets (not
-  bitwise identical; compare only within each arm); ‡ `robot_hand_grasp_apple` teacher-forces the 17 driven hand links
-  and steps only the free apple; § `bunny_cloth` uses `K=32, m=6` geodesic patches (`shell_patches.py`, encoding floor
-  10.42 mm; 32-frame edge strain p99 drops from 0.85 to **0.49**).
+*Bold: the mean is more than 5% lower, and lower in all six pairs. Level: the means are within 5%. Mixed: more than 5% apart,
+but the pairs disagree. 1:5: the RigidFormer is lower in one pair, the MLP in five.*
+
+- **Why the two readings differ:** one RigidFormer step takes as long as 2.4–7.9 MLP steps. On the stacks the MLP's run ends
+  after 9–25 s, when the RigidFormer has made 230–611 of its 5,750–8,500 steps.
+- **One-time work:** compiling and recording the training step takes the RigidFormer 10–12 s longer
+  ([with this added](docs/libuipc.md#equal-training-time)).
+- **Equal setup:** same trajectories, rollout windows, AdamW + cosine schedule, plateau stopping and training step. In the
+  earlier runs with a plain 32-bit step (seeds 7–9, two budgets) the RigidFormer is lower on all 15 pairs too
+  ([every run](docs/libuipc.md#earlier-runs-with-the-plain-32-bit-step)).
+- **Disclosures:** † the base and floor-clearance arms use separately collected datasets (compare only within an arm); ‡ the
+  17 driven hand links are teacher-forced, only the apple is stepped; § `K=32, m=6` geodesic patches, encoding floor
+  10.42 mm; 32-frame edge strain p99 0.83 (MLP) and 0.50 (RigidFormer).
 
 ### Key findings
 
@@ -2241,6 +2251,9 @@ Each task's results are in its section; these are the factors behind them.
    - Before its tuning: no significant difference in 9 of 10 dynamics shifts, and not more sample-efficient by the rule
      (SuperTrack-RF fewer failed clips at iteration 6,000 only); held-out clips: none for SuperTrack-RF, a return 0.005
      lower [-0.009, -0.000] for SuperMimic-RF's final configuration.
+   - After 3 h on 33 clips, the other 7 held out: no significant difference between MLP and RigidFormer on the held-out clips
+     for either algorithm (seeds 7-9, the RigidFormers at their earlier collection noise;
+     [every seed](benchmarks/g1_lafan1_tracking/results.md#unseen-motions-the-four-accurate-configurations-at-3-h)).
 7. **BlinkMimic's recipe as options:** `--algo blinkmimic` first reaches return 0.82 at iterations 1,400-1,600 (seeds
    0-2, two sets of runs); BlinkMimic's own code reaches 0.834 at iteration 1,500 (seed 0, its evaluator), on the same A100
    40GB ([details](#blinkmimics-options)).
@@ -2377,7 +2390,7 @@ The documentation site: [frank-zy-dou.github.io/ndm-gym](https://frank-zy-dou.gi
 | [`docs/hoi_design.md`](docs/hoi_design.md), [`docs/hdmi_task_spec.md`](docs/hdmi_task_spec.md) | human-object interaction: design, and HDMI's task as implemented, with references into HDMI's code |
 | [`docs/musclevae_design.md`](docs/musclevae_design.md) | MuscleVAE: simulator, muscle model, policy port, validation |
 | [`docs/nedo.md`](docs/nedo.md) | Deformable interaction: Newton `SolverNeDO` beside `SolverVBD` and standalone `zhojyu/nedo` |
-| [`docs/libuipc.md`](docs/libuipc.md) | Multiphysics IPC world models on `libuipc`: RigidFormer beside MLP across rods, ABD+FEM stacks, robot hand grasping and cloth draping |
+| [`docs/libuipc.md`](docs/libuipc.md), [`docs/libuipc_seeds.md`](docs/libuipc_seeds.md) | Multiphysics IPC world models on `libuipc`: RigidFormer beside MLP across rods, ABD+FEM stacks, robot hand grasping and cloth draping, at equal steps and at equal training time; every seed |
 | [`docs/multibody_contact.md`](docs/multibody_contact.md) | Multi-body contact: RigidFormer beside MLP on MuJoCo scenes with varying object counts and CEM MPC |
 | [`docs/coverage.md`](docs/coverage.md) | everything the library covers, one line each with its link |
 

@@ -11,6 +11,8 @@ predict the same per-patch accelerations ``(a, alpha, qdd)``, and integrate/deco
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 import torch
 import torch.nn as nn
@@ -32,6 +34,7 @@ from .shell_patches import (
     residual,
     shape_match,
 )
+from .uipc_accel import run_net
 
 CONTACT_DIM = 4  # nearest bunny surface point in patch frame (3) + distance (1)
 MATERIAL_DIM = 2  # log10(stretch_young) - 4, log10(bending_young) - 4
@@ -185,7 +188,7 @@ class BunnyClothRigidFormer(nn.Module):
 
     def forward(self, patch_x: torch.Tensor, obs_x: torch.Tensor, pos: torch.Tensor) -> torch.Tensor:
         lead = patch_x.shape[:-2]
-        batch = int(np.prod(lead)) if lead else 1
+        batch = math.prod(lead)
         p_tok = self.embed_patch(patch_x) + self.patch_id
         o_tok = self.embed_obs(obs_x).unsqueeze(-2)
         regs = self.registers.expand(lead + self.registers.shape)
@@ -240,19 +243,28 @@ class BunnyClothWorldModel(nn.Module):
         self.layout = self.layout.to(self.basis.device, self.basis.dtype)
         return out
 
-    def step(self, state: PatchState, material: torch.Tensor, *, update_norms: bool = False) -> PatchState:
-        """Advance cloth ``PatchState`` by one step given per-batch material descriptor ``(..., 2)``."""
-        lead = state.c.shape[:-2]
+    def features(self, state: PatchState, material: torch.Tensor) -> torch.Tensor:
+        """The network's input per patch, before the normalizer."""
         near = nearest_surface_features(state.c, state.r, self.bunny_pts)
-        mat = material[..., None, :].expand(*lead, self.k, MATERIAL_DIM)
-        p_feat = torch.cat((patch_tokens(state), near, mat), dim=-1)
+        mat = material[..., None, :].expand(*state.c.shape[:-2], self.k, MATERIAL_DIM)
+        return torch.cat((patch_tokens(state), near, mat), dim=-1)
+
+    def update_norms(self, state: PatchState, material: torch.Tensor) -> None:
+        """The normalizer's update that ``step(..., update_norms=True)`` makes from the same arguments, on its own."""
+        p_feat = self.features(state, material)
+        self.norm_patch.update(p_feat.reshape(-1, p_feat.shape[-1]))
+
+    def step(self, state: PatchState, material: torch.Tensor, *, update_norms: bool = False, amp: torch.dtype | None = None) -> PatchState:
+        """Advance cloth ``PatchState`` by one step given per-batch material descriptor ``(..., 2)``. ``amp``: the network alone under autocast."""
+        lead = state.c.shape[:-2]
+        p_feat = self.features(state, material)
         if update_norms:
             self.norm_patch.update(p_feat.reshape(-1, p_feat.shape[-1]))
         p_n = self.norm_patch(p_feat)
         obs_x = self.obs_desc.expand(*lead, OBSTACLE_DIM)
         obs_pos = self.obs_center.expand(*lead, 1, 3)
         pos = torch.cat((state.c, obs_pos), dim=-2)
-        acc = self.net(p_n, obs_x, pos) * self.out_scale
+        acc = run_net(self.net, amp, p_n, obs_x, pos) * self.out_scale
         return integrate(state, acc[..., :3], acc[..., 3:6], acc[..., 6:], self.dt)
 
     def decode_vertices(self, state: PatchState) -> torch.Tensor:
