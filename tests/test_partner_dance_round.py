@@ -76,7 +76,7 @@ def write_eval(run, it: int, **values) -> str:
     """ndm-eval's means of checkpoint ``it`` (ckpt_<it>_eval.json), with ``values`` over the defaults; a value None is
     written as null, and a key given as ... is left out."""
     ev = {"norm_return": 0.8, "n_failed": 0.0, "failed": [], "mpjpe_g": 0.06, "mpjpe_l": 0.02, "pair_success": 1.0, "hold_share": 0.9,
-          "grip_share": 0.85, "repeats": []}  # fmt: skip
+          "hold_share_turn": 0.9, "grip_share": 0.85, "repeats": [{}, {}, {}]}  # fmt: skip
     ev.update(values)
     path = os.path.join(run, f"ckpt_{it:06d}_eval.json")
     json.dump({k: v for k, v in ev.items() if v is not ...}, open(path, "w"))
@@ -87,34 +87,35 @@ def test_read_evals_refuses_what_is_missing(tmp_path):
     run = str(tmp_path)
     write_eval(run, 1000)
     write_eval(run, 2000, mpjpe_g=math.nan)
-    got = stop_rule.read_evals(run, [1000, 2000], grip=True)
+    got = stop_rule.read_evals(run, [1000, 2000], grip=True, turn=False)
     assert got[1000] == {"hold_share": 0.9, "mpjpe_g": 0.06, "pair_success": 1.0}
     assert math.isnan(got[2000]["mpjpe_g"])  # a non-finite value is a result, not an error
     with pytest.raises(ValueError, match="ckpt_003000_eval.json"):
-        stop_rule.read_evals(run, [1000, 3000], grip=True)
+        stop_rule.read_evals(run, [1000, 3000], grip=True, turn=False)
     write_eval(run, 3000, hold_share=None)
     with pytest.raises(ValueError, match="ckpt_003000_eval.json"):
-        stop_rule.read_evals(run, [3000], grip=True)
+        stop_rule.read_evals(run, [3000], grip=True, turn=False)
     write_eval(run, 3000, mpjpe_g=...)
     with pytest.raises(ValueError, match="ckpt_003000_eval.json"):
-        stop_rule.read_evals(run, [3000], grip=True)
+        stop_rule.read_evals(run, [3000], grip=True, turn=False)
     write_eval(run, 3000, grip_share=...)  # evaluated without --grip
-    assert stop_rule.read_evals(run, [3000], grip=False)[3000]["hold_share"] == 0.9
+    assert stop_rule.read_evals(run, [3000], grip=False, turn=False)[3000]["hold_share"] == 0.9
     with pytest.raises(ValueError, match="--grip"):
-        stop_rule.read_evals(run, [3000], grip=True)
+        stop_rule.read_evals(run, [3000], grip=True, turn=False)
 
 
 GPU = "NVIDIA A100-SXM4-80GB"
 
 
 def write_run(root, name: str, *, seed: int = 5, grip: bool = True, cap: int = 15000, exit: int | None = 0, last: int | None = None,
-              evals: bool = True, lr: float = 2e-4, h=lambda i: 0.5, e=lambda i: 0.1, tail: str = "") -> str:  # fmt: skip
-    """A made-up run of two-g1-hold-supertrack --lr 2e-4 on 1995 as run.sh and ndm-eval leave it: args.json, run.args,
+              evals: bool = True, lr: float = 2e-4, h=lambda i: 0.5, e=lambda i: 0.1, tail: str = "",
+              clip: str = "interhuman_1995.npz") -> str:  # fmt: skip
+    """A made-up run of two-g1-hold-supertrack --lr 2e-4 on ``clip`` as run.sh and ndm-eval leave it: args.json, run.args,
     gpu.txt, train.out (ending in ``tail``), train_log.csv, train_end.json (``exit``; None: none), the kept checkpoints up
     to ``last`` (default: the cap) as empty files and, with ``evals``, their evaluations (hold share h(i), MPJPE e(i))."""
     run = os.path.join(str(root), name)
     os.makedirs(run)
-    clip = os.path.join(str(root), "home", "data", "interhuman_1995.npz")
+    clip = os.path.join(str(root), "home", "data", clip)
     args = {"config": "two-g1-hold-supertrack", "seed": seed, "log_dir": run, "motions": "interhuman", "paired": True, "grip": grip,
             "shared_state": True, "motion_dir": clip, "iterations": cap, "ckpt_every": 1000, "lr": lr}  # fmt: skip
     json.dump(args, open(os.path.join(run, "args.json"), "w"))
@@ -135,19 +136,23 @@ def write_run(root, name: str, *, seed: int = 5, grip: bool = True, cap: int = 1
 
 def fake_evaluator(calls: list, grip: bool = True):
     """stop_rule.run_eval's stand-in: records each command and writes what ndm-eval would. In the all-checkpoint mode, each
-    kept checkpoint's means (without the grip's measures unless ``grip``); with --ckpt, three results to --out_json."""
+    kept checkpoint's means; with --ckpt, three results of that checkpoint to --out_json. Without the grip's measures unless
+    ``grip``, and with the turn's share only for a command with --turn."""
 
     def run_eval(cmd):
         calls.append(cmd)
         run = cmd[cmd.index("--run_dir") + 1]
         if "--ckpt" in cmd:
-            res = {"norm_return": 0.8, "n_failed": 0, "failed": [], "mpjpe_g": 0.06, "pair_success": 1.0, "hold_share": 0.9, "grip_share": 0.85,
-                   "pairs": {"interhuman_1995": {"success": True}}, "per_clip": {"a": 0.8}, "per_clip_err": {"a": {}}, "iteration": 6000}  # fmt: skip
+            res = {"norm_return": 0.8, "n_failed": 0, "failed": [], "mpjpe_g": 0.06, "pair_success": 1.0, "hold_share": 0.9,
+                   **({"hold_share_turn": 0.9} if "--turn" in cmd else {}), **({"grip_share": 0.85} if grip else {}),
+                   "pairs": {"interhuman_1995": {"success": True}}, "per_clip": {"a": 0.8}, "per_clip_err": {"a": {}},
+                   "iteration": int(cmd[cmd.index("--ckpt") + 1][-9:-3]), "wall_time": 1200.0}  # fmt: skip
             json.dump([{**res, "repeat": r} for r in range(3)], open(cmd[cmd.index("--out_json") + 1], "w"))
         else:
             for f in sorted(os.listdir(run)):
                 if f.startswith("ckpt_") and f.endswith(".pt"):
-                    write_eval(run, int(f[5:11]), **({} if grip else {"grip_share": ...}))
+                    without = ([] if grip else ["grip_share"]) + ([] if "--turn" in cmd else ["hold_share_turn"])
+                    write_eval(run, int(f[5:11]), **dict.fromkeys(without, ...))
 
     return run_eval
 
@@ -205,7 +210,7 @@ def test_the_group_step_writes_the_records(tmp_path, monkeypatch):
     assert json.load(open(os.path.join(b, "stop.json")))["run"]["seed"] == 6
     ev = json.load(open(os.path.join(a, "eval.json")))
     assert [r["repeat"] for r in ev] == [0, 1, 2] and not any("per_clip" in r or "per_clip_err" in r for r in ev)
-    want = {"iteration": 15000, "minutes": 21.6, "sim_steps": 61440000, "it_per_s": 27.5, "gpu": GPU}
+    want = {"iteration": 15000, "minutes": 21.6, "sim_steps": 61440000, "it_per_s": 27.5, "ms_per_iteration": 36.36, "gpu": GPU}
     assert json.load(open(os.path.join(a, "train.json"))) == want
 
 
@@ -239,6 +244,7 @@ TORCH_CUDA = ("RuntimeError: CUDA error: an illegal memory access was encountere
     (TRACE + TORCH_CUDA, TORCH_CUDA.strip()),  # PyTorch's hints follow its CUDA error: the record keeps the error with them
     (TRACE + "ValueError: bad\n" + "".join(f"shutdown {i}\n" for i in range(9)), "ValueError: bad\nshutdown 0\nshutdown 1\nshutdown 2\nshutdown 3"),
     ("".join(f"[it {i}] ...\n" for i in range(9)) + "Segmentation fault", "[it 5] ...\n[it 6] ...\n[it 7] ...\n[it 8] ...\nSegmentation fault"),
+    (TRACE + "OSError: ~/ndm-gym/data/x.npz, ~other/y.npz\n", "OSError: x.npz, y.npz"),  # a path under a home folder is one too
 ])  # fmt: skip
 def test_a_broken_runs_error_is_its_exception(tmp_path, tail, want):
     """The exception that ended the training, at most five lines from it on, not a hint or a line printed after it; with
@@ -247,9 +253,19 @@ def test_a_broken_runs_error_is_its_exception(tmp_path, tail, want):
     assert stop_rule.training_end(run, json.load(open(os.path.join(run, "args.json"))))["error"] == want
 
 
+def test_a_clip_without_a_turn_goes_through_both_steps(tmp_path, monkeypatch):
+    """Five of the seven dances have no turn: they are evaluated without --turn, and have no turn's share."""
+    run, calls = write_run(tmp_path, "st_hold_1922_s6", evals=False, clip="interhuman_1922.npz"), []
+    monkeypatch.setattr(stop_rule, "run_eval", fake_evaluator(calls))
+    stop_rule.evaluate(run)
+    stop_rule.group([run])
+    assert len(calls) == 2 and not any("--turn" in cmd for cmd in calls)
+    assert ["hold_share_turn" in ev for ev in json.load(open(f"{run}/eval.json"))] == [False] * 3
+
+
 def test_a_failed_final_evaluation_leaves_the_old_records(tmp_path, monkeypatch):
     run = write_run(tmp_path, "st_lr-2e-4_1995_s5")
-    old = {"stop": 9000, "reason": "rule"}
+    old = {"group": ["st_lr-2e-4_1995_s5"], "stop": 9000, "reason": "rule"}
     json.dump(old, open(os.path.join(run, "stop.json"), "w"))
 
     def failing(cmd):
@@ -259,6 +275,76 @@ def test_a_failed_final_evaluation_leaves_the_old_records(tmp_path, monkeypatch)
     with pytest.raises(subprocess.CalledProcessError):
         stop_rule.group([run])
     assert json.load(open(os.path.join(run, "stop.json"))) == old  # stop.json comes last: a group step cut short leaves no new stop
+
+
+def test_a_second_group_step_keeps_the_complete_finals(tmp_path, monkeypatch):
+    """The cluster can stop a group step: called again, it makes only the final evaluations that are missing or cut short."""
+    runs = [write_run(tmp_path, f"st_lr-2e-4_1995_s{s}", seed=s) for s in (5, 6, 7)]
+    calls = []
+    fake = fake_evaluator(calls)
+
+    def cut(cmd):
+        if runs[2] in cmd:  # stopped while the third run's file is being written
+            open(f"{runs[2]}/final.json", "w").write('[{"hold_share": 0.9')
+            raise subprocess.CalledProcessError(-15, cmd)
+        fake(cmd)
+
+    monkeypatch.setattr(stop_rule, "run_eval", cut)
+    with pytest.raises(subprocess.CalledProcessError):
+        stop_rule.group(runs)
+    monkeypatch.setattr(stop_rule, "run_eval", fake)
+    for want in ([runs[2]], []):  # the second call makes the third run's; a third call makes none
+        calls.clear()
+        stop_rule.group(runs)
+        assert [c[c.index("--run_dir") + 1] for c in calls] == want
+    assert [json.load(open(f"{r}/stop.json"))["stop"] for r in runs] == [6000] * 3
+
+
+def test_a_group_step_stopped_while_writing_a_record_can_be_called_again(tmp_path, monkeypatch):
+    run = write_run(tmp_path, "st_lr-2e-4_1995_s5")
+    monkeypatch.setattr(stop_rule, "run_eval", fake_evaluator([]))
+
+    def cut(obj, f, **kwargs):
+        f.write('{"run": ')
+        raise KeyboardInterrupt
+
+    with monkeypatch.context() as m:
+        m.setattr(stop_rule.json, "dump", cut)
+        with pytest.raises(KeyboardInterrupt):
+            stop_rule.write(f"{run}/stop.json", {})
+    stop_rule.group([run])
+    assert json.load(open(f"{run}/stop.json"))["stop"] == 6000
+
+
+@pytest.mark.parametrize("old", [[9000] * 3, [6000] * 2])
+def test_finals_of_another_checkpoint_or_too_few_are_made_again(tmp_path, monkeypatch, old):
+    run, calls = write_run(tmp_path, "st_lr-2e-4_1995_s5"), []
+    json.dump([{"iteration": i} for i in old], open(f"{run}/final.json", "w"))
+    monkeypatch.setattr(stop_rule, "run_eval", fake_evaluator(calls))
+    stop_rule.group([run])
+    assert len(calls) == 1 and [r["iteration"] for r in json.load(open(f"{run}/eval.json"))] == [6000] * 3
+
+
+def test_a_broken_seed_leaves_the_rule_to_the_others(tmp_path, monkeypatch):
+    runs = [write_run(tmp_path, "st_lr-2e-4_1995_s5", h=lambda i: i / 20000),  # on its own it runs to the cap
+            write_run(tmp_path, "st_lr-2e-4_1995_s6", seed=6, exit=1, last=8000, tail="ValueError: bad"),
+            write_run(tmp_path, "st_lr-2e-4_1995_s7", seed=7, h=lambda i: 1 - i / 20000)]  # fmt: skip
+    calls = []
+    monkeypatch.setattr(stop_rule, "run_eval", fake_evaluator(calls))
+    stop_rule.group(runs)
+    recs = [json.load(open(f"{r}/stop.json")) for r in runs]
+    assert [(r["stop"], r["reason"]) for r in recs] == [(6000, "rule"), (None, "broken"), (6000, "rule")]
+    assert all(r["group"] == [os.path.basename(p) for p in runs] for r in recs) and len(calls) == 2
+
+
+def test_the_time_per_iteration_is_the_median_after_1000(tmp_path):
+    run = write_run(tmp_path, "r")
+    rows = [(50, 1.0), (1000, 2.0), (1050, 8.0), (1100, 10.0), (1150, 12.5)]  # the first 1,000 iterations don't count
+    log = "iteration,wall_h,sim_steps,wm_loss,it_per_s\n" + "".join(f"{i},0.1,4096,0.1,{s}\n" for i, s in rows)
+    open(f"{run}/train_log.csv", "w").write(log)
+    assert stop_rule.train_record(run)["ms_per_iteration"] == 100.0
+    open(f"{run}/train_log.csv", "w").write("".join(log.splitlines(True)[:3]))  # broke by iteration 1,000
+    assert stop_rule.train_record(run)["ms_per_iteration"] is None
 
 
 def test_the_evaluations_run_from_the_repository(tmp_path, monkeypatch):
@@ -287,15 +373,61 @@ def test_a_relative_run_is_evaluated_by_its_absolute_path(tmp_path, monkeypatch)
     ("error after the cap", "after its cap"),
     ("another lr", "differ in lr"),
     ("no evaluation", "ckpt_002000_eval.json"),
+    ("the same run twice", "twice"),
+    ("the same seed twice", "seed 5"),
+    ("another group", "another group"),
+    ("two evaluations of a checkpoint", "not three"),
+    ("no turn's share", "--turn"),
+    ("the grip's measures without the grip", "trained without --grip"),
+    ("final evaluations without the grip's measures", "--grip"),
 ])  # fmt: skip
 def test_the_group_step_refuses(tmp_path, monkeypatch, case, match):
-    monkeypatch.setattr(stop_rule, "run_eval", fake_evaluator([]))
-    run = write_run(tmp_path, "a", cap=2000, exit={"no record": None, "error after the cap": 1}.get(case, 0), last=1000 if case == "early" else None)
-    runs = [run, write_run(tmp_path, "b", cap=2000, seed=6, lr=4e-4)] if case == "another lr" else [run]
+    """Each time without a record, and before any evaluation unless the final ones themselves are at fault."""
+    calls, finals = [], case == "final evaluations without the grip's measures"
+    monkeypatch.setattr(stop_rule, "run_eval", fake_evaluator(calls, grip=not finals))
+    run = write_run(tmp_path, "a", cap=2000, exit={"no record": None, "error after the cap": 1}.get(case, 0), last=1000 if case == "early" else None,
+                    grip=case != "the grip's measures without the grip")  # fmt: skip
+    runs = [run]
+    if case in ("another lr", "the same seed twice"):
+        other = {"seed": 6, "lr": 4e-4} if case == "another lr" else {}
+        runs.append(write_run(tmp_path, "b", cap=2000, **other))
+    if case == "the same run twice":
+        runs.append(run)
     if case == "no evaluation":
         os.remove(os.path.join(run, "ckpt_002000_eval.json"))
+    if case == "another group":
+        json.dump({"group": ["a", "z"]}, open(os.path.join(run, "stop.json"), "w"))
+    if case == "two evaluations of a checkpoint":
+        write_eval(run, 2000, repeats=[{}, {}])
+    if case == "no turn's share":
+        write_eval(run, 2000, hold_share_turn=...)
+    if case == "the grip's measures without the grip":
+        write_eval(run, 2000)
     with pytest.raises(ValueError, match=match):
         stop_rule.group(runs)
+    assert len(calls) == finals and (case == "another group" or not any(os.path.exists(os.path.join(r, "stop.json")) for r in runs))
+
+
+@pytest.mark.parametrize("step, case", [
+    *((step, case) for step in ("evaluate", "group") for case in ("no args.json", "a cut args.json", "--ckpt_every", "--paired")),
+    ("group", "a cut evaluation"),
+])  # fmt: skip
+def test_every_refusal_names_its_run(tmp_path, monkeypatch, step, case):
+    monkeypatch.setattr(stop_rule, "run_eval", fake_evaluator([]))
+    name = "st_lr-2e-4_1995_s5"
+    run = write_run(tmp_path, name, cap=2000)
+    path = os.path.join(run, "args.json")
+    args = json.load(open(path))
+    if case == "no args.json":
+        os.remove(path)
+    elif case == "a cut args.json":
+        open(path, "w").write('{"config": "two-g1')
+    elif case == "a cut evaluation":
+        open(os.path.join(run, "ckpt_002000_eval.json"), "w").write('{"hold_share": 0.9')
+    else:
+        json.dump({**args, **({"ckpt_every": 500} if case == "--ckpt_every" else {"paired": False})}, open(path, "w"))
+    with pytest.raises(ValueError, match=name):
+        stop_rule.evaluate(run) if step == "evaluate" else stop_rule.group([run])
 
 
 RUN_SH = os.path.join(BENCH, "run.sh")
@@ -371,17 +503,37 @@ def test_run_sh_refuses(tmp_path, stubs, problem):
     assert problem == "an existing folder" or not run.exists()
 
 
-def test_a_signal_leaves_no_training_record(tmp_path, stubs):
+def test_run_sh_prints_its_usage_from_any_folder():
+    p = subprocess.run(["bash", "run.sh"], cwd=BENCH, capture_output=True, text=True, timeout=60)
+    assert p.returncode == 2 and "Usage: bash benchmarks/g1_partner_dance/run.sh" in p.stderr
+
+
+@pytest.mark.parametrize("smi", ["exit 0", "exit 9"], ids=["prints nothing", "fails"])
+def test_run_sh_refuses_without_a_gpu(tmp_path, stubs, smi):
+    env, log, clip = stubs
+    (tmp_path / "bin" / "nvidia-smi").write_text(f"#!/bin/sh\n{smi}\n")
+    p = run_sh(env, clip, str(tmp_path / "r"), "ok")
+    assert p.returncode == 2 and "gave no GPU's name" in p.stderr
+    assert not (tmp_path / "r").exists() and not log.exists()
+
+
+@pytest.mark.parametrize("sig", [signal.SIGTERM, signal.SIGINT, signal.SIGHUP], ids=lambda s: s.name)
+def test_a_signal_leaves_no_training_record(tmp_path, stubs, sig):
     env, log, clip = stubs
     run = tmp_path / "r"
     argv = ["bash", RUN_SH, "two-g1-hold-supertrack", clip, "5", str(run)]
-    proc = subprocess.Popen(argv, env={**env, "FAKE_TRAIN": "sleep"}, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def caught():
+        signal.signal(sig, signal.SIG_DFL)  # bash can't trap a signal that the tests' own caller ignores (nohup)
+
+    quiet = {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
+    proc = subprocess.Popen(argv, env={**env, "FAKE_TRAIN": "sleep"}, start_new_session=True, preexec_fn=caught, **quiet)
     try:
         deadline = time.time() + 20
         while not (run / "started").exists():
             assert proc.poll() is None and time.time() < deadline
             time.sleep(0.05)
-        os.killpg(proc.pid, signal.SIGTERM)  # as Slurm signals the whole job
+        os.killpg(proc.pid, sig)  # as Slurm signals the whole job
         assert proc.wait(timeout=10) == 143
     finally:
         if proc.poll() is None:
@@ -394,6 +546,14 @@ def test_a_training_stopped_alone_leaves_no_record(tmp_path, stubs):
     run = tmp_path / "r"
     assert run_sh(env, clip, str(run), "term").returncode == 143  # the cluster may signal the training alone: it did not end on its own
     assert not (run / "train_end.json").exists() and len(log.read_text().splitlines()) == 1
+
+
+def test_the_picks_are_the_rounds():
+    """test_configs.PICK, which the configurations are tested against, is the pick the round's committed records give."""
+    from test_configs import PICK
+
+    _, picks = summarize.round_table(os.path.join(BENCH, "a100_runs", "round"))
+    assert picks == {name: (f"--{pick[0]}", pick[1]) if pick else () for name, pick in PICK.items()}
 
 
 def cand(hold: float, mpjpe: float, fails: int = 0, nan: int = 0) -> dict:

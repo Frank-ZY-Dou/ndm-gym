@@ -133,7 +133,9 @@ Per evaluation, from the clip's first frame, both robots at once:
 - **Grip:** over the hold share's frames, the share gripped (a frame after either robot is down counts as not gripped);
   the releases past the cap; and the force while gripped (median and 99th percentile).
 - **Time:** the grip's and the shared state's time per iteration beside today's two-G1 path, with the GPU type and the
-  settings.
+  settings. A run's time per iteration is the median over its log's 50-iteration intervals after the first 1,000
+  iterations. The versions are compared on 1995 and 2255, where all four run: six runs each, every run alone on its GPU,
+  all on one GPU type.
 
 `ndm-eval --paired` gives these measures in every evaluation in the two-robot scene. Each pair's result gains `mpjpe_l`,
 `held_hands` (the held pair), `hold_frames`, `held_frames`, `hold_share` and `offset_err`; with `--grip`, `gripped_frames`,
@@ -173,16 +175,20 @@ Fixed before the runs, the same for both algorithms.
 - **Seeds:** training seeds 6-8, which no choice has seen: the round uses seed 5, and a trial before this plan, at a
   fixed budget, used seeds 0-2 and informed the plan (the bridging of the hold windows, for one). Per clip and
   condition: the mean and sample SD over the seeds (each seed the mean of its three evaluations), and every seed; the
-  GPU type stated.
+  GPU type stated. A broken run enters the means as three failures holding nothing, and every number with one in it is
+  marked. A mean is given only when all nine evaluations have the value: a broken run has no MPJPE, and a grip that never
+  closes has no force. Every seed's values are given either way. Over the seven clips: each seed's mean over them, then
+  the mean and sample SD over the seeds.
 - **Training:** a cap of 15,000 iterations (the configurations' own is 9,396), a checkpoint kept every 1,000.
 - **Stop rule:** each kept checkpoint is evaluated three times from the clip's first frame, as the simulation is not
   bit-reproducible. Let H(i) and E(i) be the hold share and the global MPJPE averaged over the seeds and over the
   evaluations at i, i - 1,000 and i - 2,000. The runs of one algorithm, condition and clip stop at the first i from
-  6,000 on where H(i) < H(i - 3,000) + 3 points and E(i) > 0.97 E(i - 3,000): the hold share rose by less than 3
-  points and the error fell by less than 3% over 3,000 iterations. Otherwise they run to the cap. The checkpoint at the
-  stop, not the best one, is each run's result. Each run trains to the cap, and the rule is applied to its kept
-  checkpoints afterwards: it picks the checkpoint at which stopping would have ended the run. A window with a non-finite
-  value stops nothing.
+  6,000 on where H(i) < H(i - 3,000) + 3 points and E(i) > 0.97 E(i - 3,000): the hold share rose by less than 3 points
+  and the error fell by less than 3% over 3,000 iterations. Otherwise they run to the cap. The checkpoint at the stop,
+  not the best one, is each run's result. Each run trains to the cap, and the rule is applied to its kept checkpoints
+  afterwards: it picks the checkpoint at which stopping would have ended the run. A window with a non-finite value stops
+  nothing. H and E are averaged over the seeds whose training reached the cap. If the rule has not stopped the runs by
+  the cap, the checkpoint at the cap is still their result, and it is marked as not final wherever it is shown.
 - **Evaluation:** each run's stop checkpoint, evaluated three more times from the clip's first frame (not the stop
   rule's evaluations), without exploration noise; the measures above.
 - **Runs that break:** a run whose training stops with an error before the cap counts as failing and is not run again:
@@ -234,5 +240,7 @@ bash benchmarks/g1_partner_dance/run.sh two-g1-hold-supertrack data/interhuman_h
   logs/round/st_base_2255_s5                                            # one run: its training, then its checkpoints' evaluations
 python benchmarks/g1_partner_dance/stop_rule.py logs/round/st_base_2255_s5   # the stop rule over a group, the stop's evaluations, the records
 python benchmarks/g1_partner_dance/summarize.py round                   # the round's table and picks, from a100_runs/round
-python -m pytest tests/test_partner_dance_round.py                      # their CPU tests
+python benchmarks/g1_partner_dance/summarize.py results --commands      # the results' 108 runs, one run.sh command each
+python benchmarks/g1_partner_dance/summarize.py results                 # the results' tables, from a100_runs/results
+python -m pytest tests/test_partner_dance_round.py tests/test_partner_dance_results.py   # their CPU tests
 ```
