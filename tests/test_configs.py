@@ -23,7 +23,8 @@ def parse(trainer, argv):
 
 
 EXTRA = {"train": [], "train_hand": ["--clip", "clip"], "train_muscles": [], "train_quadrotor": ["--flight", "flight"], "train_quadruped": [],
-         "train_robomimic": ["--task", "lift"], "train_hoi": ["--task", "move_suitcase"], "train_animal": [], "train_humanoid": []}  # fmt: skip
+         "train_robomimic": ["--task", "lift"], "train_hoi": ["--task", "move_suitcase"], "train_animal": [], "train_humanoid": [],
+         "train_sharpa": ["--tool", "claw_hammer", "--task", "swing_down"]}  # fmt: skip
 
 
 @pytest.mark.parametrize("trainer, name", [(t, n) for t, names in configs.CONFIGS.items() for n in names])

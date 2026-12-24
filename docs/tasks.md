@@ -15,6 +15,7 @@ These tasks share the pipeline. Scripts in `tools/` prepare the data; none of th
 | [Wuji Hand piano playing](tasks/wuji_piano.md), Eden's *Ode to Joy* | two floating Wuji Hand 2 hands, 88 passive keys | MuJoCo-Warp | `benchmarks/wuji_piano/download_assets.py` | `benchmarks/wuji_piano/run.sh` |
 | [Quadruped motion tracking](tasks/quadruped.md), the Lifelike Labrador motion capture | Unitree Go2 | MuJoCo-Warp | `tools/download_lifelike.sh`, `tools/convert_lifelike.py` | `python -m ndm_gym.train_quadruped` |
 | [Manipulation demonstration tracking](tasks/robomimic.md), robomimic's Lift, Square and Transport | one or two Franka Pandas with their grippers | MuJoCo-Warp | `tools/download_robomimic.py` | `python -m ndm_gym.train_robomimic` |
+| [Tool use with a Sharpa hand](tasks/sharpa_tool.md), DexToolBench's four hammer tasks | a KUKA iiwa14 with a left Sharpa HA4 hand, a free tool | MuJoCo-Warp | `benchmarks/sharpa_tool_use/build_scene.py` | `python -m ndm_gym.train_sharpa` |
 | [Animal motion tracking](tasks/animals.md), MIMIC-MJX's clips | MIMIC-MJX's rat, fruit fly and stick insect | MuJoCo-Warp | `tools/download_mimic_mjx.py` | `python -m ndm_gym.train_animal` |
 | [Humanoid motion tracking on MuJoCo-Warp](tasks/humanoid.md), 34 LAFAN1 clips | Unitree H1, 19 DoF | MuJoCo-Warp | `tools/download_h1.sh` | `python -m ndm_gym.train_humanoid` |
 
