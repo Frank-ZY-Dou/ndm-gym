@@ -11,8 +11,9 @@ The two steps:
   the run's own options (the grip if it trained with it, and the clip's turn), as ckpt_<i>_eval.json;
 - per group, once its runs are evaluated: the rule over the runs, each run's stop evaluated three more times, and the
   records, free of paths, in each run's folder: stop.json (the run, its group, the stop and its reason, and the rule's
-  means at each kept checkpoint), eval.json (the three final evaluations) and train.json (the training's length, time
-  and GPU).
+  means at each kept checkpoint), eval.json (the three final evaluations) and train.json (the training's length, time,
+  time per iteration and GPU). A group step cut short can be called again: a run whose final evaluations are complete
+  (final.json: three, of the group's stop) keeps them, and only the missing ones are made, so no result is replaced.
 
 A run whose training stops with an error before the cap is broken: it counts as failing, nothing of it is evaluated, and
 its stop.json gives its exit, its last checkpoint and its error (the exception that ended it, else its output's last
@@ -29,6 +30,7 @@ import json
 import math
 import os
 import re
+import statistics
 import subprocess
 import sys
 
@@ -38,7 +40,8 @@ MEASURES = ("hold_share", "mpjpe_g", "pair_success")  # what the rule reads of e
 TURNS = {"interhuman_1995.npz": ("4.1", "6.3"), "interhuman_2255.npz": ("3.46",)}  # ndm-eval --turn, by clip (the README)
 REPEATS = "3"  # evaluations of each checkpoint
 PER_RUN = ("seed", "log_dir")  # all a group's runs may differ in
-ABS_PATH = re.compile(r"(?<![\w.~-])/[^\s'\"<>(),;:]+")  # an absolute path in an error line, cut to its file name
+TIMED_FROM = 1000  # the time per iteration leaves out the first iterations, up to this one
+ABS_PATH = re.compile(r"(?<![\w.~-])(?:~[\w.-]*)?/[^\s'\"<>(),;:]+")  # an absolute path (from / or ~) in an error line, cut to its file name
 ERROR_LINES = 5  # a broken run's error: at most this many lines
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # the repository, where ndm-eval runs
 
@@ -52,22 +55,54 @@ def kept(args: dict) -> list[int]:
     return list(range(EVERY, args["iterations"] + 1, EVERY))
 
 
-def read_evals(run: str, its: list[int], grip: bool) -> dict[int, dict]:
+def read_json(path: str):
+    """The file's JSON. Refuses a missing or cut file by its path, which names the run."""
+    try:
+        return json.load(open(path))
+    except (FileNotFoundError, ValueError) as e:
+        raise ValueError(f"{path}: {'missing' if isinstance(e, FileNotFoundError) else f'not complete JSON ({e})'}") from None
+
+
+def check_options(path: str, ev: dict, grip: bool, turn: bool) -> None:
+    """Refuses an evaluation (of the file ``path``) made with other options than its run's: without the turn's share where
+    its clip has a turn (``turn``), without the grip's measures of a run trained with it (``grip``), or with those of a
+    run trained without."""
+    if turn and ev.get("hold_share_turn") is None:
+        raise ValueError(f"{path}: no hold_share_turn, on a clip with a turn: made without --turn")
+    if grip and "grip_share" not in ev:
+        raise ValueError(f"{path}: a grip run's evaluation without the grip's measures, made without --grip")
+    if not grip and "grip_share" in ev:
+        raise ValueError(f"{path}: the grip's measures, but the run trained without --grip")
+
+
+def read_evals(run: str, its: list[int], grip: bool, turn: bool) -> dict[int, dict]:
     """The rule's means of the run at the checkpoints ``its``, from ndm-eval's ckpt_<i>_eval.json. Refuses a missing file
-    or value, and for a grip run (``grip``) an evaluation without the grip's measures: one made without --grip."""
+    or value, the means of a number of evaluations other than three, and an evaluation made with other options than the
+    run's (check_options)."""
     out = {}
     for i in its:
         path = os.path.join(run, f"ckpt_{i:06d}_eval.json")
         if not os.path.exists(path):
             raise ValueError(f"{path}: no evaluation of the kept checkpoint {i:,} (stop_rule.py --evaluate {run})")
-        ev = json.load(open(path))
+        ev = read_json(path)
         missing = [k for k in MEASURES if ev.get(k) is None]
         if missing:
             raise ValueError(f"{path}: no {', '.join(missing)}")
-        if grip and "grip_share" not in ev:
-            raise ValueError(f"{path}: a grip run's evaluation without the grip's measures, made without --grip")
+        if len(ev.get("repeats") or []) != int(REPEATS):
+            raise ValueError(f"{path}: {len(ev.get('repeats') or [])} evaluations, not three")
+        check_options(path, ev, grip, turn)
         out[i] = {k: ev[k] for k in MEASURES}
     return out
+
+
+def final_evals(run: str, stop: int) -> list[dict] | None:
+    """The run's final evaluations (final.json) when they are complete: three, each of the checkpoint ``stop``. None when
+    they are not: missing, cut short, too few, or another checkpoint's."""
+    try:
+        results = json.load(open(os.path.join(run, "final.json")))
+    except (FileNotFoundError, ValueError):
+        return None
+    return results if len(results) == int(REPEATS) and all(r.get("iteration") == stop for r in results) else None
 
 
 def stop_of(runs: list[dict[int, dict]], cap: int) -> tuple[int, str]:
@@ -83,6 +118,11 @@ def stop_of(runs: list[dict[int, dict]], cap: int) -> tuple[int, str]:
         if mean("hold_share", i) < mean("hold_share", i - GAP) + RISE and mean("mpjpe_g", i) > FALL * mean("mpjpe_g", i - GAP):
             return i, "rule"
     return cap, "cap"
+
+
+def has_turn(args: dict) -> bool:
+    """Whether the run's clip has a turn, whose share its evaluations then give."""
+    return os.path.basename(args["motion_dir"]) in TURNS
 
 
 def eval_options(args: dict) -> list[str]:
@@ -105,7 +145,16 @@ def python() -> str:
 
 
 def run_args(run: str) -> dict:
-    return json.load(open(os.path.join(run, "args.json")))
+    """The run's args.json. Refuses, by the run's path, one that is missing, cut short, or not a run of the benchmark's
+    (kept, eval_options)."""
+    path = os.path.join(run, "args.json")
+    args = read_json(path)
+    try:
+        kept(args)
+        eval_options(args)
+    except ValueError as e:
+        raise ValueError(f"{path}: {e}") from None
+    return args
 
 
 def error_lines(run: str) -> str:
@@ -130,7 +179,7 @@ def training_end(run: str, args: dict) -> dict:
     path = os.path.join(run, "train_end.json")
     if not os.path.exists(path):
         raise ValueError(f"{run}: no train_end.json, so not known how its training ended (a run stopped by the cluster starts over)")
-    code = json.load(open(path))["exit"]
+    code = read_json(path)["exit"]
     its = sorted(int(m.group(1)) for f in os.listdir(run) if (m := re.fullmatch(r"ckpt_(\d+)\.pt", f)))
     end = {"exit": code, "last_checkpoint": its[-1] if its else None}
     cap = args["iterations"]
@@ -143,9 +192,16 @@ def training_end(run: str, args: dict) -> dict:
     return end
 
 
+def ms_per_iteration(rows: list[dict]) -> float | None:
+    """The run's time per iteration, in ms: the median over train_log.csv's rows (each the speed over 50 iterations) after
+    the first 1,000 iterations; None without such a row."""
+    ms = [1000 / float(r["it_per_s"]) for r in rows if int(r["iteration"]) > TIMED_FROM]
+    return round(statistics.median(ms), 2) if ms else None
+
+
 def train_record(run: str) -> dict | None:
-    """train.json: the training's length, time and speed from train_log.csv's last full row, and the GPU (run.sh's
-    gpu.txt); None when the log has no row."""
+    """train.json: the training's length, time and speed from train_log.csv's last full row, its time per iteration, and
+    the GPU (run.sh's gpu.txt); None when the log has no row."""
     path = os.path.join(run, "train_log.csv")
     rows = [r for r in csv.DictReader(open(path)) if all(r.values())] if os.path.exists(path) else []
     if not rows:
@@ -153,13 +209,15 @@ def train_record(run: str) -> dict | None:
     row = rows[-1]
     gpu = open(os.path.join(run, "gpu.txt")).read().strip()
     return {"iteration": int(row["iteration"]), "minutes": round(float(row["wall_h"]) * 60, 1), "sim_steps": int(float(row["sim_steps"])),
-            "it_per_s": float(row["it_per_s"]), "gpu": gpu}  # fmt: skip
+            "it_per_s": float(row["it_per_s"]), "ms_per_iteration": ms_per_iteration(rows), "gpu": gpu}  # fmt: skip
 
 
 def write(path: str, obj) -> None:
-    with open(path, "w") as f:
+    """Writes a record whole, under another name first: a step cut short leaves no cut record."""
+    with open(f"{path}.part", "w") as f:
         json.dump(obj, f, indent=1)
         f.write("\n")
+    os.replace(f"{path}.part", path)
 
 
 def evaluate(run: str) -> None:
@@ -173,30 +231,49 @@ def evaluate(run: str) -> None:
         print(f"{run}: its training broke (exit {end['exit']}, last checkpoint {end['last_checkpoint']}): {end['error']}")
         return
     run_eval([python(), "-m", "ndm_gym.evaluate", "--run_dir", run, *eval_options(args), "--repeats", REPEATS])
-    read_evals(run, its, args["grip"])
+    read_evals(run, its, args["grip"], has_turn(args))
 
 
 def group(runs: list[str]) -> None:
-    """The group step: the rule over the runs that trained to the cap, each one's stop evaluated three more times, and
-    every run's records, stop.json last: a group step cut short leaves no stop that its evaluations don't match."""
+    """The group step: the rule over the runs that trained to the cap, each one's stop evaluated three more times unless
+    those evaluations are complete already, and every run's records, stop.json last: a group step cut short leaves no stop
+    that its evaluations don't match, and can be called again."""
     runs = [os.path.abspath(r) for r in runs]
+    names = [os.path.basename(r) for r in runs]
+    twice = sorted({r for r in runs if runs.count(r) > 1})
+    if twice:
+        raise ValueError(f"{', '.join(twice)}: given twice")
     argss = [run_args(r) for r in runs]
+    seeds = [a["seed"] for a in argss]
+    same = [i for i, s in enumerate(seeds) if seeds.count(s) > 1]
+    if same:
+        raise ValueError(f"{', '.join(names[i] for i in same)}: more than one run of seed {seeds[same[0]]}")
     differ = sorted({k for a in argss for k in a if k not in PER_RUN and any(b.get(k) != a.get(k) for b in argss)})
     if differ:
-        raise ValueError(f"the runs differ in {', '.join(differ)}: a group is one configuration on one clip, with only its seeds differing")
-    its, cap = kept(argss[0]), argss[0]["iterations"]
+        raise ValueError(f"{', '.join(names)}: the runs differ in {', '.join(differ)}, but a group is one configuration on one clip, only its seeds "
+                         "differing")  # fmt: skip
+    for r in runs:
+        path = os.path.join(r, "stop.json")
+        if os.path.exists(path) and set(read_json(path)["group"]) != set(names):
+            raise ValueError(f"{path}: a record of another group ({', '.join(read_json(path)['group'])}), not of {', '.join(names)}")
+    its, cap, grip, turn = kept(argss[0]), argss[0]["iterations"], argss[0]["grip"], has_turn(argss[0])
     ends = [training_end(r, a) for r, a in zip(runs, argss)]
     done = [r for r, end in zip(runs, ends) if "error" not in end]
-    evals = {r: read_evals(r, its, argss[0]["grip"]) for r in done}
+    evals = {r: read_evals(r, its, grip, turn) for r in done}
     stop, reason = stop_of([evals[r] for r in done], cap) if done else (None, None)  # every run broke: no rule to apply
-    names = [os.path.basename(os.path.normpath(r)) for r in runs]
     for r, a, end in zip(runs, argss, ends):
         if r in done:
-            final = f"{r}/final.json"
-            run_eval([python(), "-m", "ndm_gym.evaluate", "--run_dir", r, "--ckpt", f"{r}/ckpt_{stop:06d}.pt", *eval_options(a), "--repeats", REPEATS,
-                      "--out_json", final])  # fmt: skip
-            results = [{k: v for k, v in res.items() if k not in ("per_clip", "per_clip_err")} for res in json.load(open(final))]
-            write(os.path.join(r, "eval.json"), results)
+            path = f"{r}/final.json"
+            final = final_evals(r, stop)
+            if final is None:
+                run_eval([python(), "-m", "ndm_gym.evaluate", "--run_dir", r, "--ckpt", f"{r}/ckpt_{stop:06d}.pt", *eval_options(a),
+                          "--repeats", REPEATS, "--out_json", path])  # fmt: skip
+                final = final_evals(r, stop)
+            if final is None:
+                raise ValueError(f"{path}: not three evaluations of the stop's checkpoint {stop:,}")
+            for res in final:
+                check_options(path, res, grip, turn)
+            write(os.path.join(r, "eval.json"), [{k: v for k, v in res.items() if k not in ("per_clip", "per_clip_err")} for res in final])
         trained = train_record(r)
         if trained is not None:
             write(os.path.join(r, "train.json"), trained)

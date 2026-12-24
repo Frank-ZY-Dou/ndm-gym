@@ -95,6 +95,21 @@ def test_each_round_candidate_changes_one_option(name, opt, start, value):
     assert {k for k in base if base[k] != cand[k]} == {opt}
 
 
+@pytest.mark.parametrize("algo", ["st", "sm"])
+def test_the_results_versions_differ_in_the_grip_and_the_shared_state(algo):
+    """The results' four versions of the partner dance (benchmarks/g1_partner_dance/summarize.py, RUNS) parse to the same
+    arguments but for the grip and the shared state."""
+    from test_partner_dance_round import summarize
+
+    runs = {v: summarize.RUNS[algo, v] for v in ("hold", "neither", "grip", "state")}
+    got = {v: vars(parse("train", ["--config", config, *CLIP, *options])) for v, (config, options) in runs.items()}
+    assert {v: (a["grip"], a["shared_state"]) for v, a in got.items()} == {
+        "hold": (True, True), "neither": (False, False), "grip": (True, False), "state": (False, True)}  # fmt: skip
+    for a in got.values():
+        assert {k for k in a if a[k] != got["neither"][k]} <= {"config", "grip", "shared_state"}
+        assert (a["iterations"], a["ckpt_every"]) == (15000, 1000)
+
+
 def test_the_task_page_lists_the_round():
     """The partner dance's page (docs/tasks/g1_partner_dance.md) has a table row per configuration that gives each of the tuning
     round's single changes as the option and value a run is launched with."""

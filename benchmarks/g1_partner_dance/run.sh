@@ -9,9 +9,9 @@
 # Paths are from the repository's root, or absolute; PY is the interpreter (default python).
 set -uo pipefail
 trap 'exit 143' TERM INT HUP
+if [ $# -lt 4 ]; then sed -n '6,9p' "$0" >&2; exit 2; fi
 cd "$(dirname "$0")/../.." || exit 2
 PY=${PY:-python}
-if [ $# -lt 4 ]; then sed -n '6,9p' "$0" >&2; exit 2; fi
 config=$1 clip=$2 seed=$3 run=$4
 shift 4
 if [ -e "$run" ]; then echo "$run exists: a run starts in a new folder" >&2; exit 2; fi
