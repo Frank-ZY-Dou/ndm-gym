@@ -66,23 +66,31 @@ ROUND = {
         ("imag_start_perturb", 0.3, "0"),
     ],
 }
+# the round's pick for each configuration (benchmarks/g1_partner_dance/results.md): its change, as ROUND writes it, or None
+PICK = {"two-g1-hold-supertrack": None, "two-g1-hold-supermimic": ("lr", "2e-4")}
 
 
 @pytest.mark.parametrize("name", list(HOLD))
 def test_the_hold_configurations_are_two_g1s_with_the_grip_and_the_shared_state(name):
-    """Each partner-dance configuration parses to its Two G1s configuration's arguments with the grip, the shared state and the
-    benchmark's cap of 15,000 iterations (a checkpoint kept every 1,000, as Two G1s'), and nothing else."""
+    """Each partner-dance configuration parses to its Two G1s configuration's arguments with the grip, the shared state, the
+    benchmark's cap of 15,000 iterations (a checkpoint kept every 1,000, as Two G1s') and the tuning round's pick, and nothing
+    else."""
     got, two = vars(parse("train", ["--config", name, *CLIP])), vars(parse("train", ["--config", HOLD[name], *CLIP]))
-    assert {k for k in got if got[k] != two[k]} == {"config", "grip", "shared_state", "iterations"}
+    pick = {PICK[name][0]} if PICK[name] else set()
+    assert {k for k in got if got[k] != two[k]} == {"config", "grip", "shared_state", "iterations"} | pick
     assert got["grip"] and got["shared_state"] and (got["iterations"], two["iterations"], got["ckpt_every"]) == (15000, 9396, 1000)
+    if PICK[name]:
+        assert got[PICK[name][0]] == float(PICK[name][1])
 
 
 @pytest.mark.parametrize("name, opt, start, value", [(n, *c) for n, cands in ROUND.items() for c in cands])
 def test_each_round_candidate_changes_one_option(name, opt, start, value):
-    """The configuration holds the rules' starting value, and the candidate (the configuration and one option on the command
-    line) differs from it in that option alone, among all the parsed arguments."""
-    base = vars(parse("train", ["--config", name, *CLIP]))
-    cand = vars(parse("train", ["--config", name, *CLIP, f"--{opt}", value]))
+    """The round's start (the Two G1s configuration with the grip, the shared state and the cap, as the round ran it) holds
+    the rules' starting value, and the candidate (the start and one option on the command line) differs from it in that option
+    alone, among all the parsed arguments."""
+    start_argv = ["--config", HOLD[name], *CLIP, "--grip", "--shared_state", "--iterations", "15000"]
+    base = vars(parse("train", start_argv))
+    cand = vars(parse("train", [*start_argv, f"--{opt}", value]))
     assert base[opt] == start and cand[opt] == float(value)
     assert {k for k in base if base[k] != cand[k]} == {opt}
 
