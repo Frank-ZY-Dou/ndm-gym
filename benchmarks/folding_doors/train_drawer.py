@@ -11,6 +11,7 @@ import torch
 from ndm_gym.algos.door_supermimic import DoorSuperMimic
 from ndm_gym.algos.door_supertrack import DoorSuperTrack
 from ndm_gym.worldmodels.mjcf import MjcfLayout
+from .measure import ControlSamples
 
 
 METHODS = {"supertrack": DoorSuperTrack, "supermimic": DoorSuperMimic}
@@ -88,7 +89,7 @@ def build(layout, method, task, device):
 
 
 @torch.no_grad()
-def evaluate(env, algo, friction):
+def evaluate(env, algo, friction, record=None):
     """Hold the last state goal after the reference ends. Never play recorded controls."""
     task = algo.task
     rail = env.model.joint("slide").dofadr[0]
@@ -98,7 +99,7 @@ def evaluate(env, algo, friction):
         state = env.reset()
         previous = task.q.new_zeros(8)
         errors = []
-        lost = False
+        samples = ControlSamples()
         while not env.done:
             i = min(env.steps, task.frames - 2)
             st = task.q.new_tensor(state).split(10)
@@ -106,13 +107,15 @@ def evaluate(env, algo, friction):
             state, _, _, success = env.step(task.setpoint(action).cpu().numpy())
             previous = action
             errors.append(env.travel - task.q[i + 1, -1].item())
-            lost |= not env.grasped()
+            samples.sample(env)
+            if record is not None:
+                record.append(env.data.qpos.copy())
         return dict(
             friction_N=friction,
             success=success,
             seconds=float(env.data.time),
             travel_cm=100 * env.travel,
-            lost_grasp=lost,
+            **samples.summary(),
             rmse_cm=float(100 * np.sqrt(np.mean(np.square(errors)))),
         )
     finally:

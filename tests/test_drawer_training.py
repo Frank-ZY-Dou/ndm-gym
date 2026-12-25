@@ -1,9 +1,14 @@
 """Exercise the actual Door algorithms, including the critic's terminal goal."""
 
+import csv
+import itertools
 import sys
 from dataclasses import replace
+from pathlib import Path
+from types import SimpleNamespace
 
 import mujoco
+import numpy as np
 import pytest
 import torch
 
@@ -13,8 +18,38 @@ if sys.platform == "win32":
 from benchmarks.folding_doors import panda
 from benchmarks.folding_doors.drawer import Drawer
 from benchmarks.folding_doors.eval_drawer import report
+from benchmarks.folding_doors.measure import ControlSamples
 from benchmarks.folding_doors.train_drawer import DrawerTask, build, evaluate, prepare, train
 from ndm_gym.worldmodels.mjcf import MjcfLayout
+
+
+def test_control_samples():
+    env = SimpleNamespace(data=SimpleNamespace(ctrl=np.zeros(8)), grasped=iter([True, False, True]).__next__)
+    samples = ControlSamples()
+    for value in (0, 1, -1):
+        env.data.ctrl[0] = 0.007 * value
+        env.data.ctrl[7] = 2 * abs(value)
+        samples.sample(env)
+    result = samples.summary()
+    assert result["lost_grasp"]
+    assert result["contact_fraction"] == 2 / 3
+    assert result["arm_mrad"] == pytest.approx(1.5)
+    assert result["gripper_delta"] == 1
+
+
+def test_cpu_pilot_coverage():
+    with Path(panda.__file__).with_name("episodes.csv").open() as stream:
+        rows = list(csv.DictReader(stream))
+    for fixture, settings in (("drawer", [1, 0.5, 2]), ("trifold", [2, 1, 4])):
+        expected = set(itertools.product(["supertrack", "supermimic"], "012", ["final", "imitation"], settings))
+        expected.add(("script", "", "reference", settings[0]))
+        for row in rows:
+            if row["fixture"] == fixture:
+                expected.remove((row["method"], row["seed"], row["stage"], float(row["setting"])))
+                fraction = int(row["contact_samples"]) / int(row["samples"])
+                assert fraction == float(row["contact_fraction"])
+                assert (fraction < 1) == (row["lost_grasp"] == "True")
+        assert not expected
 
 
 @pytest.mark.parametrize("method", ["supertrack", "supermimic"])

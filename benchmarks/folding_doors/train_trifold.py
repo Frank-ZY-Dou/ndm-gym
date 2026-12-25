@@ -11,6 +11,7 @@ import torch
 
 from ndm_gym.worldmodels.mjcf import MjcfLayout
 from .fixture import START, SUBSTEPS, make_model
+from .measure import ControlSamples
 from .train_drawer import DrawerTask, METHODS, build, train
 from .trifold import FRAME, LENGTH, MAX_GAP, THICKNESS, Trifold, cycle, panels
 
@@ -82,7 +83,8 @@ def evaluate(env, algo, widths, damping, record=None):
         task = algo.task
         prev = task.q.new_zeros(8)
         held = 0
-        success = lost = False
+        success = False
+        samples = ControlSamples()
         errors = []
         for step in range(round(10 / env.dt)):
             i = min(step, task.frames - 2)
@@ -98,7 +100,7 @@ def evaluate(env, algo, widths, damping, record=None):
                 success |= held * m.opt.timestep >= 0.5
             mujoco.mj_forward(m, d)
             errors.append(gap - widths[i + 1])
-            lost |= not env.grasped()
+            samples.sample(env)
             if record is not None:
                 record.append(d.qpos.copy())
             if success:
@@ -108,7 +110,7 @@ def evaluate(env, algo, widths, damping, record=None):
             success=bool(success),
             seconds=(step + 1) * env.dt,
             gap_cm=float(100 * gap),
-            lost_grasp=lost,
+            **samples.summary(),
             rmse_cm=float(100 * np.sqrt(np.mean(np.square(errors)))),
         )
     finally:

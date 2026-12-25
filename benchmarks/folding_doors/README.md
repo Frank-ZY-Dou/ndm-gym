@@ -93,6 +93,23 @@ the Panda. At 50 Hz the test checks two-finger contact, absence of other contact
 pin error below 0.1 mm and return to within 1 mm of closed. A second pass with the fingers open leaves
 the door closed.
 
+## Reproduce both pilots
+
+With the Panda assets installed, run from the repository root in a fresh Linux environment.
+The recorded CPU runs used Python 3.13.13, torch 2.15.0+cpu, NumPy 2.5.5 and MuJoCo 3.15.0.
+Use a new output directory. The runner uses one torch thread and deterministic algorithms.
+
+```sh
+OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 python -m benchmarks.folding_doors.cpu_pilot logs/cpu315
+diff -u benchmarks/folding_doors/episodes.csv logs/cpu315/episodes.csv
+```
+
+[episodes.csv](episodes.csv) contains 72 policy episodes and two scripted references.
+Filter by fixture, method, stage, seed and setting (drawer friction loss in N or door damping
+in N·s/m). For scripts, only contact and command statistics are recorded. The nominal settings
+are 1 N and 2 N·s/m respectively. Each run saves both checkpoints and the nominal final
+trajectory. Floating-point differences across systems can affect contact and subsequent motion.
+
 ## Drawer training pilot
 
 See [pilot results by seed](drawer_pilot.md) for the physical evaluations and contact checks.

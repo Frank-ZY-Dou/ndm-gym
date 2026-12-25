@@ -2,53 +2,52 @@
 
 | Goal | Configuration | Result |
 | --- | --- | --- |
-| Hold at least 90% of the calibrated opening for 0.5 s | NVIDIA H20, seeds 0, 1, 2 and rail damping 1, 2, 4 N·s/m | SuperTrack 9/9, SuperMimic 9/9 |
-| Retain both finger contacts at every control sample | Same nine episodes per method | SuperTrack 8/9, SuperMimic 2/9 |
+| Hold 90% of the calibrated 34.05 cm clear width (unrounded geometry) for 0.5 s within 10 s | MuJoCo 3.15.0, CPU training and inference, one settled grasp | Both methods and their imitation baselines succeeded in all nine episodes each |
 
-Imitation alone opened the door in all nine cases for each method. Neither final policy improved mean
-clear-width tracking RMSE at nominal damping over its imitation baseline.
+Each group contains three training seeds × three rail settings from one start.
+Each run uses one 200-transition demonstration, 300 model updates, 1,600 imitation updates
+and 100 imagined policy updates. Both checkpoints are reloaded from disk without selection.
+Imitation already reached the goal in every case. These offline runs cannot establish online sample efficiency.
 
-## Physical evaluation
+[Reproduce both tables](README.md#reproduce-both-pilots) · [Episode data](episodes.csv)
 
-The Panda starts in the same settled grasp for each evaluation. MuJoCo 4.1.0 steps the full fixture on CPU.
-The policy runs on one NVIDIA H20. At each 2 ms physics step the three panel footprints determine the
-widest gap. The target is 90% of 34.05 cm (using the unrounded stop geometry) continuously for 0.5 s
-within 10 s. The arm is excluded from clearance. A lost contact means at least one 50 Hz sample lacked
-active contact between the handle and both fingers. This need not mean the handle was permanently dropped.
+## Results by seed
 
-Each final cell gives simulated seconds to success, final clear width in cm and clear-width RMSE in cm.
-The imitation column gives RMSE in cm before the model-based updates for both methods. A dagger marks
-loss of contact. These are the last checkpoints, with no selection. All conditions share a single start.
+Cells show simulated seconds to success / final opening (cm) / tracking RMSE (cm) / two-finger contact (%).
+A dagger marks at least one 50 Hz sample without both fingers on the handle.
+The imitation checkpoints agree across methods at every setting and are shown once.
 
-| Seed | Damping (N·s/m) | SuperTrack | SuperMimic | Imitation |
+| Seed | Rail damping (N·s/m) | SuperTrack | SuperMimic | Imitation |
 | --- | --- | --- | --- | --- |
-| 0 | 1 | 3.00 / 33.67 / 0.189 | 3.02 / 33.59 / 0.087 | 0.075 |
-| 0 | 2 | 3.00 / 33.67 / 0.187 | 3.04 / 33.60 / 0.103 | 0.074 |
-| 0 | 4 | 3.00 / 33.67 / 0.181 | 3.04 / 33.57 / 0.110 † | 0.074 |
-| 1 | 1 | 3.00 / 33.73 / 0.236 | 3.02 / 33.58 / 0.332 † | 0.078 |
-| 1 | 2 | 3.00 / 33.73 / 0.234 | 3.02 / 33.58 / 0.331 † | 0.074 |
-| 1 | 4 | 3.00 / 33.72 / 0.230 | 3.02 / 33.58 / 0.331 † | 0.075 |
-| 2 | 1 | 3.00 / 33.66 / 0.430 | 3.08 / 33.14 / 1.564 † | 0.227 |
-| 2 | 2 | 3.00 / 33.62 / 0.485 † | 3.06 / 33.38 / 0.866 † | 0.246 † |
-| 2 | 4 | 3.02 / 33.64 / 0.503 | 3.06 / 33.40 / 0.932 † | 0.272 |
+| 0 | 1 | 3.00 / 33.65 / 0.169 / 100.0% | 3.02 / 33.55 / 0.116 / 100.0% | 3.00 / 33.66 / 0.075 / 100.0% |
+| 0 | 2 | 3.00 / 33.65 / 0.166 / 100.0% | 3.02 / 33.55 / 0.116 / 100.0% | 3.00 / 33.66 / 0.074 / 100.0% |
+| 0 | 4 | 3.02 / 33.69 / 0.160 / 100.0% | 3.02 / 33.55 / 0.116 / 100.0% | 3.02 / 33.70 / 0.073 / 100.0% |
+| 1 | 1 | 3.02 / 33.73 / 0.295 / 100.0% | 3.04 / 33.46 / 0.263 / 98.7% † | 3.02 / 33.62 / 0.079 / 100.0% |
+| 1 | 2 | 3.02 / 33.73 / 0.293 / 100.0% | 3.04 / 33.46 / 0.263 / 98.7% † | 3.02 / 33.66 / 0.077 / 100.0% |
+| 1 | 4 | 3.02 / 33.68 / 0.288 / 100.0% | 3.04 / 33.45 / 0.263 / 98.7% † | 3.02 / 33.68 / 0.074 / 100.0% |
+| 2 | 1 | 3.02 / 33.54 / 1.886 / 96.0% † | 3.04 / 33.40 / 0.308 / 98.7% † | 3.00 / 33.61 / 0.205 / 99.3% † |
+| 2 | 2 | 3.02 / 33.54 / 1.898 / 95.4% † | 3.04 / 33.41 / 0.308 / 100.0% | 3.00 / 33.58 / 0.216 / 99.3% † |
+| 2 | 4 | 3.02 / 33.59 / 1.892 / 98.0% † | 3.04 / 33.39 / 0.288 / 99.3% † | 3.02 / 33.56 / 0.245 / 99.3% † |
 
-CPU replay of all six final policies preserved all 18 successes and completion times. One contact flag
-changed. SuperTrack seed 2 at 1 N·s/m lost contact on CPU replay and retained it with H20 inference.
+## Nominal action change
 
-## World model and budget
+Mean absolute change between consecutive 50 Hz commands, averaged over seven arm joints and
+then over seeds for final policies. The script covers the demonstration including its dwell.
+Policy episodes stop on success. The gripper is measured separately in native command units.
 
-The shared reference is the opening half of the scripted cycle (200 physical transitions including
-the dwell). It is generated once at 2 N·s/m. Each run uses 300 model updates, 1,600 imitation updates
-and 100 policy updates with the [drawer training settings](README.md#drawer-training-pilot).
-The second and fourth joint command scales are 1.30 rad to accommodate the longer pull. The control
-prior remains zero. The next reference pose stays at the final target after the clip ends.
+| Source | Arm (mrad/step) | Gripper (units/step) |
+| --- | --- | --- |
+| Script | 1.846 | 0.000 |
+| SuperTrack | 2.485 | 0.000 |
+| SuperMimic | 2.492 | 0.000 |
+
+## Physical model
+
+Measured width is the widest gap between panel footprints, excluding the arm.
+The second and fourth joint command scales are 1.30 rad.
 
 The general MJCF world model does not implement pin constraints. For imagined rollouts only, use
 nine Panda coordinates and rail displacement with their velocities. The model learns the effect of
 the folded panels from full-physics transitions. It cannot predict independent hinge motion or pin
 error. The policy tracks arm pose and a differentiable ideal clearance derived from rail travel and
-the synchronized Z geometry. The maximum difference from measured clearance on the demonstration was
-0.003 mm. This check covers the reference trajectory only. Evaluation always uses measured panel geometry.
-
-This fixed-budget offline pilot does not measure how many online transitions are needed to reach
-90% validation success.
+the synchronized Z geometry. Physical evaluation uses the full model.
