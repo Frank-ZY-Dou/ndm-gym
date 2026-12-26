@@ -12,7 +12,7 @@ START = np.array([0, 0.35, 0, -1.65, 0, 2.0, np.pi / 4])
 SUBSTEPS = 10
 
 
-def make_model(fixture_name):
+def make_model(fixture_name, *, rail_layout=False):
     path = panda_path()
     root = ET.parse(path).getroot()
     root.find("compiler").set("meshdir", str(path.parent / "assets"))
@@ -24,6 +24,13 @@ def make_model(fixture_name):
     grip.set("gainprm", str(1500 * 0.04 / 255))
     grip.set("biasprm", "0 -1500 -40")
     fixture = ET.parse(Path(__file__).with_name(fixture_name))
+    if rail_layout:
+        # Only for extracting a reduced MjcfLayout. Never step this model.
+        if fixture_name != "trifold.xml":
+            raise ValueError("Only the synchronized trifold supports rail reduction")
+        frame = fixture.find("worldbody/body[@name='frame']")
+        frame.remove(frame.find("body[@name='first']"))
+        fixture.getroot().remove(fixture.find("equality"))
     root.find("worldbody").extend(fixture.find("worldbody"))
     if fixture.find("equality") is not None:
         root.find("equality").extend(fixture.find("equality"))
