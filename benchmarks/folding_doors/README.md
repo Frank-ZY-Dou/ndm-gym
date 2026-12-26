@@ -97,6 +97,7 @@ the door closed.
 
 With the Panda assets installed, run from the repository root in a fresh Linux environment.
 The recorded CPU runs used Python 3.13.13, torch 2.15.0+cpu, NumPy 2.5.5 and MuJoCo 3.15.0.
+Only `cpu_pilot` checks MuJoCo's version. The other commands on this page use the installed version.
 Use a new output directory. The runner uses one torch thread and deterministic algorithms.
 
 ```sh
@@ -161,11 +162,12 @@ limitations of the reduced world model. The trainer shares one opening demonstra
 both methods and all seeds. Use a fresh output directory. The default device is CPU.
 
 ```sh
-python -m benchmarks.folding_doors.train_trifold --device cuda --seeds 0 1 2 --output logs/trifold
+python -m benchmarks.folding_doors.train_trifold --seeds 0 1 2 --output logs/trifold
 python -m benchmarks.folding_doors.eval_trifold logs/trifold/supertrack-0/final.pt
 python -m benchmarks.folding_doors.eval_trifold logs/trifold/supermimic-0/final.pt
 python -m pytest -q tests/test_trifold_training.py
 ```
 
-Add `--device cuda` to the replay commands to use GPU inference. Add `--record path.npy` to
-save the nominal rollout's 13 physical joint positions at each 50 Hz control sample.
+Add `--device cuda` to the training command to train on a GPU. Add it to the replay commands for GPU
+inference. Add `--record path.npy` to save the nominal rollout's 13 physical joint positions at each
+50 Hz control sample.

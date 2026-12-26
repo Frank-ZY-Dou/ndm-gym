@@ -5,10 +5,22 @@
 | Hold 90% of the calibrated 34.05 cm clear width (unrounded geometry) for 0.5 s within 10 s | MuJoCo 3.15.0, CPU training and inference, one settled grasp | Both methods and their imitation baselines succeeded in all nine episodes each |
 
 Each group contains three training seeds × three rail settings from one start.
+
+| Measure | SuperTrack | SuperMimic | Imitation (shared) |
+| --- | --- | --- | --- |
+| Episodes that opened the door | 9/9 | 9/9 | 9/9 |
+| Episodes with two-finger contact at every sample | 6/9 | 4/9 | 6/9 |
+| Control samples without two-finger contact | 16 of 1,357 (1.18%) | 9 of 1,365 (0.66%) | 3 of 1,355 (0.22%) |
+| Tracking RMSE (cm), mean (range) | 0.783 (0.160–1.898) | 0.227 (0.116–0.308) | 0.124 (0.073–0.245) |
+| Simulated time to success (s), mean (range) | 3.02 (3.00–3.02) | 3.03 (3.02–3.04) | 3.01 (3.00–3.02) |
+
+With three seeds and three settings each from one start, differences between the methods are not established.
+
 Each run uses one 200-transition demonstration, 300 model updates, 1,600 imitation updates
 and 100 imagined policy updates. Both checkpoints are reloaded from disk without selection.
 Imitation already reached the goal in every case. These offline runs cannot establish online sample efficiency.
-The imagined updates raised the tracking RMSE over imitation in every episode, for both methods.
+With this fixed budget, the final policies have higher tracking RMSE than the imitation policy they start from. This
+holds in 18 of 18 episodes here and in 36 of 36 over both pilots.
 
 [Reproduce both tables](README.md#reproduce-both-pilots) · [Episode data](episodes.csv)
 
@@ -33,15 +45,16 @@ The imitation checkpoints agree across methods at every setting and are shown on
 ## Nominal action change
 
 Mean absolute change between consecutive 50 Hz commands, averaged over seven arm joints and
-then over seeds for final policies. The script covers the demonstration including its dwell.
-Policy episodes stop on success. The gripper is measured separately in native command units.
+then over seeds for policies. The script's 200 samples include its 0.8 s dwell. Policy episodes stop
+on success. The imitation row is therefore the baseline for the final policies. The gripper is
+measured separately in native command units.
 
-| Source | Arm (mrad/step) | Gripper (units/step) |
-| --- | --- | --- |
-| Script | 1.846 | 0.000 |
-| Script, first 150 steps (policy episodes: 150 to 152) | 2.457 | 0.000 |
-| SuperTrack | 2.485 | 0.000 |
-| SuperMimic | 2.492 | 0.000 |
+| Source | Samples per episode | Arm (mrad/step) | Gripper (units/step) |
+| --- | --- | --- | --- |
+| Script | 200 | 1.85 | 0.00 |
+| SuperTrack | 150–151 | 2.49 | 0.00 |
+| SuperMimic | 151–152 | 2.49 | 0.00 |
+| Imitation | 150–151 | 2.47 | 0.00 |
 
 ## Physical model
 

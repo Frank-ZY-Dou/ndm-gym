@@ -2,8 +2,10 @@
 
 import csv
 import itertools
+import re
 import sys
 from dataclasses import replace
+from operator import itemgetter
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -50,6 +52,73 @@ def test_cpu_pilot_coverage():
                 assert fraction == float(row["contact_fraction"])
                 assert (fraction < 1) == (row["lost_grasp"] == "True")
         assert not expected
+
+
+@pytest.mark.parametrize(
+    ("page", "fixture", "settings", "nominal"),
+    [("drawer_pilot.md", "drawer", ["0.5", "1.0", "2.0"], "1.0"), ("trifold_pilot.md", "trifold", ["1.0", "2.0", "4.0"], "2.0")],
+)
+def test_pilot_pages_match_episodes(page, fixture, settings, nominal):
+    """Recompute every table cell of the pilot pages from episodes.csv, in the pages' own format."""
+    folder = Path(panda.__file__).parent
+    with (folder / "episodes.csv").open() as stream:
+        episodes = list(csv.DictReader(stream))
+    rows = [row for row in episodes if row["fixture"] == fixture]
+    text = (folder / page).read_text(encoding="utf-8")
+    blocks = [block.splitlines() for block in re.findall(r"(?:^\|.*\|\n)+", text + "\n", re.M)]
+    # The first table states the goal. Drop each separator row.
+    _, measures, by_seed, actions = ([[cell.strip() for cell in line.strip("|").split("|")] for line in block[:1] + block[2:]] for block in blocks)
+
+    def pick(method, stage):
+        return [row for row in rows if (row["method"], row["stage"]) == (method, stage)]
+
+    def span(group, key, digits):
+        values = [float(row[key]) for row in group]
+        return f"{np.mean(values):.{digits}f} ({min(values):.{digits}f}–{max(values):.{digits}f})"
+
+    def lost(group):
+        total = sum(int(row["samples"]) for row in group)
+        missing = total - sum(int(row["contact_samples"]) for row in group)
+        return f"{missing} of {total:,} ({100 * missing / total:.2f}%)"
+
+    def episode(row):
+        contact = 100 * int(row["contact_samples"]) / int(row["samples"])
+        dagger = " †" if row["contact_samples"] != row["samples"] else ""
+        return f"{float(row['seconds']):.2f} / {float(row['opening_cm']):.2f} / {float(row['rmse_cm']):.3f} / {contact:.1f}%{dagger}"
+
+    def action(group):
+        counts = sorted({int(row["samples"]) for row in group})
+        samples = f"{counts[0]}–{counts[-1]}" if len(counts) > 1 else str(counts[0])
+        return [samples, *(f"{np.mean([float(row[key]) for row in group]):.2f}" for key in ("arm_mrad", "gripper_delta"))]
+
+    groups = [pick("supertrack", "final"), pick("supermimic", "final"), pick("supertrack", "imitation")]
+    assert [len(group) for group in groups] == [9, 9, 9]
+    assert [row | {"method": ""} for row in groups[2]] == [row | {"method": ""} for row in pick("supermimic", "imitation")]
+
+    for header in (measures[0][1:], by_seed[0][2:]):
+        assert header[:2] == ["SuperTrack", "SuperMimic"] and header[2].startswith("Imitation") and len(header) == 3
+    assert [row[1:] for row in measures[1:]] == [
+        [f"{sum(row['success'] == 'True' for row in group)}/{len(group)}" for group in groups],
+        [f"{sum(row['contact_samples'] == row['samples'] for row in group)}/{len(group)}" for group in groups],
+        [lost(group) for group in groups],
+        [span(group, "rmse_cm", 3) for group in groups],
+        [span(group, "seconds", 2) for group in groups],
+    ]
+
+    assert by_seed[1:] == [
+        [seed, f"{float(setting):g}", *(episode(row) for group in groups for row in group if (row["seed"], row["setting"]) == (seed, setting))]
+        for seed, setting in itertools.product("012", settings)
+    ]
+
+    at_nominal = [pick("script", "reference")] + [[row for row in group if row["setting"] == nominal] for group in groups]
+    names = ["Script", "SuperTrack", "SuperMimic", "Imitation"]
+    assert actions[1:] == [[name, *action(group)] for name, group in zip(names, at_nominal, strict=True)]
+
+    run = itemgetter("fixture", "method", "seed", "setting")
+    start = {run(row): float(row["rmse_cm"]) for row in episodes if row["stage"] == "imitation"}
+    above = [row["fixture"] for row in episodes if row["stage"] == "final" and float(row["rmse_cm"]) > start[run(row)]]
+    words = " ".join(text.split())
+    assert f" {above.count(fixture)} of 18 episodes" in words and f" {len(above)} of 36 " in words
 
 
 @pytest.mark.parametrize("method", ["supertrack", "supermimic"])
