@@ -211,8 +211,20 @@ across resumes. For SimToolReal, that is rl_games' frame count. For SuperTrack a
   - its domain randomization, observation and action delays, pose noise and random pushes on the tool;
   - its action, with one change for every condition: the arm's moving average at 1.0, not 0.1 (below).
 
-  Per task, its environment is given the task's tool and goal sequence (`task.env.objectName`, `task.env.useFixedGoalStates`),
-  in place of its procedural shapes and random goals. Stage 2 checks that these options train as they evaluate.
+  Per task, its environment is given what its own DexToolBench evaluation (`dextoolbench/eval_isaacsim.py`) gives it, in
+  place of its procedural shapes and random goals: the task's tool and scale, the goals as a fixed trajectory that ends the
+  episode after the last, the task's start pose and the arm's higher start, on its default table
+  (`simtoolreal/train_task.py`, which runs its `train.py` unmodified). This differs from the world-model methods' training
+  in three ways:
+  - the tool starts at the task's start pose without position noise (its code turns the noise off with a fixed start
+    pose), where theirs is shifted by up to 0.1 m;
+  - it trains without the nail, on the table its evaluation uses by default; the strike is measured when its policies are
+    scored in MuJoCo-Warp;
+  - its curriculum is its own: it tightens after 3 goals on average.
+
+  Its budget is matched at epoch 339 of 24,576 environments × 16 steps (133.3M frames), the world-model methods' 65k
+  iterations (133.2M simulator steps). SAPG saves checkpoints at `save_frequency` × k² epochs, so with `save_frequency=339`
+  they fall at 1, 4, 9, … times the budget, and it also trains on past it, to 64 times.
 
   Its policies are evaluated in its own simulator. They are also evaluated in this study's MuJoCo-Warp scene, as
   `benchmarks/xhand_tracking/nablapo/warp_eval.py` does for NablaPO, so that every condition is scored on the same physics.
