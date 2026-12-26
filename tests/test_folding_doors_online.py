@@ -357,10 +357,11 @@ def test_the_test_of_a_set_that_ends_on_failure(tmp_path, monkeypatch):
     for job in counted:
         write_run(tmp_path, job, 5000, 18, 2.0)
     examined = []
-    monkeypatch.setattr(online_study, "examine", lambda root, job, env: examined.append(job) or ([{"row": 1}], {"line": 2}))
+    monkeypatch.setattr(conditions, "ENVS", {name: lambda name=name: name for name in FIXTURES})  # stand-ins: the Panda's files are not needed
+    monkeypatch.setattr(online_study, "examine", lambda root, job, env: examined.append((job, env)) or ([{"row": 1}], {"line": 2}))
     monkeypatch.setattr(sys, "argv", ["online_study", "test", str(tmp_path), "--velocity", "end", "--end-on-failure"])
     online_study.main()
-    assert examined == counted
+    assert examined == [(job, job.fixture) for job in counted]
     folder = tmp_path / "end-end_on_failure"
     assert (folder / "online_runs.csv").read_text() == "line\n" + "2\n" * 12 and (folder / "online_test.csv").read_text() == "row\n" + "1\n" * 12
     path, changed = tmp_path / counted[0].path / "config.json", counted[0]
