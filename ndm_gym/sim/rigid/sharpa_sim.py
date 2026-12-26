@@ -177,7 +177,7 @@ class SharpaSim:
         S1 = unflatten_state(s1, task.nq)
         fk1 = fk(S1[0])
         r, self.ts, reached, m = task.transition(S1, fk1, self.ts, u, self.impulse if self.has_nail else None)
-        term = bad | task.termination(S1, fk1, self.ts)
+        term = bad | task.termination(S1, fk1)
         self.since = torch.where(reached, 0, self.since + 1)
         self.t = self.t + 1
         done = term | (self.ts.g >= task.num_goals) | (self.since >= self.goal_timeout)

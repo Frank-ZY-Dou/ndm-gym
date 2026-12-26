@@ -207,23 +207,6 @@ def test_termination(setup):
     assert bool(task.termination(S_fallen, task.fk(S_fallen[0]))) and float(task.soft_termination(S_fallen, task.fk(S_fallen[0]))) > 0.9
 
 
-def test_drop_termination(setup):
-    """ToolCfg.drop_margin: a lifted tool back within the margin of the start pose's height ends the episode; an unlifted
-    one there, a lifted one above it, and any without the option (or without the task's state) do not."""
-    model, scene, task = setup
-    z = float(GOALS[0, 2])
-    with pytest.raises(ValueError):
-        ToolTask(task.scene, task.kin, GOALS, ToolCfg(drop_margin=0.03))
-    drop = ToolTask(task.scene, task.kin, GOALS, ToolCfg(drop_margin=0.03), start_z=z - 0.1)
-    S_down, S_up = (tool_at(model, scene, GOALS[0] + np.array([0, 0, dz, 0, 0, 0, 0])) for dz in (-0.09, -0.05))
-    ts = drop.start_state(S_down, drop.fk(S_down[0]), torch.zeros(1, 29))
-    held = ts._replace(lifted=torch.ones_like(ts.lifted))
-    for t, S, s, want in ((drop, S_down, held, True), (drop, S_down, ts, False), (drop, S_up, held, False), (task, S_down, held, False)):
-        fk = t.fk(S[0])
-        assert bool(t.termination(S, fk, s)) == want and (float(t.soft_termination(S, fk, s)) > 0.5) == want
-    assert not bool(drop.termination(S_down, drop.fk(S_down[0])))
-
-
 def strike_task(task, point=(0.05, 0.0, -0.01)):
     """The fixture's task with goal 1 a strike goal, J_min 0.08 N s, the nail's top at goal 1's striking point."""
     nail = GOALS[1, :3] + np.array(point)  # goal 1's rotation is the identity

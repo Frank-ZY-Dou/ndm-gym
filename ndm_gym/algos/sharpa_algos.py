@@ -241,7 +241,7 @@ class SharpaSuperMimic:
         task = self.task
         fk = task.fk(S[0])
         r, ts, _, _ = task.transition(S, fk, ts, u, self.impulse(S0, S))
-        return fk, ts, r, task.soft_termination(S, fk, ts), task.critic_features(S, fk, ts, self.goal_frames)
+        return fk, ts, r, task.soft_termination(S, fk), task.critic_features(S, fk, ts, self.goal_frames)
 
     def imag_step(self, S, fk, ts: ToolState, x: torch.Tensor):
         """One imagined step from the state ``S`` with the features ``x`` (the observation and the goal there, the policy's
@@ -354,7 +354,7 @@ class SharpaSuperTrack(SharpaSuperMimic):
         fk = task.fk(S[0])
         j = self.impulse(S0, S)
         r, ts, _, m = task.transition(S, fk, ts, u, j)
-        return fk, ts, self.w * task.st_errors(S, ts, m, j), task.soft_termination(S, fk, ts), r, task.critic_features(S, fk, ts, self.goal_frames)
+        return fk, ts, self.w * task.st_errors(S, ts, m, j), task.soft_termination(S, fk), r, task.critic_features(S, fk, ts, self.goal_frames)
 
     def st_step(self, S, ts: ToolState, x: torch.Tensor, noise: torch.Tensor):
         """One imagined step (``_st_act`` then ``_st_task``, two compiled graphs as SuperMimic's step)."""

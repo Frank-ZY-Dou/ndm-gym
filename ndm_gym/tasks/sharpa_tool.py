@@ -142,9 +142,6 @@ class ToolCfg:
     success_steps: int = 10  # DexToolBench's evaluation: 1
     fall_z: float = 0.1  # m, the tool's height below which the episode ends
     hand_far: float = 1.5  # m, a fingertip's distance from the tool beyond which it ends
-    # this study's, for training only (not SimToolReal's): a lifted tool back within drop_margin of its start pose's height
-    # (on the table) ends the episode, which otherwise runs out goal_timeout with the tool on the table (None: off)
-    drop_margin: float | None = None  # m
     arm_moving_average: float = 1.0  # SimToolReal: 0.1 (benchmarks/sharpa_tool_use/README.md, "The arm's speed")
     hand_moving_average: float = 0.1
     dof_speed_scale: float = 1.5  # rad/s, the arm targets' largest speed
@@ -168,13 +165,10 @@ class ToolTask:
     NUM_TIPS = 5
 
     def __init__(self, scene: SharpaScene, kin: ToolKinematics, goals, cfg: ToolCfg | None = None, tolerance: float = 0.075,
-                 device: str = "cpu", strike: StrikeSpec | None = None, start_z: float | None = None):  # fmt: skip
+                 device: str = "cpu", strike: StrikeSpec | None = None):  # fmt: skip
         from ..robots.sharpa_scene import KEYPOINT_SCALE
 
         cfg = ToolCfg() if cfg is None else cfg
-        if cfg.drop_margin is not None and start_z is None:
-            raise ValueError("ToolCfg.drop_margin needs the start pose's height (start_z)")
-        self.start_z = start_z  # the task's start pose's height (m), which ToolCfg.drop_margin reads
         self.scene, self.kin, self.cfg, self.device, self.strike = scene, kin, cfg, device, strike
         long = lambda x: torch.tensor(x, dtype=torch.long, device=device)  # noqa: E731
         f32 = lambda x: torch.tensor(x, dtype=torch.float32, device=device)  # noqa: E731
@@ -307,25 +301,19 @@ class ToolTask:
         m["z_lift"], m["near_goal"], m["struck_now"], m["zone"], m["seg"] = z_lift, near_goal, struck_now, zone, seg
         return r, ts1, reached, m
 
-    def termination(self, S, fk, ts: ToolState | None = None) -> torch.Tensor:
-        """SimToolReal's: the tool below ``fall_z``, or a fingertip farther than ``hand_far`` from it; with
-        ``ToolCfg.drop_margin`` and the task's state ``ts`` at ``S``, also a lifted tool back on the table (``dropped``)."""
+    def termination(self, S, fk) -> torch.Tensor:
+        """SimToolReal's: the tool below ``fall_z``, or a fingertip farther than ``hand_far`` from it."""
         P, _ = fk
         p = S[0][..., self.tq : self.tq + 3]
         far = norm(P[..., 1:, :] - p.unsqueeze(-2)).amax(-1)
-        term = (p[..., 2] < self.cfg.fall_z) | (far > self.cfg.hand_far)
-        if self.cfg.drop_margin is not None and ts is not None:
-            term = term | (ts.lifted & (p[..., 2] < self.start_z + self.cfg.drop_margin))
-        return term
+        return (p[..., 2] < self.cfg.fall_z) | (far > self.cfg.hand_far)
 
-    def soft_termination(self, S, fk, ts: ToolState | None = None, width: float = 0.02) -> torch.Tensor:
+    def soft_termination(self, S, fk, width: float = 0.02) -> torch.Tensor:
         """The termination's probability with its thresholds as sigmoids, differentiable in the state."""
         P, _ = fk
         p = S[0][..., self.tq : self.tq + 3]
         far = norm(P[..., 1:, :] - p.unsqueeze(-2)).amax(-1)
         alive = (1 - torch.sigmoid((self.cfg.fall_z - p[..., 2]) / width)) * (1 - torch.sigmoid((far - self.cfg.hand_far) / width))
-        if self.cfg.drop_margin is not None and ts is not None:
-            alive = alive * (1 - ts.lifted.float() * torch.sigmoid((self.start_z + self.cfg.drop_margin - p[..., 2]) / width))
         return 1 - alive
 
     # ------------------------------------------------------------------ the policy's inputs

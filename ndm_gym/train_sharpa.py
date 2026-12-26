@@ -43,8 +43,8 @@ LOG_COLUMNS = ("iteration", "wall_h", "sim_steps", "wm_loss", "pi_loss", "v_loss
 SHARPA_DEFAULTS = {"algo": "supermimic", "num_envs": 4096, "iterations": 20_000, "lr_decay_iters": 20_000, "buffer_steps": 256,
                    "warmup_steps": 32, "wm_only_iters": 300, "horizon": 16, "goal_frames": 3, "wm_hidden": [1024, 1024, 1024],
                    "wm_batches": 4, "amp": "none"}  # fmt: skip
-RESUME_MATCH = ("algo", "tool", "task", "strike", "fused_adam", "update_graphs", "pi_opt", "wm_opt", "pi_ema", "arm_moving_average", "drop_margin")
-RESUME_ADDED = {"strike": False, "drop_margin": None}  # RESUME_MATCH's options added after the first runs: a checkpoint without one ran at this
+RESUME_MATCH = ("algo", "tool", "task", "strike", "fused_adam", "update_graphs", "pi_opt", "wm_opt", "pi_ema", "arm_moving_average")
+RESUME_ADDED = {"strike": False}  # RESUME_MATCH's options added after the first runs: a checkpoint without one ran at this
 # hand_fast's options this training does not implement: hand training's own (train_robomimic.HAND_ONLY) and the collection's
 # (its simulator steps with masked resets and a synchronization around the physics)
 NOT_HERE = ("compile_updates", "compile_collect", "compile_rollout", "sm_reuse_input", "st_no_imag_r", "wm_palm_fk", "phase_times",
@@ -93,12 +93,6 @@ def parse_args(argv: list[str] | None = None):
     parser.add_argument("--tol_increment", type=float, default=0.9)
     parser.add_argument("--tol_interval", type=int, default=3000, help="iterations between the curriculum's changes")
     parser.add_argument("--tol_threshold", type=float, default=3.0, help="the mean goals of the last episodes that lower the tolerance")
-    parser.add_argument(
-        "--drop_margin",
-        type=float,
-        default=None,
-        help="this study's, in training only: a lifted tool back within this of its start height ends the episode (m; off)",
-    )
     parser.add_argument("--nconmax", type=int, default=128, help="MuJoCo-Warp's contacts per world")
     parser.add_argument("--njmax", type=int, default=1024, help="MuJoCo-Warp's constraint rows per world")
     parser.add_argument("--ckpt_keep", action="store_true", help="also keep ckpt_<iteration>.pt at every --ckpt_every (the policy and its arguments)")
@@ -145,10 +139,10 @@ def parse_args(argv: list[str] | None = None):
 
 
 def build(scene_path: str, goals_path: str, device: str, arm_moving_average: float = 1.0, tolerance: float = 0.075, success_steps: int = 10,
-          strike: bool = False, strike_scene: str | None = None, strike_gate: bool = True, drop_margin: float | None = None):  # fmt: skip
+          strike: bool = False, strike_scene: str | None = None, strike_gate: bool = True):  # fmt: skip
     """The compiled scene, its task (tasks.sharpa_tool.ToolTask) and the task's start pose. ``strike``: with the strike
     (a StrikeSpec from the nail and the strike goals of ``strike_scene``, by default the scene; J_min the tool's mass times
-    J_MIN_SPEED); ``strike_gate`` and ``drop_margin``: ToolCfg's."""
+    J_MIN_SPEED); ``strike_gate``: ToolCfg's."""
     import mujoco
 
     from ndm_gym.robots.sharpa_scene import J_MIN_SPEED, SharpaScene, load_goals, nail_top, striking_point
@@ -159,19 +153,14 @@ def build(scene_path: str, goals_path: str, device: str, arm_moving_average: flo
     scene = SharpaScene.from_model(model)
     start, goals = load_goals(goals_path)
     kin = ToolKinematics(MjcfLayout.from_model(model), (scene.palm_body, *scene.tip_bodies)).to(device)
-    cfg = ToolCfg(
-        arm_moving_average=float(arm_moving_average),
-        success_steps=int(success_steps),
-        strike_gate=bool(strike_gate),
-        drop_margin=None if drop_margin is None else float(drop_margin),
-    )
+    cfg = ToolCfg(arm_moving_average=float(arm_moving_average), success_steps=int(success_steps), strike_gate=bool(strike_gate))
     spec = None
     if strike:
         sm = model if strike_scene is None else mujoco.MjModel.from_xml_path(strike_scene)
         ss = SharpaScene.from_model(sm)
         spec = StrikeSpec(tuple(float(x) for x in striking_point(sm, ss, goals)), tuple(float(x) for x in nail_top(sm, ss)),
                           tuple(ss.strike_goals), ss.tool_mass * J_MIN_SPEED)  # fmt: skip
-    return model, ToolTask(scene, kin, goals, cfg, tolerance=tolerance, device=device, strike=spec, start_z=float(start[2])), start
+    return model, ToolTask(scene, kin, goals, cfg, tolerance=tolerance, device=device, strike=spec), start
 
 
 def main(argv: list[str] | None = None):
@@ -220,7 +209,7 @@ def main(argv: list[str] | None = None):
     with open(os.path.join(args.log_dir, "args.json"), "w") as f:
         json.dump(vars(args), f, indent=2)
 
-    model, task, start = build(args.scene, args.goals, dev, args.arm_moving_average, args.tolerance, strike=args.strike, drop_margin=args.drop_margin)
+    model, task, start = build(args.scene, args.goals, dev, args.arm_moving_average, args.tolerance, strike=args.strike)
     sim = SharpaSim(model, task, start, args.num_envs, dev, nconmax=args.nconmax, njmax=args.njmax, goal_timeout=args.goal_timeout,
                     z_offset=args.z_offset, xy_noise=args.xy_noise, z_noise=args.z_noise, arm_noise=args.arm_noise,
                     hand_noise=args.hand_noise, stagger=True)  # fmt: skip
