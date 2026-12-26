@@ -5,7 +5,7 @@ tasks each, with options beside them); both methods are on offer for every task.
 
 - `ndm-train --config NAME` runs one; `train_hoi`, `train_hand`, `train_muscles`, `train_quadrotor`, `train_quadruped`,
   `train_robomimic`, `train_animal` and `train_humanoid` take `--config` too;
-  `train_door_full` and `train_adroit` take the options as given in their rows.
+  `train_door_full`, `train_adroit` and the drawer and folding door's study take the options as given in their rows.
 - Options given beside it take precedence.
 - `--config list` prints the names with what each measured.
 
@@ -59,6 +59,8 @@ The numbers beside the names are summaries. The full numbers with spreads are on
 | Task | Goal | SuperTrack | SuperMimic |
 |---|---|---|---|
 | **Manipulation**, smooth targets, one demonstration (`train_robomimic`, add `--task`) | most accurate, and time to the target | `robomimic-supertrack`: object 0.25 / 0.86 / 2.05 mm at a success rate of 100 / 100 / 100 % (Lift / Square / Transport); the target in 1.03 / 2.12 / 7.90 min (A100 40GB SXM4) | `robomimic-supermimic`: 0.58 / 1.97 / 2.68 mm at 100 / 100 / 99.9 %; 1.11 / 4.53 / 21.93 min |
+| **Drawer and folding door**, without imitation (`benchmarks.folding_doors.online_study run`; on CPU, Xeon Platinum 8357B) | fewest online transitions, drawer | `--fixtures drawer`: 5,000 / 5,000 / 5,000 transitions (actor rate 0.00003, seeds 0-2) | `--fixtures drawer --velocity mean --end-on-failure`: 10,000 / 15,000 / 5,000 (0.00003) |
+| | fewest online transitions, door | `--fixtures trifold`: 5,000 / 10,000 / 10,000 transitions (0.00003) | `--fixtures trifold --velocity mean`: 10,000 / 20,000 / 5,000 (0.00003) |
 
 ## Quadrupeds and animals
 

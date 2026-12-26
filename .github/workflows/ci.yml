@@ -45,6 +45,7 @@ jobs:
           tests/test_multibody_rf.py tests/test_multibody_contact_options.py
           tests/test_folding_doors.py tests/test_trifold.py tests/test_drawer_training.py tests/test_trifold_training.py
           tests/test_folding_doors_online.py
+          tests/test_folding_doors_results.py
         env:
           OMP_NUM_THREADS: "1"
           MKL_NUM_THREADS: "1"

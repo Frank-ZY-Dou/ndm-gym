@@ -40,5 +40,37 @@ These commands use scripted controls in MuJoCo. With the fingers open, both mech
 
 ## SuperTrack and SuperMimic on both fixtures
 
-Both methods learn to open the fixtures offline from one scripted demonstration, on the CPU. The pilots are evaluated in MuJoCo:
-[drawer](../../benchmarks/folding_doors/drawer_pilot.md), [door](../../benchmarks/folding_doors/trifold_pilot.md).
+Both methods learn to open the fixtures from one demonstration. They train first offline, then online in simulated episodes. The target is a
+policy that opens at least 18 of 20 conditions with other masses and rail loads. How many online transitions does each need to reach it?
+
+| goal | configuration | result |
+| --- | --- | --- |
+| open both fixtures before the first online transition | SuperTrack or SuperMimic with the pilots' imitation | at least 18 of 20 validation conditions in all 24 runs |
+| open the drawer without imitation, fewest online transitions | SuperTrack, main set, episodes up to 10&nbsp;s, actor rate 0.00003 | 5,000 / 5,000 / 5,000 transitions (three seeds, CPU) |
+| open the door without imitation, fewest online transitions | SuperTrack, main set, episodes up to 10&nbsp;s, actor rate 0.00003 | 5,000 / 10,000 / 10,000 transitions (three seeds, CPU) |
+
+With imitation both methods open both fixtures before the first online transition. Without it SuperTrack needs fewer online transitions than
+SuperMimic in three of four cases when a training episode may last 10 s, and in three of four when a failed episode ends. In the other two
+cases their ranges overlap.
+
+Without imitation, seeds 0 / 1 / 2:
+
+| set · fixture · training episodes | SuperTrack | SuperMimic | difference of the means |
+| --- | --- | --- | --- |
+| main · drawer · up to 10 s | 5,000 / 5,000 / 5,000 | 15,000 / 45,000 / 15,000 <sup>a</sup> | 20,000 |
+| main · drawer · end at a failure | 5,000 / 5,000 / 5,000 | 20,000 / 30,000 / 15,000 | 16,667 |
+| main · door · up to 10 s | 5,000 / 10,000 / 10,000 | 90,000 / >100,000&nbsp;(4/20) / 55,000 | at least 73,333 |
+| main · door · end at a failure | 10,000 / 10,000 / 15,000 | >100,000&nbsp;(0/20) / 70,000 / >100,000&nbsp;(0/20) | at least 78,333 |
+| second · drawer · up to 10 s | 5,000 / 5,000 / 5,000 | 40,000 / 65,000 / 35,000 <sup>a</sup> | 41,667 |
+| second · drawer · end at a failure | 5,000 / 5,000 / 5,000 | 10,000 / 15,000 / 5,000 | 5,000 |
+| second · door · up to 10 s | 15,000 / 10,000 / 10,000 <sup>a</sup> | 10,000 / 20,000 / 5,000 | 0 |
+| second · door · end at a failure | 10,000 / 10,000 / 10,000 | >100,000&nbsp;(0/20) / 70,000 / >100,000&nbsp;(0/20) | at least 80,000 |
+
+The table counts simulated transitions, not time. Networks and physics ran on CPU (Xeon Platinum 8357B). In the main set, the recorded
+velocity is the simulator's velocity at the end of a control step. In the second, it is the step's mean. There are two rules for training
+episodes. Under "up to 10 s", an episode continues after a failure. Under "end at a failure", it ends on failure. A failure occurs when the
+hand or the fixture is more than 15 cm from its reference. `>100,000 (n/20)` marks a run that reached its limit without reaching the target.
+The run opens n of 20. <sup>a</sup> The actor rate is 0.00001. In every other cell, it is 0.00003.
+
+[Results, how the last policies open the fixtures, and all settings](../../benchmarks/folding_doors/online.md) · offline pilots:
+[drawer](../../benchmarks/folding_doors/drawer_pilot.md), [door](../../benchmarks/folding_doors/trifold_pilot.md)

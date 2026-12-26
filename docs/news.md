@@ -59,8 +59,8 @@
   A Panda [opens a drawer and folds a three-panel door](tasks/folding_doors.md) by the handle.
   The same handle position can leave two different clearances for a probe.
 - **[2026-12] Contributed** by [Sakai](https://github.com/lauyihong) ([#28](https://github.com/Frank-ZY-Dou/ndm-gym/pull/28)).
-  SuperTrack and SuperMimic [trained on the drawer and the three-panel door](tasks/folding_doors.md#supertrack-and-supermimic-on-both-fixtures),
-  offline from one demonstration, on the CPU.
+  SuperTrack and SuperMimic are [trained on the drawer and the three-panel door](tasks/folding_doors.md#supertrack-and-supermimic-on-both-fixtures)
+  on the CPU. Training starts offline from one demonstration. It continues online in simulated episodes.
 - **[2026-12] Contributed** by [Rubbly](https://github.com/Shimingyi) ([#29](https://github.com/Frank-ZY-Dou/ndm-gym/pull/29)).
   PMM's released controller [steered by a joystick in real time on the CPU](tasks/pmm_locomotion.md), in MuJoCo or in
   its own world model. No run fell.

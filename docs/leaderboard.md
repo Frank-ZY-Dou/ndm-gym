@@ -294,6 +294,8 @@ not engineered.
 | <sub>object error, mm&nbsp;↓</sub> | 2.05<br><sub>± 0.14</sub> | 2.68<br><sub>± 0.52</sub> |
 | <sub>success, %&nbsp;↑</sub> | 100 | 99.9<br><sub>± 0.2</sub> |
 
+[A drawer and a folding door](tasks/folding_doors.md): online transitions on CPU. Both methods are on that page.
+
 <details markdown="1">
 <summary>Arms: configurations, seeds and full results</summary>
 
