@@ -1,5 +1,5 @@
-"""Named run configurations: each task's best settings for SuperTrack and SuperMimic as this repository measured them (the
-README's tables), so that ``ndm-train --config lafan1-supertrack-fast`` stands for the option list. A configuration expands
+"""Named run configurations: each task's best settings for SuperTrack and SuperMimic as this repository measured them
+(docs/settings.md), so that ``ndm-train --config lafan1-supertrack-fast`` stands for the option list. A configuration expands
 into its options before the command line's own, which take precedence where an option takes a value (a switch it sets
 cannot be turned off). Each trainer reads only its own configurations; an unknown name is an error, and ``--config list``
 prints a trainer's names with what each measured."""
@@ -7,7 +7,7 @@ prints a trainer's names with what each measured."""
 import shlex
 import sys
 
-# option groups, as the README's commands name them
+# option groups, as the pages' commands name them
 RECIPE = ("--pi_ema 0.995 --lr 4e-4 --wm_batches 5 --wm_mirror 0.5 --pi_opt muon --wm_opt muon --wm_only_iters 0 --pi_batch 2048 "
           "--pi_lr_mult 4 --lr_decay_ret 0.75 --lr_decay_len 300 --lr_decay_by 1400 --wm_hidden 1024 1024 1024")  # BlinkMimic's  # fmt: skip
 RF_RECIPE = RECIPE.replace(" --wm_hidden 1024 1024 1024", "")  # the recipe without the MLP's size
@@ -135,15 +135,15 @@ HOI_TASK_EXTRA = {
     "hoi-supermimic": {"traverse_door": "--rew_contact_w 8", "topple_wood_board_and_cross": "--sim_solid_props"},
 }
 
-# trainer -> name -> (options, what the README measured with them)
+# trainer -> name -> (options, what was measured with them)
 CONFIGS = {
     "train": {
         "lafan1-supertrack-accurate": (f"{ST_FAST} {LEAN} {CONFIRMED_3H}",
                                        "LAFAN1, 40 clips, 3 h on an A100 40GB SXM4 with the cosine over the 3 h (about 63,320 iterations): "
-                                       "return 0.899 +- 0.003, MPJPE-local 10.8 +- 0.2 mm (seeds 12-14)"),
+                                       "return 0.899 +- 0.003, root-relative MPJPE 10.8 +- 0.2 mm (seeds 12-14)"),
         "lafan1-supermimic-accurate": (f"{SM_CONFIRMED} {CONFIRMED_3H}",
                                        "LAFAN1, 40 clips, 3 h on an A100 40GB SXM4 with the cosine over the 3 h (about 66,930 iterations): "
-                                       "return 0.913 +- 0.002, MPJPE-local 16.4 +- 0.3 mm (seeds 12-14)"),
+                                       "return 0.913 +- 0.002, root-relative MPJPE 16.4 +- 0.3 mm (seeds 12-14)"),
         "lafan1-supertrack-fast": (f"{ST_FAST} {LEAN}",
                                    "LAFAN1: return 0.82 after 4.13 +- 0.18 min on an A100 40GB SXM4 (seeds 0-2, one run at a time; 3.96 +- 0.03 min "
                                    "without the lean options in the same set of runs, level within the seeds' spread)"),
@@ -157,10 +157,10 @@ CONFIGS = {
                                         "(seeds 3-5; 1.49 +- 0.05 without --fk_fused in the same session)"),
         "lafan1-supertrack-rf-accurate": (f"{ST_RF} {RF_BPTT} {RF_PER_TOKEN} {RF_FOLD} {RF_LEAN} --action_noise 0.035 {CONFIRMED_3H}",
                                           "LAFAN1, small RigidFormer world model, 40 clips, 3 h on an A100 40GB SXM4 with the cosine over the 3 h "
-                                          "(about 44,260 iterations): return 0.890 +- 0.003, MPJPE-local 11.4 +- 0.1 mm (seeds 12-14)"),
+                                          "(about 44,260 iterations): return 0.890 +- 0.003, root-relative MPJPE 11.4 +- 0.1 mm (seeds 12-14)"),
         "lafan1-supermimic-rf-accurate": (f"{SM_RF} {RF_BPTT} {RF_FOLD} {RF_LEAN} {CONFIRMED_3H}".replace("--action_noise 0.3", "--action_noise 0.1"),
                                           "LAFAN1, small RigidFormer world model, 40 clips, 3 h on an A100 40GB SXM4 with the cosine over the 3 h "
-                                          "(about 26,230 iterations): return 0.904 +- 0.002, MPJPE-local 17.4 +- 0.3 mm (seeds 12-14)"),
+                                          "(about 26,230 iterations): return 0.904 +- 0.002, root-relative MPJPE 17.4 +- 0.3 mm (seeds 12-14)"),
         "two-g1-supertrack": (TWO_G1_ST_FAST,
                               "two G1s, InterHuman clip 1566 (add --motion_dir); its world-model loss as fused kernels (--st_wm_fused) and its "
                               "policy batch halved (--pi_batch 2048): return 0.88 after 3.48 +- 0.49 min, root-relative MPJPE there 16.8 mm, "

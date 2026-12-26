@@ -1,4 +1,4 @@
-"""The README's speed chart: one row per measurement, our time per step as a bar against the baseline's at full width, and
+"""The speed chart of the README and docs/speed.md: one row per measurement, our time per step as a bar against the baseline's at full width, and
 the speedup with its baseline on the right. Drawn at twice the display size for sharp text.
 
 Usage: python tools/make_speedup_chart.py docs/media/speedups.webp

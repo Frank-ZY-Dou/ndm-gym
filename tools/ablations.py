@@ -1,11 +1,11 @@
-"""Ablation tables for benchmarks/g1_lafan1_tracking/ablations.md and the README.
+"""Ablation tables for benchmarks/g1_lafan1_tracking/ablations.md, docs/ablations.md and docs/tasks/lafan1.md.
 
 Preliminary single-factor comparisons among the tuning runs (seed 0) and among the offline world-model benchmark
 fits, with single-seed differences flagged only when they exceed the seed-to-seed noise measured in the final round:
 ``python tools/ablations.py --logs logs --wmbench results/wmbench --results results/abl results/final --md benchmarks/g1_lafan1_tracking/ablations.md``
 
 The generated tables replace the part of the markdown file between the ``<!-- generated:begin -->`` and
-``<!-- generated:end -->`` markers. The README's H100 table needs the H100 run files (available on request: open an issue): their
+``<!-- generated:end -->`` markers. The H100 table of results.md needs the H100 run files (available on request: open an issue): their
 ``logs`` among ``--logs`` and their ``results/h100`` among ``--results``.
 """
 
@@ -129,7 +129,7 @@ STUDY = [
     ("SuperMimic", "sm_rf", "RigidFormer world model before its tuning, at the MLP runs' 3 h iteration count (equal iterations)"),
 ]
 FULL = {"SuperTrack": "final_st", "SuperMimic": "final_sm"}
-STUDY_METRICS = [("norm_return", "return", 1.0, ".3f"), ("n_failed", "failed clips", 1.0, ".2f"), ("mpjpe_l", "MPJPE-local (mm)", 1e3, ".1f"),
+STUDY_METRICS = [("norm_return", "return", 1.0, ".3f"), ("n_failed", "failed clips", 1.0, ".2f"), ("mpjpe_l", "root-relative MPJPE (mm)", 1e3, ".1f"),
                  ("e_q", "joint angle (deg)", DEG, ".2f"), ("push1", "failed at 1 m/s pushes", 1.0, ".1f"),
                  ("push2", "failed at 2 m/s pushes", 1.0, ".1f")]
 
@@ -441,7 +441,7 @@ def _effect_text(code):
     return "none" if code == "none" else ", ".join(EFFECT_WORDS[(c[:-1], 1 if c[-1] == "+" else -1)] for c in code.split(";"))
 
 
-# rows of the README's verdict table: algorithm, factor, source, key[, note] -- a tuning pair (base run, run), a round-3
+# rows of docs/ablations.md's verdict table: algorithm, factor, source, key[, note] -- a tuning pair (base run, run), a round-3
 # run, or offline world-model fits (one, or several that share a row when their verdicts agree)
 README_ROWS = [
     ("SuperTrack", "failure penalty (0 → 1)", "pair", ("r1_st_s0", "r2_st_fail_s0")),
@@ -475,7 +475,7 @@ README_ROWS = [
     ("World model", "error-prioritized windows; input noise; 4 integration substeps; GELU / ELU / Mish instead of SiLU", "wm",
      ("b1_st_prio", "b2_st_innoise", "b1_st_sub4", "b3_st_gelu", "b3_st_elu", "b3_st_mish")),
 ]
-# preliminary README rows replaced, once its row is complete, by the leave-one-out variant on the same factor
+# preliminary rows of that table replaced, once its row is complete, by the leave-one-out variant on the same factor
 SUPERSEDED_BY = {("SuperTrack", "failure penalty (0 → 1)"): "st_nofail", ("SuperTrack", "balance weights (×1 → ×4)"): "st_nobal",
                  ("SuperTrack", "task penalties (action rate, joint limits)"): "st_notaskreg",
                  ("SuperTrack", "SuperMimic's action noise and imagination kicks (0.3 each, with the learning-rate decay)"): "st_smperturb",
@@ -501,7 +501,7 @@ def _push_words(effs):
     return ", ".join(words) or "none beyond seed noise"
 
 
-# rows of the README table from the leave-one-out study: variant, checkpoint mark, algorithm, factor, and whether the
+# rows of that table from the leave-one-out study: variant, checkpoint mark, algorithm, factor, and whether the
 # variant adds the factor to the full configuration (+1) or removes it (-1)
 README_STUDY = [
     ("st_nofail", "", "SuperTrack", "failure penalty", -1),
@@ -584,15 +584,17 @@ def readme_rows(pairs, r3, wm_seed):
             vs = {wm_seed_verdict(r) for r in fits}
             single = {r["n_fit"] < 2 for r in fits}
             assert len(vs) == 1 and len(single) == 1, (factor, vs, single)  # a shared row needs a shared verdict and kind
-            cells = []
+            cells, counted = [], []
             for k in ("in", "ood"):
                 ds = [r[f"d_{k}"] for r in fits]
                 sig = {bool(r.get(f"sig_{k}")) for r in fits}
                 assert len(sig) == 1, (factor, k, sig)  # and the same significance in each column
-                txt = " to ".join(dict.fromkeys(signed(x, ".0f") for x in (min(ds), max(ds)))) + "%"
-                cells.append(f"**{txt}**" if sig.pop() else txt)
+                cells.append(" to ".join(dict.fromkeys(signed(x, ".0f") for x in (min(ds), max(ds)))) + "%")
+                counted.append(sig.pop())
+            words = {(True, True): " (both significant)", (True, False): " (the former significant)", (False, True): " (the latter significant)"}
             out.append({"group": "World model, offline", "factor": factor, "verdict": vs.pop(),
-                        "effect": f"open-loop error {cells[0]} in distribution, {cells[1]} out of it" + (" (one fit)" if single.pop() else ""),
+                        "effect": f"open-loop error {cells[0]} in distribution, {cells[1]} out of it" + words.get(tuple(counted), "")
+                        + (" (one fit)" if single.pop() else ""),
                         "codes": "", "note": "", "d_in_lo": round(min(r["d_in"] for r in fits), 1), "d_in_hi": round(max(r["d_in"] for r in fits), 1),
                         "d_ood_lo": round(min(r["d_ood"] for r in fits), 1), "d_ood_hi": round(max(r["d_ood"] for r in fits), 1)})  # fmt: skip
             continue
@@ -612,9 +614,19 @@ RESULT_ROWS = [("normalized return", "norm_return", 1.0, ".3f"), ("failed clips 
                ("failed clips under root pushes of 2 m/s every 2 s", "push2", 1.0, ".1f"), ("iterations in 3 h", "iteration", 1.0, ",.0f")]  # fmt: skip
 
 
+def bold_better(cells, higher):
+    """Two printed results ``mean ± std``: the better one in bold where the two ranges do not overlap (every table of the documentation)."""
+    (a, da), (b, db) = [[float(x) for x in c.split(" ± ")] for c in cells]
+    low = 0 if a + da < b - db else 1 if b + db < a - da else None
+    if low is None:
+        return cells
+    best = 1 - low if higher else low
+    return [f"**{c}**" if i == best else c for i, c in enumerate(cells)]
+
+
 def results_markdown(log_dirs, result_dirs):
-    """The README's main comparison: each full configuration's seeds 1-3, every metric of the last checkpoint averaged over
-    its three standard evaluations (as in table D), mean ± std over seeds."""
+    """The main comparison of docs/tasks/lafan1.md: each full configuration's seeds 1-3, every metric of the last checkpoint averaged over
+    its three standard evaluations (as in table D), mean ± std over seeds. Bold: the better value, where the two ranges do not overlap."""
     sc = {algo: [run_scores(log_dirs, result_dirs, f"{p}_s{s}", metrics=RESULT_METRICS) for s in (1, 2, 3)] for algo, p in FULL.items()}
     out = ["| | SuperTrack | SuperMimic |", "|---|---|---|"]
     for label, col, k, fmt in RESULT_ROWS:
@@ -623,6 +635,8 @@ def results_markdown(log_dirs, result_dirs):
             xs = [x[col] * k for x in sc[algo]]
             m = statistics.mean(xs)
             cells.append(format(m, fmt) if col == "iteration" else f"{m:{fmt}} ± {statistics.stdev(xs):{fmt}}")
+        if col != "iteration":
+            cells = bold_better(cells, higher=col == "norm_return")
         out.append(f"| {label} | " + " | ".join(cells) + " |")
     return "\n".join(out)
 
@@ -636,7 +650,7 @@ H100_TRAIN = [("training episodes: normalized return", "ep_ret_norm", 1.0, ".3f"
 
 
 def h100_markdown(log_dirs, result_dirs):
-    """The README's H100 table: the full configurations and their RigidFormer versions, seeds 1-3, 3 h on one H100 each,
+    """The H100 table of results.md: the full configurations and their RigidFormer versions, seeds 1-3, 3 h on one H100 each,
     scored as the A100 table, plus the first evaluation at or above the paper's mark, the highest evaluation and the
     training-log windows around SuperMimic's drop (runs that do not reach them show a dash); None until every run has its
     three standard evaluations and both push tests."""
@@ -722,7 +736,7 @@ DIAG_SEEDS = (1, 3)
 
 
 def diag_markdown(diag_dir, log_dirs):
-    """README: failed clips and MPJPE-local of SuperMimic's H100 checkpoints before (iteration 20000) and after (3 h) its
+    """results.md: failed clips and root-relative MPJPE of SuperMimic's H100 checkpoints before (iteration 20000) and after (3 h) its
     evaluations drop, under parts of the training collection; None when a file is missing."""
     cols = [(s, ck) for s in DIAG_SEEDS for ck in ("E", "L")]
     head = [f"seed {s}, {'iteration 20000' if ck == 'E' else '3 h'}" for s, ck in cols]
@@ -826,25 +840,42 @@ def rf_online_markdown(rows, missing):
     return out + [""]
 
 
-def readme_markdown(rows):
-    """The README's verdict table: the leave-one-out study's rows and the offline world-model rows (the preliminary
-    single-seed rows stay in ablations.md)."""
+def write_marked(pages, begin, end, text_for):
+    """The part between two markers, replaced in the one page of ``pages`` that holds them by ``text_for(page)``."""
+    held = []
+    for page in pages:
+        with open(page, encoding="utf-8") as f:
+            if begin in f.read():
+                held.append(page)
+    if len(held) != 1:
+        raise ValueError(f"{begin} stands in {len(held)} of the pages {pages}, not in one")
+    with open(held[0], encoding="utf-8") as f:
+        text = f.read()
+    i, j = text.index(begin) + len(begin), text.index(end)
+    with open(held[0], "w", encoding="utf-8") as f:
+        f.write(text[:i] + "\n" + text_for(held[0]) + "\n" + text[j:])
+
+
+def readme_markdown(rows, records):
+    """The verdict table of docs/ablations.md: the leave-one-out study's rows and the offline world-model rows (the preliminary
+    single-seed rows stay in ``records``, the page's link to benchmarks/g1_lafan1_tracking/ablations.md)."""
     out = ["✅ helps · ⚖️ trade-off · ❌ hurts · ➖ no clear effect. All numbers, and the preliminary single-seed runs: "
-           "[`ablations.md`](benchmarks/g1_lafan1_tracking/ablations.md).", "",
+           f"[`ablations.md`]({records}).", "",
            "- **Policy rows:** the leave-one-out study, seeds 1-3, 3 h.",
            "- **RigidFormer rows:** the tuned configurations at equal iterations (seeds 1-3; the RigidFormer after 12 tuning runs, the "
            "MLP after 12), and the final ones at 3 h against the MLP's of that time with the same speed options (seeds 7-9; the "
            "RigidFormer after 21 and 19 tuning runs, SuperTrack-RF's and SuperMimic-RF's, the MLP after 12).",
            "- In these rows an effect counts when its Welch 95% interval excludes 0 (return, failed clips, MPJPE, failed clips under 1 "
            "and 2 m/s pushes).",
-           "- **World-model rows:** the open-loop 32-step error of offline fits, three per variant (bold: significant).", "",
+           "- **World-model rows:** the open-loop 32-step error of offline fits, three per variant; the table says which changes are "
+           "significant.", "",
            "| | | factor | effect |", "|---|---|---|---|"]
     out += [f"| {VERDICT_MARK[r['verdict']]} | {r['group'].removesuffix(', seeds 1-3')} | {r['factor']} | {r['effect']} |" for r in rows]
     return "\n".join(out)
 
 
 def markdown(pol, pairs, r3, wm, wm_seed, noise, study, rf_online):
-    thr = "; ".join(f"{a} return {n['return']:.3f}, failed clips {n['failed']:.1f}, MPJPE-local {n['mpjpe_mm']:.1f} mm, "
+    thr = "; ".join(f"{a} return {n['return']:.3f}, failed clips {n['failed']:.1f}, root-relative MPJPE {n['mpjpe_mm']:.1f} mm, "
                     f"joint angle {n['e_q_deg']:.2f} deg"
                     + (f", failed clips at 1 / 2 m/s pushes {n['push1']:.1f} / {n['push2']:.1f}" if "push1" in n else "")
                     for a, n in noise.items())
@@ -873,14 +904,14 @@ def markdown(pol, pairs, r3, wm, wm_seed, noise, study, rf_online):
             "samples) and at 3 h (equal wall-clock; rounds 1-2 ran with the slower FK and reach fewer iterations). A difference is "
             f"bold when it exceeds twice the standard deviation of the difference of two single-seed runs ({thr}; sigma from the "
             "final round's three seeds); an effect is listed only when it does so at both points with the same sign.", "",
-            "| algorithm | change | runs | return, 10k / 3 h | failed clips | MPJPE-local (mm) | joint angle (deg) | action rate | "
+            "| algorithm | change | runs | return, 10k / 3 h | failed clips | root-relative MPJPE (mm) | joint angle (deg) | action rate | "
             "effect beyond seed noise |", "|---|---|---|---|---|---|---|---|---|"]
     for r in pairs:
         cells = [" / ".join(_cell(r[f"d_{n}_{t}"], r[f"sig_{n}_{t}"], f) for _, t in CHECKPOINTS) for n, f, _ in SUMMARY_METRICS]
         out.append(f"| {r['group']} | {r['change']} | `{r['base']}` -> `{r['run']}` | " + " | ".join(cells) + f" | {_effect_text(r['effects'])} |")
     out += ["", "**B. Round 3** (preliminary, single seed, 3 h): the variant's metrics are averaged over its standard evaluations "
             "(eval count in the runs column); same noise thresholds as A. Failed clips under pushes are base -> run.", "",
-            "| algorithm | change | runs (evals) | return | failed clips | MPJPE-local (mm) | joint angle (deg) | action rate | failed at 1 m/s | "
+            "| algorithm | change | runs (evals) | return | failed clips | root-relative MPJPE (mm) | joint angle (deg) | action rate | failed at 1 m/s | "
             "failed at 2 m/s | effect beyond seed noise |", "|---|---|---|---|---|---|---|---|---|---|---|"]
     for r in r3:
         cells = [_cell(r[f"d_{n}"], r[f"sig_{n}"], f) for n, f, _ in SUMMARY_METRICS]
@@ -915,7 +946,7 @@ def markdown(pol, pairs, r3, wm, wm_seed, noise, study, rf_online):
     for tag, title in (("10k", "at iteration 10000 (equal iterations = equal simulator steps)"),
                        ("3h", "at the 3 h checkpoint (equal wall-clock; iterations reached in the run column)")):
         out += [f"#### Policy, {title}", "",
-                "| algorithm | change | runs | return | failed clips | MPJPE-local (mm) | joint angle (deg) |", "|---|---|---|---|---|---|---|"]
+                "| algorithm | change | runs | return | failed clips | root-relative MPJPE (mm) | joint angle (deg) |", "|---|---|---|---|---|---|---|"]
         for r in (x for x in pol if x["checkpoint"] == tag):
             def cell(name, fmt):
                 d = signed(r[f"d_{name}"], fmt)
@@ -944,7 +975,8 @@ def main():
     p.add_argument("--wmbench", required=True, help="directory of the offline world-model benchmark results")
     p.add_argument("--md", required=True, help="markdown file whose generated section is replaced")
     p.add_argument("--results", nargs="*", default=[], help="directories holding rep_<run>.json and push_<run>.json")
-    p.add_argument("--readme", default=None, help="README whose verdict table and main-comparison table (ablations and results markers) are replaced")
+    p.add_argument("--readme", nargs="+", default=[], help="pages whose verdict table (ablations markers) and main-comparison table (results markers) "
+                   "are replaced, each in the page that holds its markers: docs/ablations.md docs/tasks/lafan1.md")
     p.add_argument("--csv_dir", default=None, help="also write the tables as CSV")
     p.add_argument("--diag", default=None,
                    help="directory of SuperMimic's H100 diagnostic (diag/h100 of the H100 run files, available on request: open an issue)")
@@ -962,13 +994,9 @@ def main():
     prelim = [r for r in readme_rows(pairs, r3, wm_seed) if SUPERSEDED_BY.get((r["group"], r["factor"])) not in done]
     verdicts = study_readme_rows(study) + prelim
     if a.readme:
-        text = open(a.readme).read()
         shown = [r for r in verdicts if r["group"].endswith(", seeds 1-3") or r["group"] == "World model, offline"]
-        i, j = text.index(README_BEGIN) + len(README_BEGIN), text.index(README_END)
-        text = text[:i] + "\n" + readme_markdown(shown) + "\n" + text[j:]
-        i, j = text.index(RESULTS_BEGIN) + len(RESULTS_BEGIN), text.index(RESULTS_END)
-        text = text[:i] + "\n" + results_markdown(a.logs, a.results) + "\n" + text[j:]
-        open(a.readme, "w").write(text)
+        write_marked(a.readme, README_BEGIN, README_END, lambda page: readme_markdown(shown, os.path.relpath(a.md, os.path.dirname(page) or ".")))
+        write_marked(a.readme, RESULTS_BEGIN, RESULTS_END, lambda page: results_markdown(a.logs, a.results))
     if a.results_md:
         text = open(a.results_md).read()
         h100 = h100_markdown(a.logs, a.results)

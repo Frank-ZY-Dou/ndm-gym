@@ -20,6 +20,9 @@ exclude_docs: |
 hooks:
   - docs/hooks.py
 
+extra_css:
+  - stylesheets/tables.css
+
 validation:
   nav:
     omitted_files: warn
@@ -91,45 +94,58 @@ nav:
       - index.md
       - Installation: installation.md
       - Quickstart: quickstart.md
+      - News: news.md
+  - Results:
+      - Speed: speed.md
+      - Leaderboard: leaderboard.md
+      - Recommended settings: settings.md
+      - RigidFormer or MLP: rigidformer_and_mlp.md
+      - Key findings: findings.md
+      - Ablations on LAFAN1: ablations.md
+      - Drift over long rollouts: drift.md
+      - Policy ranking: ranking.md
+      - The teaser's runs: teaser.md
+      - Study reports: benchmarks.md
   - Tasks:
       - tasks.md
-      - Whole-body & locomotion:
-          - LAFAN1 (G1): tasks/lafan1.md
-          - Humanoid (H1): tasks/humanoid.md
+      - Humanoids:
+          - LAFAN1 (G1):
+              - tasks/lafan1.md
+              - Training speed: tasks/lafan1_speed.md
+              - Beside Steel: tasks/lafan1_steel.md
+          - LAFAN1 (H1): tasks/humanoid.md
           - Two G1s: tasks/two_g1s.md
           - Human-object (HDMI):
               - tasks/hoi.md
               - Design: hoi_design.md
               - HDMI specification: hdmi_task_spec.md
-          - Muscles (MuscleVAE):
+      - Muscles:
+          - Muscle-actuated character:
               - tasks/muscles.md
               - Design: musclevae_design.md
+      - Hands:
+          - Hand-object tracking: tasks/hand.md
+          - Adroit Door: tasks/adroit_door.md
+          - Adroit Pen, Hammer, Relocate: tasks/adroit_suite.md
+          - Wuji Hand piano: tasks/wuji_piano.md
+      - Arms:
+          - robomimic's demonstrations: tasks/robomimic.md
+      - Quadrupeds and animals:
           - Quadruped (Go2): tasks/quadruped.md
           - Animals (MIMIC-MJX): tasks/animals.md
-          - Real-time locomotion (PMM): tasks/pmm_locomotion.md
-      - Hands & manipulation:
-          - Dexterous hands: tasks/hand.md
-          - Wuji Hand piano: tasks/wuji_piano.md
-          - Adroit Door: tasks/adroit_door.md
-          - Adroit suite: tasks/adroit_suite.md
-          - Manipulation (robomimic): tasks/robomimic.md
+      - Drones:
+          - Racing quadrotor: tasks/quadrotor.md
+      - Objects, cloth, soft bodies:
+          - Multi-body contact: multibody_contact.md
+          - Multiphysics contact (libuipc):
+              - libuipc.md
+              - Every seed: libuipc_seeds.md
+          - Deformables (NeDO): nedo.md
           - Drawer and folding door: tasks/folding_doors.md
-      - Aerial:
-          - Quadrotor: tasks/quadrotor.md
-      - Planners on NDMs:
-          - RoboKit MPC: tasks/robokit.md
-          - mbrl-lib CEM: tasks/mbrl.md
-  - Simulators:
-      - simulators.md
-      - NeDO: nedo.md
-      - libuipc:
-          - libuipc.md
-          - Every seed: libuipc_seeds.md
-  - World models:
-      - world_models.md
-      - RigidFormer: rigidformer_backbone.md
-      - Policy ranking: ranking.md
-      - Multi-body contact: multibody_contact.md
+      - Planning and real-time control:
+          - RoboKit's planner: tasks/robokit.md
+          - mbrl-lib's planner: tasks/mbrl.md
+          - Real-time locomotion (PMM): tasks/pmm_locomotion.md
   - Algorithms:
       - algorithms.md
       - World-model control:
@@ -140,11 +156,11 @@ nav:
       - Differentiable-physics baselines:
           - NablaMimic: algorithms/nablamimic.md
           - NablaPO: algorithms/nablapo.md
-  - Benchmarks:
-      - Speedups: speed.md
-      - Leaderboard: leaderboard.md
-      - Coverage: coverage.md
-      - Study reports: benchmarks.md
+  - World models:
+      - world_models.md
+      - RigidFormer: rigidformer_backbone.md
+  - Simulators: simulators.md
+  - Coverage: coverage.md
   - API:
       - api/index.md
       - Core: api/core.md

@@ -5,8 +5,7 @@
 - ``[a] [b]`` outside code is two bracketed texts in these pages, not a reference link (which mkdocstrings' cross-reference
   lookup would try to resolve): the second bracket is escaped.
 - A line ``{{ readme "Title" }}`` is replaced by the README's section ``## Title`` (``readme_section``), so that a page
-  carries what the README carries (the speedups, the leaderboard, the recommended settings, the contributors) without a
-  second copy to keep up to date.
+  carries what the README carries (the contributors) without a second copy to keep up to date.
 
 ``on_nav`` makes the sections' overview pages their sections' own pages (navigation.indexes) without renaming them to index.md.
 """
@@ -14,7 +13,15 @@
 import os
 import re
 
-OVERVIEWS = {"tasks.md", "tasks/hoi.md", "tasks/muscles.md", "simulators.md", "world_models.md", "algorithms.md"}
+OVERVIEWS = {
+    "tasks.md",
+    "tasks/lafan1.md",
+    "tasks/hoi.md",
+    "tasks/muscles.md",
+    "libuipc.md",
+    "world_models.md",
+    "algorithms.md",
+}
 LINK = re.compile(r"\]\((\.\./[^)\s#]+)(#[^)\s]*)?\)")
 FENCE = re.compile(r"^\s*(```|~~~)")
 README = re.compile(r'^\{\{ readme "([^"\n]+)" \}\}$', re.M)
@@ -60,7 +67,9 @@ def readme_section(title: str, root: str, page_dir: str, repo_url: str) -> str:
             raise FileNotFoundError(f"the README's section '## {title}' shows {m.group(1)}, which is not in the repository")
         return f'src="{repo_url.replace("//github.com/", "//raw.githubusercontent.com/")}/main/{m.group(1)}"'
 
-    body = MEDIA.sub(media, sections[title].strip("\n"))
+    # the old anchors of the next section stand in the lines above its heading
+    body = re.sub(r'(\s*<a name="[^"]*"></a>)+\s*$', "", sections[title])
+    body = MEDIA.sub(media, body.strip("\n"))
     if re.search(r'(src|href)="(?!https?://|#)', body):
         raise ValueError(f"the README's section '## {title}' holds HTML with a relative path, which a page of the site cannot include")
     own = set(OWN.findall(body))

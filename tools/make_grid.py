@@ -1,4 +1,4 @@
-"""Animated WebP grids for the README: rendered clips as the tiles of one synchronized loop, with names in the margins only.
+"""Animated WebP grids for the README and the tasks' pages: rendered clips as the tiles of one synchronized loop, with names in the margins only.
 
 The --clip tiles fill rows of --columns in their order (a shorter last row centred). With --block NAME COLS ROWS [W H], the
 clips that follow fill that block's COLS x ROWS cells of --tile (or W x H) instead, each the first cells where it fits, row by
@@ -19,7 +19,7 @@ with --light, white margins and gaps and bold names that grow with the tile, as 
 with a key frame at least every KMAX frames (tools/hoi_gallery.py explains why); a file larger than --max_mb is an error.
 Needs Pillow, and ffmpeg for clips other than WebP.
 
-The README's grids, from the repository's root:
+The pages' grids, from the repository's root:
   M=docs/media
   C="dance1_subject2 fightAndSports1_subject1 jumps1_subject1 sprint1_subject2 fallAndGetUp2_subject2 fight1_subject2"
   python tools/make_grid.py $M/final/grid.webp --columns 2 --tile 320 187 --fps 12 --col_labels "MLP world model" "RigidFormer world model" \\
@@ -64,8 +64,8 @@ tile, as tall as two cells, each a render at twice the scale (benchmarks/pmm_loc
 6.2-12.2 s and 13.4-19.4 s of one run of its held-key route, the held keys in a corner, no mark); multi-body contact a block
 of one 244 x 388 tile, a render at twice the scale (docs/media/multibody/teaser_dominoes.webp: the RigidFormer trained on 8
 dominoes predicting a chain of 32, open loop, the grid's middle top clip at 488 x 776, no mark). Per hand and object,
-the run of the hand grids from the algorithm whose configuration has the lower mean object error (the README's table of the
-teaser's runs); the XHand's apple from SuperMimic's, as none of SuperTrack's three runs is within the motion check's bounds; the H1's run
+the run of the hand grids from the algorithm whose configuration has the lower mean object error (docs/teaser.md's table
+of the runs); the XHand's apple from SuperMimic's, as none of SuperTrack's three runs is within the motion check's bounds; the H1's run
 from SuperTrack's and its dance and walk from SuperMimic's renders, as the two configurations' return and success are level.
 HDMI's tasks and Square at 1.5 times their animations' speed, the hands' pour tube and making tea at 2 and 2.5 times (real
 time and 1.25 times), the Adroit animations at half speed (the hammer from 1 s), Transport from 3 s of its animation at four

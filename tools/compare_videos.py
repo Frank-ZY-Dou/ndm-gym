@@ -1,4 +1,4 @@
-"""Side-by-side videos of two policies on clips both tracked to the end, for the README.
+"""Side-by-side videos of two policies on clips both tracked to the end, for a task's page.
 
 From two recorded evaluations of the same clips (``python -m ndm_gym.evaluate --ckpt ... --record traj.npz``): one
 clip per motion category that both policies completed, each cut to the window with the most reference joint motion,
@@ -8,7 +8,7 @@ rendered with ``tools/render.py`` (MuJoCo, EGL) and stacked left | right as an M
 (``--marker`` names another section, e.g. ``videos_rf``).
 
 ``MUJOCO_GL=egl python tools/compare_videos.py traj_st.npz traj_sm.npz --labels SuperTrack SuperMimic --seed 2
---out docs/media/final --readme README.md``; ``--layout_only`` rewrites the gallery from the files already in ``--out``.
+--out docs/media/final --readme docs/tasks/lafan1.md``; ``--layout_only`` rewrites the gallery from the files already in ``--out``.
 """
 
 import argparse
@@ -20,6 +20,16 @@ import sys
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+RAW = "https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/"
+
+
+def address(image, page):
+    """An image's address on a Markdown page of the repository: relative to the page, but on a page of docs/ the repository's main
+    branch, as the documentation site does not copy the media."""
+    root = os.path.dirname(HERE)
+    if os.path.relpath(os.path.abspath(page), root).split(os.sep)[0] == "docs":
+        return RAW + os.path.relpath(os.path.abspath(image), root)
+    return os.path.relpath(image, os.path.dirname(os.path.abspath(page)))
 FPS = 50  # control and reference frame rate
 CATEGORIES = ["dance", "fightAndSports", "jumps", "sprint", "fallAndGetUp", "fight", "run", "walk"]
 
@@ -110,10 +120,9 @@ def main():
         print(f"{clip}: {start:.1f}-{start + length:.1f} s -> {mp4} ({os.path.getsize(mp4) / 1e6:.1f} MB), "
               f"{preview} ({os.path.getsize(preview) / 1e6:.1f} MB)", flush=True)
     if a.readme:
-        rel = lambda path: os.path.relpath(path, os.path.dirname(os.path.abspath(a.readme)))  # noqa: E731
         lines = ["<table>"]
         for i in range(0, len(entries), a.cols):
-            lines += ["<tr>"] + [f'<td><img src="{rel(preview)}" alt="{clip}"/></td>' for clip, _, _, _, preview in entries[i : i + a.cols]] + ["</tr>"]
+            lines += ["<tr>"] + [f'<td><img src="{address(preview, a.readme)}" alt="{clip}"/></td>' for clip, _, _, _, preview in entries[i : i + a.cols]] + ["</tr>"]
         lines += ["</table>", f'<p align="center"><i>{a.caption}</i></p>']
         text = open(a.readme).read()
         begin, end = f"<!-- {a.marker}:begin -->", f"<!-- {a.marker}:end -->"

@@ -1,0 +1,28 @@
+/* Tables: nearly the size of the page's text, and a second line in small type that is still easy to read. */
+.md-typeset table:not([class]) {
+  font-size: 0.7rem;
+}
+
+.md-typeset table:not([class]) sub {
+  font-size: 0.6rem;
+  line-height: 1.4;
+  vertical-align: baseline;
+}
+
+.md-typeset table:not([class]) th,
+.md-typeset table:not([class]) td {
+  min-width: 0;
+  padding: 0.6em 0.9em;
+}
+
+/* On a phone: less space at the cells' sides, so that a table of three or four columns fits the screen. */
+@media screen and (max-width: 44.984375em) {
+  .md-typeset table:not([class]) {
+    font-size: 0.65rem;
+  }
+
+  .md-typeset table:not([class]) th,
+  .md-typeset table:not([class]) td {
+    padding: 0.5em 0.4em;
+  }
+}

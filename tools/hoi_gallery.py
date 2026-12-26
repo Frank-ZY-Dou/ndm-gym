@@ -22,6 +22,7 @@ import numpy as np
 from PIL import Image
 
 import render_hoi as rh
+from compare_videos import address
 from ndm_gym.tasks.hdmi_tasks import TASKS
 
 HDMI_URL = "https://github.com/LeCAR-Lab/HDMI"
@@ -96,8 +97,9 @@ def main():
         webp(mp4, preview, a.preview_width, preview_height, a.fps, a.preview_quality)
         print(line + f"{os.path.getsize(mp4) / 1e6:5.1f} MB mp4, {os.path.getsize(preview) / 1e6:4.2f} MB webp", flush=True)
     if a.readme:
-        rel = lambda path: os.path.relpath(path, os.path.dirname(os.path.abspath(a.readme)))  # noqa: E731
-        cells = [f'<td align="center"><img src="{rel(os.path.join(a.out, t + ".webp"))}" alt="{t}"/><br><sub>{t}</sub></td>' for t in a.tasks]
+        cells = [
+            f'<td align="center"><img src="{address(os.path.join(a.out, t + ".webp"), a.readme)}" alt="{t}"/><br><sub>{t}</sub></td>' for t in a.tasks
+        ]
         lines = ["<table>"]
         for i in range(0, len(cells), a.cols):
             lines += ["<tr>"] + cells[i : i + a.cols] + ["</tr>"]
