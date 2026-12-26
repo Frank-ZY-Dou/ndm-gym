@@ -259,8 +259,9 @@ The library alone (world models, policies, algorithms; no simulator, no training
   [multi-body contact](docs/multibody_contact.md), the last two with the RigidFormer beside an MLP.
 - **Speed:** [training on Steel](docs/tasks/lafan1_steel.md) in MuJoCo Warp's place on LAFAN1.
 - **Contributed:** NablaPO's own code timed on LAFAN1 and the hand tasks for NablaPO, by [Dechen Gao](https://github.com/gaodechen).
-  [Drawer and folding door checks](docs/tasks/folding_doors.md), by [Sakai](https://github.com/lauyihong)
-  ([#26](https://github.com/Frank-ZY-Dou/ndm-gym/pull/26)). [PMM's real-time locomotion](docs/tasks/pmm_locomotion.md) on the CPU, by
+  [A drawer and a folding door](docs/tasks/folding_doors.md) for a Panda, by [Sakai](https://github.com/lauyihong) ([#26](https://github.com/Frank-ZY-Dou/ndm-gym/pull/26),
+  [#28](https://github.com/Frank-ZY-Dou/ndm-gym/pull/28)). SuperTrack and SuperMimic are trained on both.
+  [PMM's real-time locomotion](docs/tasks/pmm_locomotion.md) on the CPU, by
   [Rubbly](https://github.com/Shimingyi) ([#29](https://github.com/Frank-ZY-Dou/ndm-gym/pull/29)).
 - **Corrections:** manipulation tracking reads each run at its best checkpoint up to its stop. Multi-body contact trains until the
   validation error stops falling.
@@ -318,9 +319,9 @@ The site is [frank-zy-dou.github.io/ndm-gym](https://frank-zy-dou.github.io/ndm-
 <td align="center" valign="top" colspan="6" width="291"> <a href="https://github.com/YIFANK"> <img src="https://avatars.githubusercontent.com/u/84063730?s=144" width="64" height="64" alt=""><br> <sub><b>Yifan Kang</b></sub> </a> </td>
 </tr>
 <tr>
+<td align="center" valign="top" colspan="4" width="185"> <a href="https://github.com/lauyihong"> <img src="https://avatars.githubusercontent.com/u/91640327?s=144" width="64" height="64" alt=""><br> <sub><b>Sakai</b></sub> </a> </td>
 <td align="center" valign="top" colspan="4" width="185"> <a href="https://github.com/annamei1"> <img src="https://avatars.githubusercontent.com/u/55323084?s=144" width="64" height="64" alt=""><br> <sub><b>Anna Mei</b></sub> </a> </td>
 <td align="center" valign="top" colspan="4" width="185"> <a href="https://github.com/fangjw-0722"> <img src="https://avatars.githubusercontent.com/u/74236567?s=144" width="64" height="64" alt=""><br> <sub><b>Jiawei Fang</b></sub> </a> </td>
-<td align="center" valign="top" colspan="4" width="185"> <a href="https://github.com/lauyihong"> <img src="https://avatars.githubusercontent.com/u/91640327?s=144" width="64" height="64" alt=""><br> <sub><b>Sakai</b></sub> </a> </td>
 </tr>
 <tr>
 <td align="center" valign="top" colspan="6" width="291"> <a href="https://github.com/Shimingyi"> <img src="https://avatars.githubusercontent.com/u/7709951?s=144" width="64" height="64" alt=""><br> <sub><b>Rubbly</b></sub> </a> </td>
@@ -358,7 +359,8 @@ The site is [frank-zy-dou.github.io/ndm-gym](https://frank-zy-dou.github.io/ndm-
 - [Jiawei Fang](https://github.com/fangjw-0722): the hand clips' download tool checks a cached file against the pinned
   revision's checksum before reusing it ([#21](https://github.com/Frank-ZY-Dou/ndm-gym/pull/21)).
 - [Sakai](https://github.com/lauyihong) contributed the Panda drawer, guided folding door and passage tests
-  ([#26](https://github.com/Frank-ZY-Dou/ndm-gym/pull/26)).
+  ([#26](https://github.com/Frank-ZY-Dou/ndm-gym/pull/26)), and the training of SuperTrack and SuperMimic on both
+  fixtures ([#28](https://github.com/Frank-ZY-Dou/ndm-gym/pull/28)).
 - [Rubbly](https://github.com/Shimingyi) contributed PMM's real-time locomotion on the CPU, from PMM's own code
   ([#29](https://github.com/Frank-ZY-Dou/ndm-gym/pull/29)).
 

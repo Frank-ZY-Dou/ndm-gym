@@ -62,7 +62,7 @@ measure the time per frame at a common quality threshold on cloth meshes of up t
 ## Contact mechanics
 
 A Panda [opens a drawer and folds a three-panel door](tasks/folding_doors.md) in CPU MuJoCo.
-Scripted motions test whether handle contact alone drives each mechanism.
+Scripted motions test whether handle contact alone drives each mechanism. SuperTrack and SuperMimic are trained on both.
 
 ## Planning and real-time control
 
