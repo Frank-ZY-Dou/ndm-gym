@@ -171,3 +171,43 @@ python -m pytest -q tests/test_trifold_training.py
 Add `--device cuda` to the training command to train on a GPU. Add it to the replay commands for GPU
 inference. Add `--record path.npy` to save the nominal rollout's 13 physical joint positions at each
 50 Hz control sample.
+
+## Online comparison
+
+Both methods continue from the pilot's training in simulated episodes. The measure is the number of online
+transitions until a policy opens at least 18 of 20 validation conditions. On Linux with the Panda assets above:
+
+```sh
+python -m benchmarks.folding_doors.online_study run logs/online --workers 8
+python -m benchmarks.folding_doors.online_study test logs/online
+python -m pytest -q tests/test_folding_doors_online.py
+```
+
+Every run takes one CPU thread and about 1 GB. Networks and physics both run on CPU. `run` keeps finished runs when it is
+started again. `test` starts only after all runs have ended and evaluates their last checkpoints once.
+`--velocity mean` repeats the whole comparison with another definition of the recorded velocity (below). `--end-on-failure`
+repeats its runs without imitation with training episodes that end at a failure.
+
+The same settings hold for SuperTrack and SuperMimic:
+
+- **Conditions.** [conditions.json](conditions.json) holds 20 validation and 20 test conditions for each fixture, drawn
+  with seed 28 by `python -m benchmarks.folding_doors.conditions OUT.json`. They scale the moving parts' mass and the rail's
+  friction loss (drawer) or damping (door) by 0.5 to 2, uniformly in the logarithm. Only the scripted controller screens them.
+- **Start.** The pilot's 300 model updates, 1,600 imitation updates and 100 imagined policy updates on the demonstration.
+  Half of the runs leave the imitation updates out.
+- **Online training.** One model and one policy update follow every four transitions, on 64 windows of four transitions drawn
+  from the demonstration and all online episodes. Every episode has its own condition from the same range. Gaussian noise with a
+  standard deviation of 0.01 is added to the normalized action.
+- **Episodes.** A training episode ends when the fixture has opened or after 10 s, as in the evaluation. With `--end-on-failure`
+  it also ends with the first transition after which the hand or the fixture is more than 15 cm from its reference, the
+  library's limit for hand-object tracking. SuperMimic's imagined rewards and value are then weighted by the probability of
+  having stayed within it. SuperTrack's loss has neither, so only its episodes end.
+- **Checkpoints.** The policy is validated and saved at zero and at every 5,000 transitions. A run ends at 18 of 20 openings
+  or at 100,000 transitions.
+- **Actor rate.** Seed 3 compares 0.00001 and 0.00003 for each method and fixture, without imitation and with at most 20,000
+  transitions. The better one has fewer transitions to 18 of 20, then more openings, then the lower tracking error.
+  A run has one actor rate, also for the start's imagined updates.
+- **Seeds.** 0, 1 and 2, with and without imitation.
+
+The state that a run records holds the simulator's velocity at the end of each control step, as in the pilot. With
+`--velocity mean` it holds the step's change of position over its length.
