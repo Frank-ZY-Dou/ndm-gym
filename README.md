@@ -10,6 +10,7 @@
 
 **Neural Dynamics Modeling Gym** · World models for controlling physical agents
 
+<a href="https://frank-zy-dou.github.io/projects/NDMGym/">Project page</a> ·
 <a href="#-speed">Speedups</a> · <a href="#-leaderboard">Leaderboard</a> · <a href="#gallery">Gallery</a> · <a href="#-results">Results</a> ·
 <a href="#key-findings">Key findings</a> · <a href="#-news">News</a><br>
 <a href="#-installation">Installation</a> · <a href="#-getting-started">Getting started</a> ·

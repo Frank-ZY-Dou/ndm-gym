@@ -2,6 +2,7 @@
 
 **Neural Dynamics Modeling Gym**: neural world models for controlling physical agents.
 
+[Project page](https://frank-zy-dou.github.io/projects/NDMGym/) ·
 [Speedups](speed.md) · [Leaderboard](leaderboard.md) · [Tasks](tasks.md) · [Quickstart](quickstart.md) ·
 [Contributors](#contributors)
 
