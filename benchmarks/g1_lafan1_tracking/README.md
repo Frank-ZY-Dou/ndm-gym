@@ -13,8 +13,8 @@ networks, schedule and evaluation.
 
 ## Reproducing
 
-Commands: [selected configurations](../../README.md#lafan1-motion-tracking),
-[fastest configurations](../../README.md#training-speed), [ablation changes](ablations.md).
+Commands: [selected configurations](../../docs/tasks/lafan1.md),
+[fastest configurations](../../docs/tasks/lafan1_speed.md), [ablation changes](ablations.md).
 The 3 h A100 40GB runs used `scripts/run_train.sh` (memory cap, CPU pinning to the GPU's NUMA node, GPU lock, evaluation watcher) and the offline
 world-model fits `scripts/run_wmbench.sh`. The training-speed runs ran `ndm-train` with `ndm-eval --watch` on a second GPU; other runs on other GPU types ran
 `ndm-train`, then `ndm-eval` on every checkpoint. NablaMimic's runs: [`nablamimic/`](nablamimic/README.md).

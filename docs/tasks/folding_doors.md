@@ -2,6 +2,17 @@
 
 Contributed by [Sakai](https://github.com/lauyihong) ([#26](https://github.com/Frank-ZY-Dou/ndm-gym/pull/26)).
 
+A fixed-base Panda pulls a passive drawer and opens and closes a guided three-panel door in MuJoCo.
+
+| goal | configuration | result |
+| --- | --- | --- |
+| hold the drawer open | scripted pull on CPU, at least 18 cm for 0.5 s | 19.50 cm at 2.26 s |
+| open the door and close it again | scripted 8 s cycle on CPU | 34.08 cm peak clearance, 0.10 mm return error |
+
+With the fingers open, both fixtures stay closed. [Reproduce the checks and measure clearance](../../benchmarks/folding_doors/README.md).
+
+## The clearance of a folded door
+
 How much room does a folded door leave? Two layouts can put the handle in the same place while only one
 lets a 25 cm probe through. The test projects every panel across the probe's path. It measures the widest
 straight passage after allowing 5 mm on each side. The robot is excluded from this measurement.

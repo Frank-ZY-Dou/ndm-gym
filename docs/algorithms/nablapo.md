@@ -120,7 +120,7 @@ MUJOCO_GL=egl python tools/render.py <checkout>/npo_s0.npz dance1.mp4 --clips da
 
 <p align="center"><img src="https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/nablapo/grid.webp" alt="NablaPO's policy tracking six LAFAN1 clips" width="968"/></p>
 <p align="center"><i>NablaPO, its default recipe, seed 1 (the highest return after the hour of the three): its last checkpoint
-on one A100 80GB SXM4 (update 8,127), in its own evaluation rollout.<br>The six clips of the README's grid, each its 10 s with the most motion.</i></p>
+on one A100 80GB SXM4 (update 8,127), in its own evaluation rollout.<br>The six clips of [LAFAN1's grid](../tasks/lafan1.md#clips), each its 10 s with the most motion.</i></p>
 <p align="center"><sub>Renders of LAFAN1 motions (© 2018 Ubisoft Entertainment; CC BY-NC-ND 4.0;
 <a href="https://github.com/ubisoft/ubisoft-laforge-animation-dataset">https://github.com/ubisoft/ubisoft-laforge-animation-dataset</a>),
 retargeted to the G1 (LAFAN1 Retargeting Dataset), cut to 10 s and rendered. For non-commercial illustration only; not covered
@@ -200,7 +200,7 @@ outside it. A run stops after 0.4 hours on that clock or 3,000 updates, whicheve
 
 **What a row means.** The policies are trained in NablaEngine and a row is its evaluation there; the times are of another simulator and
 trainer, so its rows stand beside SuperTrack's and SuperMimic's, not in one ranking with them. `warp_eval.py` of that folder scores a run's
-actor with `ndm_gym.evaluate_hand` itself on MuJoCo Warp: all 27 reported runs' last actors read a success of 99.6 % or more there, with the
+actor with `ndm_gym.evaluate_hand` itself on MuJoCo Warp: all 27 reported runs' last actors read a success rate of 99.6 % or more there, with the
 object within 4.8 mm ([the rows](../../benchmarks/xhand_tracking/results.md#the-same-actors-on-mujoco-warp)). On the XHand's `apple` the engine's rollout of the reference targets stays
 within 0.0075 mm (object) and 0.0002 mm (palm) of MuJoCo's rollout of the same scene, and the reference targets' evaluation row matches this
 library's (success 100 %, object 19.8 mm against 20.0 mm): `smoke.py` of that folder.

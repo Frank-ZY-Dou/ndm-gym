@@ -96,3 +96,7 @@ make lint         # ruff, as in CI
 make test-fast    # the tests without those marked slow; they read data/, the simulator's tests need a GPU and Isaac Lab
 make docs         # this site, into site/ (pip install -r docs/requirements.txt)
 ```
+
+```bash
+python -m pytest tests          # CPU; the equivalence tests compare against third_party/supermimic
+```

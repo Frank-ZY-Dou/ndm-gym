@@ -1,11 +1,14 @@
 # Learned implicit-Euler optimization for deformable interaction (NeDO)
 
 An implicit-Euler step minimizes an incremental potential over cloth, volumetric soft bodies, and rigid contacts.
+
 Instead of replacing that optimization loop with a one-shot state predictor, **NeDO** (*Neural Deformable Optimizer*;
 widened to *Neural Dynamics Optimizer* in the Newton solver port) keeps the exact physical energy gradient and replaces
 only the inner update step with a compact graph neural network, paired with Divide and Truncate (DAT) collision
-truncation at each iterate. The authors report that it generalizes without retraining or fine-tuning to unseen scenarios
-(multi-layer garments, stitched panels, volumetric elasticity) and gives penetration-free simulation.
+truncation at each iterate.
+
+The authors report that it generalizes without retraining or fine-tuning to unseen scenarios (multi-layer garments,
+stitched panels, volumetric elasticity) and gives penetration-free simulation.
 
 NDM Gym wraps both unmodified Apache-2.0 upstream NeDO backends:
 
@@ -15,8 +18,10 @@ NDM Gym wraps both unmodified Apache-2.0 upstream NeDO backends:
   Descent solver (`SolverVBD`) on identically built procedural models (`grasp_soft`, `grasp_cloth`, `box_on_soft`,
   `cloth_on_boxes`, plus five 4,225–10,201-vertex high-resolution scenes, four of them measured), supporting
   caller-supplied soft-body offsets on reset and per-frame gripper target inputs.
-  Upstream caveat: *"NeDO rigid is an experiment. It may change drastically at any time, and its performance is not
-  guaranteed."*
+
+    Upstream caveat: *"NeDO rigid is an experiment. It may change drastically at any time, and its performance is not
+    guaranteed."*
+
 - **Human-garment and Franka cloth folding (`NedoStandaloneRunner`):** wraps standalone
   [`zhojyu/nedo`](https://github.com/zhojyu/nedo) @ `50b39c71` (`Solver`, `JointBody`, and DAT) to run official scene
   YAMLs (`franka`, `two-layers`, etc.) via unmodified `infer.py`, or custom human/robot collider mesh sequences
@@ -28,8 +33,9 @@ NDM Gym wraps both unmodified Apache-2.0 upstream NeDO backends:
 
 *A gripper lifts a soft cube (`grasp_soft`) and a cloth (`grasp_cloth`), a box lands on a soft block (`box_on_soft`),
 and a cloth falls over two boxes and a ball (`cloth_on_boxes`). Three scenes come from upstream `SolverNeDO` examples
-and `grasp_cloth` is added here (none comes from VBD's examples). Both solvers run on identically built models over one
-grid of substeps per 1/60 s frame × iterations per substep.*
+and `grasp_cloth` is added here (none comes from VBD's examples).*
+
+*Both solvers run on identically built models over one grid of substeps per 1/60 s frame × iterations per substep.*
 
 | goal | configuration | result |
 |---|---|---|
@@ -65,9 +71,12 @@ Lowest 4/4 cell per solver, side by side:
 *† NeDO's rigid bodies use upstream's experimental learned rigid optimizer in all four scenes.*
 
 - At equal settings VBD's median ms/frame is lower in 18 of 24 cells (1.56–2.29× in `grasp_soft`, `grasp_cloth`, and
-  `box_on_soft`). Where both pass 4/4 (11 cells), VBD is lower in 5 (`grasp_soft`: 3 cells, 1.78–1.82×; `box_on_soft`:
-  2 cells, 2.27–2.29×) and NeDO† is lower in 6 (`cloth_on_boxes`: 1.01–1.08×, with overlapping four-repeat ranges at
-  5 × 4 and 5 × 10).
+  `box_on_soft`).
+
+    Where both pass 4/4 (11 cells), VBD is lower in 5 (`grasp_soft`: 3 cells, 1.78–1.82×; `box_on_soft`: 2 cells,
+    2.27–2.29×) and NeDO† is lower in 6 (`cloth_on_boxes`: 1.01–1.08×, with overlapping four-repeat ranges at 5 × 4 and
+    5 × 10).
+
 - Lowest 4/4 cells, at different `dt` values on this grid: `box_on_soft` VBD 1.30 ms/frame (2 × 5) and NeDO† 11.14
   ms/frame (5 × 8), ratio 8.57×; `grasp_soft` NeDO† 3.27 ms/frame (2 × 5) and VBD 5.47 ms/frame (5 × 6), ratio 1.67×.
 - Both solvers vary between identical repeats: NeDO† on `box_on_soft` at 2 × 10, 5 × 4, and 5 × 6 and on `grasp_cloth`
@@ -117,9 +126,9 @@ Each configuration must meet the physical quality thresholds on all four repeats
 
 | goal | configuration | result |
 |---|---|---|
-| `cloth_drape_4k_stiff` (4,225 verts): time to the target, not engineered | NeDO, 2 substeps × 5 iterations | **4.76 ms/frame** (IQR 0.22); 4/4 repeats; 1× A100 40GB |
-| `cloth_drape_10k_stiff` (10,201 verts): time to the target, not engineered | NeDO, 2 substeps × 10 iterations | **13.85 ms/frame** (IQR 0.42); 4/4 repeats; 1× A100 40GB |
-| `multilayer_cloth_5k` (4,802 verts, 2 layers): time to the target, not engineered | NeDO, 2 substeps × 5 iterations | **6.17 ms/frame** (IQR 0.14); 4/4 repeats; 1× A100 40GB |
+| `cloth_drape_4k_stiff` (4,225 verts): time to the target, not engineered | NeDO, 2 substeps × 5 iterations | 4.76 ms/frame (IQR 0.22); 4/4 repeats; 1× A100 40GB |
+| `cloth_drape_10k_stiff` (10,201 verts): time to the target, not engineered | NeDO, 2 substeps × 10 iterations | 13.85 ms/frame (IQR 0.42); 4/4 repeats; 1× A100 40GB |
+| `multilayer_cloth_5k` (4,802 verts, 2 layers): time to the target, not engineered | NeDO, 2 substeps × 5 iterations | 6.17 ms/frame (IQR 0.14); 4/4 repeats; 1× A100 40GB |
 
 NeDO reaches the strain threshold with fewer substeps on all three drapes. VBD takes less time per frame at
 identical settings on those drapes. Neither solver passes the grasp, and the soft beam was not measured.
@@ -155,66 +164,106 @@ cell on this 7-cell grid, not engineered):
 
 | scene | vertices | NeDO lowest 4/4 cell | VBD lowest 4/4 cell | VBD / NeDO time ratio (this grid) |
 |---|---:|---|---|---:|
-| `cloth_drape_4k_stiff` | 4,225 | **4.76 ms/frame** (`2 × 5`, strain p99 0.114) | 11.40 ms/frame (`5 × 10`, strain p99 0.127) | 2.40× |
-| `cloth_drape_10k_stiff` | 10,201 | **13.85 ms/frame** (`2 × 10`, strain p99 0.093) | 30.33 ms/frame (`5 × 20`, strain p99 0.138) | 2.19× |
-| `multilayer_cloth_5k` | 4,802 | **6.17 ms/frame** (`2 × 5`, strain p99 0.105, inv 0.00%) | 19.15 ms/frame (`5 × 10`, strain p99 0.110, inv 0.00%) | 3.11× |
+| `cloth_drape_4k_stiff` | 4,225 | 4.76 ms/frame (`2 × 5`, strain p99 0.114) | 11.40 ms/frame (`5 × 10`, strain p99 0.127) | 2.40× |
+| `cloth_drape_10k_stiff` | 10,201 | 13.85 ms/frame (`2 × 10`, strain p99 0.093) | 30.33 ms/frame (`5 × 20`, strain p99 0.138) | 2.19× |
+| `multilayer_cloth_5k` | 4,802 | 6.17 ms/frame (`2 × 5`, strain p99 0.105, inv 0.00%) | 19.15 ms/frame (`5 × 10`, strain p99 0.110, inv 0.00%) | 3.11× |
 | `grasp_cloth_4k_stiff` | 4,225 + 3 bodies | none (`0/4` on all 7 cells, NeDO†) | none (`0/4` on all 7 cells) | — |
 | `soft_beam_4k_stiff` | 4,225 (clamped) | stopped on frame 0 by TF32 check at `64911417` (`0.0264 > 0.02`) | not run | — |
 
 Full 7-cell grid on the four completed scenes (median steady ms/frame, IQR in parentheses, worst-repeat `edge_strain_p99`,
 and passes out of 4 repeats):
 
-| scene | substeps × iters | NeDO ms/f (IQR) | NeDO strain p99 | NeDO pass | VBD ms/f (IQR) | VBD strain p99 | VBD pass |
-|---|---|---:|---:|---:|---:|---:|---:|
-| `cloth_drape_4k_stiff` | 2 × 5 | **4.76 (0.22)** | 0.114 | **4/4** | 2.98 (0.02) | 0.557 | 0/4 |
-| `cloth_drape_4k_stiff` | 2 × 10 | 6.72 (0.20) | 0.045 | 4/4 | 5.75 (0.12) | 0.364 | 0/4 |
-| `cloth_drape_4k_stiff` | 5 × 5 | 12.48 (0.43) | 0.138 | 4/4 | 8.37 (0.78) | 0.202 | 0/4 |
-| `cloth_drape_4k_stiff` | 5 × 10 | 16.35 (0.29) | 0.049 | 4/4 | **11.40 (0.17)** | 0.127 | **4/4** |
-| `cloth_drape_4k_stiff` | 5 × 20 | 27.93 (0.41) | 0.046 | 4/4 | 17.94 (1.24) | 0.090 | 4/4 |
-| `cloth_drape_4k_stiff` | 10 × 10 | 36.34 (1.59) | 0.043 | 4/4 | 21.99 (0.13) | 0.097 | 4/4 |
-| `cloth_drape_4k_stiff` | 10 × 20 | 56.37 (1.17) | 0.044 | 4/4 | 33.18 (0.54) | 0.071 | 4/4 |
-| `cloth_drape_10k_stiff` | 2 × 5 | 9.55 (0.13) | 0.240 | 0/4 | 5.72 (0.05) | 0.905 | 0/4 |
-| `cloth_drape_10k_stiff` | 2 × 10 | **13.85 (0.42)** | 0.093 | **4/4** | 8.31 (0.02) | 0.621 | 0/4 |
-| `cloth_drape_10k_stiff` | 5 × 5 | 28.84 (0.87) | 0.331 | 0/4 | 18.21 (0.27) | 0.397 | 0/4 |
-| `cloth_drape_10k_stiff` | 5 × 10 | 36.52 (0.69) | 0.073 | 1/4 | 22.78 (0.33) | 0.231 | 0/4 |
-| `cloth_drape_10k_stiff` | 5 × 20 | 52.42 (0.87) | 0.038 | 4/4 | **30.33 (0.58)** | 0.138 | **4/4** |
-| `cloth_drape_10k_stiff` | 10 × 10 | 76.18 (3.00) | 0.048 | 0/4 | 47.85 (0.47) | 0.153 | 0/4 |
-| `cloth_drape_10k_stiff` | 10 × 20 | 111.36 (1.72) | 0.038 | 4/4 | 63.31 (0.49) | 0.103 | 4/4 |
-| `multilayer_cloth_5k` | 2 × 5 | **6.17 (0.14)** | 0.105 | **4/4** | 5.59 (0.04) | 0.387 | 0/4 |
-| `multilayer_cloth_5k` | 2 × 10 | 9.06 (0.05) | 0.044 | 4/4 | 7.73 (0.05) | 0.234 | 0/4 |
-| `multilayer_cloth_5k` | 5 × 5 | 15.72 (0.31) | 0.096 | 4/4 | 13.53 (0.03) | 0.170 | 0/4 |
-| `multilayer_cloth_5k` | 5 × 10 | 22.92 (0.23) | 0.042 | 4/4 | **19.15 (0.07)** | 0.110 | **4/4** |
-| `multilayer_cloth_5k` | 5 × 20 | 36.78 (0.27) | 0.036 | 4/4 | 29.34 (0.14) | 0.077 | 4/4 |
-| `multilayer_cloth_5k` | 10 × 10 | 45.40 (0.70) | 0.039 | 4/4 | 37.19 (0.32) | 0.065 | 4/4 |
-| `multilayer_cloth_5k` | 10 × 20 | 72.94 (0.36) | 0.037 | 4/4 | 56.39 (0.21) | 0.048 | 4/4 |
-| `grasp_cloth_4k_stiff`† | 2 × 5 | 9.39 (0.19) | 0.300 | 0/4 | 5.29 (0.05) | 0.278 | 0/4 |
-| `grasp_cloth_4k_stiff`† | 2 × 10 | 14.10 (0.51) | 0.270 | 0/4 | 8.52 (0.03) | 0.238 | 0/4 |
-| `grasp_cloth_4k_stiff`† | 5 × 5 | 24.99 (0.46) | 0.425 | 0/4 | 13.30 (0.05) | 0.376 | 0/4 |
-| `grasp_cloth_4k_stiff`† | 5 × 10 | 35.91 (0.39) | 0.329 | 0/4 | 27.03 (2.62) | 0.421 | 0/4 |
-| `grasp_cloth_4k_stiff`† | 5 × 20 | 55.05 (1.69) | 0.327 | 0/4 | 59.76 (2.18) | 0.321 | 0/4 |
-| `grasp_cloth_4k_stiff`† | 10 × 10 | 78.31 (2.91) | 0.456 | 0/4 | 79.53 (2.35) | 0.275 | 0/4 |
-| `grasp_cloth_4k_stiff`† | 10 × 20 | 118.73 (1.85) | 0.482 | 0/4 | 137.94 (6.66) | 0.209 | 0/4 |
+| scene | substeps × iters | NeDO ms/f (IQR) | NeDO strain p99 | NeDO pass |
+| --- | --- | ---: | ---: | ---: |
+| `cloth_drape_4k_stiff` | 2 × 5 | 4.76 (0.22) | 0.114 | 4/4 |
+| `cloth_drape_4k_stiff` | 2 × 10 | 6.72 (0.20) | 0.045 | 4/4 |
+| `cloth_drape_4k_stiff` | 5 × 5 | 12.48 (0.43) | 0.138 | 4/4 |
+| `cloth_drape_4k_stiff` | 5 × 10 | 16.35 (0.29) | 0.049 | 4/4 |
+| `cloth_drape_4k_stiff` | 5 × 20 | 27.93 (0.41) | 0.046 | 4/4 |
+| `cloth_drape_4k_stiff` | 10 × 10 | 36.34 (1.59) | 0.043 | 4/4 |
+| `cloth_drape_4k_stiff` | 10 × 20 | 56.37 (1.17) | 0.044 | 4/4 |
+| `cloth_drape_10k_stiff` | 2 × 5 | 9.55 (0.13) | 0.240 | 0/4 |
+| `cloth_drape_10k_stiff` | 2 × 10 | 13.85 (0.42) | 0.093 | 4/4 |
+| `cloth_drape_10k_stiff` | 5 × 5 | 28.84 (0.87) | 0.331 | 0/4 |
+| `cloth_drape_10k_stiff` | 5 × 10 | 36.52 (0.69) | 0.073 | 1/4 |
+| `cloth_drape_10k_stiff` | 5 × 20 | 52.42 (0.87) | 0.038 | 4/4 |
+| `cloth_drape_10k_stiff` | 10 × 10 | 76.18 (3.00) | 0.048 | 0/4 |
+| `cloth_drape_10k_stiff` | 10 × 20 | 111.36 (1.72) | 0.038 | 4/4 |
+| `multilayer_cloth_5k` | 2 × 5 | 6.17 (0.14) | 0.105 | 4/4 |
+| `multilayer_cloth_5k` | 2 × 10 | 9.06 (0.05) | 0.044 | 4/4 |
+| `multilayer_cloth_5k` | 5 × 5 | 15.72 (0.31) | 0.096 | 4/4 |
+| `multilayer_cloth_5k` | 5 × 10 | 22.92 (0.23) | 0.042 | 4/4 |
+| `multilayer_cloth_5k` | 5 × 20 | 36.78 (0.27) | 0.036 | 4/4 |
+| `multilayer_cloth_5k` | 10 × 10 | 45.40 (0.70) | 0.039 | 4/4 |
+| `multilayer_cloth_5k` | 10 × 20 | 72.94 (0.36) | 0.037 | 4/4 |
+| `grasp_cloth_4k_stiff`† | 2 × 5 | 9.39 (0.19) | 0.300 | 0/4 |
+| `grasp_cloth_4k_stiff`† | 2 × 10 | 14.10 (0.51) | 0.270 | 0/4 |
+| `grasp_cloth_4k_stiff`† | 5 × 5 | 24.99 (0.46) | 0.425 | 0/4 |
+| `grasp_cloth_4k_stiff`† | 5 × 10 | 35.91 (0.39) | 0.329 | 0/4 |
+| `grasp_cloth_4k_stiff`† | 5 × 20 | 55.05 (1.69) | 0.327 | 0/4 |
+| `grasp_cloth_4k_stiff`† | 10 × 10 | 78.31 (2.91) | 0.456 | 0/4 |
+| `grasp_cloth_4k_stiff`† | 10 × 20 | 118.73 (1.85) | 0.482 | 0/4 |
+
+VBD on the same settings:
+
+| scene | substeps × iters | VBD ms/f (IQR) | VBD strain p99 | VBD pass |
+| --- | --- | ---: | ---: | ---: |
+| `cloth_drape_4k_stiff` | 2 × 5 | 2.98 (0.02) | 0.557 | 0/4 |
+| `cloth_drape_4k_stiff` | 2 × 10 | 5.75 (0.12) | 0.364 | 0/4 |
+| `cloth_drape_4k_stiff` | 5 × 5 | 8.37 (0.78) | 0.202 | 0/4 |
+| `cloth_drape_4k_stiff` | 5 × 10 | 11.40 (0.17) | 0.127 | 4/4 |
+| `cloth_drape_4k_stiff` | 5 × 20 | 17.94 (1.24) | 0.090 | 4/4 |
+| `cloth_drape_4k_stiff` | 10 × 10 | 21.99 (0.13) | 0.097 | 4/4 |
+| `cloth_drape_4k_stiff` | 10 × 20 | 33.18 (0.54) | 0.071 | 4/4 |
+| `cloth_drape_10k_stiff` | 2 × 5 | 5.72 (0.05) | 0.905 | 0/4 |
+| `cloth_drape_10k_stiff` | 2 × 10 | 8.31 (0.02) | 0.621 | 0/4 |
+| `cloth_drape_10k_stiff` | 5 × 5 | 18.21 (0.27) | 0.397 | 0/4 |
+| `cloth_drape_10k_stiff` | 5 × 10 | 22.78 (0.33) | 0.231 | 0/4 |
+| `cloth_drape_10k_stiff` | 5 × 20 | 30.33 (0.58) | 0.138 | 4/4 |
+| `cloth_drape_10k_stiff` | 10 × 10 | 47.85 (0.47) | 0.153 | 0/4 |
+| `cloth_drape_10k_stiff` | 10 × 20 | 63.31 (0.49) | 0.103 | 4/4 |
+| `multilayer_cloth_5k` | 2 × 5 | 5.59 (0.04) | 0.387 | 0/4 |
+| `multilayer_cloth_5k` | 2 × 10 | 7.73 (0.05) | 0.234 | 0/4 |
+| `multilayer_cloth_5k` | 5 × 5 | 13.53 (0.03) | 0.170 | 0/4 |
+| `multilayer_cloth_5k` | 5 × 10 | 19.15 (0.07) | 0.110 | 4/4 |
+| `multilayer_cloth_5k` | 5 × 20 | 29.34 (0.14) | 0.077 | 4/4 |
+| `multilayer_cloth_5k` | 10 × 10 | 37.19 (0.32) | 0.065 | 4/4 |
+| `multilayer_cloth_5k` | 10 × 20 | 56.39 (0.21) | 0.048 | 4/4 |
+| `grasp_cloth_4k_stiff`† | 2 × 5 | 5.29 (0.05) | 0.278 | 0/4 |
+| `grasp_cloth_4k_stiff`† | 2 × 10 | 8.52 (0.03) | 0.238 | 0/4 |
+| `grasp_cloth_4k_stiff`† | 5 × 5 | 13.30 (0.05) | 0.376 | 0/4 |
+| `grasp_cloth_4k_stiff`† | 5 × 10 | 27.03 (2.62) | 0.421 | 0/4 |
+| `grasp_cloth_4k_stiff`† | 5 × 20 | 59.76 (2.18) | 0.321 | 0/4 |
+| `grasp_cloth_4k_stiff`† | 10 × 10 | 79.53 (2.35) | 0.275 | 0/4 |
+| `grasp_cloth_4k_stiff`† | 10 × 20 | 137.94 (6.66) | 0.209 | 0/4 |
 
 - **Per-frame cost and the cell each solver needs:** At equal `(substeps × iterations)`, VBD's steady per-frame time is
-  `0.57–0.91×` NeDO's across all 21 drape settings. VBD's worst-frame p99 edge strain at `2 × 5` and `2 × 10` is `0.23–0.90`
-  (gate `0.15`), so VBD passes at `5 × 10` or `5 × 20` on this grid, while NeDO passes at `2 × 5` or `2 × 10`. NeDO's first
-  frame (compile and cache) has a median of `0.28–0.83 s` (up to `13.5 s` on a line's first run), beside VBD's `0.06–0.32 s`;
-  steady ms/frame excludes frames 0–1.
+  `0.57–0.91×` NeDO's across all 21 drape settings. VBD's worst-frame p99 edge strain at `2 × 5` and `2 × 10` is
+  `0.23–0.90` (gate `0.15`), so VBD passes at `5 × 10` or `5 × 20` on this grid, while NeDO passes at `2 × 5` or `2 ×
+  10`.
+
+    NeDO's first frame (compile and cache) has a median of `0.28–0.83 s` (up to `13.5 s` on a line's first run), beside
+    VBD's `0.06–0.32 s`; steady ms/frame excludes frames 0–1.
+
 - **10K drape stability failures under NeDO:** On `cloth_drape_10k_stiff`, NeDO passes at `2 × 10`, `5 × 20`, and `10 × 20`.
   It fails at `5 × 5` (0 of 4, strain and stability), `5 × 10` (1 of 4, stability), and `10 × 10` (0 of 4, stability): there
   the cloth slides off the sphere. Its highest point is at `0.04–0.24 m`, below the `0.25 m` threshold. VBD's drapes never fail
   this gate.
 - **Note on `grasp_cloth_4k_stiff`:** Neither solver passes any cell. Every repeat exceeds the edge-strain gate (p99
   `0.209–0.482`). VBD also fails to lift the cloth above `0.08 m` at `2 × 5` through `5 × 20` and in 3 of 4 repeats at
-  `10 × 10` (23 of 28 repeats), and exceeds the 2.5 edge-ratio limit in 15 of 28 repeats. NeDO† fails the lift gate at
-  `2 × 5` and `5 × 5` (8 of 28 repeats) and exceeds the 2.5 edge-ratio limit in 11 of 28 repeats. Penetration stays
-  `0.00 mm` for both.
-- **Note on `soft_beam_4k_stiff`:** Under NeDO's CUDA default (`precision="tf32"`), the first-call deployment check on the
-  deformable weight packaged at `newton-neural @ 64911417` compares the compiled TF32 network with an eager IEEE-float32
-  call (`tol=0.02`) and stops the run (`0.0264 > 0.02`). TF32 is the authors' default. In a CPU emulation of TF32 (not an
-  A100 measurement), every output that differs by more than `0.02` belongs to one of the 169 clamped vertices
-  (`fix_left=True`), whose updates the solver discards; the 4,056 free vertices stay at or below `0.0057`
-  (round-to-nearest-even) or `0.0141` (truncation), depending on the rounding emulated. VBD was not run on this scene.
+  `10 × 10` (23 of 28 repeats), and exceeds the 2.5 edge-ratio limit in 15 of 28 repeats.
+
+    NeDO† fails the lift gate at `2 × 5` and `5 × 5` (8 of 28 repeats) and exceeds the 2.5 edge-ratio limit in 11 of 28
+    repeats. Penetration stays `0.00 mm` for both.
+
+- **Note on `soft_beam_4k_stiff`:** Under NeDO's CUDA default (`precision="tf32"`), the first-call deployment check on
+  the deformable weight packaged at `newton-neural @ 64911417` compares the compiled TF32 network with an eager
+  IEEE-float32 call (`tol=0.02`) and stops the run (`0.0264 > 0.02`). TF32 is the authors' default.
+
+    In a CPU emulation of TF32 (not an A100 measurement), every output that differs by more than `0.02` belongs to one
+    of the 169 clamped vertices (`fix_left=True`), whose updates the solver discards; the 4,056 free vertices stay at or
+    below `0.0057` (round-to-nearest-even) or `0.0141` (truncation), depending on the rounding emulated. VBD was not run
+    on this scene.
 
 Provenance: Newton `1.8.0`, Warp `1.19.0`, PyTorch `2.15.0+cu132`, `newton-neural @ 64911417` (`nedo_deformable.pt`
 sha256 `11fa281bfa2ab8ab1f95cc37f8f547c54a741297f90e9ccb58b104c077806005`, `nedo_rigid.pt` sha256
@@ -241,10 +290,17 @@ and none from step 300.**
 
 *Upstream `infer.py` (`2026-12-05.pt`, 5 iterations, dt 1/300 s): Franka arm folding a T-shirt (`franka`) and two-garment stair climb (`two-layers`).*
 
-| scene | steps (simulated) | wall time | ms/step: all / steps 60–end | max contact depth at checks | max edge length ratio | edges > 4× | dropped collision candidates |
-|---|---|---|---|---|---|---|---|
-| `franka` | 10,140 (33.80 s) | 14.655 s | 1.445 / 1.365 | 0.000 mm (169 checks) | 2.33 | 0 | 0 |
-| `two-layers` | 4,040 (13.47 s) | 14.722 s | 3.644 / 3.442 | 1.630 mm at step 240; 1.496 mm at 180; 0.000 mm from 300 (68 checks) | 3.56 | 0 | 0 |
+| scene | steps (simulated) | wall time | ms/step: all / steps 60–end |
+| --- | --- | --- | --- |
+| `franka` | 10,140 (33.80 s) | 14.655 s | 1.445 / 1.365 |
+| `two-layers` | 4,040 (13.47 s) | 14.722 s | 3.644 / 3.442 |
+
+Contact and stretch:
+
+| scene | max contact depth at checks | max edge length ratio | edges > 4× | dropped collision candidates |
+| --- | --- | --- | --- | --- |
+| `franka` | 0.000 mm (169 checks) | 2.33 | 0 | 0 |
+| `two-layers` | 1.630 mm at step 240; 1.496 mm at 180; 0.000 mm from 300 (68 checks) | 3.56 | 0 | 0 |
 
 *All-step and steps 60–end ms/step use `infer.py`'s `result.json` wall-time end; checks every 60 steps. PyTorch `2.11`,
 Warp `1.17`, 1× A100-SXM4-40GB.*
@@ -268,9 +324,10 @@ tools/download_nedo_examples.sh           # optional: downloads and SHA-256 veri
 - **Newton `SolverNeDO` backend** runs with `$NEDO_WS/venv_newton/bin/python`.
 - **Standalone `zhojyu/nedo` backend** requires a CUDA-enabled Python 3.12 environment with upstream's declared
   dependencies (`torch>=2.5`, `numpy>=2.0`, `scipy>=1.14`, `PyYAML>=6.0`, `trimesh>=5.1`, `warp-lang>=1.10`, installable
-  via `pip install -e ".[nedo-standalone]"`) and `PYTHONPATH="$NEDO_WS/src/nedo"`. By default `NedoStandaloneConfig`
-  selects upstream's documented `checkpoints/2026-12-05.pt`; always record the exact checkpoint filename (e.g.
-  `2026-12-05.pt` or `2026-12-08.pt`) beside any reported result.
+  via `pip install -e ".[nedo-standalone]"`) and `PYTHONPATH="$NEDO_WS/src/nedo"`.
+
+    By default `NedoStandaloneConfig` selects upstream's documented `checkpoints/2026-12-05.pt`; always record the exact
+    checkpoint filename (e.g. `2026-12-05.pt` or `2026-12-08.pt`) beside any reported result.
 
 ## Quickstart
 

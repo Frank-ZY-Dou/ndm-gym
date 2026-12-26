@@ -1,6 +1,6 @@
 # Results in detail
 
-The [README](../../README.md#-results) reports the main A100 results. Tables here come from run files: `tools/ablations.py`
+The [task's page](../../docs/tasks/lafan1.md) reports the main A100 results. Tables here come from run files: `tools/ablations.py`
 generates the H100 tables, `tools/rf_checks.py` the RigidFormer checks, `tools/grad_diag_report.py` the policy-gradient
 diagnostic and `nablamimic/nm_table.py` NablaMimic's; the other tables come from the same run files.
 
@@ -204,7 +204,7 @@ SuperTrack's configuration scored 0.861 ± 0.003 and 14.5 ± 0.2 mm in its earli
 ## Training speed
 
 Minutes to return 0.82 with MLP world models, BlinkMimic's recipe and systems options, and each algorithm's fastest
-configuration ([commands](../../README.md#training-speed)), one run at a time on A100 40GB SXM4 GPUs. Every run trained
+configuration ([commands](../../docs/tasks/lafan1_speed.md)), one run at a time on A100 40GB SXM4 GPUs. Every run trained
 3,000 iterations with a checkpoint every 100, evaluated after training (`ndm-eval --group 18 --repeats 4 --graph`); time
 starts at iteration 50, after compilation and graph capture, and ends at the first checkpoint whose four evaluations on all
 40 clips average at least 0.82. Means and standard deviations use unrounded times.
@@ -227,10 +227,11 @@ Four GPUs, seeds 3-5: the two configurations in one session with nothing else ru
 | `lafan1-supermimic-fast-4gpu` | 1.42 / 1.34 / 1.51 | 1.42 ± 0.09 | 1700, 1600, 1800 | 0.826 ± 0.002 | 26.9 ± 0.4 | 51.6 / 51.7 |
 
 The return and MPJPE-local are those of the checkpoint where the time is read (its four evaluations' means). There
-SuperTrack's MPJPE-local is lower, on one GPU and on four (22.4 against 27.0 mm, 21.9 against 26.9 mm); the times are level
-within the seeds' spread (one GPU: SuperTrack's minus SuperMimic's +0.61 [-0.01, 1.24] min, Welch 95 %). In an earlier
-one-GPU session and on four GPUs the global MPJPE at that point is above 1 m for both, the roots having drifted on the long
-clips (SuperTrack 1.25 and 1.23 m, SuperMimic 1.11 and 1.06 m).
+SuperTrack's MPJPE-local is lower, on one GPU and on four (22.4 against 27.0 mm, 21.9 against 26.9 mm). On one GPU,
+SuperMimic reaches return 0.82 sooner on average (the difference is 0.61 [-0.01, 1.24] min, Welch 95 %). On four GPUs, the
+times are level within the seeds' spread. In an earlier one-GPU session and on four GPUs the global MPJPE at
+that point is above 1 m for both, the roots having drifted on the long clips (SuperTrack 1.25 and 1.23 m,
+SuperMimic 1.11 and 1.06 m).
 
 **The rule for an option that keeps the computation:** it is adopted when every run with it is faster per iteration than
 every run without, by more than the two arms' standard deviations together, over iterations 200-1000 and over 1000-1500.

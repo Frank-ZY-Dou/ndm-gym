@@ -3,21 +3,14 @@
 Contributed by [Jionghao Wang](https://github.com/shanemankiw) ([#4](https://github.com/Frank-ZY-Dou/ndm-gym/pull/4),
 [#14](https://github.com/Frank-ZY-Dou/ndm-gym/pull/14)).
 
-A Unitree Go2 tracks the motion capture of a Labrador retriever: walking, trotting, running, turning, backing, jumping
-and playing, on MuJoCo-Warp directly (no Isaac Lab; `ndm_gym/sim/rigid/quadruped_sim.py`). One policy tracks one clip
-or all of them.
+A Unitree Go2 tracks the motion capture of a Labrador retriever from
+[Lifelike agility and play](https://github.com/Tencent-RoboticsX/lifelike-agility-and-play) on MuJoCo-Warp: 12 joint
+position servos at 50 Hz, a floating base with four feet, flight phases and turns. The reference is a kinematic retarget
+(supermimic-quadruped's `quadmotion`) that no physics shaped, so the policy has to find the contacts.
 
-The motion capture is the 33 BVH files (16.3 min at 120 fps) of "Lifelike agility and play in quadrupedal robots using
-reinforcement learning and generative pre-trained models" (Han et al., Nature Machine Intelligence 2024;
-[Tencent-RoboticsX/lifelike-agility-and-play](https://github.com/Tencent-RoboticsX/lifelike-agility-and-play),
-`data/raw_mocap_data`; its licence file is MIT, its README says the code and data are for research purposes only). The
-robot is [MuJoCo Menagerie](https://github.com/google-deepmind/mujoco_menagerie)'s `unitree_go2` (BSD-3-Clause). Both
-are downloaded at pinned commits by a script and are not redistributed here.
+Tracking results on this task are not reported here.
 
-The reference is a **kinematic** retarget of the dog to the robot, by
-[supermimic-quadruped](https://github.com/Houserz/supermimic-quadruped)'s `quadmotion` package (MIT), called from the
-user's own checkout; none of its code is copied here. No physics shaped it: the policy has to find the contacts that
-make the trunk follow.
+## Commands
 
 ```bash
 pip install -e '.[hand]'                             # MuJoCo-Warp
@@ -34,6 +27,32 @@ python -m ndm_gym.evaluate_quadruped --ckpt logs/go2_st/last.pt --out logs/go2_s
 python -m ndm_gym.evaluate_quadruped --ckpts logs/go2_st --out logs/go2_st/evaluation --success_trunk_mm 20   # the time to the target
 MUJOCO_GL=egl python tools/render_quadruped.py --rollout logs/go2_st/evaluation/rollout.npz --clip dog_play_002_0 --out play.webp
 ```
+
+A task and seed of the benchmark (`benchmarks/go2_lifelike_tracking/tasks.json`: all, walk, run, play):
+
+```bash
+benchmarks/go2_lifelike_tracking/run.sh all 0 logs/go2_st --config go2-supertrack        # seeds 0-2; go2-supermimic
+benchmarks/go2_lifelike_tracking/run.sh walk 0 logs/go2_st --config go2-supertrack-clip  # walk, run, play; go2-supermimic-clip
+```
+
+## Data
+
+The dog walks, trots, runs, turns, backs, jumps and plays. The Go2 is simulated on MuJoCo-Warp directly (no Isaac Lab;
+`ndm_gym/sim/rigid/quadruped_sim.py`). One policy tracks one clip
+or all of them.
+
+The motion capture is the 33 BVH files (16.3 min at 120 fps) of "Lifelike agility and play in quadrupedal robots using
+reinforcement learning and generative pre-trained models" (Han et al., Nature Machine Intelligence 2024;
+[Tencent-RoboticsX/lifelike-agility-and-play](https://github.com/Tencent-RoboticsX/lifelike-agility-and-play),
+`data/raw_mocap_data`; its licence file is MIT, its README says the code and data are for research purposes only).
+
+The robot is [MuJoCo Menagerie](https://github.com/google-deepmind/mujoco_menagerie)'s `unitree_go2` (BSD-3-Clause).
+Both are downloaded at pinned commits by a script and are not redistributed here.
+
+The reference is a **kinematic** retarget of the dog to the robot, by
+[supermimic-quadruped](https://github.com/Houserz/supermimic-quadruped)'s `quadmotion` package (MIT), called from the
+user's own checkout; none of its code is copied here. No physics shaped it: the policy has to find the contacts that
+make the trunk follow.
 
 ## Clips
 
@@ -65,21 +84,26 @@ file, the frames kept and what cut the others.
 | episode | from a random frame of a clip (the joints and the velocities perturbed) to the clip's last frame |
 
 Everything is an analytic function of the state and the reference frame (`ndm_gym/tasks/quadruped_tracking.py`), so the
-simulator's transitions and the world model's imagined rollouts share it. The observation does not depend on the
-trunk's heading and horizontal position; the reward and the termination compare the trunk with the reference in the
-world, so that drift costs.
+simulator's transitions and the world model's imagined rollouts share it.
+
+The observation does not depend on the trunk's heading and horizontal position; the reward and the termination compare
+the trunk with the reference in the world, so that drift costs.
 
 **The joints' damping** is 0.1 N m s / rad, the value of Unitree's own MuJoCo model of the Go2
 ([unitree_mujoco](https://github.com/unitreerobotics/unitree_mujoco), `unitree_robots/go2/go2.xml`), in place of
-Menagerie's 2 (`ndm_gym/robots/go2.py`; `--joint_damping -1`: the model's own). At 2, the joint speeds of the fast clips
-(up to 16 rad/s) take more than the hip and thigh motors' torque to overcome, and the robot falls behind them.
+Menagerie's 2 (`ndm_gym/robots/go2.py`; `--joint_damping -1`: the model's own).
+
+At 2, the joint speeds of the fast clips (up to 16 rad/s) take more than the hip and thigh motors' torque to overcome,
+and the robot falls behind them.
 
 ## Method
 
 Both algorithms fit the library's MLP world model of generalized coordinates (`ndm_gym/worldmodels/mjcf.py`) on windows
-of simulator transitions and train the policy through imagined rollouts of the frozen world model from replayed
-states, over `--horizon` steps (`ndm_gym/algos/quadruped_algos.py`). Training takes `ndm_gym.train`'s arguments with its
-own defaults (`ndm_gym.train_quadruped.QUADRUPED_DEFAULTS`); those it does not implement are refused.
+of simulator transitions and train the policy through imagined rollouts of the frozen world model from replayed states,
+over `--horizon` steps (`ndm_gym/algos/quadruped_algos.py`).
+
+Training takes `ndm_gym.train`'s arguments with its own defaults (`ndm_gym.train_quadruped.QUADRUPED_DEFAULTS`); those
+it does not implement are refused.
 
 - [SuperTrack](../algorithms/supertrack.md) (`--algo supertrack`): the policy minimizes the L1 errors of what the task
   tracks over the imagined window, plus a failure penalty on the task's soft termination and a regularizer on the
@@ -89,8 +113,10 @@ own defaults (`ndm_gym.train_quadruped.QUADRUPED_DEFAULTS`); those it does not i
 
 The systems and optimizer options are the hand-object task's ([Hand-object tracking](hand.md)), off by default:
 `--fused_adam`, `--reset_masked`, `--no_sync`, `--compile_eager`, `--collect_graph`, `--update_graphs`, `--pi_opt muon`,
-`--wm_opt muon`, `--pi_ema`, `--pi_lr_mult`. `QUADRUPED_PROFILE=1` prints, with every log row, the time of the
-collection step, the world-model updates and the policy update.
+`--wm_opt muon`, `--pi_ema`, `--pi_lr_mult`.
+
+`QUADRUPED_PROFILE=1` prints, with every log row, the time of the collection step, the world-model updates and the
+policy update.
 
 ## Evaluation and renders
 
@@ -107,11 +133,11 @@ with the reference pose as the position targets in the policy's place, for compa
 | pushes | `--push 1 2`: the same rollouts with a horizontal velocity of that size (m/s) added to the trunk in a random direction every 2 s |
 | training time | `--ckpts <run>`: every checkpoint of a run trained with `--keep_ckpts`; the wall time of the first one from which every later one has a success rate of `--success` (0.99) and, with `--success_trunk_mm`, the trunk within that distance |
 
-`tools/render_quadruped.py` (`pip install -e '.[render]'`) renders one clip of a rollout saved with `--save_rollout`, the
-simulated robot solid and the retargeted reference laid over it as a translucent blue silhouette with an outline, so that
-it shows where the two overlap (`--plain_ghost`: a faint ghost in the scene instead): as an animation in real time (`--out` ending in
-`.webp`) or as a contact sheet of frames at even steps. `--source reference_targets` draws the rollout with the
-reference pose as the targets.
+`tools/render_quadruped.py` (`pip install -e '.[render]'`) renders one clip of a rollout saved with `--save_rollout`,
+the simulated robot solid and the retargeted reference laid over it as a translucent blue silhouette with an outline, so
+that it shows where the two overlap (`--plain_ghost`: a faint ghost in the scene instead): as an animation in real time
+(`--out` ending in `.webp`) or as a contact sheet of frames at even steps.
 
-Tasks and rules: [`benchmarks/go2_lifelike_tracking`](../../benchmarks/go2_lifelike_tracking/README.md). Tracking results
-on this task are not reported here.
+`--source reference_targets` draws the rollout with the reference pose as the targets.
+
+Tasks and rules: [`benchmarks/go2_lifelike_tracking`](../../benchmarks/go2_lifelike_tracking/README.md).

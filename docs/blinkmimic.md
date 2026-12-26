@@ -1,11 +1,46 @@
 # BlinkMimic
 
+`--algo blinkmimic` applies BlinkMimic's released recipe (`PRESET[main]`): training changes (Muon, the policy average, the learning-rate
+ramp, failure-focused and evaluation-guided resets) and the systems options below. Each is also an option of its own. On the same A100 40GB:
+
+- BlinkMimic's own code reaches return 0.834 at iteration 1,500 (seed 0, its evaluator), at 175 ms per iteration
+  between its evaluation-guided reset sweeps.
+- `--algo blinkmimic` first reached 0.82 at iterations 1,500 / 1,500 / 1,400 and 0.83 at 1,600 / 1,600 / 1,700
+  (seeds 0 / 1 / 2) in a first check, and 0.82 at 1,400 / 1,500 / 1,600 in the timed runs
+  ([results](../benchmarks/g1_lafan1_tracking/results.md#multi-gpu-layouts-and-the-learners-restructuring-timed)), at 161 ms per
+  iteration.
+
+The systems options (`--no_sync --update_graphs --graph_early --collect_graph --reset_masked --ckpt_light`) cut the
+host's work per iteration: no host-device synchronization in the update loop, the updates and the collection step
+replayed as CUDA graphs, light periodic checkpoints written by a background thread. They change the wall-clock and the
+random stream:
+
+- On a CPU in eager mode, with fused Adam on both sides, their updates equal the default ones bit for bit on the same
+  random numbers (`tests/test_systems.py`, `test_muscle_systems.py`).
+- On a GPU, the collection graphs play the same episodes within the simulator's run-to-run differences (also
+  `test_paired_systems.py`).
+
+Time per iteration on one A100 40GB, before and with them, MLP world models (LAFAN1 and the two G1s: LAFAN1's
+selections; muscles: the starting configurations, before the character's tuning):
+
+| training loop | before (ms) | systems options (ms) |
+|---|---|---|
+| LAFAN1, SuperTrack | 304 | 272 |
+| LAFAN1, SuperMimic | 327 | 296 |
+| muscles, SuperTrack | 457 | 344 |
+| muscles, SuperMimic | 621 | 395 |
+| two G1s, SuperTrack | 418 | 306 |
+
+Before: LAFAN1 and the two G1s already used CUDA graphs for updates (`--wm_cudagraphs --pi_cudagraphs`, SuperMimic also
+`--critic_cudagraphs`); muscle training had no such options.
+
 ## 1. What it is
 
 [BlinkMimic](https://github.com/fuyichen0725/blinkmimic) (F. Chen, 2026; MIT) trains SuperMimic's objective with the
-training changes of [InstantTrack](https://github.com/Huy-Quang-Dao/instantTrack) (Huy-Quang-Dao, 2026; MIT) and its own.
-Both derive from supermimic_vibed, as NDM Gym does. `--algo blinkmimic` applies its released recipe
-(`PRESET[main]` of `scripts/presets.sh` @ `d264658`) through `ndm_gym/algos/blinkmimic.py`'s `PRESET`.
+training changes of [InstantTrack](https://github.com/Huy-Quang-Dao/instantTrack) (Huy-Quang-Dao, 2026; MIT) and its
+own. Both derive from supermimic_vibed, as NDM Gym does. `--algo blinkmimic` applies its released recipe (`PRESET[main]`
+of `scripts/presets.sh` @ `d264658`) through `ndm_gym/algos/blinkmimic.py`'s `PRESET`.
+
 Each change is a separate option, off by default; algorithm-independent options also apply to SuperTrack.
 
 ```bash
@@ -25,12 +60,14 @@ stored in checkpoints as `pi`.
   beyond the horizon; first-order gradients.
 - **BlinkMimic**: SuperMimic's objective with InstantTrack's and its own training changes (section 3).
 
-SuperTrack's model (Fussell et al. 2021, §3.4; `ndm_gym/worldmodels/accel.py`) predicts accelerations (velocity increments
-per dt) and integrates positions by semi-implicit Euler. BlinkMimic's model (`--wm_structured`,
-`ndm_gym/worldmodels/semi_implicit.py`) predicts velocity increments and integrates positions from the old and new
-velocities, dt ((1 − c) v + c v′) with c = (n + 1) / (2n) = 0.625 for the simulator's n = 4 substeps, plus a learned position
-correction. SuperTrack uses the same c with `--st_substeps 4`. With zero corrections, a step of BlinkMimic's model equals
-a step of SuperTrack's
+SuperTrack's model (Fussell et al. 2021, §3.4; `ndm_gym/worldmodels/accel.py`) predicts accelerations (velocity
+increments per dt) and integrates positions by semi-implicit Euler.
+
+BlinkMimic's model (`--wm_structured`, `ndm_gym/worldmodels/semi_implicit.py`) predicts velocity increments and
+integrates positions from the old and new velocities, dt ((1 − c) v + c v′) with c = (n + 1) / (2n) = 0.625 for the
+simulator's n = 4 substeps, plus a learned position correction. SuperTrack uses the same c with `--st_substeps 4`.
+
+With zero corrections, a step of BlinkMimic's model equals a step of SuperTrack's
 (`tests/test_blinkmimic.py::test_semi_implicit_integration_is_supertracks`). SuperMimic's model
 (`ndm_gym/worldmodels/increment.py`) predicts the position increments directly and does not integrate velocities.
 
@@ -70,33 +107,45 @@ Evaluation-guided resets use a probe process:
 
 - **BlinkMimic.** From iteration 1000, every 125 iterations, it sweeps the deterministic average policy over all clips
   in a second evaluation-mode simulator in the training process. Each world covers 300 frames, starts a random lead
-  (200-450 frames, one per sweep) earlier on the reference and runs to the tile's end. First failures (termination or a
-  non-finite action) add to per-bin counts that decay by 0.7 per sweep. Each bin weighs its own count and the next 10
-  bins in its clip; 15% of resets follow these weights.
-  With `--eprobe_graph --eprobe_async 20` the sweep is one captured step replayed on a side CUDA stream, 20 steps per
-  training iteration, and its failures apply once its last step has run.
+  (200-450 frames, one per sweep) earlier on the reference and runs to the tile's end.
+
+    First failures (termination or a non-finite action) add to per-bin counts that decay by 0.7 per sweep. Each bin
+    weighs its own count and the next 10 bins in its clip; 15% of resets follow these weights.
+
+    With `--eprobe_graph --eprobe_async 20` the sweep is one captured step replayed on a side CUDA stream, 20 steps per
+    training iteration, and its failures apply once its last step has run.
+
 - **NDM Gym.** Isaac Lab 3 permits one `SimulationContext` per process (a second raises), and all worlds in a scene step
-  together. Probe worlds cannot take 20 steps per iteration independently of training worlds, so the probe runs in a
-  worker process on the same GPU
-  (`python -m ndm_gym.algos.eprobe --worker`, started by the trainer): a `TrackingSim` in evaluation mode as
-  `ndm_gym.evaluate` builds it, one world per tile (1489 for LAFAN1's 40 clips). At a sweep's start the trainer draws the
-  lead from torch's default generator, as BlinkMimic does, and sends a copy of the average. With `--eprobe_graph`, the
-  worker replays one captured step, as `evaluate --graph` does. The trainer applies failures at BlinkMimic's iteration:
-  `ceil(steps / 20)` iterations after the start (steps = lead + tile; the first sweep three fewer, its graph warm-up).
-  It waits for the worker if needed, as BlinkMimic waits for its side stream. `tests/test_eprobe.py` checks the counts,
-  window and focus's share against BlinkMimic's code. `--eprobe_restarts N` (this library's, off by default): a worker that
-  dies of a native fault (a segmentation fault, say) is started again and its sweep sent again, at most `N` times in the
-  run, instead of ending the run. Each restart is printed.
+  together.
+
+    Probe worlds cannot take 20 steps per iteration independently of training worlds, so the probe runs in a worker
+    process on the same GPU (`python -m ndm_gym.algos.eprobe --worker`, started by the trainer): a `TrackingSim` in
+    evaluation mode as `ndm_gym.evaluate` builds it, one world per tile (1489 for LAFAN1's 40 clips).
+
+    At a sweep's start the trainer draws the lead from torch's default generator, as BlinkMimic does, and sends a copy
+    of the average. With `--eprobe_graph`, the worker replays one captured step, as `evaluate --graph` does.
+
+    The trainer applies failures at BlinkMimic's iteration: `ceil(steps / 20)` iterations after the start (steps = lead
+    + tile; the first sweep three fewer, its graph warm-up). It waits for the worker if needed, as BlinkMimic waits for
+    its side stream. `tests/test_eprobe.py` checks the counts, window and focus's share against BlinkMimic's code.
+
+    `--eprobe_restarts N` (this library's, off by default): a worker that dies of a native fault (a segmentation fault,
+    say) is started again and its sweep sent again, at most `N` times in the run, instead of ending the run. Each
+    restart is printed.
+
 - **Differences.** Processes share the GPU by time slicing rather than concurrent streams, changing only wall-clock
   cost. Checkpoints keep counts, focus and its share, but omit in-flight sweeps, as in BlinkMimic. The worker exits when
   its trainer is gone.
 - **Cost, measured** (`--algo blinkmimic`, seed 0, one A100 40GB, development run): 161 ms per iteration without sweeps
   (iterations 500-1000), 229 ms with them (1000-1500, four sweeps); a sweep of the 1489 probe worlds takes 12.8-14.5 s
-  (604-690 steps of one CUDA graph, about 21 ms each) and adds about 8 s of training wall-clock. The sweeps at 1000-1375
-  found 16, 8, 9 and 7 failures; the focus then covered 108-142 of the 8842 bins (1.2-1.6%) and drew 19-21% of the resets
-  (its share 15% plus the base distribution's mass there). Each applied at BlinkMimic's iteration (1032, 1156, 1285, 1409).
-  With both processes clients of one CUDA MPS server, the sweeps cost as much (about +60 ms per iteration in 1000-1500,
-  with and without, on a loaded GPU).
+  (604-690 steps of one CUDA graph, about 21 ms each) and adds about 8 s of training wall-clock.
+
+    The sweeps at 1000-1375 found 16, 8, 9 and 7 failures; the focus then covered 108-142 of the 8842 bins (1.2-1.6%)
+    and drew 19-21% of the resets (its share 15% plus the base distribution's mass there). Each applied at BlinkMimic's
+    iteration (1032, 1156, 1285, 1409).
+
+    With both processes clients of one CUDA MPS server, the sweeps cost as much (about +60 ms per iteration in
+    1000-1500, with and without, on a loaded GPU).
 
 Systems options in train.py's shared loop preserve computations up to rounding and random streams:
 
@@ -105,8 +154,10 @@ Systems options in train.py's shared loop preserve computations up to rounding a
   valid ones by stable sort (the default's selection when enough are valid).
 - `--update_graphs` (`--cuda_graph`): the world-model update and the policy update, with the optimizer steps (capturable
   fused Adam, Muon with tensor learning rates) and the policy average's step, as CUDA graphs, captured once the replay
-  buffer is full (`--graph_early`: at once, the buffer's head and fill level on the device). The survival products are a
-  loop of products, since cumprod's backward tests for zeros on the host.
+  buffer is full (`--graph_early`: at once, the buffer's head and fill level on the device).
+
+    The survival products are a loop of products, since cumprod's backward tests for zeros on the host.
+
 - `--collect_graph --reset_masked`: the collection step (observation, policy, simulator step, reward, replay write,
   normalizers) and the episode ends (bin statistics, resets by Isaac Lab's mask writes) as one CUDA graph; each replay's
   physics step first runs Isaac Lab's solver reset and forward kinematics of the environments reset by the one before,
@@ -128,27 +179,38 @@ A100 40GB (iterations 250-450, `--wm_only_iters 100`, including policy updates):
 ## 4. Validation
 
 - `tests/test_systems.py`: graphable updates match default parameters bit for bit when both use the product loop
-  (equivalent to cumprod up to rounding). Checks device-side skipping of non-finite policy steps, separate optimizer
-  learning rates under `--update_graphs` (`--wm_lr`, `--pi_lr_mult`; also `tests/test_muscle_systems.py`), freeze tests,
-  replay head, weighted bin statistics and gated Muon. Masked simulator steps, eager and graphed, play the indexed steps' episodes
-  (reset states bit for bit, states and rewards within the simulator's run-to-run differences); a run with all systems options captures and replays its graphs.
+  (equivalent to cumprod up to rounding).
+
+    Checks device-side skipping of non-finite policy steps, separate optimizer learning rates under `--update_graphs`
+    (`--wm_lr`, `--pi_lr_mult`; also `tests/test_muscle_systems.py`), freeze tests, replay head, weighted bin statistics
+    and gated Muon.
+
+    Masked simulator steps, eager and graphed, play the indexed steps' episodes (reset states bit for bit, states and
+    rewards within the simulator's run-to-run differences); a run with all systems options captures and replays its
+    graphs.
+
 - `tests/test_eprobe.py`: probe tiles and sweep frames; failure counts, decay and window against BlinkMimic's code;
   focus share (share 0 preserves the reset distribution bit for bit); deterministic probe policy; option checks;
   iteration at which each sweep's failures apply.
 - `tests/test_blinkmimic.py`: flag-for-flag match to `PRESET[main]`, command-line overrides, rejected combinations,
   Muon's hidden-matrix selection, policy average and checkpoints, and bitwise preservation of default updates. Checks
-  mirror involution, symmetric G1 pose and action scales, and mirrored forward kinematics. Semi-implicit targets
-  integrate to the next state; the step equals SuperTrack's with 4 substeps. Also checks contact terms, reset statistics,
-  learning-rate schedule and training with the full recipe.
+  mirror involution, symmetric G1 pose and action scales, and mirrored forward kinematics.
+
+    Semi-implicit targets integrate to the next state; the step equals SuperTrack's with 4 substeps. Also checks contact
+    terms, reset statistics, learning-rate schedule and training with the full recipe.
+
 - `tests/test_wm_muon_rf.py`: `--wm_opt muon` assigns RigidFormer's stored block matrices to Muon (q/k/v and attention
-  gate in one matrix; SwiGLU value and gate in one matrix), all other parameters to Adam, with and without merged tokens.
-  One update trains both; the MLP split and `--wm_opt adam` stay unchanged. On GPU, `--update_graphs` with
-  `--rf_fused_train` matches the eager update bit for bit.
+  gate in one matrix; SwiGLU value and gate in one matrix), all other parameters to Adam, with and without merged
+  tokens. One update trains both; the MLP split and `--wm_opt adam` stay unchanged.
+
+    On GPU, `--update_graphs` with `--rf_fused_train` matches the eager update bit for bit.
+
 - `tests/test_muscle_wm_muon_rf.py`: train_muscles accepts the same option with either token set and applies the same
   block split (muscle encoder, embeddings and read-out on Adam). One update trains both parts. Updates without host
-  synchronization match defaults bit for bit and skip non-finite steps. Checkpoints restore optimizer state, including
-  device learning rates with `--update_graphs`. A short GPU run with fused RigidFormer and systems options captures and
-  replays updates.
+  synchronization match defaults bit for bit and skip non-finite steps.
+
+    Checkpoints restore optimizer state, including device learning rates with `--update_graphs`. A short GPU run with
+    fused RigidFormer and systems options captures and replays updates.
 
 On an A100 40GB with warm compile caches, `--algo blinkmimic` takes 20 s for the first 50 iterations, including compilation
 and graph capture. Training uses 12.5 GiB of GPU memory, the probe worker 2.2 GiB. Resuming from `last.pt` continues the run.
@@ -162,9 +224,10 @@ Time to target on one A100 40GB, every checkpoint (one per 100 iterations) evalu
 | without the evaluation-guided resets (`--eprobe_share 0`) | 0 / 1 / 2 | it 1600 / 1600 / 1500 | it 1700 / 1700 / 1800 | it 2300 / 2200 / – |
 
 BlinkMimic's own code on an A100 40GB (seed 0, its evaluator with 4 replicas) reaches 0.834 at iteration 1500, at 175 ms
-per iteration between sweeps, after about 10 min of start-up with cold compile caches; on an RTX 4090, its README reports
-1300 / 1500 / 1200 iterations and 2.89 / 3.28 / 2.64 min to 0.82 at 133 ms per iteration. SuperTrack's and SuperMimic's fastest
-configurations with these options: [README](../README.md#training-speed).
+per iteration between sweeps, after about 10 min of start-up with cold compile caches; on an RTX 4090, its README
+reports 1300 / 1500 / 1200 iterations and 2.89 / 3.28 / 2.64 min to 0.82 at 133 ms per iteration.
+
+SuperTrack's and SuperMimic's fastest configurations with these options: [training speed](tasks/lafan1_speed.md).
 
 ## 5. The other training loops
 
@@ -198,12 +261,14 @@ SuperMimic's round-2 selection, `--wm_lr 4e-4`, the options cut the time by abou
 
 On the muscles the collection graph saves 6 of the collection's 108 ms (the simulator's kernels dominate), and
 SuperMimic-MLP's model update, not captured before, varies between profiles (654 ms per iteration in a second one).
-Unprofiled, the muscle runs train at 3.04 (SuperTrack-MLP) and 2.62 (SuperMimic-MLP) iterations per second with the systems
-options, 2.51 and 1.87 without.
+
+Unprofiled, the muscle runs train at 3.04 (SuperTrack-MLP) and 2.62 (SuperMimic-MLP) iterations per second with the
+systems options, 2.51 and 1.87 without.
 
 `tests/test_muscle_systems.py` and `tests/test_paired_systems.py` check bitwise equivalence of updates without host
-synchronization (muscle SuperTrack and SuperMimic) and device-side skipping of non-finite updates. Collection graphs match
-eager or indexed episode ends, frame counters and flags; two-robot reset states match bit for bit. States stay within the
-simulator's run-to-run differences across processes. Each trainer captures and replays all systems graphs in a short run.
-The options' effect on MuscleVAE results was checked with three seeds
+synchronization (muscle SuperTrack and SuperMimic) and device-side skipping of non-finite updates. Collection graphs
+match eager or indexed episode ends, frame counters and flags; two-robot reset states match bit for bit.
+
+States stay within the simulator's run-to-run differences across processes. Each trainer captures and replays all
+systems graphs in a short run. The options' effect on MuscleVAE results was checked with three seeds
 ([results](../benchmarks/musclevae/results.md#the-systems-options)).

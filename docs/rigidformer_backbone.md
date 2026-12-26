@@ -90,7 +90,7 @@ update's gradient apart by imagined step and by rollout (`ndm_gym/algos/rollout_
 aggregations of the rollouts on the same batches. The MLP's flags `--wm_hidden`, `--wm_act` and `--wm_no_ln` must stay at
 their defaults; `rigidformer_kwargs` rejects other values. Fitting compiles one step rather than the whole k-step rollout,
 which takes about 10 min to compile as one graph (one step: about 2 min). Benchmark settings and results:
-[README](../README.md).
+[README](../README.md) and [the RigidFormer beside the MLP](rigidformer_and_mlp.md).
 
 Offline, RigidFormer has 7-16% lower open-loop error than the MLP in distribution and 11-21% out of it at a learning rate
 of 4e-4 picked on the benchmark's test sets. At the shared default 2e-4, changes are -4% / -11% (SuperTrack's model) and +8% / +0%

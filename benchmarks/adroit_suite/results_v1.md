@@ -98,12 +98,12 @@ Every run completed 40,960,000 training transitions plus 65,536 warmup transitio
 
 **Pen — SuperTrack.** Final seed 0; native speed; no terminal frame.
 
-![Pen trained policy](../../docs/media/adroit_suite/pen.webp)
+![Pen trained policy](https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/adroit_suite/pen.webp)
 
 **Hammer — SuperMimic.** Nominal episode fails the native success threshold. Final seed 0; native speed; no terminal frame.
 
-![Hammer trained policy](../../docs/media/adroit_suite/hammer.webp)
+![Hammer trained policy](https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/adroit_suite/hammer.webp)
 
 **Relocate — SuperTrack.** Final seed 0; native speed; no terminal frame.
 
-![Relocate trained policy](../../docs/media/adroit_suite/relocate.webp)
+![Relocate trained policy](https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/adroit_suite/relocate.webp)

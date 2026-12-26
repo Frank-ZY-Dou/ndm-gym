@@ -60,7 +60,7 @@ The [CPU measurements](collector_speed_v1.json) cover collection alone.
 [Normalized tracking RMSE](presentation_plan_v1.json) over all seeds and starts is 0.042896 for SuperTrack
 and 0.114529 for SuperMimic. The preview uses seed 0 and the nominal start of the lower-error configuration.
 
-![SuperTrack final policy in the native Adroit scene](../../docs/media/adroit_door/policy.webp)
+![SuperTrack final policy in the native Adroit scene](https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/adroit_door/policy.webp)
 
 *SuperTrack at 20,000 iterations, seed 0, episode 0. Every second frame from 0 through 225 at native speed.*
 

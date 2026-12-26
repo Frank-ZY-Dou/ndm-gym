@@ -8,7 +8,7 @@ two hands at once, the five more tasks' results, and the task for NablaPO on Nab
 
 SuperTrack and SuperMimic, with MLP world models, track human grasp-and-lift clips with a floating right XHand ([the
 task](../../docs/tasks/hand.md)); both also with the Allegro hand and the Inspire hand ([more hands](#more-hands)), and five more
-tasks, one of them with two hands ([more tasks](#more-tasks)). The README's rows train with smooth position targets (the
+tasks, one of them with two hands ([more tasks](#more-tasks)). The task page's rows train with smooth position targets (the
 target-rate penalty: [the XHand](#the-xhand-with-the-target-rate-penalty), [the other two
 hands](#the-allegro-hand-and-the-inspire-hand-with-the-target-rate-penalty)).
 
@@ -22,7 +22,7 @@ Three fixes to the evaluation tools, each with a test that fails without it:
   1.691 to 1.782; all of these still pass. On the XHand's time rows SuperTrack's go from 1.836 and 1.861 to 2.010 and 2.030 (one
   A100, three), over the bound of 2, SuperMimic's from 1.589 and 1.605 to 1.649 and 1.666. So the XHand's fastest rows that pass
   are SuperMimic's on both layouts, and SuperTrack's apple, whose runs are now at 2.04-2.25, has no animation.
-  - The README's XHand fastest row on three GPUs: SuperTrack's 0.62 min before, SuperMimic's 0.69 min now.
+  - The task page's XHand fastest row on three GPUs: SuperTrack's 0.62 min before, SuperMimic's 0.69 min now.
   - The targets' change per step (rad; SuperTrack, SuperMimic): XHand 0.0242 → 0.0265 and 0.0201 → 0.0208 (without the penalty,
     in brackets, 0.184 → 0.185 and 0.128 → 0.130), Allegro 0.0258 → 0.0259 and 0.0232, as before, Inspire 0.0137 → 0.0145 and
     0.0127 → 0.0134.
@@ -542,7 +542,7 @@ configuration: Allegro, SuperTrack 4.21 min (preset) and 3.90 min, SuperMimic 5.
 
 ### The README's animations
 
-Per hand, algorithm and clip the README's grid shows one run, from the unperturbed start, of that algorithm's most accurate
+Per hand, algorithm and clip the task page's grid shows one run, from the unperturbed start, of that algorithm's most accurate
 configuration with smooth targets ([the XHand](#the-xhand-with-the-target-rate-penalty),
 [the other two hands](#the-allegro-hand-and-the-inspire-hand-with-the-target-rate-penalty)): the run at a success of 0.99 or more
 whose fingers reverse direction least often against the reference (a tie broken by the lower power of the joints' velocity
@@ -983,9 +983,9 @@ leaves out the start-up (the engine library of a scene builds once, about 3 minu
   lift it (Inspire `apple` and `can`, the three seeds). The differences between seeds do not follow those rollout times and
   their cause was not isolated. The times to the target are minutes on the clock and include it.
 
-<p align="center"><img src="../../docs/media/hand/nablapo_curves_xhand.webp" alt="NablaPO on the XHand: evaluation return, success, object error and training reward against training minutes, nine runs" width="100%"/>
-<img src="../../docs/media/hand/nablapo_curves_allegro.webp" alt="The same for the Allegro hand" width="100%"/>
-<img src="../../docs/media/hand/nablapo_curves_inspire.webp" alt="The same for the Inspire hand" width="100%"/></p>
+<p align="center"><img src="https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/hand/nablapo_curves_xhand.webp" alt="NablaPO on the XHand: evaluation return, success, object error and training reward against training minutes, nine runs" width="100%"/>
+<img src="https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/hand/nablapo_curves_allegro.webp" alt="The same for the Allegro hand" width="100%"/>
+<img src="https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/hand/nablapo_curves_inspire.webp" alt="The same for the Inspire hand" width="100%"/></p>
 
 **Motion check.** [`tools/hand_motion_check.py`](../../tools/hand_motion_check.py) on each run's last checkpoint
 ([`nablapo/rollout.py`](nablapo/rollout.py) exports the rollout from the unperturbed start), as multiples of the kinematic
@@ -1001,14 +1001,14 @@ reference's; the bounds are 2 (share), 1.5 (jerk) and 2 (change).
 2.41 / 2.34, `oakink_a01002` 2.35 / 2.46 / 1.76, `can` 2.42 / 2.43 / 2.23); the run at 1.76 has the mean of its joints'
 shares at 2.31. The six tuning runs of the same configuration read 2.01-2.64.
 
-<p align="center"><img src="../../docs/media/hand/nablapo.webp" alt="The XHand and the Allegro hand tracking the apple, the spray bottle and the can with NablaPO" width="76%"/></p>
+<p align="center"><img src="https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/hand/nablapo.webp" alt="The XHand and the Allegro hand tracking the apple, the spray bottle and the can with NablaPO" width="76%"/></p>
 <p align="center"><i>NablaPO's policies on the XHand and the Allegro hand (half speed, the reference in blue), from the unperturbed start, a tile holding its last frame.</i></p>
-<p align="center"><sub>Renders of policies tracking SPIDER's retargets of HRDexDB, OakInk and DexYCB demonstrations, with their object meshes and SPIDER's models of the XHand and the Allegro hand, for non-commercial illustration only; not covered by this repository's MIT license (see <a href="../../NOTICE">NOTICE</a>).</sub></p>
+<p align="center"><sub>Renders of policies tracking SPIDER's retargets of HRDexDB, OakInk and DexYCB demonstrations, with their object meshes and SPIDER's models of the XHand and the Allegro hand, for non-commercial illustration only; not covered by this repository's MIT license (see <a href="https://github.com/Frank-ZY-Dou/ndm-gym/blob/main/NOTICE">NOTICE</a>).</sub></p>
 
 Per hand and clip the animation shows the run with the lowest object error from the unperturbed start among those within the
 bounds: training seeds 2, 1, 2 (XHand; `apple`, `oakink_a01002`, `can`) and 1, 2, 0 (Allegro). Its tiles are of an earlier
 launch of the same configurations and seeds, whose rows the table's runs reproduce (seconds per update within 0.03, the
-first time at the target within 0.2 minutes). The Inspire hand has none: no run is within the bounds with the share read both ways. Rendered by `tools/render_hand.py` with the README's options
+first time at the target within 0.2 minutes). The Inspire hand has none: no run is within the bounds with the share read both ways. Rendered by `tools/render_hand.py` with the grid's options
 ([`docs/tasks/hand.md`](../../docs/tasks/hand.md)), tiled by [`scripts/hand_grid.py`](scripts/hand_grid.py).
 
 ### The same actors on MuJoCo Warp

@@ -103,33 +103,34 @@ has none either.
   0.4 m tolerance and per-axis forces), since HDMI's lost-contact termination needs a force of at least 1 N.
   Options, all off by default:
 
-  - `--st_obj_w k` multiplies the object's three terms (position, orientation or hinge angle, contact) by k after the
-    calibration; `--st_obj_imag_noise s` adds Gaussian noise of std s (m/s, rad/s) to the object's velocities (a hinge's
-    rate) after every imagined step.
-  - `--st_vel_terms` adds three terms, the L1 errors of the velocities HDMI's tracking group tracks: its 14 keypoints'
-    linear and angular velocities (world frame) and its 19 tracked joints' velocities, each calibrated to 1 like the
-    other terms (the failure penalty, measured in calibrated per-step loss, grows with the term count).
-  - `--st_task_penalties` adds HDMI's own loco and feet penalties (action rate, joint velocity, joint position and torque
-    limits, landing impact, foot slip, air time, and on truman stumbling; each ≤ 0, air time being min(t_air − 0.5, 0)
-    at touchdown), summed with HDMI's weights and negated, survival (a constant) left out; the tracking and object groups'
-    exponential kernels never enter SuperTrack. They are weighted at the reward's ratio to its full tracking score, as on
-    LAFAN1: the mean penalty per imagined step and rollout times n / full score, n the number of tracking terms (7, 10
-    with `--st_vel_terms`), the full score the sum of each enabled tracking and object term's weight times its maximum
-    (1 for the exponential kernels, the gain 5 for eef_contact_exp with every end effector in contact): 12 for free
-    objects, 11 for the doors and the folding chair, 8 for roll_ball.
-  - `--st_late_w w` (LAFAN1's) weighs the tracking terms of the window's step h by 1 + w·h/(H−1), before the calibration.
-  - `--st_ref_replay τ`, DiffMimic's demonstration replay: after an imagined step's losses, a rollout whose keypoints are
-    on average more than τ m from the step's reference frame continues from that frame's reference state, set as HDMI's
-    reset sets it without noise (the pelvis's pose and angular velocity, the root link's velocity from the reference
-    center-of-mass velocity, the joints clamped as the reset clamps them; a free object at its reference pose and at
-    rest, a hinge at its reference angle and rate), with no gradient through it. Its observation histories are filled
-    as at a reset and its termination counts are cleared; the action buffer and filter, the predicted contact forces,
-    the feet's timers and the contact-point noise stay the rollout's. The failure penalty is unchanged: the step's
-    termination probability is the rollout's, and a failure before a replacement still counts for every later step.
-    The replaced rollouts' next state is mixed between steps, outside the compiled step.
+    - `--st_obj_w k` multiplies the object's three terms (position, orientation or hinge angle, contact) by k after the
+      calibration; `--st_obj_imag_noise s` adds Gaussian noise of std s (m/s, rad/s) to the object's velocities (a hinge's
+      rate) after every imagined step.
+    - `--st_vel_terms` adds three terms, the L1 errors of the velocities HDMI's tracking group tracks: its 14 keypoints'
+      linear and angular velocities (world frame) and its 19 tracked joints' velocities, each calibrated to 1 like the
+      other terms (the failure penalty, measured in calibrated per-step loss, grows with the term count).
+    - `--st_task_penalties` adds HDMI's own loco and feet penalties (action rate, joint velocity, joint position and torque
+      limits, landing impact, foot slip, air time, and on truman stumbling; each ≤ 0, air time being min(t_air − 0.5, 0)
+      at touchdown), summed with HDMI's weights and negated, survival (a constant) left out; the tracking and object groups'
+      exponential kernels never enter SuperTrack. They are weighted at the reward's ratio to its full tracking score, as on
+      LAFAN1: the mean penalty per imagined step and rollout times n / full score, n the number of tracking terms (7, 10
+      with `--st_vel_terms`), the full score the sum of each enabled tracking and object term's weight times its maximum
+      (1 for the exponential kernels, the gain 5 for eef_contact_exp with every end effector in contact): 12 for free
+      objects, 11 for the doors and the folding chair, 8 for roll_ball.
+    - `--st_late_w w` (LAFAN1's) weighs the tracking terms of the window's step h by 1 + w·h/(H−1), before the calibration.
+    - `--st_ref_replay τ`, DiffMimic's demonstration replay: after an imagined step's losses, a rollout whose keypoints are
+      on average more than τ m from the step's reference frame continues from that frame's reference state, set as HDMI's
+      reset sets it without noise (the pelvis's pose and angular velocity, the root link's velocity from the reference
+      center-of-mass velocity, the joints clamped as the reset clamps them; a free object at its reference pose and at
+      rest, a hinge at its reference angle and rate), with no gradient through it. Its observation histories are filled
+      as at a reset and its termination counts are cleared; the action buffer and filter, the predicted contact forces,
+      the feet's timers and the contact-point noise stay the rollout's. The failure penalty is unchanged: the step's
+      termination probability is the rollout's, and a failure before a replacement still counts for every later step.
+      The replaced rollouts' next state is mixed between steps, outside the compiled step.
 
-  SuperTrack keeps LAFAN1's failure penalty (`--st_fail_w 5`). LAFAN1's balance weights (`--st_balance_w 4`) act on the
-  height and up-direction terms, which the HOI loss does not have, so train_hoi refuses that option.
+      SuperTrack keeps LAFAN1's failure penalty (`--st_fail_w 5`). LAFAN1's balance weights (`--st_balance_w 4`) act on the
+      height and up-direction terms, which the HOI loss does not have, so train_hoi refuses that option.
+
 - SuperMimic: the imagined return is the sum of HDMI's four reward groups (times dt); critic and GAE unchanged.
 
 Both algorithms start from their LAFAN1 configurations where the options mean the same here: SuperTrack `--st_fail_w 5`,

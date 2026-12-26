@@ -35,7 +35,7 @@ with the next seed. On a second H100 at the same time `lafan1-supertrack-fast` a
 names took later: the lean options, and `--pi_encode_once` for SuperMimic; six seeds each) reached 0.82 after 2.45 ± 0.19 and 2.53 ±
 0.17 min.
 
-These numbers stand beside this library's [training speed](../../README.md#training-speed) on the A100 40GB SXM4
+These numbers stand beside this library's [training speed](../tasks/lafan1_speed.md) on the A100 40GB SXM4
 (SuperTrack 4.13 ± 0.18 min and SuperMimic 3.52 ± 0.30 min to return 0.82, one GPU, seeds 0-2) and are not ranked
 with it: the two evaluations run on different simulators and robot models ([section 4](#4-its-evaluation-beside-this-librarys)).
 

@@ -4,7 +4,7 @@ A world model run open loop, with recorded actions and no correction from the si
 measures how fast, on three tasks with both algorithms' world models, and shows why training does not depend on long
 open-loop rollouts.
 
-<p align="center"><img src="drift.png" alt="Open-loop error against the number of steps on log-log axes for the racing quadrotor, the G1 on LAFAN1 and the Adroit door, SuperTrack's and SuperMimic's world models, with each task's training horizon marked" width="100%"/></p>
+<p align="center"><img src="https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/benchmarks/ndm_drift/drift.png" alt="Open-loop error against the number of steps on log-log axes for the racing quadrotor, the G1 on LAFAN1 and the Adroit door, SuperTrack's and SuperMimic's world models, with each task's training horizon marked" width="100%"/></p>
 <p align="center"><i>The error after k open-loop steps, mean over three training seeds; the vertical line is the policy's imagined horizon.<br>The world models of each task's most accurate configurations, run in fp32 on a CPU.</i></p>
 
 ## In short
@@ -178,17 +178,17 @@ accelerations and increments), median 5.03x: exponents 1.03-1.33, median 1.17, t
   29.4 / 36.6 mrad.
 - **Lower open-loop error is not always a better policy.** On LAFAN1 the RigidFormer has 7-21 % lower open-loop error
   offline, and its online policies are level with the MLP's at equal iterations ([key
-  findings](../../README.md#key-findings)).
+  findings](../../docs/findings.md)).
 - **Two drifts, one outcome.** On the door SuperMimic's model drifts less beyond 32 steps (8.77 against 14.9 mrad at 64
   steps), and the two policies open the door as often (99.5 / 99.3 % of starts).
 - **A longer window can still help.** On the quadrotor, 16 steps are too short for SuperTrack (no rollout succeeds), and
   100 steps instead of 64 lower both algorithms' error (2.57 to 2.51 mm and 5.66 to 5.05 mm, nine runs each), though the
   models' error at the window's end grows from 4.11 / 5.53 mm (64 steps) to 8.69 / 10.7 mm (100). On the Wuji piano,
-  horizons 3 and 8 swap order between two sets of finals ([the piano](../../README.md#wuji-hand-piano-playing)).
+  horizons 3 and 8 swap order between two sets of finals ([the piano](../../docs/tasks/wuji_piano.md)).
 - **Perturbations change robustness, both ways** (LAFAN1's leave-one-out study, seeds 1-3, 3 h,
   [ablations](../g1_lafan1_tracking/ablations.md)). Without its imagination kicks SuperMimic fails 6.0 / 18.7 of 40
   clips under 1 / 2 m/s pushes instead of 1.7 / 9.3; with action noise 0.1 instead of 0.3, 3.7 instead of 1.7 at 1 m/s.
   Without its imagination noise SuperTrack fails 20.0 instead of 24.7 at 2 m/s. Return and MPJPE do not change
   significantly in these three.
 - **Noise can become a dependence.** With action noise 0.3, SuperMimic's MLP policies dropped late and tracked only with
-  that noise on; with 0.1 they did not ([key findings](../../README.md#key-findings)).
+  that noise on; with 0.1 they did not ([key findings](../../docs/findings.md)).

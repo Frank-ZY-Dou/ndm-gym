@@ -23,7 +23,7 @@ pages for the deformable backends).
 | **Dexterous hand-object tracking** | XHand, Allegro and Inspire hands, 1-GPU & 3-GPU speed, NablaPO on NablaEngine | [results](../benchmarks/xhand_tracking/results.md) |
 | **Wuji Hand piano** | Two floating Wuji Hand 2 hands playing Eden's *Ode to Joy* | [results (A100)](../benchmarks/wuji_piano/results_a100.md) |
 | **Adroit Door** | Native MuJoCo door opening from DAPG demonstrations | [results (A100)](../benchmarks/adroit_door/results_a100.md) |
-| **Adroit suite** | Native Pen, Hammer and Relocate demonstration tracking | [results](../benchmarks/adroit_suite/results_v1.md) |
+| **Adroit suite** | Native Pen, Hammer and Relocate demonstration tracking | [results](../benchmarks/adroit_suite/v2/results.md), [historical single-seed results](../benchmarks/adroit_suite/results_v1.md) |
 | **Manipulation demonstrations** | Franka Panda arms on robomimic Lift, Square and Transport | [results](../benchmarks/robomimic_manipulation_tracking/results.md) |
 | **Racing quadrotor** | Autonomous and piloted flights on Race Against the Machine | [results (A100)](../benchmarks/quadrotor_racing_tracking/results_a100.md) |
 
@@ -45,3 +45,36 @@ pages for the deformable backends).
 |---|---|---|
 | **NeDO** | Newton `SolverNeDO` beside `SolverVBD` (4 base + 4 high-res scenes; a fifth not measured) and standalone `zhojyu/nedo` (2 scenes) | [NeDO](nedo.md) |
 | **libuipc** | Multiphysics IPC world models (rods, ABD+FEM stack, hand+apple, bunny cloth; RigidFormer and MLP) | [libuipc](libuipc.md) |
+
+## Folders and design pages
+
+The documentation site: [frank-zy-dou.github.io/ndm-gym](https://frank-zy-dou.github.io/ndm-gym/).
+
+| | |
+|---|---|
+| [`docs/index.md`](index.md) | guides and the API reference, a MkDocs site (`make docs`): [installation](installation.md), [quickstart](quickstart.md), [tasks](tasks.md), [world models](world_models.md), [algorithms](algorithms.md) |
+| [`benchmarks/g1_lafan1_tracking/`](../benchmarks/g1_lafan1_tracking/) | the benchmark covering SuperTrack and SuperMimic: results and ablations |
+| [`benchmarks/g1_boxing/`](../benchmarks/g1_boxing/) | two G1s tracking a two-person clip: tracking and speed |
+| [`benchmarks/hdmi_hoi/results.md`](../benchmarks/hdmi_hoi/results.md) | human-object interaction on HDMI's 13 tasks: setup, results, every seed, the runs' options |
+| [`benchmarks/musclevae/results.md`](../benchmarks/musclevae/results.md) | the muscle-actuated character: setup, tuning and results |
+| [`benchmarks/ndm_speed/`](../benchmarks/ndm_speed/) | NDMs as simulators: throughput and accuracy against physics on HDMI's scenes; the G1 against differentiable simulators |
+| [`benchmarks/steel/results.md`](../benchmarks/steel/results.md) | the G1's world models beside Steel and MuJoCo Warp: throughput on one and four GPUs, per-phase time, errors; training on Steel |
+| [`benchmarks/xhand_tracking/`](../benchmarks/xhand_tracking/) | hand-object tracking on the XHand, the Allegro hand and the Inspire hand: tasks and results |
+| [`benchmarks/quadrotor_racing_tracking/`](../benchmarks/quadrotor_racing_tracking/) | a racing quadrotor on Race Against the Machine's flights: tasks and results |
+| [`benchmarks/robokit_ndm/`](../benchmarks/robokit_ndm/results.md) | RoboKit's planner on a world model: setup, step and planning times, commands |
+| [`benchmarks/mbrl_lib/`](../benchmarks/mbrl_lib/results.md) | mbrl-lib's planner on a world model: returns, fits, planning and step times, commands |
+| [`benchmarks/adroit_suite/`](../benchmarks/adroit_suite/) | native Adroit Pen, Hammer and Relocate: full-budget three-seed tracking study and controls |
+| [`benchmarks/pmm_locomotion/`](../benchmarks/pmm_locomotion/README.md) | PMM's released real-time locomotion on the CPU, from its own code: joystick, keyboard and routes; falls and route following in physics and in its world model |
+| [`docs/rigidformer_backbone.md`](rigidformer_backbone.md) | RigidFormer world-model backbone: design, speed, validation |
+| [`docs/blinkmimic.md`](blinkmimic.md) | BlinkMimic: its relation to SuperTrack and SuperMimic, its changes as options |
+| [`docs/algorithms/xmimic.md`](algorithms/xmimic.md) | XMimic: why it is fast, what carries over to this library (measured), and its techniques as options |
+| [`docs/algorithms/nablamimic.md`](algorithms/nablamimic.md) | NablaMimic: running its code, its evaluation beside this library's |
+| [`docs/algorithms/nablapo.md`](algorithms/nablapo.md) | NablaPO: running its code, its evaluation, where an update's time goes |
+| [`docs/hoi_design.md`](hoi_design.md), [`docs/hdmi_task_spec.md`](hdmi_task_spec.md) | human-object interaction: design, and HDMI's task as implemented, with references into HDMI's code |
+| [`docs/musclevae_design.md`](musclevae_design.md) | MuscleVAE: simulator, muscle model, policy port, validation |
+| [`docs/nedo.md`](nedo.md) | Deformable interaction: Newton `SolverNeDO` beside `SolverVBD` and standalone `zhojyu/nedo` |
+| [`docs/libuipc.md`](libuipc.md), [`docs/libuipc_seeds.md`](libuipc_seeds.md) | Multiphysics IPC world models on `libuipc`: RigidFormer beside MLP across rods, ABD+FEM stacks, robot hand grasping and cloth draping, at equal steps and at equal training time; every seed |
+| [`docs/multibody_contact.md`](multibody_contact.md) | Multi-body contact: RigidFormer beside MLP on MuJoCo scenes with varying object counts and CEM MPC |
+| [`docs/coverage.md`](coverage.md) | everything the library covers, one line each with its link |
+
+Each folder: [Repository layout](index.md#layout)

@@ -45,11 +45,11 @@ Options of both algorithms: [Algorithms](../algorithms.md#options). HOI, hand an
 
 | task | configuration |
 |---|---|
-| LAFAN1 motion tracking | its fastest configuration trained 3 h with the learning rate's cosine over the 3 h (`--config lafan1-supertrack-accurate`; [results](../../README.md#lafan1-motion-tracking)); [the fastest](../../README.md#training-speed) |
-| Two G1s | [README](../../README.md#two-g1s-one-two-person-clip) |
+| LAFAN1 motion tracking | its fastest configuration trained 3 h with the learning rate's cosine over the 3 h (`--config lafan1-supertrack-accurate`; [results](../tasks/lafan1.md)); [the fastest](../tasks/lafan1_speed.md) |
+| Two G1s | [two G1s](../tasks/two_g1s.md) |
 | Human-object interaction | [commands](../tasks/hoi.md) |
-| Muscle-actuated character | [README](../../README.md#muscle-actuated-character) |
-| Hand-object tracking | `--lr 4e-4 --st_fail_w 2 --st_imag_noise 0.2 --st_task_weights` ([README](../../README.md#hand-object-tracking)) |
+| Muscle-actuated character | [muscle-actuated character](../tasks/muscles.md) |
+| Hand-object tracking | `--lr 4e-4 --st_fail_w 2 --st_imag_noise 0.2 --st_task_weights` ([hand-object tracking](../tasks/hand.md)) |
 
 ## Paper
 

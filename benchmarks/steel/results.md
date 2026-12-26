@@ -170,8 +170,7 @@ The iterations behind those times, and the return of the same checkpoint on the 
 
 Setup of these runs:
 
-- **Configurations.** `lafan1-supertrack-fast` and `lafan1-supermimic-fast` (the README's
-  [Training speed](../../README.md#training-speed)), the same on every simulator. They run without the options Steel's
+- **Configurations.** `lafan1-supertrack-fast` and `lafan1-supermimic-fast` ([training speed](../../docs/tasks/lafan1_speed.md)), the same on every simulator. They run without the options Steel's
   training simulator does not have: the captured collection and masked resets (`--collect_graph`, `--reset_masked`) and the
   evaluation-guided reset sweeps (`--eprobe_*`). They also run without the lean options (`$LEAN`). The options left out are
   the same for both. So these times differ from the Training speed table's.
@@ -257,8 +256,8 @@ Setup of these runs:
 - **The world models and the recording's policy** are on [Hugging Face](https://huggingface.co/frankzydou/ndm-gym)
   (non-commercial use, as LAFAN1): the 3 h runs of `lafan1-supertrack-accurate` and `lafan1-supermimic-accurate`,
   seeds 7-9, and the SuperTrack MLP policy that recorded the windows. The speed rows time seed 7's world models; the errors
-  average seeds 7-9. The configurations can also be trained again (`ndm-train --config ...`, the README's
-  [Recommended settings](../../README.md#-recommended-settings)).
+  average seeds 7-9. The configurations can also be trained again (`ndm-train --config ...`,
+  [recommended settings](../../docs/settings.md)).
 
   ```bash
   hf download frankzydou/ndm-gym --include "g1_lafan1_tracking/*-mlp-*/*" --local-dir weights   # the three folders below

@@ -12,10 +12,10 @@ chain, by layer, or by starting position.
 
 | goal | configuration | result |
 |---|---|---|
-| most accurate (8 dominoes / 8 pile objects / 6 blocks) | `MultiBodyRigidFormer`, 0.55 m contact cutoff | 32-frame RMSE **28.517 ± 2.150 / 59.932 ± 28.459 / 50.586 ± 7.528 mm**; `MultiBodyMLP` 76.989 ± 3.825 / 75.853 ± 2.027 / 118.650 ± 5.535 mm. On the pile 2 of 5 seeds are above the MLP. 4.50 / 4.37 / 4.41× the MLP's time per training step (time to the target, not engineered). Seeds 0–4, one A100 40GB SXM4 per run |
-| most accurate with more objects than in training | `MultiBodyRigidFormer` trained on 8 / 8 / 6, run on 32 / 32 / 20 | **28.728 ± 3.600 / 133.027 ± 42.237 / 46.223 ± 3.835 mm**; `MultiBodyMLP` trained on 32 / 32 / 20, 81.418 ± 0.733 / 188.236 ± 2.983 / 90.046 ± 1.890 mm. Seeds 0–4, A100 40GB SXM4 |
-| most accurate, planning success (10 blocks) | CEM MPC on `MultiBodyRigidFormer` trained on 10 blocks | **66.67 ± 6.12 %** of 60 episodes; on `MultiBodyMLP` trained on 10, 0.33 ± 0.75 %. CEM on MuJoCo 98.33 %, a scripted heuristic 20.00 % (CPU). Seeds 0–4, A100 40GB SXM4 |
-| time to the target, not engineered | `MultiBodyMLP` and `MultiBodyRigidFormer`; target: the MLP's final 16-frame validation error on the same seed | `MultiBodyMLP` gets there first on 12 of 15 seeds, after **95.5–195.5 / 31.1–89.1 / 34.9–99.5 s**; `MultiBodyRigidFormer` reaches it on 5 / 3 / 5 of 5 seeds, after 114.1–212.9 / 18.0–105.1 / 50.2–154.6 s, then goes lower. The MLP never reaches the RigidFormer's final error, except on 2 pile seeds (7.8 and 20.0 s). Seeds 0–4, A100 40GB SXM4 |
+| most accurate (8 dominoes / 8 pile objects / 6 blocks) | `MultiBodyRigidFormer`, 0.55 m contact cutoff | 32-frame RMSE 28.517 ± 2.150 / 59.932 ± 28.459 / 50.586 ± 7.528 mm; `MultiBodyMLP` 76.989 ± 3.825 / 75.853 ± 2.027 / 118.650 ± 5.535 mm. On the pile 2 of 5 seeds are above the MLP. 4.50 / 4.37 / 4.41× the MLP's time per training step (time to the target, not engineered). Seeds 0–4, one A100 40GB SXM4 per run |
+| most accurate with more objects than in training | `MultiBodyRigidFormer` trained on 8 / 8 / 6, run on 32 / 32 / 20 | 28.728 ± 3.600 / 133.027 ± 42.237 / 46.223 ± 3.835 mm; `MultiBodyMLP` trained on 32 / 32 / 20, 81.418 ± 0.733 / 188.236 ± 2.983 / 90.046 ± 1.890 mm. Seeds 0–4, A100 40GB SXM4 |
+| most accurate, planning success (10 blocks) | CEM MPC on `MultiBodyRigidFormer` trained on 10 blocks | 66.67 ± 6.12 % of 60 episodes; on `MultiBodyMLP` trained on 10, 0.33 ± 0.75 %. CEM on MuJoCo 98.33 %, a scripted heuristic 20.00 % (CPU). Seeds 0–4, A100 40GB SXM4 |
+| time to the target, not engineered | `MultiBodyMLP` and `MultiBodyRigidFormer`; target: the MLP's final 16-frame validation error on the same seed | `MultiBodyMLP` gets there first on 12 of 15 seeds, after 95.5–195.5 / 31.1–89.1 / 34.9–99.5 s; `MultiBodyRigidFormer` reaches it on 5 / 3 / 5 of 5 seeds, after 114.1–212.9 / 18.0–105.1 / 50.2–154.6 s, then goes lower. The MLP never reaches the RigidFormer's final error, except on 2 pile seeds (7.8 and 20.0 s). Seeds 0–4, A100 40GB SXM4 |
 
 After training, the RigidFormer's 32-frame error is below the MLP's on every seed for dominoes and pushing and on three of
 five seeds for the pile, at about 4.4 times the MLP's time per training step, with the MLP first to its own final error on
@@ -63,9 +63,12 @@ The same model without the cutoff, with the same settings and stopping rule, sho
 - **Pile.** No consistent effect. The means are lower without the cutoff because seed 4 with it settled at a poor
   solution (87.707 against 41.519 mm at 8 objects).
 - **Pushing.** The 32-frame error is lower without the cutoff at every count; at 8 frames the means differ by at most
-  0.377 mm. In planning on 14 blocks the cutoff gives the higher success on all five seeds (36.00 ± 6.93 % against
-  27.67 ± 4.50 %), but no single seed's paired test is below 0.05 (p 0.078354–0.823803). At 6 and 10 blocks the success
-  rates are close (55.33 ± 13.46 against 52.33 ± 6.08 %, 46.33 ± 10.63 against 44.33 ± 1.90 %).
+  0.377 mm. In planning on 14 blocks the cutoff gives the higher success on all five seeds (36.00 ± 6.93 % against 27.67
+  ± 4.50 %), but no single seed's paired test is below 0.05 (p 0.078354–0.823803).
+
+    At 6 and 10 blocks the success rates are close (55.33 ± 13.46 against 52.33 ± 6.08 %, 46.33 ± 10.63 against 44.33 ±
+    1.90 %).
+
 - **Cost.** The cutoff makes each training step 1.19–1.20 times as long (as implemented; time to the target, not engineered).
 
 Only the cutoff was removed. The shares of the shared weights, the pairwise geometry and the missing absolute position
@@ -75,14 +78,25 @@ are not measured.
 
 32-frame RMSE (mm) on held-out episodes, every seed.
 
-| scene (objects) | model | s0 | s1 | s2 | s3 | s4 | mean ± sd, s0–s4 | s1–s4 |
-|---|---|---|---|---|---|---|---|---|
-| `domino_cascade` (8) | `MultiBodyRigidFormer` | 28.090 | 30.021 | 28.616 | 25.159 | 30.698 | 28.517 ± 2.150 | 28.623 ± 2.467 |
-| | `MultiBodyMLP` | 80.303 | 78.838 | 76.640 | 78.608 | 70.557 | 76.989 ± 3.825 | 76.161 ± 3.864 |
-| `rigid_pile` (8) | `MultiBodyRigidFormer` | 40.761 | 40.510 | 94.193 | 36.488 | 87.707 | 59.932 ± 28.459 | 64.725 ± 30.442 |
-| | `MultiBodyMLP` | 76.091 | 74.070 | 73.861 | 78.842 | 76.399 | 75.853 ± 2.027 | 75.793 ± 2.336 |
-| `clutter_push_mpc` (6) | `MultiBodyRigidFormer` | 43.827 | 50.306 | 51.001 | 62.810 | 44.987 | 50.586 ± 7.528 | 52.276 ± 7.519 |
-| | `MultiBodyMLP` | 115.503 | 117.237 | 128.239 | 117.877 | 114.394 | 118.650 ± 5.535 | 119.437 ± 6.060 |
+| scene (objects) | model | mean ± sd, s0–s4 | s1–s4 |
+| --- | --- | --- | --- |
+| `domino_cascade` (8) | `MultiBodyRigidFormer` | 28.517 ± 2.150 | 28.623 ± 2.467 |
+|  | `MultiBodyMLP` | 76.989 ± 3.825 | 76.161 ± 3.864 |
+| `rigid_pile` (8) | `MultiBodyRigidFormer` | 59.932 ± 28.459 | 64.725 ± 30.442 |
+|  | `MultiBodyMLP` | 75.853 ± 2.027 | 75.793 ± 2.336 |
+| `clutter_push_mpc` (6) | `MultiBodyRigidFormer` | 50.586 ± 7.528 | 52.276 ± 7.519 |
+|  | `MultiBodyMLP` | 118.650 ± 5.535 | 119.437 ± 6.060 |
+
+Seed by seed:
+
+| scene (objects) | model | s0 | s1 | s2 | s3 | s4 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `domino_cascade` (8) | `MultiBodyRigidFormer` | 28.090 | 30.021 | 28.616 | 25.159 | 30.698 |
+|  | `MultiBodyMLP` | 80.303 | 78.838 | 76.640 | 78.608 | 70.557 |
+| `rigid_pile` (8) | `MultiBodyRigidFormer` | 40.761 | 40.510 | 94.193 | 36.488 | 87.707 |
+|  | `MultiBodyMLP` | 76.091 | 74.070 | 73.861 | 78.842 | 76.399 |
+| `clutter_push_mpc` (6) | `MultiBodyRigidFormer` | 43.827 | 50.306 | 51.001 | 62.810 | 44.987 |
+|  | `MultiBodyMLP` | 115.503 | 117.237 | 128.239 | 117.877 | 114.394 |
 
 At 16 and 8 frames, mean ± sd over seeds 0–4 (each seed in the [per-seed results](../benchmarks/multibody_contact/results.md)):
 
@@ -100,14 +114,25 @@ They stopped at the earliest point the rule allows, 3,000 steps. Both are above 
 
 Training, mean ± sd over seeds 0–4. Wall time includes the evaluations; time to the target, not engineered.
 
-| scene | model | rule fired at step | steps run | best step | anneal gain | ms per step | run, s |
-|---|---|---|---|---|---|---|---|
-| `domino_cascade` | `MultiBodyRigidFormer` | 3,420 ± 396 | 4,420 ± 396 | 4,200 ± 640 | 14.350 ± 9.057 % | 163.868 ± 2.925 | 723.67 ± 57.53 |
-| | `MultiBodyMLP` | 2,580 ± 864 | 3,580 ± 864 | 3,580 ± 864 | 17.127 ± 2.515 % | 36.435 ± 3.169 | 131.26 ± 37.94 |
-| `rigid_pile` | `MultiBodyRigidFormer` | 2,300 ± 424 | 3,300 ± 424 | 1,760 ± 1,048 | 0.288 ± 0.441 % | 173.752 ± 4.193 | 572.80 ± 68.46 |
-| | `MultiBodyMLP` | 2,140 ± 195 | 3,140 ± 195 | 1,420 ± 576 | 0.000 ± 0.000 % | 39.780 ± 0.808 | 125.02 ± 10.03 |
-| `clutter_push_mpc` | `MultiBodyRigidFormer` | 3,440 ± 677 | 4,440 ± 677 | 3,780 ± 370 | 6.196 ± 7.860 % | 170.242 ± 2.287 | 754.93 ± 107.26 |
-| | `MultiBodyMLP` | 2,020 ± 45 | 3,020 ± 45 | 1,380 ± 753 | 0.197 ± 0.441 % | 38.595 ± 0.859 | 116.53 ± 1.10 |
+| scene | model | rule fired at step | steps run | best step |
+| --- | --- | --- | --- | --- |
+| `domino_cascade` | `MultiBodyRigidFormer` | 3,420 ± 396 | 4,420 ± 396 | 4,200 ± 640 |
+|  | `MultiBodyMLP` | 2,580 ± 864 | 3,580 ± 864 | 3,580 ± 864 |
+| `rigid_pile` | `MultiBodyRigidFormer` | 2,300 ± 424 | 3,300 ± 424 | 1,760 ± 1,048 |
+|  | `MultiBodyMLP` | 2,140 ± 195 | 3,140 ± 195 | 1,420 ± 576 |
+| `clutter_push_mpc` | `MultiBodyRigidFormer` | 3,440 ± 677 | 4,440 ± 677 | 3,780 ± 370 |
+|  | `MultiBodyMLP` | 2,020 ± 45 | 3,020 ± 45 | 1,380 ± 753 |
+
+The final anneal and the time:
+
+| scene | model | anneal gain | ms per step | run, s |
+| --- | --- | --- | --- | --- |
+| `domino_cascade` | `MultiBodyRigidFormer` | 14.350 ± 9.057 % | 163.868 ± 2.925 | 723.67 ± 57.53 |
+|  | `MultiBodyMLP` | 17.127 ± 2.515 % | 36.435 ± 3.169 | 131.26 ± 37.94 |
+| `rigid_pile` | `MultiBodyRigidFormer` | 0.288 ± 0.441 % | 173.752 ± 4.193 | 572.80 ± 68.46 |
+|  | `MultiBodyMLP` | 0.000 ± 0.000 % | 39.780 ± 0.808 | 125.02 ± 10.03 |
+| `clutter_push_mpc` | `MultiBodyRigidFormer` | 6.196 ± 7.860 % | 170.242 ± 2.287 | 754.93 ± 107.26 |
+|  | `MultiBodyMLP` | 0.197 ± 0.441 % | 38.595 ± 0.859 | 116.53 ± 1.10 |
 
 The anneal gain is how much the final anneal lowered the best validation error, in %. On dominoes, 9 of the 10 runs still
 gained more than 1 % over their last 500 steps, all inside the anneal (RigidFormer seeds 0–3, MLP seeds 0–4).
@@ -149,23 +174,43 @@ The training-only clock (wall time without the evaluations) gives the same count
 Two targets per seed: each model's final 16-frame validation error, and when each model first reached it. Wall seconds;
 the training-only clock is in the [per-seed results](../benchmarks/multibody_contact/results.md#time-to-the-target-not-engineered).
 
-| scene | seed | MLP's final error, mm | MLP reaches it, s | RigidFormer reaches it, s | RigidFormer's final error, mm | RigidFormer reaches it, s | MLP reaches it, s |
-|---|---|---|---|---|---|---|---|
-| `domino_cascade` | s0 | 35.030 | 95.5 | 145.6 | 16.417 | 726.4 | never |
-| | s1 | 35.701 | 123.5 | 212.9 | 16.682 | 793.9 | never |
-| | s2 | 35.369 | 127.1 | 150.6 | 15.794 | 636.9 | never |
-| | s3 | 35.553 | 114.6 | 115.8 | 15.089 | 749.0 | never |
-| | s4 | 33.423 | 195.5 | 114.1 | 17.906 | 535.3 | never |
-| `rigid_pile` | s0 | 34.494 | 73.0 | 105.1 | 21.992 | 511.9 | never |
-| | s1 | 34.238 | 31.1 | 67.8 | 21.676 | 405.6 | never |
-| | s2 | 33.310 | 52.1 | never | 37.406 | 52.4 | 20.0 |
-| | s3 | 34.890 | 89.1 | 18.0 | 20.131 | 373.8 | never |
-| | s4 | 34.180 | 39.0 | never | 38.074 | 187.6 | 7.8 |
-| `clutter_push_mpc` | s0 | 51.142 | 47.1 | 120.5 | 22.815 | 637.0 | never |
-| | s1 | 49.916 | 35.1 | 50.2 | 21.610 | 599.6 | never |
-| | s2 | 50.269 | 99.5 | 51.1 | 21.009 | 563.8 | never |
-| | s3 | 49.649 | 47.0 | 154.6 | 23.888 | 707.8 | never |
-| | s4 | 49.604 | 34.9 | 85.2 | 20.621 | 713.0 | never |
+| scene | seed | MLP's final error, mm | MLP reaches it, s | RigidFormer reaches it, s |
+| --- | --- | --- | --- | --- |
+| `domino_cascade` | s0 | 35.030 | 95.5 | 145.6 |
+|  | s1 | 35.701 | 123.5 | 212.9 |
+|  | s2 | 35.369 | 127.1 | 150.6 |
+|  | s3 | 35.553 | 114.6 | 115.8 |
+|  | s4 | 33.423 | 195.5 | 114.1 |
+| `rigid_pile` | s0 | 34.494 | 73.0 | 105.1 |
+|  | s1 | 34.238 | 31.1 | 67.8 |
+|  | s2 | 33.310 | 52.1 | never |
+|  | s3 | 34.890 | 89.1 | 18.0 |
+|  | s4 | 34.180 | 39.0 | never |
+| `clutter_push_mpc` | s0 | 51.142 | 47.1 | 120.5 |
+|  | s1 | 49.916 | 35.1 | 50.2 |
+|  | s2 | 50.269 | 99.5 | 51.1 |
+|  | s3 | 49.649 | 47.0 | 154.6 |
+|  | s4 | 49.604 | 34.9 | 85.2 |
+
+The RigidFormer's final error, and when each first reaches it:
+
+| scene | seed | RigidFormer's final error, mm | RigidFormer reaches it, s | MLP reaches it, s |
+| --- | --- | --- | --- | --- |
+| `domino_cascade` | s0 | 16.417 | 726.4 | never |
+|  | s1 | 16.682 | 793.9 | never |
+|  | s2 | 15.794 | 636.9 | never |
+|  | s3 | 15.089 | 749.0 | never |
+|  | s4 | 17.906 | 535.3 | never |
+| `rigid_pile` | s0 | 21.992 | 511.9 | never |
+|  | s1 | 21.676 | 405.6 | never |
+|  | s2 | 37.406 | 52.4 | 20.0 |
+|  | s3 | 20.131 | 373.8 | never |
+|  | s4 | 38.074 | 187.6 | 7.8 |
+| `clutter_push_mpc` | s0 | 22.815 | 637.0 | never |
+|  | s1 | 21.610 | 599.6 | never |
+|  | s2 | 21.009 | 563.8 | never |
+|  | s3 | 23.888 | 707.8 | never |
+|  | s4 | 20.621 | 713.0 | never |
 
 - **The MLP's target.** The MLP gets there first on 12 of 15 seeds. The RigidFormer gets there first on three
   (`domino_cascade` seed 4, `rigid_pile` seed 3, `clutter_push_mpc` seed 2) and never on pile seeds 2 and 4.
@@ -214,15 +259,27 @@ when the target block ends within 80 mm of its goal in the horizontal plane. Eve
 
 Successes per seed with the 95% Wilson interval of the success fraction:
 
-| blocks | planner's model | s0 | s1 | s2 | s3 | s4 | success fraction, mean ± sd (s0–s4) | s1–s4 |
-|---|---|---|---|---|---|---|---|---|
-| 6 | `MultiBodyRigidFormer` trained on 6 | 36/60 [0.4737, 0.7143] | 27/60 [0.3309, 0.5751] | 37/60 [0.4902, 0.7291] | 23/60 [0.2709, 0.5098] | 43/60 [0.5923, 0.8149] | 0.5533 ± 0.1346 | 0.5417 ± 0.1525 |
-| | `MultiBodyMLP` trained on 6 | 0/60 [0.0000, 0.0602] | 1/60 [0.0029, 0.0886] | 1/60 [0.0029, 0.0886] | 0/60 [0.0000, 0.0602] | 1/60 [0.0029, 0.0886] | 0.0100 ± 0.0091 | 0.0125 ± 0.0083 |
-| 10 | `MultiBodyRigidFormer` trained on 10 | 42/60 [0.5749, 0.8010] | 34/60 [0.4410, 0.6843] | 43/60 [0.5923, 0.8149] | 42/60 [0.5749, 0.8010] | 39/60 [0.5236, 0.7583] | 0.6667 ± 0.0612 | 0.6583 ± 0.0674 |
-| | `MultiBodyRigidFormer` trained on 6 | 32/60 [0.4089, 0.6537] | 33/60 [0.4249, 0.6691] | 28/60 [0.3463, 0.5911] | 17/60 [0.1851, 0.4077] | 29/60 [0.3618, 0.6069] | 0.4633 ± 0.1063 | 0.4458 ± 0.1142 |
-| | `MultiBodyMLP` trained on 10 | 0/60 [0.0000, 0.0602] | 1/60 [0.0029, 0.0886] | 0/60 [0.0000, 0.0602] | 0/60 [0.0000, 0.0602] | 0/60 [0.0000, 0.0602] | 0.0033 ± 0.0075 | 0.0042 ± 0.0083 |
-| 14 | `MultiBodyRigidFormer` trained on 6 | 22/60 [0.2562, 0.4932] | 21/60 [0.2417, 0.4764] | 24/60 [0.2857, 0.5263] | 15/60 [0.1578, 0.3723] | 26/60 [0.3157, 0.5590] | 0.3600 ± 0.0693 | 0.3583 ± 0.0799 |
-| | `MultiBodyMLP` trained on 14 | 1/60 [0.0029, 0.0886] | 0/60 [0.0000, 0.0602] | 0/60 [0.0000, 0.0602] | 4/60 [0.0262, 0.1593] | 4/60 [0.0262, 0.1593] | 0.0300 ± 0.0342 | 0.0333 ± 0.0385 |
+| blocks | planner's model | success fraction, mean ± sd (s0–s4) | s1–s4 |
+| --- | --- | --- | --- |
+| 6 | `MultiBodyRigidFormer` trained on 6 | 0.5533 ± 0.1346 | 0.5417 ± 0.1525 |
+|  | `MultiBodyMLP` trained on 6 | 0.0100 ± 0.0091 | 0.0125 ± 0.0083 |
+| 10 | `MultiBodyRigidFormer` trained on 10 | 0.6667 ± 0.0612 | 0.6583 ± 0.0674 |
+|  | `MultiBodyRigidFormer` trained on 6 | 0.4633 ± 0.1063 | 0.4458 ± 0.1142 |
+|  | `MultiBodyMLP` trained on 10 | 0.0033 ± 0.0075 | 0.0042 ± 0.0083 |
+| 14 | `MultiBodyRigidFormer` trained on 6 | 0.3600 ± 0.0693 | 0.3583 ± 0.0799 |
+|  | `MultiBodyMLP` trained on 14 | 0.0300 ± 0.0342 | 0.0333 ± 0.0385 |
+
+Seed by seed:
+
+| blocks | planner's model | s0 | s1 | s2 | s3 | s4 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 6 | `MultiBodyRigidFormer` trained on 6 | 36/60 [0.4737, 0.7143] | 27/60 [0.3309, 0.5751] | 37/60 [0.4902, 0.7291] | 23/60 [0.2709, 0.5098] | 43/60 [0.5923, 0.8149] |
+|  | `MultiBodyMLP` trained on 6 | 0/60 [0.0000, 0.0602] | 1/60 [0.0029, 0.0886] | 1/60 [0.0029, 0.0886] | 0/60 [0.0000, 0.0602] | 1/60 [0.0029, 0.0886] |
+| 10 | `MultiBodyRigidFormer` trained on 10 | 42/60 [0.5749, 0.8010] | 34/60 [0.4410, 0.6843] | 43/60 [0.5923, 0.8149] | 42/60 [0.5749, 0.8010] | 39/60 [0.5236, 0.7583] |
+|  | `MultiBodyRigidFormer` trained on 6 | 32/60 [0.4089, 0.6537] | 33/60 [0.4249, 0.6691] | 28/60 [0.3463, 0.5911] | 17/60 [0.1851, 0.4077] | 29/60 [0.3618, 0.6069] |
+|  | `MultiBodyMLP` trained on 10 | 0/60 [0.0000, 0.0602] | 1/60 [0.0029, 0.0886] | 0/60 [0.0000, 0.0602] | 0/60 [0.0000, 0.0602] | 0/60 [0.0000, 0.0602] |
+| 14 | `MultiBodyRigidFormer` trained on 6 | 22/60 [0.2562, 0.4932] | 21/60 [0.2417, 0.4764] | 24/60 [0.2857, 0.5263] | 15/60 [0.1578, 0.3723] | 26/60 [0.3157, 0.5590] |
+|  | `MultiBodyMLP` trained on 14 | 1/60 [0.0029, 0.0886] | 0/60 [0.0000, 0.0602] | 0/60 [0.0000, 0.0602] | 4/60 [0.0262, 0.1593] | 4/60 [0.0262, 0.1593] |
 
 The two references on the same episodes, on CPU and without a seed:
 
@@ -279,10 +336,13 @@ and the exact two-sided McNemar p, to six decimals.
 - **Own settings.** Each model's settings come from its own validation grid, picked on seed 0 at the training count
   ([grid](../benchmarks/multibody_contact/README.md#settings-for-the-reported-runs)). Models trained at the larger counts
   use the same settings, with no re-tuning for either model. Means over seeds 1–4 are given beside those over 0–4.
-- **One stopping rule.** Both train at a constant learning rate until their 16-frame validation error stops falling. From
-  step 2,000 on, a run stops when the best of its last 5 validation errors (every 100 steps) is not 1 % below the best
-  before them, at most 20,000 steps. A 1,000-step cosine anneal to 0.05 × the rate follows, and the checkpoint with the
-  lowest validation error is kept. Every run stopped by this rule; none reached the cap.
+- **One stopping rule.** Both train at a constant learning rate until their 16-frame validation error stops falling.
+  From step 2,000 on, a run stops when the best of its last 5 validation errors (every 100 steps) is not 1 % below the
+  best before them, at most 20,000 steps.
+
+    A 1,000-step cosine anneal to 0.05 × the rate follows, and the checkpoint with the lowest validation error is kept.
+    Every run stopped by this rule; none reached the cap.
+
 - **Hardware.** One NVIDIA A100-SXM4-40GB per run; the reference controllers ran on CPU.
 
 | scene | `MultiBodyRigidFormer`: width, learning rate | `MultiBodyMLP`: hidden layers, learning rate |

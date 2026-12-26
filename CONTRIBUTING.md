@@ -65,7 +65,7 @@ We aim for the most efficient implementation of everything here and ask the same
 fastest paths this repository has measured, or on a faster one you have found and measured yourself.
 
 - Training: the speed options (`ndm-train --help` notes for each whether it changes results), combined as the named
-  configurations combine them (`ndm_gym/configs.py`, [Recommended settings](README.md#-recommended-settings)).
+  configurations combine them (`ndm_gym/configs.py`, [Recommended settings](docs/settings.md)).
 - World models as simulators: their fastest inference path (bf16, one CUDA graph per step, the fused kernels of
   `benchmarks/ndm_speed`).
 - A review goes faster when a new component or option comes with its speed beside the path it replaces: the time per step
@@ -80,13 +80,19 @@ Figures and videos share the repository's look, so that results read alike acros
   `render_musclevae.py`, `render_robokit.py`, `render_mbrl.py`), which add the NDM Gym mark. A task taken from another
   project keeps that project's look (for
   example MuscleVAE's bones, red muscles and checkered floor), so that its results can be set beside the original's.
-- The README shows policies trained here, in one grid per task: per case the run with the lowest tracking error, in a
+- The tasks' pages show policies trained here, in one grid per task: per case the run with the lowest tracking error, in a
   window where the episode does not end, captioned with its configuration. Reference motions and other projects' policies belong in the
   documentation.
-- Charts follow `tools/make_speedup_chart.py`: drawn at twice their display size and saved as lossless WebP. README videos are
+- Charts follow `tools/make_speedup_chart.py`: drawn at twice their display size and saved as lossless WebP. The pages' videos are
   WebP previews (`tools/compare_videos.py`); MP4s and other large media stay out of the repository.
 - LAFAN1 renders carry its attribution and non-commercial note (CC BY-NC-ND 4.0).
 - A sample frame or clip in the pull request, before a whole set is rendered, saves rework.
+
+## Where results go
+
+- **A task's page** (`docs/tasks/`): definition, settings table, one line of conclusion, results, clips, commands.
+- **The README** holds one table per question, with one or two rows per task, and links to each task's page for the rest.
+- A new task also gets its rows on the [leaderboard](docs/leaderboard.md) and in the [list of tasks](docs/tasks.md).
 
 ## Conventions
 

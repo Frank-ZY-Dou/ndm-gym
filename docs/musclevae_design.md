@@ -11,11 +11,11 @@ pinned at 54c001c (2024-03-19).
 ## 1. Sources and licenses
 
 - **The MuscleVAE repository** has no license. Nothing from it is copied into `ndm_gym`.
-  - `tools/download_musclevae.sh` fetches it at the pinned commit; a converter turns the character and muscle files into
-    local assets, as for LAFAN1 and HDMI. Its pretrained models (Google Drive folders linked from its README) are
-    fetched the same way, for validation only.
-  - Their checkpoints are pickled files: they are opened with `torch.load(weights_only=True)`, or read field by field
-    in an isolated process if that fails, never unpickled freely.
+    - `tools/download_musclevae.sh` fetches it at the pinned commit; a converter turns the character and muscle files into
+      local assets, as for LAFAN1 and HDMI. Its pretrained models (Google Drive folders linked from its README) are
+      fetched the same way, for validation only.
+    - Their checkpoints are pickled files: they are opened with `torch.load(weights_only=True)`, or read field by field
+      in an isolated process if that fails, never unpickled freely.
 - **The training code is not released:** `train_world_model` and `train_policy` are called but defined nowhere. Their
   algorithm is not re-implemented: SuperTrack and SuperMimic train the character (§4).
 - **The muscle layout comes from MASS** (Lee et al. 2019, Apache-2.0: `human.xml`, `muscle284.xml`).
@@ -29,50 +29,50 @@ express MuscleVAE's blended anchors, and the pinned Isaac Lab commit rejects art
 solver objects: torch computes their forces, as MuscleVAE's code does, and applies them as Newton's per-body wrenches.
 
 - **Character:** 23 bodies, 22 joints (14 ball, 8 hinge), 61.4 kg, capsule, box and sphere geoms.
-  - Self-collision is off and joint damping is 10, as in theirs.
-  - Converted from their JSON to MJCF/USD, with Y-up turned into Z-up.
-  - Their ball joints limit three Euler angles separately (an ODE AMotor), which MuJoCo's ball joints (cone limits
-    only) cannot. `ball_joints="euler"` turns each ball joint into three limited hinges in their Euler order;
-    `"ball"` (the default) leaves the limits unenforced and measures how far poses exceed them.
-  - Three hinges lose a degree of freedom at the middle angle ±π/2, where their ball joint does not. The references
-    reach 1.56 rad (head) and 1.53 rad (left arm); of the 14,795 reset frames, 88 lie within 0.2 rad of the singularity
-    and 6,819 exceed an Euler limit (head 5,519, by up to 1.16 rad; Spine1 1,732; hands 495 and 141), which the hinge
-    limits then push back. `reset_exclude` ("gimbal", "limits") drops them from the resets; off by default.
-  - Their damped step solves the constraints with the damping in the inertia (I + h D), whereas MuJoCo applies its
-    implicit damping after the constraint solve. `joint_damping="ode"` reproduces theirs: armature h D, and the
-    damping torque on the joint's relative angular velocity, −D ω_rel, as an explicit force (for an Euler hinge
-    −D axis_i·ω_rel; the armature stays the constant h D, exact at a zero middle angle). `"implicit"` is the default.
-    The difference is large for the feet and toes, whose inertia is far below h D.
-  - Their pretrained policy needs both (`ball_joints="euler"`, `joint_damping="ode"`). Replayed from 768 evenly spaced
-    starts for 512 steps (posterior mean), 10–12% of its episodes end in two runs (walk 0%, jump 7–8%, run 23–27%), MPJPE
-    6.7 cm in the root's frame; in the default simulator 96% end, at a median of 84 steps (one A100).
-  - The GPU simulation is not run-to-run deterministic (MuJoCo-Warp accumulates with atomics); the muscle model is.
-    Equivalence checks run on the CPU or compare discrete outcomes.
-  - MuJoCo's contact and limit settings follow their ODE setup (friction 0.8, a pyramidal cone, no restitution, hard
-    constraints corrected by ERP 0.2 per step); the list is in the simulator's docstring.
+    - Self-collision is off and joint damping is 10, as in theirs.
+    - Converted from their JSON to MJCF/USD, with Y-up turned into Z-up.
+    - Their ball joints limit three Euler angles separately (an ODE AMotor), which MuJoCo's ball joints (cone limits
+      only) cannot. `ball_joints="euler"` turns each ball joint into three limited hinges in their Euler order;
+      `"ball"` (the default) leaves the limits unenforced and measures how far poses exceed them.
+    - Three hinges lose a degree of freedom at the middle angle ±π/2, where their ball joint does not. The references
+      reach 1.56 rad (head) and 1.53 rad (left arm); of the 14,795 reset frames, 88 lie within 0.2 rad of the singularity
+      and 6,819 exceed an Euler limit (head 5,519, by up to 1.16 rad; Spine1 1,732; hands 495 and 141), which the hinge
+      limits then push back. `reset_exclude` ("gimbal", "limits") drops them from the resets; off by default.
+    - Their damped step solves the constraints with the damping in the inertia (I + h D), whereas MuJoCo applies its
+      implicit damping after the constraint solve. `joint_damping="ode"` reproduces theirs: armature h D, and the
+      damping torque on the joint's relative angular velocity, −D ω_rel, as an explicit force (for an Euler hinge
+      −D axis_i·ω_rel; the armature stays the constant h D, exact at a zero middle angle). `"implicit"` is the default.
+      The difference is large for the feet and toes, whose inertia is far below h D.
+    - Their pretrained policy needs both (`ball_joints="euler"`, `joint_damping="ode"`). Replayed from 768 evenly spaced
+      starts for 512 steps (posterior mean), 10–12% of its episodes end in two runs (walk 0%, jump 7–8%, run 23–27%), MPJPE
+      6.7 cm in the root's frame; in the default simulator 96% end, at a median of 84 steps (one A100).
+    - The GPU simulation is not run-to-run deterministic (MuJoCo-Warp accumulates with atomics); the muscle model is.
+      Equivalence checks run on the CPU or compare discrete outcomes.
+    - MuJoCo's contact and limit settings follow their ODE setup (friction 0.8, a pyramidal cone, no restitution, hard
+      constraints corrected by ERP 0.2 per step); the list is in the simulator's docstring.
 - **Rates:** physics 120 Hz, control 20 Hz (6 substeps), as in their `config.yml`. Each substep runs the muscle model,
   then the solver; a control step's six substeps form one CUDA graph.
 - **Muscles:** 284 muscles with 1,212 anchors, straight polyline paths, no wrapping.
-  - Anchors within 8 cm of a joint are blended between two bodies (weights ∝ 1/√d), and the whole force goes to the
-    nearer body, as in their loader.
-  - Each substep: anchor positions from the body poses, lengths and velocities, then the Hill model (rigid tendon, no
-    pennation) and the muscle-space PD control: target length (1 + a)·l_Tpose, force clipped to the range the 3CC-r
-    fatigue model allows. Activation comes from inverting the Hill model.
-  - Forces act at each anchor along its path directions, sum into one wrench per body, and enter Newton through
-    `State.body_f`.
-  - `ndm_gym/robots/muscles.py` vectorizes the computation across environments on the GPU.
+    - Anchors within 8 cm of a joint are blended between two bodies (weights ∝ 1/√d), and the whole force goes to the
+      nearer body, as in their loader.
+    - Each substep: anchor positions from the body poses, lengths and velocities, then the Hill model (rigid tendon, no
+      pennation) and the muscle-space PD control: target length (1 + a)·l_Tpose, force clipped to the range the 3CC-r
+      fatigue model allows. Activation comes from inverting the Hill model.
+    - Forces act at each anchor along its path directions, sum into one wrench per body, and enter Newton through
+      `State.body_f`.
+    - `ndm_gym/robots/muscles.py` vectorizes the computation across environments on the GPU.
 - **Parameters:** by default those of the released code, so that their pretrained models run in our port.
-  - That includes the muscle velocity computed as Δl/fps, which makes force–velocity ≈ 1 and the damping term about
-    14,400× smaller.
-  - The paper's version (kd = 0.1·kp, fatigue rates F 0.01 / R 0.002, velocity Δl/Δt) is a switch
-    (`--muscle_model paper`).
-  - Both are listed side by side in the converter's output.
+    - That includes the muscle velocity computed as Δl/fps, which makes force–velocity ≈ 1 and the damping term about
+      14,400× smaller.
+    - The paper's version (kd = 0.1·kp, fatigue rates F 0.01 / R 0.002, velocity Δl/Δt) is a switch
+      (`--muscle_model paper`).
+    - Both are listed side by side in the converter's output.
 - **Validation:**
-  - Unit tests check every formula on random inputs against independent references from the paper's equations.
-  - Their pretrained tracking policy is replayed in our simulator and must track the walk, run and jump references
-    (`ndm_gym/policies/musclevae_pretrained.py`, `tools/replay_musclevae.py`).
-  - Optionally, one-step forces are compared with their ODE build, run in an isolated environment, since it
-    needs Python 3.8 and a C++ build.
+    - Unit tests check every formula on random inputs against independent references from the paper's equations.
+    - Their pretrained tracking policy is replayed in our simulator and must track the walk, run and jump references
+      (`ndm_gym/policies/musclevae_pretrained.py`, `tools/replay_musclevae.py`).
+    - Optionally, one-step forces are compared with their ODE build, run in an isolated environment, since it
+      needs Python 3.8 and a C++ build.
 
 ## 3. Library changes (the G1 path unchanged, checked by the equivalence and golden tests)
 
@@ -102,9 +102,9 @@ posterior, mixture of experts) is not re-implemented. Code: `tasks/muscle_tracki
   feet and hands are 1–11 cm off on average). The termination keeps their head height, as MuscleSim does.
 - **World models** (MLP, 2048×3 by default and 3×1024 in the reported runs; LayerNorm, SiLU; maximal coordinates): inputs
   in the root's heading frame.
-  - SuperTrack: per-body linear and angular accelerations and the fatigue rate, integrated by semi-implicit Euler.
-    Fit by the L1 window loss (positions, velocities, rotations, rotation rates) plus an L1 fatigue term.
-  - SuperMimic: per-body increments and the fatigue increment. Fit by the normalized squared error.
+    - SuperTrack: per-body linear and angular accelerations and the fatigue rate, integrated by semi-implicit Euler.
+      Fit by the L1 window loss (positions, velocities, rotations, rotation rates) plus an L1 fatigue term.
+    - SuperMimic: per-body increments and the fatigue increment. Fit by the normalized squared error.
 - **SuperTrack's loss:** the paper's local terms on all 23 bodies (root-frame positions, velocities, rotations,
   rotation rates, heights, up direction), each balanced to 1, with heights and up direction × `st_balance_w`.
   Plus the offset regularizer, the task's action-rate penalty at the reward's ratio to its full score (as on LAFAN1),
@@ -153,23 +153,23 @@ Mapping details:
 ## 5. RigidFormer with muscle tokens
 
 - **Tokens:** 284 muscle tokens, 23 body tokens and 2 registers, 309 in all (the G1 has 32).
-  - Body tokens carry what muscle features cannot: root height, gravity direction, contacts and velocities. The
-    world model's outputs are body dynamics.
+    - Body tokens carry what muscle features cannot: root height, gravity direction, contacts and velocities. The
+      world model's outputs are body dynamics.
 - **Muscle token features** (22, from the bodies by the muscle model):
-  - length and its rate over the rest length, normalized length;
-  - action, PD error over the rest length;
-  - the first substep's clipped PD force over f0max and activation, and the Hill factors (FL, FV, PE), with the
-    muscle's part fatigue standing in for its own (the model's state has only the 15 part values);
-  - its part's fatigue (MA, MR, MF);
-  - path midpoint and the first and last segments' directions in the heading frame;
-  - plus a learned per-muscle embedding for the static attributes (f0, kp, rest lengths, group).
+    - length and its rate over the rest length, normalized length;
+    - action, PD error over the rest length;
+    - the first substep's clipped PD force over f0max and activation, and the Hill factors (FL, FV, PE), with the
+      muscle's part fatigue standing in for its own (the model's state has only the 15 part values);
+    - its part's fatigue (MA, MR, MF);
+    - path midpoint and the first and last segments' directions in the heading frame;
+    - plus a learned per-muscle embedding for the static attributes (f0, kp, rest lengths, group).
 - **Body token features** (24): position, 6-D rotation, linear and angular velocity, and relative to the parent its
   rotation (6-D) and rotation rate.
 - **Rotary positions:** each muscle's arc-length midpoint (near the joint it actuates); each body's position.
 - **Attention bias:**
-  - between bodies: the kinematic-tree hop distance;
-  - between a muscle and a body: the hops from the nearest body the muscle attaches to;
-  - between two muscles: the hops between their attachment sets.
+    - between bodies: the kinematic-tree hop distance;
+    - between a muscle and a body: the hops from the nearest body the muscle attaches to;
+    - between two muscles: the hops between their attachment sets.
 - **Conditioning:** FiLM on the 15 part fatigue values in every block.
 - **Read-out:** per-body heads for the accelerations or increments of §4's models; the 15 part values' rates or
   increments from each part's muscle tokens, pooled with the part fatigue's f0 weights.
@@ -219,6 +219,7 @@ The 23 body tokens and the registers only, to cut the cost of a step (table belo
 
   A step's forward pass at 4096 environments (width 128): the network 6.0 ms, the muscle features 3.3 ms (their backward
   pass about 5.5 ms more).
+
 - **Fused options:** `--rf_fused_train` (with `--rf_registers 9`: 32 tokens) runs the blocks' bf16 passes as the LAFAN1
   RigidFormer's fused kernels (`kernels/rf_train.py`); `--rf_fused_features` computes the muscles' lengths, length rates and
   wrench with fused kernels (`kernels/muscle_geometry.py`: a muscle's anchors walked in registers, per-body sums without

@@ -2,7 +2,7 @@
 
 Contributed by [Zhengming Yu](https://github.com/Yzmblog) ([#7](https://github.com/Frank-ZY-Dou/ndm-gym/pull/7)).
 
-The task and the contributed study on an H200: [README](../../README.md#quadrotor-trajectory-tracking), [results](results.md);
+The task and the contributed study on an H200: [quadrotor trajectory tracking](../../docs/tasks/quadrotor.md), [results](results.md);
 the named configurations on an A100 40GB SXM4: [results](results.md#the-named-configurations-on-an-a100-40gb-sxm4). Here, on
 an A100: [the world model as the simulator](#the-world-model-as-the-simulator), [the contributed study's runs again](#the-runs-again-on-an-a100).
 
