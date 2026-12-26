@@ -798,13 +798,19 @@ def previous_pair_bins(motion: MotionLib, pbin_a: torch.Tensor) -> torch.Tensor:
     return torch.where((k > 0) & (motion.bin_clip[pbin_a[prev]] == motion.bin_clip[pbin_a]), prev, k)
 
 
+# a robot's state beyond this (m from the env's origin, m/s, rad, rad/s) is a diverged simulation's: the bound of
+# algos.hoi_guard and algos.muscle_guard, far above a healthy step's values (the G1's joint speed limits are 20-37 rad/s)
+STATE_BOUND = 1e3
+
+
 class PairedTrackingSim(TrackingSim):
     """Two G1s per env, each tracking its own side of a two-person clip, in one scene where they collide
     (:class:`PairSceneCfg`). The rest of the pipeline sees 2P tracking instances: instance i < P is env i's first robot
     (side 1 of its pair), instance P + i its second (side 2). A pair resets together, to one frame of one two-person clip
     (return-based bin sampling over the first sides' bins, a bin weighing the mean of its two sides' returns), and in
-    training an episode ends for both robots when either terminates or times out. Reward and termination are each
-    robot's own (``tasks.tracking``); each robot's sim context (friction, joint offsets, torso CoM) is drawn on its own.
+    training an episode ends for both robots when either terminates or times out, or when the env's physics diverges
+    (``drop_diverged``). Reward and termination are each robot's own (``tasks.tracking``); each robot's sim context
+    (friction, joint offsets, torso CoM) is drawn on its own.
     Evaluation plays each instance to its own end or termination, the other robot still stepping.
 
     Must be constructed inside ``launch_simulation(sim_cfg, ...)`` with ``sim_cfg`` from ``make_sim(..., paired=True)``
@@ -886,6 +892,7 @@ class PairedTrackingSim(TrackingSim):
         self.G_max = mdp.max_step_reward / (1 - gamma)
         self.bin_G = torch.full((motion.num_bins,), 0.0, device=dev)
         self.bin_w_avg = torch.full((len(self.pbin_a),), 1.0 / len(self.pbin_a), device=dev)
+        self.n_diverged = torch.zeros((), dtype=torch.long, device=dev)  # training episodes ended by drop_diverged
         self.done_eval = torch.zeros(self.N, dtype=torch.bool, device=dev)
         self.failed_eval = torch.zeros(self.N, dtype=torch.bool, device=dev)
         self.reward_fn = mdp.reward
@@ -1102,6 +1109,19 @@ class PairedTrackingSim(TrackingSim):
             self.grip.reset_masked(mask[:P])
 
     # ------------------------------------------------------------------ step
+    def drop_diverged(self, S: tuple, S1: tuple) -> tuple[tuple, torch.Tensor]:
+        """A training step's next state, from the state before it ``S`` and the simulator's after it ``S1``, and (2P,) which
+        robots are in an env whose physics diverged in it: a value of either robot's state is not finite or beyond
+        STATE_BOUND. Both robots of such an env keep their states before the step, as in hand_sim's step, and the step
+        ends their episode as terminated. So no diverged state reaches the replay, the normalizers or the start frames'
+        statistics, where one NaN would stop the whole training (sample_frames' multinomial). MuJoCo-Warp does not
+        reset a bad state itself; the env's reset does, with its solver state (Isaac Lab's NewtonManager.forward).
+        ``n_diverged`` counts these episodes."""
+        ok = (torch.cat([x.flatten(1) for x in S1], -1).abs() <= STATE_BOUND).all(-1)  # NaN fails the comparison
+        bad = ~(ok[: self.P] & ok[self.P :]).repeat(2)
+        self.n_diverged += bad[: self.P].sum()
+        return tuple(torch.where(bad.view(-1, *(1,) * (x.dim() - 1)), x0, x) for x0, x in zip(S, S1)), bad
+
     def step_core(self, a: torch.Tensor, S: tuple) -> dict:
         """The training step up to the episode ends, with the caller's state ``S`` (TrackingSim.step_core for the two-robot
         scene): f, ep_step and a_prev updated in place, the state after the step read by capture_state, so the step has no
@@ -1120,10 +1140,10 @@ class PairedTrackingSim(TrackingSim):
             self.grip.write()
         self.sim.step(render=False)
         self.scene.update(CONTROL_DT)
-        S1 = self.capture_state()
+        S1, diverged = self.drop_diverged(S, self.capture_state())
         f1 = f + 1
         r, terms = self.reward_fn(S1, f1, a, a_prev, terms=True)
-        term = self.mdp.termination(S1, f1)
+        term = self.mdp.termination(S1, f1) | diverged
         clip_end = self.motion.clip_end[self.motion.clip_id[f]]
         timeout = (f1 >= clip_end) | (ep_step + 1 >= self.max_episode_steps)
         own = term | timeout
@@ -1225,9 +1245,12 @@ class PairedTrackingSim(TrackingSim):
         self.sim.step(render=False)
         self.scene.update(CONTROL_DT)
         S1 = self.capture_state() if inplace else self.state()
+        diverged = False
+        if not self.eval_mode:
+            S1, diverged = self.drop_diverged(S, S1)
         f1 = f + 1
         r, terms = self.reward_fn(S1, f1, a, a_prev, terms=True)
-        term = self.mdp.termination(S1, f1)
+        term = self.mdp.termination(S1, f1) | diverged
         clip_end = self.motion.clip_end[self.motion.clip_id[f]]
         timeout = (f1 >= clip_end) | (ep_step + 1 >= self.max_episode_steps)
         own = term | timeout

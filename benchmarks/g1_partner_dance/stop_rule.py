@@ -12,8 +12,9 @@ The two steps:
 - per group, once its runs are evaluated: the rule over the runs, each run's stop evaluated three more times, and the
   records, free of paths, in each run's folder: stop.json (the run, its group, the stop and its reason, and the rule's
   means at each kept checkpoint), eval.json (the three final evaluations) and train.json (the training's length, time,
-  time per iteration and GPU). A group step cut short can be called again: a run whose final evaluations are complete
-  (final.json: three, of the group's stop) keeps them, and only the missing ones are made, so no result is replaced.
+  time per iteration and GPU, and its episodes ended for a diverged simulation). A group step cut short can be called
+  again: a run whose final evaluations are complete (final.json: three, of the group's stop) keeps them, and only the
+  missing ones are made, so no result is replaced.
 
 A run whose training stops with an error before the cap is broken: it counts as failing, nothing of it is evaluated, and
 its stop.json gives its exit, its last checkpoint and its error (the exception that ended it, else its output's last
@@ -37,6 +38,7 @@ import sys
 EVERY, START, GAP, RISE, FALL = 1000, 6000, 3000, 0.03, 0.97
 WINDOW = (0, EVERY, 2 * EVERY)  # each mean's checkpoints: i, i - 1,000 and i - 2,000
 MEASURES = ("hold_share", "mpjpe_g", "pair_success")  # what the rule reads of each evaluation, and stop.json keeps
+DIVERGED = re.compile(r"^it \d+: episodes ended for a diverged simulation so far: (\d+)$", re.M)  # train.py's line, when the count grew
 TURNS = {"interhuman_1995.npz": ("4.1", "6.3"), "interhuman_2255.npz": ("3.46",)}  # ndm-eval --turn, by clip (the README)
 REPEATS = "3"  # evaluations of each checkpoint
 PER_RUN = ("seed", "log_dir")  # all a group's runs may differ in
@@ -199,17 +201,23 @@ def ms_per_iteration(rows: list[dict]) -> float | None:
     return round(statistics.median(ms), 2) if ms else None
 
 
+def diverged_episodes(out: str) -> int:
+    """The episodes that a training ended for a diverged simulation, from its output."""
+    return int((DIVERGED.findall(out) or [0])[-1])
+
+
 def train_record(run: str) -> dict | None:
-    """train.json: the training's length, time and speed from train_log.csv's last full row, its time per iteration, and
-    the GPU (run.sh's gpu.txt); None when the log has no row."""
+    """train.json: the training's length, time and speed from train_log.csv's last full row, its time per iteration, the
+    GPU (run.sh's gpu.txt) and its episodes ended for a diverged simulation (train.out); None when the log has no row."""
     path = os.path.join(run, "train_log.csv")
     rows = [r for r in csv.DictReader(open(path)) if all(r.values())] if os.path.exists(path) else []
     if not rows:
         return None
     row = rows[-1]
-    gpu = open(os.path.join(run, "gpu.txt")).read().strip()
+    gpu, out = (open(os.path.join(run, f)).read() for f in ("gpu.txt", "train.out"))
     return {"iteration": int(row["iteration"]), "minutes": round(float(row["wall_h"]) * 60, 1), "sim_steps": int(float(row["sim_steps"])),
-            "it_per_s": float(row["it_per_s"]), "ms_per_iteration": ms_per_iteration(rows), "gpu": gpu}  # fmt: skip
+            "it_per_s": float(row["it_per_s"]), "ms_per_iteration": ms_per_iteration(rows), "gpu": gpu.strip(),
+            "diverged": diverged_episodes(out)}  # fmt: skip
 
 
 def write(path: str, obj) -> None:

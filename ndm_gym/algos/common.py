@@ -636,21 +636,30 @@ class Algo:
         return buffer.starts_at(torch.cat(ages[0] + ages[1]), torch.cat(envs[0] + envs[1]), self.Hh)
 
     def sample_valid_starts_nosync(self, buffer: ReplayBuffer, B: int):
-        """``sample_valid_starts`` without reading the valid count on the host (--no_sync; BlinkMimic): 2B candidates,
-        stable-sorted valid first (only starts within H frames of a clip's end are invalid, under 1%), the first B kept. With
-        ``buffer.pairs``: twice the pairs it needs, a pair valid when both of its rows are, the first B/2 pairs kept."""
+        """``sample_valid_starts`` without reading the valid count on the host (--no_sync; BlinkMimic): 2B candidates, the
+        first B valid ones kept (``_first_valid``). With ``buffer.pairs``: twice the pairs it needs, a pair valid when both of
+        its rows are, the first B/2 valid pairs kept."""
         self._check_replay(buffer)
         if buffer.pairs:
             age, env = buffer.sample_start_points(2 * B)
             ok = self._valid_start(buffer, age, env)
             ok = ok[:B] & ok[B:]
-            idx = torch.sort((~ok).to(torch.uint8), stable=True).indices[: B // 2]
+            idx = self._first_valid(ok, B // 2)
             return buffer.starts_at(torch.cat((age[idx], age[B + idx])), torch.cat((env[idx], env[B + idx])), self.Hh)
         age, env = buffer.sample_start_points(2 * B)
         f = buffer.at("f", age, env)
         ok = f + self.HZ <= self.motion.clip_end[self.motion.clip_id[f]]
-        idx = torch.sort((~ok).to(torch.uint8), stable=True).indices[:B]
+        idx = self._first_valid(ok, B)
         return buffer.starts_at(age[idx], env[idx], self.Hh)
+
+    @staticmethod
+    def _first_valid(ok: torch.Tensor, n: int) -> torch.Tensor:
+        """The first ``n`` places where ``ok`` holds, in their order, without reading on the host how many do; when fewer do,
+        these are taken again, from the first on. Of a draw's starts, those within H frames of their clip's end are not valid:
+        under 1% on LAFAN1's clips, but near half on a clip four times as long as H, whose draws then come up short now and
+        then. A start that is not valid would read the reference past its clip's end."""
+        order = torch.sort((~ok).to(torch.uint8), stable=True).indices
+        return order[torch.arange(n, device=ok.device) % ok.sum().clamp(min=1)]
 
     def perturb_start(self, S):
         """Optional imagination trick: Gaussian horizontal root-velocity kicks on the start states (m/s), so the

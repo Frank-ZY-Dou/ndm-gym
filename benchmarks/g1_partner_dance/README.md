@@ -197,6 +197,23 @@ Fixed before the runs, the same for both algorithms.
   fault once, and a second one, on another node, as the run breaking. If every run of an algorithm breaks with the same
   error, the fault is in the code: it is fixed, and all the runs are made again on the fixed code. An error in an
   evaluation, not the training, is fixed and the evaluations are made again.
+- **A departure from that rule,** 25 December 2026, with 44 of the 108 runs complete: on 1922, the shortest clip (131
+  frames), every training of the task's configuration so far broke: SuperTrack's and SuperMimic's with seeds 6 and 7,
+  and SuperTrack's with seed 6 a second time on another node, which the rule counts as failing. No other run broke. But
+  two faults of the code were found, so both are repaired, and all 108 runs are made on the repaired code, these 44
+  again.
+  - The policy update draws twice the starts it needs from the replay and keeps those with 32 more frames in their clip;
+    nothing checked that there were enough. On 1922 little more than half have them, and four of these five trainings
+    broke when a draw came up short and a start read past the reference's end. The valid starts are now taken again.
+  - The physics of one env among 2,048 can diverge, and its state, no longer finite, stopped the training: caught in a
+    repeat of SuperMimic's training on 1922, with the shared state and without the grip. A training step now ends the
+    episode of such an env (a value that is not finite, or beyond 1,000 m, m/s, rad or rad/s, the bound of the object
+    and muscle trainers), and `train.json` counts these episodes.
+
+  SuperMimic's training with seed 6 broke between iterations 350 and 400, most likely for the second: in repeats a draw
+  held at least 1.29 times the valid starts it needs at those iterations, and none came up short before iteration 3,400.
+  The round's 20 runs, on 1995 and 2255, were made before the repairs and are not made again: they reached the cap,
+  their networks and statistics finite.
 - **Runs:** 20 for the round (five candidates, two algorithms, two clips) and 108 for the results: 84 for the task's
   configuration and today's path on the seven clips, and 24 for each component alone on two clips.
 

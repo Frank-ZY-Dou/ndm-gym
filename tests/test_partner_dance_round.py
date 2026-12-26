@@ -210,8 +210,17 @@ def test_the_group_step_writes_the_records(tmp_path, monkeypatch):
     assert json.load(open(os.path.join(b, "stop.json")))["run"]["seed"] == 6
     ev = json.load(open(os.path.join(a, "eval.json")))
     assert [r["repeat"] for r in ev] == [0, 1, 2] and not any("per_clip" in r or "per_clip_err" in r for r in ev)
-    want = {"iteration": 15000, "minutes": 21.6, "sim_steps": 61440000, "it_per_s": 27.5, "ms_per_iteration": 36.36, "gpu": GPU}
+    want = {"iteration": 15000, "minutes": 21.6, "sim_steps": 61440000, "it_per_s": 27.5, "ms_per_iteration": 36.36, "gpu": GPU,
+            "diverged": 0}  # fmt: skip
     assert json.load(open(os.path.join(a, "train.json"))) == want
+
+
+def test_the_diverged_episodes_are_recorded(tmp_path):
+    """train.json's ``diverged``: the last count in the training's output (train.py prints it when it grew)."""
+    tail = "it 750: episodes ended for a diverged simulation so far: 7\nit 800 | 0.057 h | ...\n" \
+           "it 800: episodes ended for a diverged simulation so far: 15\nit 850 | 0.060 h | ..."  # fmt: skip
+    run = write_run(tmp_path, "sm_hold_1922_s6", tail=tail)
+    assert stop_rule.train_record(run)["diverged"] == 15
 
 
 def test_a_broken_run_is_recorded_as_failing(tmp_path, monkeypatch):
