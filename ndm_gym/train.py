@@ -602,6 +602,7 @@ def main():
         last_time = wall_offset  # --last_every_min: the training time (s) of the last full last.pt (or of the start or resume point)
         step_acc = 0.0
         agg = {"wm": [], "wm8": [], "pi": [], "v": [], "ir": [], "gn": [], "surv": [], "fs": []}
+        diverged = 0  # PairedTrackingSim.n_diverged at the last line about it
 
         def save_last(iteration: int) -> dict:
             """The full checkpoint, which --resume continues from, as last.pt (written whole, then renamed); returns it."""
@@ -708,6 +709,9 @@ def main():
                 log_f.flush()
                 print(f"it {it + 1} | {wall_h:.3f} h | wm {row[3]:.4f} e8 {row[4]:.4f} | pi {row[5]:.3f} v {row[6]:.4f} imag_r {row[7]:.3f} surv {row[9]:.3f} "
                       f"| sim_r {row[10]:.3f} ep_len {row[11]:.1f} ep_ret {row[12]:.3f} term {term_frac:.2f} | {ips:.2f} it/s", flush=True)  # fmt: skip
+                if args.paired and int(env.n_diverged) > diverged:
+                    diverged = int(env.n_diverged)
+                    print(f"it {it + 1}: episodes ended for a diverged simulation so far: {diverged}", flush=True)
                 msg = pi_lr.observe(it + 1, row[12])  # --lr_decay_ret's trigger
                 if msg:
                     print(msg, flush=True)

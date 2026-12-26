@@ -354,8 +354,8 @@ def test_paired_grip_trains_and_evaluates(tmp_path):
     from test_paired_systems import SYSTEMS
 
     pair, log = tmp_path / "pair", tmp_path / "run"
-    # 300 frames: --no_sync's imagination starts (sample_valid_starts_nosync) are the valid half of twice the batch, and
-    # on 60-frame clips fewer than half have the horizon's 32 frames left, so the imagination reads past the last frame
+    # 300 frames, so that --no_sync's draw of the imagination starts (sample_valid_starts_nosync) holds enough with the horizon's
+    # 32 frames left; test_shared_state's test_a_short_clip_trains is on 60
     write_hold_pair(pair, T=300, window=(10, 290))
     clips = ["--motions", "interhuman", "--motion_dir", str(pair)]
     args = ["--algo", "supertrack", *clips, "--paired", "--grip", "--num_envs", "64", "--pi_batch", "256", "--wm_batch", "256",

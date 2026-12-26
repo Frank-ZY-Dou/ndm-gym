@@ -629,7 +629,7 @@ def test_valid_starts_keep_pairs(kin, tmp_path, nosync):
     from ndm_gym.algos.common import Algo
 
     motion = _pair_motion(kin, tmp_path)
-    N, B = 8, 64  # --no_sync keeps the first B/2 of B candidate pairs: all valid unless fewer than half are (30% are not)
+    N, B = 8, 64  # --no_sync keeps the first B/2 valid ones of B candidate pairs, each once unless fewer than half are valid (30% are not)
     buf = pair_replay(motion, 20, N, seed=3)
     algo = Algo.__new__(Algo)  # only what the samplers read
     algo.HZ, algo.Hh, algo.motion, algo.args = 32, 10, motion, SimpleNamespace(imag_fail_starts=0.0, imag_fail_window=50)
@@ -649,6 +649,43 @@ def test_valid_starts_keep_pairs(kin, tmp_path, nosync):
         assert torch.equal(henv[h:], henv[:h] + N // 2) and torch.equal(hage[:h], hage[h:])
         off = lambda f: f - motion.clip_start[motion.clip_id[f]]  # noqa: E731
         assert torch.equal(off(starts["f"][:h]), off(starts["f"][h:])) and torch.equal(off(hists["f"][:h]), off(hists["f"][h:]))
+
+
+@pytest.mark.parametrize("pairs", [False, True], ids=["rows", "pairs"])
+@pytest.mark.parametrize("late", [0.0, 0.6], ids=["enough", "short"])
+def test_valid_starts_of_a_short_clip(kin, tmp_path, pairs, late):
+    """--no_sync draws twice the starts it needs and keeps the valid ones, those with H (32) more frames in their clip: the first
+    ones, in the draw's order. On a clip a few times as long as H more than half of a draw can be invalid: then its valid ones
+    are taken again, from the first on, and no window reads past its clip's end (on the last clip: past the motion's last
+    frame, which stops the training on a GPU). ``late``: the share of the replay's rows moved to within H frames of their clip's
+    end, each row on its own, so that some pairs have one valid side."""
+    from types import SimpleNamespace
+
+    from ndm_gym.algos.common import Algo
+
+    motion = _pair_motion(kin, tmp_path)
+    T, N, B = 20, 8, 64
+    buf = pair_replay(motion, T, N, seed=3)
+    f, g = buf.data["f"], torch.Generator().manual_seed(4)
+    end = motion.clip_end[motion.clip_id[f]]
+    f.copy_(torch.where(torch.rand(T, N, generator=g) < late, end - torch.randint(1, 32, (T, N), generator=g), f))
+    buf.pairs = pairs
+    algo = Algo.__new__(Algo)  # only what the sampler reads
+    algo.HZ, algo.Hh, algo.motion, algo.args = 32, 10, motion, SimpleNamespace()
+    algo.shared_state = pairs
+    n = B // 2 if pairs else B
+    for seed in range(20):
+        torch.manual_seed(seed)
+        age, env = buf.sample_start_points(2 * B)
+        ok = f[age, env] + 32 <= end[age, env]
+        valid = (ok[:B] & ok[B:] if pairs else ok).nonzero().squeeze(-1)
+        assert (0 < len(valid) < n) if late else len(valid) >= n  # the case at hand
+        idx = valid[torch.arange(n) % len(valid)]
+        idx = torch.cat((idx, B + idx)) if pairs else idx
+        torch.manual_seed(seed)
+        starts, hists = algo.sample_valid_starts_nosync(buf, B)
+        assert torch.equal(starts["a_prev"][:, 0].long(), env[idx]) and torch.equal(starts["a_prev"][:, 1].long(), age[idx])
+        assert torch.equal(starts["f"], f[age[idx], env[idx]]) and hists["f"].shape == (B, 10)
 
 
 def test_mirror_pairs():
@@ -973,7 +1010,7 @@ def test_shared_state_trains_and_evaluates(tmp_path, config, grip):
     from test_grip import write_hold_pair
 
     pair, log = tmp_path / "pair", tmp_path / "run"
-    write_hold_pair(pair, T=300, window=(10, 290))  # 300 frames: test_grip's run's, for --no_sync's imagination starts
+    write_hold_pair(pair, T=300, window=(10, 290))  # 300 frames, as test_grip's run's
     clips, with_grip = ["--motions", "interhuman", "--motion_dir", str(pair)], ["--grip"] if grip else []
     r = run("-m", "ndm_gym.train", "--config", config, "--shared_state", *clips, *with_grip, "--num_envs", "64", "--pi_batch", "256",
             "--wm_batch", "256", "--warmup_steps", "16", "--wm_only_iters", "1", "--log_every", "1", "--ckpt_every", "4", "--iterations", "8",
@@ -1024,6 +1061,21 @@ def test_hold_configurations_train_and_evaluate(tmp_path, config):
     assert len(res) == 1 and all(math.isfinite(v) for v in res[0]["per_clip"].values()), res
     p = res[0]["pairs"]["hold"]
     assert isinstance(p["hold_share"], float) and isinstance(p["grip_share"], float) and p["grip_releases"] >= 0, p
+
+
+@pytest.mark.slow
+@pytest.mark.skipif(not HAVE_SIM, reason="the trainer needs a GPU and Isaac Lab")
+def test_a_short_clip_trains(tmp_path):
+    """two-g1-hold-supertrack on a hold pair of 60 frames, 28 of them valid starts (32 more frames in the clip), so that every draw of
+    the policy update comes up short (test_valid_starts_of_a_short_clip): the run goes to its end, no row non-finite."""
+    from test_grip import write_hold_pair
+
+    pair, log = tmp_path / "pair", tmp_path / "run"
+    write_hold_pair(pair)
+    run("-m", "ndm_gym.train", "--config", "two-g1-hold-supertrack", "--motion_dir", str(pair), "--num_envs", "64", "--pi_batch", "256",
+        "--wm_batch", "256", "--warmup_steps", "16", "--wm_only_iters", "1", "--log_every", "1", "--iterations", "8", "--log_dir", str(log))  # fmt: skip
+    rows = list(csv.DictReader(open(log / "train_log.csv")))
+    assert [int(x["iteration"]) for x in rows] == list(range(1, 9)) and all(x["nonfinite"] == "0" for x in rows)
 
 
 @pytest.mark.slow
