@@ -31,12 +31,13 @@ class PushCfg:
     seed: int  # seed of the push directions
 
 
-def track_metrics(kin, motion, S, f) -> dict:
-    """Per-env tracking errors of state S against reference frame f (tracked bodies; m, rad, m/s, rad/s)."""
+def track_metrics(kin, motion, S, f, fk=None) -> dict:
+    """Per-env tracking errors of state S against reference frame f (tracked bodies; m, rad, m/s, rad/s). ``fk``: ``kin.forward(*S)``,
+    when the caller has it (evaluate()'s eager loop, which also gives its poses to the partner dance's measures)."""
     from ndm_gym.core.rotations import rot_angle_sq
 
     p, R, v, w, q, qd = S
-    bp, bR, bv, bw = kin.forward(p, R, v, w, q, qd)
+    bp, bR, bv, bw = kin.forward(p, R, v, w, q, qd) if fk is None else fk
     rbp, rp = motion.body_p[f], motion.root_p[f]
     return {
         "mpjpe_g": (bp - rbp).norm(dim=-1).mean(-1),
@@ -115,10 +116,28 @@ def _loop_graph(env, kin, motion, mdp, pi, K: int, Hh: int, residual: bool, ref_
             hooks[1](o)
 
 
-def evaluate(env, kin, motion, mdp, ck: dict, record: str | None = None, push: PushCfg | None = None, graph: bool = False) -> dict:
+PAIR_MEANS = ("pair_success", "hold_share", "hold_share_turn", "offset_err", "grip_share", "grip_releases", "grip_force_median", "grip_force_p99")
+
+
+def evaluate(
+    env,
+    kin,
+    motion,
+    mdp,
+    ck: dict,
+    record: str | None = None,
+    push: PushCfg | None = None,
+    graph: bool = False,
+    turn: tuple[float, float | None] | None = None,
+) -> dict:
     """``graph``: each step as one CUDA graph (_loop_graph; the same values; no ``record``). In the two-robot scene
     (PairedTrackingSim) each instance plays its own side of its env's two-person clip (``env.instance_clip``), the
-    results are per instance (named by their clips), and ``pairs`` gives each two-person clip's outcome."""
+    results are per instance (named by their clips), and ``pairs`` gives each two-person clip's outcome and its measures
+    (ndm_gym.pair_measures: the hold share, the offset error, with the grip its share, releases and force; the run's result
+    holds their means over its pairs, ``PAIR_MEANS``). ``turn``: (FROM, TO or None) seconds, a span of the clip whose hold
+    share is also reported (the two-robot scene; ValueError elsewhere). A checkpoint of a
+    --shared_state run (its policy a PairTrackingPolicy) needs the two-robot scene and ``mdp`` a PairMDP, and a PairMDP needs
+    such a checkpoint; raises ValueError otherwise."""
     import numpy as np
     import torch
 
@@ -126,23 +145,35 @@ def evaluate(env, kin, motion, mdp, ck: dict, record: str | None = None, push: P
     from ndm_gym.algos import ALGOS
     from ndm_gym.algos.common import reference_setpoints
     from ndm_gym.core.rotations import mat_to_quat
+    from ndm_gym.pair_measures import PairMeasures
+    from ndm_gym.pair_order import PARTNER_DIM
+    from ndm_gym.policies.pair_policy import PairTrackingPolicy
     from ndm_gym.policies.tracking_policy import TrackingPolicy
     from ndm_gym.state import flatten_state, unflatten_state
+    from ndm_gym.tasks.pair_tracking import PairMDP
     from ndm_gym.tasks.tracking import MAX_STEP_REWARD, OBS_DIM
 
     dev = env.device
     C = len(motion.names)
     a_ = ck["args"]
+    shared = a_.get("shared_state", False)  # --shared_state: the policy reads an env's two robots, with the partner terms
+    if shared != isinstance(mdp, PairMDP):
+        raise ValueError(f"--shared_state: the checkpoint's run {'had' if shared else 'did not have'} it, but the task is {type(mdp).__name__}: a "
+                         "PairMDP exactly when the run had it (ndm_gym.evaluate reads it from --run_dir's args.json, else from --ckpt)")  # fmt: skip
+    if shared and getattr(env, "instance_clip", None) is None:
+        raise ValueError("--shared_state: the checkpoint's policy reads an env's two robots; evaluate it in the two-robot scene (--paired)")
     K, Hh = a_["goal_frames"], a_["hist"]
     residual = ALGOS[a_["algo"]].is_residual(a_)
     ref_u = reference_setpoints(motion, mdp.default_q, env.alpha)  # residual policies output offsets about it
     nets.AMP_DTYPE = torch.bfloat16 if a_["amp"] == "bf16" else None
-    pi = TrackingPolicy(OBS_DIM, 73 * K, hist=Hh).to(dev)
+    pi = (PairTrackingPolicy(OBS_DIM + PARTNER_DIM, 73 * K, Hh) if shared else TrackingPolicy(OBS_DIM, 73 * K, hist=Hh)).to(dev)
     pi.load_state_dict(ck["pi"])
     pi.eval()
     clip_of = getattr(env, "instance_clip", None)  # the two-robot scene: each instance's clip; otherwise instance c plays clip c
     if clip_of is not None and (push is not None or graph):
         raise ValueError("the two-robot scene's evaluation has no pushes and no --graph")
+    if turn is not None and clip_of is None:
+        raise ValueError("--turn: a span of a two-person clip's hold share; evaluate in the two-robot scene (--paired)")
     names = motion.names if clip_of is None else [motion.names[i] for i in clip_of.tolist()]
     clip_len = motion.clip_len if clip_of is None else motion.clip_len[clip_of]
     ids = torch.arange(C, device=dev)
@@ -150,6 +181,7 @@ def evaluate(env, kin, motion, mdp, ck: dict, record: str | None = None, push: P
     env.failed_eval[:] = False
     env.reset(ids, motion.clip_start.clone() if clip_of is None else motion.clip_start[clip_of])
     clip_end = motion.clip_end.clone() if clip_of is None else motion.clip_end[clip_of]
+    measures = PairMeasures(kin, motion, clip_of, turn, grip=env.grip is not None) if clip_of is not None else None
     ret = torch.zeros(C, device=dev)
     steps = torch.zeros(C, device=dev)
     err = {k: torch.zeros(C, device=dev) for k in METRICS}
@@ -185,11 +217,15 @@ def evaluate(env, kin, motion, mdp, ck: dict, record: str | None = None, push: P
             out = env.step(a, S)  # S: the state just read, nothing written since
             ret += torch.where(alive, out["r"], 0.0)
             steps += alive.float()
-            m = track_metrics(kin, motion, unflatten_state(out["s1"]), out["f"] + 1)
+            S1 = unflatten_state(out["s1"])
+            fk = kin.forward(*S1)  # the tracked bodies after the step, once: for the tracking errors and the measures
+            m = track_metrics(kin, motion, S1, out["f"] + 1, fk)
             m["r_track"] = out["terms"]["track"] / MAX_STEP_REWARD  # tracking part of the reward, in [0, 1]
             m["action_rate"], m["joint_limit"] = out["terms"]["action_rate"], out["terms"]["joint_limit"]  # unweighted
             for k, v in m.items():
                 err[k] += torch.where(alive, v, 0.0)
+            if measures is not None:
+                measures.step(S1, out["f"] + 1, alive, out, fk[:2])
             env.f = torch.minimum(env.f, clip_end - 1)  # finished clips keep stepping; keep f+1 in range
     norm = ret / ((clip_len - 1).float() * MAX_STEP_REWARD)
     err = {k: v / steps for k, v in err.items()}
@@ -207,13 +243,20 @@ def evaluate(env, kin, motion, mdp, ck: dict, record: str | None = None, push: P
         both = ~(env.failed_eval[:P] | env.failed_eval[P:])
         res["pair_success"] = both.float().mean().item()
         res["pairs"] = {}
+        measured = measures.results()
         for i in range(P):
             res["pairs"][motion.meta[int(clip_of[i])]["pair"]] = {
                 "success": bool(both[i]),
                 "failed": [names[j] for j in (i, P + i) if env.failed_eval[j]],
                 "norm_return": round(0.5 * (norm[i] + norm[P + i]).item(), 4),
                 "mpjpe_g": round(0.5 * (err["mpjpe_g"][i] + err["mpjpe_g"][P + i]).item(), 5),
+                "mpjpe_l": round(0.5 * (err["mpjpe_l"][i] + err["mpjpe_l"][P + i]).item(), 5),
+                **measured[i],
             }
+        for k in PAIR_MEANS:  # the run's means over its pairs (over those with a value)
+            if any(k in p for p in res["pairs"].values()):
+                vals = [p[k] for p in res["pairs"].values() if p.get(k) is not None]
+                res[k] = sum(vals) / len(vals) if vals else None
     if record:
         starts = motion.clip_start if clip_of is None else motion.clip_start[clip_of]  # per recorded column
         np.savez_compressed(record, names=np.array(names), **{k: torch.stack(v).numpy() for k, v in traj.items()},
@@ -226,7 +269,8 @@ def evaluate_group(env, kin, motion, mdp, cks: list[dict], repeats: int, graph: 
     """``evaluate`` of the checkpoints ``cks``, each ``repeats`` times, at once (--group): the simulator holds
     C * len(cks) * repeats worlds, world (m * repeats + r) * C + c playing clip c under checkpoint m. The evaluation is
     latency-bound at C worlds, so a group costs about one evaluation's wall-clock. The checkpoints share their policies'
-    layout and inputs. Returns each checkpoint's ``repeats`` results, as evaluate's (one-robot scene, no pushes)."""
+    layout and inputs. Returns each checkpoint's ``repeats`` results, as evaluate's (one-robot scene, no pushes). Checkpoints
+    of a --shared_state run, whose policies read an env's two robots, are refused (ValueError)."""
     import torch
 
     import ndm_gym.core.nets as nets
@@ -236,6 +280,9 @@ def evaluate_group(env, kin, motion, mdp, cks: list[dict], repeats: int, graph: 
     from ndm_gym.state import unflatten_state
     from ndm_gym.tasks.tracking import MAX_STEP_REWARD, OBS_DIM
 
+    if any(ck["args"].get("shared_state", False) for ck in cks):
+        raise ValueError("--shared_state: the checkpoint's policy reads an env's two robots, and --group plays one robot per world; "
+                         "evaluate it alone in the two-robot scene (--paired)")  # fmt: skip
     dev, C, M = env.device, len(motion.names), len(cks)
     N, rows = env.N, C * repeats
     if N != C * M * repeats or getattr(env, "instance_clip", None) is not None:
@@ -310,8 +357,13 @@ def evaluate_group(env, kin, motion, mdp, cks: list[dict], repeats: int, graph: 
 def mean_of_repeats(reps: list[dict]) -> dict:
     """A checkpoint's result over ``--repeats`` evaluations (the simulation is not bit-reproducible, so borderline clips can
     flip): the means of the returns, failed counts and errors; ``failed`` lists the clips failed in any of them, ``repeats``
-    holds the evaluations."""
+    holds the evaluations. Each of ``PAIR_MEANS`` that an evaluation has is averaged over the evaluations where it is not
+    None (None where it is None in all)."""
     out = {k: sum(r[k] for r in reps) / len(reps) for k in ("norm_return", "norm_return_framew", "n_failed", *METRICS)}
+    for k in PAIR_MEANS:
+        if any(k in r for r in reps):
+            vals = [r[k] for r in reps if r.get(k) is not None]
+            out[k] = sum(vals) / len(vals) if vals else None
     return {**out, "failed": sorted({c for r in reps for c in r["failed"]}), "repeats": reps}
 
 
@@ -320,6 +372,19 @@ def in_shard(path: str, shard: tuple[int, int, int]) -> bool:
     over the run's --ckpt_every); shard is (I, N, ckpt_every)."""
     i, n, every = shard
     return (int(os.path.basename(path)[5:11]) // every) % n == i
+
+
+def run_shared_state(run_dir: str, ckpt: str | None) -> bool:
+    """Whether the evaluated run had --shared_state (the evaluation's task is then the pairs', PairMDP): as ``run_dir``'s
+    args.json says, else (no args.json there) as checkpoint ``ckpt``'s arguments say; False without either."""
+    path = os.path.join(run_dir, "args.json")
+    if os.path.exists(path):
+        return json.load(open(path)).get("shared_state", False)
+    if ckpt is None:
+        return False
+    import torch
+
+    return torch.load(ckpt, map_location="cpu")["args"].get("shared_state", False)
 
 
 def parse_args():
@@ -331,6 +396,10 @@ def parse_args():
     parser.add_argument("--motion_dir", type=str, default=os.path.join(REPO, "data", "lafan1_g1"))
     parser.add_argument("--motions", type=str, default="lafan1", choices=["lafan1", "interhuman"], help="the clips' source, as train.py's")
     parser.add_argument("--paired", action="store_true", help="the two-robot scene, as train.py's (two-person clips, both sides at once)")
+    parser.add_argument("--grip", action="store_true",
+                        help="the partner dance's grip, as train.py's (--paired; tools/join_hands.py's clips)")  # fmt: skip
+    parser.add_argument("--turn", type=float, nargs="+", default=None, metavar=("FROM", "TO"),
+                        help="--paired: the hold share over the clip's seconds FROM to TO (to its end without TO), as well as over the clip")  # fmt: skip
     parser.add_argument("--every", type=int, default=1, help="evaluate every n-th checkpoint")
     parser.add_argument("--push_mag", type=float, nargs="+", default=None,
                         help="--ckpt mode robustness test: one evaluation per horizontal root-velocity push magnitude (m/s)")  # fmt: skip
@@ -351,7 +420,19 @@ def parse_args():
                         help="--watch and all-checkpoint modes: I/N, only the checkpoints whose index (iteration over the run's "
                              "--ckpt_every) is I modulo N, so that N evaluators on N GPUs share one run's eval.csv")  # fmt: skip
     add_launcher_args(parser)
-    return parser.parse_args()
+    args = parser.parse_args()
+    if args.grip and not args.paired:
+        parser.error("--grip: the grip holds each env's two robots' hands (--paired)")
+    if args.turn is not None:
+        if not args.paired:
+            parser.error("--turn: the hold share of a two-person clip (--paired)")
+        if len(args.turn) > 2:
+            parser.error("--turn: FROM [TO], one or two seconds")
+        if args.turn[0] < 0:
+            parser.error("--turn: FROM is not below 0")
+        if len(args.turn) == 2 and args.turn[1] <= args.turn[0]:
+            parser.error("--turn: TO is after FROM")
+    return args
 
 
 def main():
@@ -363,14 +444,17 @@ def main():
     from ndm_gym.motion.sources import interhuman, lafan1
     from ndm_gym.robots import g1
     from ndm_gym.sim.rigid.isaaclab_mjwarp import PairedTrackingSim, TrackingSim, make_sim
+    from ndm_gym.tasks.pair_tracking import PairMDP
     from ndm_gym.tasks.tracking import MDP
 
     torch.backends.cuda.matmul.allow_tf32 = True
     dev = "cuda:0"
     kin = g1.kinematics(dev)
     motion = MotionLib(interhuman.load(args.motion_dir) if args.motions == "interhuman" else lafan1.load_dir(args.motion_dir), kin, dev)
-    mdp = MDP(kin, motion, torch.tensor(g1.default_joint_pos_list(), device=dev))
+    mdp_cls = PairMDP if run_shared_state(args.run_dir, args.ckpt) else MDP  # --shared_state: the partner terms in the observation
+    mdp = mdp_cls(kin, motion, torch.tensor(g1.default_joint_pos_list(), device=dev))
     C = len(motion.names)
+    turn = (args.turn[0], args.turn[1] if len(args.turn) == 2 else None) if args.turn is not None else None
     assert args.push_mag is None or (args.ckpt and not args.record), "--push_mag needs --ckpt and no --record"
     assert args.repeats == 1 or not args.record, "--repeats: not with --record"
     assert (args.friction is None and not args.payload) or (args.ckpt and not args.record), "--friction / --payload need --ckpt and no --record"
@@ -385,18 +469,19 @@ def main():
         every = json.load(open(os.path.join(args.run_dir, "args.json")))["ckpt_every"]
         shard = (i, n, every)
 
-    sim_cfg = make_sim(dev, args, paired=args.paired)
+    sim_cfg = make_sim(dev, args, paired=args.paired, grip=args.grip)
     with launch_simulation(sim_cfg, args):
         n_worlds = C * args.group * args.repeats if args.group > 1 else C
+        grip = {"grip": True} if args.grip else {}  # --grip: the two-robot scene's (PairedTrackingSim)
         env = (PairedTrackingSim if args.paired else TrackingSim)(sim_cfg, n_worlds, motion, mdp, eval_mode=True, eval_friction=args.friction,
-                                                                  eval_payload=args.payload)  # fmt: skip
+                                                                  eval_payload=args.payload, **grip)  # fmt: skip
         if args.ckpt:
             ck = torch.load(args.ckpt, map_location=dev)
             results = []
             for mag in args.push_mag if args.push_mag is not None else [None]:
                 push = PushCfg(mag, args.push_every, args.push_seed) if mag is not None else None
                 for rep in range(args.repeats):
-                    res = evaluate(env, kin, motion, mdp, ck, args.record, push, graph=args.graph)
+                    res = evaluate(env, kin, motion, mdp, ck, args.record, push, graph=args.graph, turn=turn)
                     res["push_mag"], res["repeat"], res["iteration"], res["wall_time"] = mag, rep, ck["iteration"], ck["wall_time"]
                     res["friction"], res["payload"] = env.eval_friction, args.payload
                     print(json.dumps({k: v for k, v in res.items() if not k.startswith("per_clip")}, indent=1), flush=True)
@@ -429,7 +514,7 @@ def main():
                 if args.group > 1:  # a partial group is filled with copies of its last checkpoint, whose results are dropped
                     reps = evaluate_group(env, kin, motion, mdp, cks + cks[-1:] * (args.group - len(cks)), args.repeats, graph=args.graph)
                 else:
-                    reps = [[evaluate(env, kin, motion, mdp, cks[0], graph=args.graph) for _ in range(args.repeats)]]
+                    reps = [[evaluate(env, kin, motion, mdp, cks[0], graph=args.graph, turn=turn) for _ in range(args.repeats)]]
                 for c, ck, rs in zip(paths, cks, reps):
                     _watch_row(out_csv, c, ck, rs[0] if args.repeats == 1 else mean_of_repeats(rs), C, t0)
                     done.add(int(os.path.basename(c)[5:11]))

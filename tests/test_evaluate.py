@@ -1,8 +1,8 @@
 """ndm_gym.evaluate's CUDA-graph loop (--graph, _loop_graph) against the eager functions: at every step the observation,
 action, reward and tracking metrics of the step are those the eager functions give for the state the step read, and the
 accumulated return, step counts and errors are their sums. Runs in a process of this file (``--worker``) on the
-synthetic clips of tests/data/supertrack_golden.pt; marked slow, needs a GPU and Isaac Lab. Also the watcher's mean over
---repeats and its --shard split."""
+synthetic clips of tests/data/supertrack_golden.pt; marked slow, needs a GPU and Isaac Lab. Also track_metrics given the
+kinematics, the watcher's mean over --repeats and its --shard split."""
 
 import argparse
 import importlib.util
@@ -107,6 +107,25 @@ def test_graph_loop_matches_the_eager_functions(tmp_path):
 
 
 @pytest.mark.skipif(importlib.util.find_spec("isaaclab") is None, reason="ndm_gym.evaluate imports Isaac Lab's launcher")
+def test_track_metrics_given_the_kinematics(kin, synthetic_motion, monkeypatch):
+    """Given ``kin.forward(*S)`` (evaluate()'s eager loop computes it once a step, for the tracking errors and the partner
+    dance's measures), track_metrics gives the errors it gives without it, and computes no kinematics of its own."""
+    from ndm_gym.evaluate import track_metrics
+
+    m, g = synthetic_motion, torch.Generator().manual_seed(0)
+    f = torch.arange(0, len(m.q), 9)
+    n, J = len(f), m.q.shape[1]
+    S = (m.root_p[f] + 0.02 * torch.randn(n, 3, generator=g), m.root_R[f], torch.randn(n, 3, generator=g), torch.randn(n, 3, generator=g),
+         m.q[f] + 0.1 * torch.randn(n, J, generator=g), torch.randn(n, J, generator=g))  # fmt: skip
+    want = track_metrics(kin, m, S, f)
+    fk = kin.forward(*S)
+    monkeypatch.setattr(kin, "forward", lambda *a, **k: pytest.fail("track_metrics computed the kinematics it was given"))
+    got = track_metrics(kin, m, S, f, fk)
+    assert got.keys() == want.keys()
+    assert all(torch.equal(got[k], want[k]) for k in want), {k: float((got[k] - want[k]).abs().max()) for k in want}
+
+
+@pytest.mark.skipif(importlib.util.find_spec("isaaclab") is None, reason="ndm_gym.evaluate imports Isaac Lab's launcher")
 def test_mean_of_repeats():
     """--watch --repeats: a checkpoint's eval.csv row holds the means over its evaluations and the clips failed in any."""
     from ndm_gym.evaluate import METRICS, mean_of_repeats
@@ -116,6 +135,45 @@ def test_mean_of_repeats():
     m = mean_of_repeats(reps)
     assert m["norm_return"] == pytest.approx(0.85) and m["norm_return_framew"] == pytest.approx(0.75)
     assert m["n_failed"] == 1.5 and m["failed"] == ["a", "b"] and m["repeats"] is reps and all(m[k] == 2.0 for k in METRICS)
+
+
+@pytest.mark.skipif(importlib.util.find_spec("isaaclab") is None, reason="ndm_gym.evaluate imports Isaac Lab's launcher")
+def test_mean_of_repeats_pairs():
+    """--paired --repeats: each pair measure present in some evaluation is averaged over the evaluations where it is not None
+    (None where it is None in all); one in none is left out; today's keys are as without pairs."""
+    from ndm_gym.evaluate import METRICS, mean_of_repeats
+
+    reps = [{"norm_return": 0.8, "norm_return_framew": 0.7, "n_failed": 1, "failed": ["b"], **{k: 1.0 for k in METRICS},
+             "pair_success": 1.0, "hold_share": 0.5, "grip_force_median": 10.0, "hold_share_turn": None},
+            {"norm_return": 0.9, "norm_return_framew": 0.8, "n_failed": 2, "failed": ["b", "a"], **{k: 3.0 for k in METRICS},
+             "pair_success": 0.0, "hold_share": 0.7, "grip_force_median": None, "hold_share_turn": None}]  # fmt: skip
+    m = mean_of_repeats(reps)
+    assert m["pair_success"] == 0.5 and m["hold_share"] == pytest.approx(0.6) and m["grip_force_median"] == 10.0
+    assert "hold_share_turn" in m and m["hold_share_turn"] is None
+    assert "offset_err" not in m and "grip_share" not in m
+    assert m["norm_return"] == pytest.approx(0.85) and m["n_failed"] == 1.5 and m["failed"] == ["a", "b"] and m["repeats"] is reps
+    assert all(m[k] == 2.0 for k in METRICS)
+
+
+@pytest.mark.skipif(importlib.util.find_spec("isaaclab") is None, reason="ndm_gym.evaluate imports Isaac Lab's launcher")
+def test_turn_option(tmp_path, monkeypatch, capsys):
+    """--turn FROM [TO]: one or two seconds, with --paired; refused with exit 2, naming --turn, without --paired, with three
+    values, below 0 and with TO not after FROM."""
+    from ndm_gym import evaluate
+
+    def parse(*argv):
+        monkeypatch.setattr(sys, "argv", ["ndm-eval", "--run_dir", str(tmp_path), *argv])
+        return evaluate.parse_args()
+
+    paired = ("--paired", "--motions", "interhuman")
+    assert parse(*paired, "--turn", "3.46").turn == [3.46]
+    assert parse(*paired, "--turn", "4.1", "6.3").turn == [4.1, 6.3]
+    assert parse(*paired).turn is None
+    for argv in (["--turn", "1.0"], [*paired, "--turn", "1", "2", "3"], [*paired, "--turn", "-1"], [*paired, "--turn", "3", "1"]):
+        with pytest.raises(SystemExit) as e:
+            parse(*argv)
+        err = capsys.readouterr().err
+        assert e.value.code == 2 and "--turn" in err and "unrecognized arguments" not in err, (argv, err)
 
 
 @pytest.mark.skipif(importlib.util.find_spec("isaaclab") is None, reason="ndm_gym.evaluate imports Isaac Lab's launcher")

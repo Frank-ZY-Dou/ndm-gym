@@ -29,6 +29,13 @@ def parse_set_args(items):
     return {k: json.loads(v) for k, v in (it.split("=", 1) for it in items)}
 
 
+def refuse_shared_state(args, path):
+    """A ``--shared_state`` run's world model joins rows j and j + n/2 as an env's two robots; this tool steps one robot's
+    column at a time, whose rows are not pairs. Refused before the world model is built."""
+    if args.get("shared_state", False):
+        raise ValueError(f"--shared_state: {path}'s world model steps an env's two robots together, and this tool steps one robot at a time")
+
+
 @torch.no_grad()
 def kstep_errors(wm, kin, s, u, xi, starts, k, batch=8192):
     """Body-position (m) and joint (rad) error after k open-loop steps from each start index (T, ...) arrays."""
@@ -69,6 +76,7 @@ def main():
         for key, val in extra.items():
             assert key not in args, f"{path}: --set_arg {key} would override the checkpoint's own value {args[key]}"
             args[key] = val
+        refuse_shared_state(args, path)
         wm = world_model_from_args(args).to(dev)
         wm.load_state_dict(ck["wm"])
         wm.eval()

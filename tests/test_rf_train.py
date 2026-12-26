@@ -369,6 +369,46 @@ def test_network_matches_reference(frozen, compiled, arope):
 
 
 @GPU
+@pytest.mark.parametrize("options", [{}, {"keep_ops": True, "checkpoint": "frozen_readout"},
+                                     {"keep_ops": True, "checkpoint": "frozen_readout", "fused_readout": True}],
+                         ids=["default", "keep_blocks", "keep_blocks_fused_readout"])  # fmt: skip
+@pytest.mark.parametrize("frozen", [False, True])
+@pytest.mark.parametrize("compiled", [False, True])
+def test_pair_network_matches_reference(compiled, frozen, options):
+    """The pair network (--shared_state: pair=True, merge="joints", so a pair's two token sets are one set of 32 tokens) with the
+    fused blocks (fused_train) against the same network's default path in fp32 and under autocast, as test_network_matches_reference
+    does, on 334 rows (167 pairs): the output and the gradients of the input and (trained) of every parameter, eager and compiled.
+    Three option sets, as the -rf configurations use the kernels: none; --rf_fit_keep_ops with --rf_bptt_keep_blocks
+    (checkpoint="frozen_readout": the pairs' features kept, split after the checkpoint); and with --rf_fused_readout. Frozen
+    parameters as in the policy's BPTT; the factor is 1.5 on the relative error (Review Focus 4)."""
+    ref, fused = _net(False, pair=True, merge="joints"), _net(True, pair=True, merge="joints", **options)
+    fused.load_state_dict(ref.state_dict())
+    n = 334
+    x = _net_input(ref, n)
+    dy = torch.randn(n, ref.out_dim, device=DEV)
+    for net in (ref, fused):
+        for p in net.parameters():
+            p.requires_grad_(not frozen)
+
+    def run(net, fn):
+        xi = x.clone().requires_grad_(True)
+        for p in net.parameters():
+            p.grad = None
+        y = fn(xi)
+        y.float().backward(dy)
+        grads = [p.grad for p in net.parameters()] if not frozen else []
+        return [y.detach().float(), xi.grad] + grads
+
+    out32 = _fp32(lambda: run(ref, ref))
+    with torch.autocast("cuda", dtype=torch.bfloat16):
+        out16 = run(ref, ref)
+        out = run(fused, torch.compile(fused) if compiled else fused)
+    names = ["y", "x"] + ([n for n, _ in ref.named_parameters()] if not frozen else [])
+    for name, a, b, c in zip(names, out16, out, out32):
+        _assert_at_bf16_rounding(b, a, c, f"pair network {options} frozen {frozen} compiled {compiled}: {name}", rel_factor=1.5)
+
+
+@GPU
 @pytest.mark.parametrize("arope", [{}, OFFICIAL], ids=["link_origin", "official"])
 @pytest.mark.parametrize("compiled", [False, True])
 def test_network_keeps_blocks(compiled, arope):

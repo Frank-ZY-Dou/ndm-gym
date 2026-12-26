@@ -53,8 +53,9 @@ PRESET = (
     "--eprobe_async 20 --eprobe_start 1000 --eprobe_every 125 --eprobe_decay 0.7 --lr_decay_by 1400"
 ).split()
 NOT_PORTED = "--ckpt_minutes 0, which needs no counterpart (train.py checkpoints by time only at --ckpt_hours)"
-# options whose value a resumed run must share with its checkpoint (the optimizers' and networks' layouts)
-RESUME_MATCH = {"pi_ema": 0.0, "pi_opt": "adam", "wm_opt": "adam", "wm_structured": False}
+# options whose value a resumed run must share with its checkpoint (the optimizers' and networks' layouts; --shared_state: the
+# networks read an env's two robots)
+RESUME_MATCH = {"pi_ema": 0.0, "pi_opt": "adam", "wm_opt": "adam", "wm_structured": False, "shared_state": False}
 
 
 def add_blinkmimic_args(parser: argparse.ArgumentParser):
@@ -188,9 +189,10 @@ def check_args(args: argparse.Namespace):
 
 
 def check_resume(ck_args: dict, args: argparse.Namespace):
-    """A resumed run must have the checkpoint's optimizers, policy average and world model; raises ValueError."""
+    """A resumed run must have the checkpoint's optimizers, policy average, world model and --shared_state; raises ValueError.
+    An option missing from the checkpoint's arguments or the run's takes its default."""
     for k, default in RESUME_MATCH.items():
-        if ck_args.get(k, default) != getattr(args, k):
+        if ck_args.get(k, default) != getattr(args, k, default):
             raise ValueError(f"--{k} must match the checkpoint's run ({ck_args.get(k, default)!r})")
 
 
@@ -210,9 +212,10 @@ class Mirror:
     velocities (pseudo-vectors) to -M w, and every joint to its left/right partner, the sign flipped for roll and yaw
     joints (and the waist's roll and yaw). In xi the joint offsets are mirrored as joints and the torso's lateral
     center-of-mass offset changes sign. Setpoints mirror as joints since the default pose and the action scales are
-    symmetric."""
+    symmetric. ``pairs`` (``--shared_state``): the windows' rows are in pair order, and ``windows`` mirrors whole pairs."""
 
-    def __init__(self, device: str):
+    def __init__(self, device: str, pairs: bool = False):
+        self.pairs = pairs
         perm, sign = [], []
         for n in G1_JOINT_NAMES:
             partner = n.replace("left_", "@").replace("right_", "left_").replace("@", "right_")
@@ -238,8 +241,20 @@ class Mirror:
 
     def windows(self, w: dict, n: int, stacked: bool = False) -> dict:
         """Replay windows (``ReplayBuffer.sample_windows``) with the first ``n`` replaced by their mirror images.
-        ``stacked``: several batches of windows (``ReplayBuffer.sample_windows_multi``), the first ``n`` of each."""
+        ``stacked``: several batches of windows (``ReplayBuffer.sample_windows_multi``), the first ``n`` of each. With ``pairs``,
+        the first ``n // 2`` pairs: rows [0, n // 2) and [B/2, B/2 + n // 2) of the B rows."""
         out = dict(w)
+        if self.pairs:
+            if stacked:
+                raise ValueError("a mirror of pairs does not take stacked batches of windows")
+            B = w["s"].shape[0]
+            if B % 2:
+                raise ValueError(f"a mirror of whole pairs needs an even batch, got {B}")
+            h, m = B // 2, n // 2
+            ms = lambda x: flatten_state(self.state(unflatten_state(x)))  # noqa: E731
+            for k, fn in (("s", ms), ("s1", ms), ("a", self.joints), ("xi", self.xi)):
+                out[k] = torch.cat((fn(w[k][:m]), w[k][m:h], fn(w[k][h : h + m]), w[k][h + m :]))
+            return out
         ms = lambda x: flatten_state(self.state(unflatten_state(x)))  # noqa: E731
         for k, fn in (("s", ms), ("s1", ms), ("a", self.joints), ("xi", self.xi)):
             out[k] = torch.cat((fn(w[k][:, :n]), w[k][:, n:]), 1) if stacked else torch.cat((fn(w[k][:n]), w[k][n:]))

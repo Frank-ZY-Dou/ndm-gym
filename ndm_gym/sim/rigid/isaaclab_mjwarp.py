@@ -11,8 +11,12 @@ from .. import require_simulator
 
 require_simulator(__name__)  # a clear error, before the imports below, where the simulator is not installed
 
+import contextlib
+import logging
+
 import torch
 import warp as wp
+from isaaclab_newton.cloner import newton_builder_world_hook
 from isaaclab_newton.physics import MJWarpSolverCfg, NewtonCfg
 from newton import ModelFlags
 
@@ -29,6 +33,7 @@ from ...robots.g1 import DEFAULT_JOINT_POS, G1_JOINT_NAMES, USD_PATH, action_sca
 from ...robots.objects import ObjectSpec
 from ...state import CONTROL_DT
 from ...tasks.tracking import MDP
+from .grip import ROWS, Grip
 from .reset_stats import bin_ema, bin_ema_w, mix_failures, mix_focus, previous_bins
 
 
@@ -95,6 +100,29 @@ def before_replay(sim):
         raise RuntimeError("the physics model changed after the step was captured")
     if mgr.kinematics_dirty:
         sim.forward()
+
+
+def flush_model_changes(sim) -> None:
+    """Applies now what sim.step applies first, the model changes queued since the last step (isaaclab_newton 10.0.0,
+    NewtonManager.step, newton_manager.py:727-738): one notify_model_changed with all their flags, the ignored ones
+    warned of once, then none queued. The grip writes the solver's equality buffers after it (PairedTrackingSim's
+    ``grip``), so that a notice, which rewrites them from Newton's arrays, does not undo its flag and anchors. Refused
+    with changes queued inside a CUDA graph capture, whose replays would not apply them."""
+    mgr = sim.backend_manager
+    if not mgr._model_changes:
+        return
+    if torch.cuda.is_current_stream_capturing():
+        raise RuntimeError("the physics model changed while the step is being captured: its replays would not apply the change")
+    log = logging.getLogger(type(mgr).__module__)
+    with wp.ScopedDevice(mgr._device):
+        flags = 0
+        for change in mgr._model_changes:
+            if change in mgr._ignored_model_changes and change not in mgr._warned_model_changes:
+                log.warning(mgr._ignored_model_changes[change])
+                mgr._warned_model_changes.add(change)
+            flags |= change
+        mgr._solver.notify_model_changed(flags)
+        mgr._model_changes = set()
 
 
 def after_replay(sim, scene, dt: float, n: int):
@@ -240,12 +268,16 @@ class PairSceneCfg(TrackingSceneCfg):
     robot_b = replace(G1_CFG, prim_path="{ENV_REGEX_NS}/RobotB", init_state=replace(G1_CFG.init_state, pos=(2.0, 0.0, 0.76)))
 
 
-def make_sim(device: str, args, paired: bool = False, njmax: int | None = None) -> SimulationContext:
+def make_sim(device: str, args, paired: bool = False, njmax: int | None = None, grip: bool = False) -> SimulationContext:
     """``paired``: the two-robot scene (PairSceneCfg), with room for twice the constraints and contacts per env. ``njmax``
-    (train.py's --njmax, XMimic): the constraint rows per env instead of the scene's; a world that needs more loses the rest."""
+    (train.py's --njmax, XMimic): the constraint rows per env instead of the scene's; a world that needs more loses the rest.
+    ``grip`` (the two-robot scene's, ``PairedTrackingSim(grip=True)``): its CONNECT's rows added to them."""
+    if grip and not paired:
+        raise ValueError("the grip holds the two robots' hands: it needs the two-robot scene (paired)")
     rows, nconmax = (1000, 256) if paired else (500, 128)
+    rows = (njmax or rows) + (ROWS if grip else 0)
     physics = NewtonCfg(
-        solver_cfg=MJWarpSolverCfg(njmax=njmax or rows, nconmax=nconmax, cone="pyramidal", integrator="implicitfast", use_mujoco_contacts=True),
+        solver_cfg=MJWarpSolverCfg(njmax=rows, nconmax=nconmax, cone="pyramidal", integrator="implicitfast", use_mujoco_contacts=True),
         num_substeps=4,
     )
     return sim_utils.SimulationCfg(dt=CONTROL_DT, device=device, physics=physics)
@@ -775,13 +807,15 @@ class PairedTrackingSim(TrackingSim):
     robot's own (``tasks.tracking``); each robot's sim context (friction, joint offsets, torso CoM) is drawn on its own.
     Evaluation plays each instance to its own end or termination, the other robot still stepping.
 
-    Must be constructed inside ``launch_simulation(sim_cfg, ...)`` with ``sim_cfg`` from ``make_sim(..., paired=True)``.
+    Must be constructed inside ``launch_simulation(sim_cfg, ...)`` with ``sim_cfg`` from ``make_sim(..., paired=True)``
+    (and ``grip=True`` with the grip).
     """
 
     def __init__(self, sim_cfg, num_envs: int, motion: MotionLib, mdp: MDP, gamma: float = 0.99, eval_mode: bool = False,
                  max_episode_steps: int = 500, reset_noise: bool = True, eval_friction: float | None = None, eval_payload: float = 0.0,
-                 fail_reset: float = 0.0, bin_fix: bool = False):
-        """``fail_reset``, ``bin_fix``: train.py's options of those names, over the pairs' bins (``sample_frames``)."""
+                 fail_reset: float = 0.0, bin_fix: bool = False, grip: bool = False):
+        """``fail_reset``, ``bin_fix``: train.py's options of those names, over the pairs' bins (``sample_frames``). ``grip``:
+        the partner dance's grip between each env's held hands (``grip.Grip``, ``env.grip``; None without it)."""
         if not 0 <= fail_reset < 1 or (eval_mode and (fail_reset or bin_fix)):
             raise ValueError(f"fail_reset {fail_reset} must be in [0, 1); fail_reset and bin_fix change training resets only")
         if num_envs % 2:
@@ -790,11 +824,15 @@ class PairedTrackingSim(TrackingSim):
             raise ValueError("the two-robot scene has no object")
         self.pair_clips = motion_pairs(motion).to(sim_cfg.device)  # (2, pairs)
         self.device = sim_cfg.device
-        self.sim = SimulationContext(sim_cfg)
         self.P = num_envs // 2
-        self.scene = instantiate(PairSceneCfg(num_envs=self.P, env_spacing=0.0, replicate_physics=True))
-        self.sim.reset()
+        self.grip = Grip(motion, self.P, self.device) if grip else None  # the clips checked before the scene is built
+        self.sim = SimulationContext(sim_cfg)
+        with newton_builder_world_hook(self.grip.add) if grip else contextlib.nullcontext():  # the grip's CONNECT in each world
+            self.scene = instantiate(PairSceneCfg(num_envs=self.P, env_spacing=0.0, replicate_physics=True))
+            self.sim.reset()
         self.robot, self.robot_b = self.scene["robot"], self.scene["robot_b"]
+        if grip:
+            self.grip.attach(self.sim, self.robot, self.robot_b)
         self.obj_spec, self.object = None, None
         assert list(self.robot.joint_names) == G1_JOINT_NAMES == list(self.robot_b.joint_names), (self.robot.joint_names, self.robot_b.joint_names)
         self.N = num_envs
@@ -1003,6 +1041,8 @@ class PairedTrackingSim(TrackingSim):
         if not self.eval_mode:
             self.xi[env_ids, 1:30] = torch.empty(n, 29, device=dev).uniform_(-0.01, 0.01)
         self.scene.reset(torch.unique(env_ids % P))
+        if self.grip is not None:
+            self.grip.reset(torch.unique(env_ids % P))
 
     def reset_masked(self, mask: torch.Tensor, frames: torch.Tensor | None = None):
         """``reset`` of the instances where ``mask`` (2P,) holds, whose two halves are equal (an env's robots reset
@@ -1058,12 +1098,15 @@ class PairedTrackingSim(TrackingSim):
         self.ep_ret.masked_fill_(mask, 0.0)
         offsets = torch.empty(N, 29, device=dev).uniform_(-0.01, 0.01)
         self.xi[:, 1:30] = torch.where(mask.unsqueeze(-1), offsets, self.xi[:, 1:30])
+        if self.grip is not None:
+            self.grip.reset_masked(mask[:P])
 
     # ------------------------------------------------------------------ step
     def step_core(self, a: torch.Tensor, S: tuple) -> dict:
         """The training step up to the episode ends, with the caller's state ``S`` (TrackingSim.step_core for the two-robot
         scene): f, ep_step and a_prev updated in place, the state after the step read by capture_state, so the step has no
-        host synchronization and can run in a CUDA graph (train.py --collect_graph). The same values as step's."""
+        host synchronization and can run in a CUDA graph (train.py --collect_graph). The same values as step's, the grip's
+        too (written before the physics, its next state after the step's end; step_tail_masked's reset_masked resets it)."""
         if self.eval_mode:
             raise ValueError("step_core is the training step")
         P = self.P
@@ -1072,6 +1115,9 @@ class PairedTrackingSim(TrackingSim):
         self.robot.set_joint_position_target_index(target=target[:P])
         self.robot_b.set_joint_position_target_index(target=target[P:])
         self.scene.write_data_to_sim()
+        if self.grip is not None:  # as step's: the queued model changes first, refused inside a capture
+            flush_model_changes(self.sim)
+            self.grip.write()
         self.sim.step(render=False)
         self.scene.update(CONTROL_DT)
         S1 = self.capture_state()
@@ -1092,6 +1138,8 @@ class PairedTrackingSim(TrackingSim):
         self.f.copy_(f1)
         self.ep_step.copy_(ep_step + 1)
         self.a_prev.copy_(a)
+        if self.grip is not None:  # as step's, before the resets (step_tail_masked's)
+            out.update(self.grip.after(f1[:P], done[:P]))
         return out
 
     def step_probe(self, a: torch.Tensor) -> dict:
@@ -1099,6 +1147,8 @@ class PairedTrackingSim(TrackingSim):
         after the step read by capture_state, each robot's termination test and end (evaluation: its own). Returns {"term"}."""
         if not self.eval_mode:
             raise ValueError("step_probe is the evaluation step")
+        if self.grip is not None:
+            raise ValueError("the probe sweeps have no grip (train.py refuses --grip with --eprobe_share)")
         P = self.P
         f1 = self.f + 1
         clip_end = self.motion.clip_end[self.motion.clip_id[self.f]]
@@ -1169,6 +1219,9 @@ class PairedTrackingSim(TrackingSim):
         self.robot.set_joint_position_target_index(target=target[:P])
         self.robot_b.set_joint_position_target_index(target=target[P:])
         self.scene.write_data_to_sim()
+        if self.grip is not None:  # the queued model changes first: a notice rewrites the equality buffers from Newton's arrays
+            flush_model_changes(self.sim)
+            self.grip.write()
         self.sim.step(render=False)
         self.scene.update(CONTROL_DT)
         S1 = self.capture_state() if inplace else self.state()
@@ -1197,7 +1250,11 @@ class PairedTrackingSim(TrackingSim):
         if self.eval_mode:
             self.failed_eval |= term & ~self.done_eval
             self.done_eval |= own
+            if self.grip is not None:  # a pair's grip off once either robot is done, and for good
+                out.update(self.grip.after(f1[:P], self.done_eval[:P] | self.done_eval[P:]))
             return out
+        if self.grip is not None:  # before the resets: an ended episode's grip does not switch on
+            out.update(self.grip.after(f1[:P], done[:P]))
         ids = done.nonzero(as_tuple=False).squeeze(-1)
         if len(ids) > 0:
             # each robot's bin return estimate; a robot whose partner ended the episode bootstraps as truncated
