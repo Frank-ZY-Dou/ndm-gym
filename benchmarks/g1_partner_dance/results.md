@@ -24,6 +24,8 @@ lower global MPJPE would decide.
 | SuperMimic | `--lr 2e-4` | 98.0 % | 98.6 % | 98.3 % | 81.9 | 6 of 6 | 7,000 (rule), 11,000 (rule) |
 | SuperMimic | `--imag_start_perturb 0` | 88.7 % | 85.6 % | 87.1 % | 92.5 | 6 of 6 | 12,000 (rule), 9,000 (rule) |
 
+A stop with "(cap)": the rule had not stopped the run by the cap of 15,000 iterations, so its numbers are not final.
+
 Seed 5, each run alone on one NVIDIA A100-SXM4-80GB. Each run trains to the cap of 15,000 iterations, and the README's
 [stop rule](README.md#rules) is then applied to its kept checkpoints, one every 1,000 iterations, each evaluated three
 times; the checkpoint at the stop is the run's result. That checkpoint is evaluated three more times from the clip's

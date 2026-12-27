@@ -372,10 +372,15 @@ def test_paired_grip_trains_and_evaluates(tmp_path):
     res = json.load(open(out))
     assert len(res) == 1 and set(res[0]["per_clip"]) == {"hold_p1", "hold_p2"}, res
     assert all(np.isfinite(v) for v in res[0]["per_clip"].values()), res[0]["per_clip"]
-    refused = (("ndm_gym.train", []), ("ndm_gym.evaluate", ["--run_dir", str(log)]), ("ndm_gym.train", ["--paired", "--eprobe_share", "0.15"]))
-    for script, extra in refused:
+    unpaired, probe = "the grip holds each env's two robots' hands (--paired)", "not with --eprobe_share"
+    refused = (
+        ("ndm_gym.train", ["--algo", "supertrack"], unpaired),
+        ("ndm_gym.evaluate", ["--run_dir", str(log)], unpaired),
+        ("ndm_gym.train", ["--algo", "supertrack", "--paired", "--pi_ema", "0.995", "--eprobe_share", "0.15"], probe),
+    )
+    for script, extra, said in refused:  # the usage line names every option, so the message itself is looked for
         r = subprocess.run([sys.executable, "-m", script, *clips, "--grip", *extra], cwd=REPO, capture_output=True, text=True, timeout=600)
-        assert r.returncode == 2 and "--grip" in r.stderr, (script, extra, r.returncode, r.stderr[-1500:])
+        assert r.returncode == 2 and f"error: --grip: {said}" in r.stderr, (script, extra, r.returncode, r.stderr[-1500:])
 
 
 def worker(kind: str, pair: str, out: str, use_grip: bool):

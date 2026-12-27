@@ -169,11 +169,16 @@ def test_turn_option(tmp_path, monkeypatch, capsys):
     assert parse(*paired, "--turn", "3.46").turn == [3.46]
     assert parse(*paired, "--turn", "4.1", "6.3").turn == [4.1, 6.3]
     assert parse(*paired).turn is None
-    for argv in (["--turn", "1.0"], [*paired, "--turn", "1", "2", "3"], [*paired, "--turn", "-1"], [*paired, "--turn", "3", "1"]):
+    for argv, said in (
+        (["--turn", "1.0"], "the hold share of a two-person clip (--paired)"),
+        ([*paired, "--turn", "1", "2", "3"], "FROM [TO], one or two seconds"),
+        ([*paired, "--turn", "-1"], "FROM is not below 0"),
+        ([*paired, "--turn", "3", "1"], "TO is after FROM"),
+    ):
         with pytest.raises(SystemExit) as e:
             parse(*argv)
-        err = capsys.readouterr().err
-        assert e.value.code == 2 and "--turn" in err and "unrecognized arguments" not in err, (argv, err)
+        err = capsys.readouterr().err  # its usage line names every option, so the message itself is looked for
+        assert e.value.code == 2 and f"error: --turn: {said}" in err, (argv, err)
 
 
 @pytest.mark.skipif(importlib.util.find_spec("isaaclab") is None, reason="ndm_gym.evaluate imports Isaac Lab's launcher")
