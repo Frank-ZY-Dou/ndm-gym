@@ -343,4 +343,4 @@ def test_the_summary_prints_every_table(tmp_path, capsys):
 def test_the_round_has_no_commands_and_no_takes(option, capsys):
     with pytest.raises(SystemExit) as e:
         summarize.main(["round", option])
-    assert e.value.code == 2 and option in capsys.readouterr().err
+    assert e.value.code == 2 and f"error: {option} is for the results" in capsys.readouterr().err  # the usage line names it too

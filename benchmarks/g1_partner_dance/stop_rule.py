@@ -45,6 +45,8 @@ PER_RUN = ("seed", "log_dir")  # all a group's runs may differ in
 TIMED_FROM = 1000  # the time per iteration leaves out the first iterations, up to this one
 ABS_PATH = re.compile(r"(?<![\w.~-])(?:~[\w.-]*)?/[^\s'\"<>(),;:]+")  # an absolute path (from / or ~) in an error line, cut to its file name
 ERROR_LINES = 5  # a broken run's error: at most this many lines
+REPORTED = ("Exception ignored", "Exception in thread")  # before the traceback of an exception that did not end the program
+CHAINED = ("During handling of the above exception", "The above exception was the direct cause")  # before one more traceback of an exception
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # the repository, where ndm-eval runs
 
 
@@ -161,11 +163,18 @@ def run_args(run: str) -> dict:
 
 def error_lines(run: str) -> str:
     """A broken run's error, from its train.out: the exception that ended the training (the last traceback's first
-    unindented line on, at most five lines), else the output's last five lines; each absolute path cut to its file name."""
+    unindented line on, at most five lines; not one of an exception that Python only reports), else the output's last five
+    lines; each absolute path cut to its file name."""
     path = os.path.join(run, "train.out")
     lines = [ln.rstrip() for ln in open(path, errors="replace")] if os.path.exists(path) else []
-    heads = [i for i, ln in enumerate(lines) if ln.startswith("Traceback (most recent call last):")]
-    rest = lines[heads[-1] + 1 :] if heads else []
+    head, before, reported = len(lines), "", False
+    for i, ln in enumerate(lines):
+        if ln.startswith("Traceback (most recent call last):"):
+            reported = before.startswith(REPORTED) or (reported and before.startswith(CHAINED))
+            head = head if reported else i
+        before = ln or before  # the last line that is not empty
+    rest = lines[head + 1 :]
+    rest = rest[: next((i for i, ln in enumerate(rest) if ln.startswith(REPORTED)), None)]
     start = next((i for i, ln in enumerate(rest) if ln and not ln[0].isspace()), None)
     if start is None:
         picked = [ln for ln in lines if ln.strip()][-ERROR_LINES:]
@@ -214,7 +223,7 @@ def train_record(run: str) -> dict | None:
     if not rows:
         return None
     row = rows[-1]
-    gpu, out = (open(os.path.join(run, f)).read() for f in ("gpu.txt", "train.out"))
+    gpu, out = (open(os.path.join(run, f), errors="replace").read() for f in ("gpu.txt", "train.out"))
     return {"iteration": int(row["iteration"]), "minutes": round(float(row["wall_h"]) * 60, 1), "sim_steps": int(float(row["sim_steps"])),
             "it_per_s": float(row["it_per_s"]), "ms_per_iteration": ms_per_iteration(rows), "gpu": gpu.strip(),
             "diverged": diverged_episodes(out)}  # fmt: skip

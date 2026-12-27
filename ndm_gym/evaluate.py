@@ -136,8 +136,8 @@ def evaluate(
     (ndm_gym.pair_measures: the hold share, the offset error, with the grip its share, releases and force; the run's result
     holds their means over its pairs, ``PAIR_MEANS``). ``turn``: (FROM, TO or None) seconds, a span of the clip whose hold
     share is also reported (the two-robot scene; ValueError elsewhere). A checkpoint of a
-    --shared_state run (its policy a PairTrackingPolicy) needs the two-robot scene and ``mdp`` a PairMDP, and a PairMDP needs
-    such a checkpoint; raises ValueError otherwise."""
+    --shared_state run (its policy a PairTrackingPolicy) is evaluated on the pairs' task (PairMDP) in place of ``mdp``, and
+    needs the two-robot scene (ValueError elsewhere)."""
     import numpy as np
     import torch
 
@@ -157,11 +157,10 @@ def evaluate(
     C = len(motion.names)
     a_ = ck["args"]
     shared = a_.get("shared_state", False)  # --shared_state: the policy reads an env's two robots, with the partner terms
-    if shared != isinstance(mdp, PairMDP):
-        raise ValueError(f"--shared_state: the checkpoint's run {'had' if shared else 'did not have'} it, but the task is {type(mdp).__name__}: a "
-                         "PairMDP exactly when the run had it (ndm_gym.evaluate reads it from --run_dir's args.json, else from --ckpt)")  # fmt: skip
     if shared and getattr(env, "instance_clip", None) is None:
         raise ValueError("--shared_state: the checkpoint's policy reads an env's two robots; evaluate it in the two-robot scene (--paired)")
+    if shared:
+        mdp = PairMDP(kin, motion, mdp.default_q, mdp.cfg)
     K, Hh = a_["goal_frames"], a_["hist"]
     residual = ALGOS[a_["algo"]].is_residual(a_)
     ref_u = reference_setpoints(motion, mdp.default_q, env.alpha)  # residual policies output offsets about it
@@ -374,19 +373,6 @@ def in_shard(path: str, shard: tuple[int, int, int]) -> bool:
     return (int(os.path.basename(path)[5:11]) // every) % n == i
 
 
-def run_shared_state(run_dir: str, ckpt: str | None) -> bool:
-    """Whether the evaluated run had --shared_state (the evaluation's task is then the pairs', PairMDP): as ``run_dir``'s
-    args.json says, else (no args.json there) as checkpoint ``ckpt``'s arguments say; False without either."""
-    path = os.path.join(run_dir, "args.json")
-    if os.path.exists(path):
-        return json.load(open(path)).get("shared_state", False)
-    if ckpt is None:
-        return False
-    import torch
-
-    return torch.load(ckpt, map_location="cpu")["args"].get("shared_state", False)
-
-
 def parse_args():
     parser = argparse.ArgumentParser()
     parser.add_argument("--run_dir", type=str, required=True)
@@ -444,15 +430,13 @@ def main():
     from ndm_gym.motion.sources import interhuman, lafan1
     from ndm_gym.robots import g1
     from ndm_gym.sim.rigid.isaaclab_mjwarp import PairedTrackingSim, TrackingSim, make_sim
-    from ndm_gym.tasks.pair_tracking import PairMDP
     from ndm_gym.tasks.tracking import MDP
 
     torch.backends.cuda.matmul.allow_tf32 = True
     dev = "cuda:0"
     kin = g1.kinematics(dev)
     motion = MotionLib(interhuman.load(args.motion_dir) if args.motions == "interhuman" else lafan1.load_dir(args.motion_dir), kin, dev)
-    mdp_cls = PairMDP if run_shared_state(args.run_dir, args.ckpt) else MDP  # --shared_state: the partner terms in the observation
-    mdp = mdp_cls(kin, motion, torch.tensor(g1.default_joint_pos_list(), device=dev))
+    mdp = MDP(kin, motion, torch.tensor(g1.default_joint_pos_list(), device=dev))
     C = len(motion.names)
     turn = (args.turn[0], args.turn[1] if len(args.turn) == 2 else None) if args.turn is not None else None
     assert args.push_mag is None or (args.ckpt and not args.record), "--push_mag needs --ckpt and no --record"

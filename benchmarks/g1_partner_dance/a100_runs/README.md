@@ -22,8 +22,8 @@ No logs, no checkpoints.
 - **Code:** 396faf3, the commit of the round's tools (tree 0683e7dc), on main at d601780: one archive of its tree ran
   all 20 runs. It is the parent of the commit that adds these records.
 - **Configurations:** a record's `config` is the configuration as 396faf3 defines it. From the commit that adds these
-  records on, `two-g1-hold-supermimic` has the round's pick, `--lr 2e-4`; the round ran it, and each SuperMimic change,
-  with `--lr 4e-4`.
+  records on, `two-g1-hold-supermimic` has the round's pick, `--lr 2e-4`; the round ran it, and each SuperMimic change
+  but `--lr 2e-4` itself, with `--lr 4e-4`.
 - **Clock:** `train.json`'s `minutes`, the training log's `wall_h` at the last iteration: from the end of the warm-up
   collection (64 steps, in which the collection step's CUDA graph is captured) to the last iteration. The update steps'
   compilation, warm-up calls and CUDA-graph capture, in the first iterations, are in it; the evaluations are not.

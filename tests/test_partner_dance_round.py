@@ -221,6 +221,9 @@ def test_the_diverged_episodes_are_recorded(tmp_path):
            "it 800: episodes ended for a diverged simulation so far: 15\nit 850 | 0.060 h | ..."  # fmt: skip
     run = write_run(tmp_path, "sm_hold_1922_s6", tail=tail)
     assert stop_rule.train_record(run)["diverged"] == 15
+    with open(os.path.join(run, "train.out"), "ab") as f:
+        f.write(b"\xff\n")  # a byte that is not text, as a library or a compiler may print
+    assert stop_rule.train_record(run)["diverged"] == 15
 
 
 def test_a_broken_run_is_recorded_as_failing(tmp_path, monkeypatch):
@@ -247,6 +250,8 @@ TORCH_CUDA = ("RuntimeError: CUDA error: an illegal memory access was encountere
               "CUDA kernel errors might be asynchronously reported at some other API call, so the stacktrace below might be incorrect.\n"
               "For debugging consider passing CUDA_LAUNCH_BLOCKING=1\n"
               "Compile with `TORCH_USE_CUDA_DSA` to enable device-side assertions.\n")  # fmt: skip
+CHAIN = "\nDuring handling of the above exception, another exception occurred:\n\n"
+STEPS = "".join(f"[it {i}] ...\n" for i in range(5))
 
 
 @pytest.mark.parametrize("tail, want", [
@@ -254,10 +259,16 @@ TORCH_CUDA = ("RuntimeError: CUDA error: an illegal memory access was encountere
     (TRACE + "ValueError: bad\n" + "".join(f"shutdown {i}\n" for i in range(9)), "ValueError: bad\nshutdown 0\nshutdown 1\nshutdown 2\nshutdown 3"),
     ("".join(f"[it {i}] ...\n" for i in range(9)) + "Segmentation fault", "[it 5] ...\n[it 6] ...\n[it 7] ...\n[it 8] ...\nSegmentation fault"),
     (TRACE + "OSError: ~/ndm-gym/data/x.npz, ~other/y.npz\n", "OSError: x.npz, y.npz"),  # a path under a home folder is one too
+    # not an exception that Python only reports: a destructor's while the training ends, a thread's before a signal ends it
+    (TRACE + "ValueError: bad\nbye\nException ignored in: <function Mesh.__del__ at 0x7f>\n" + TRACE + "TypeError: late\n", "ValueError: bad\nbye"),
+    ("Exception in thread Thread-3 (watch):\n" + TRACE + "OSError: gone\n" + STEPS, STEPS.strip()),
+    ("Exception in thread Thread-3 (watch):\n" + TRACE + "KeyError: 3\n" + CHAIN + TRACE + "OSError: gone\n" + STEPS, STEPS.strip()),
+    ("Exception in thread Thread-3 (watch):\n" + TRACE + "OSError: gone\n" + TRACE + "KeyError: 3\n" + CHAIN + TRACE + "ValueError: bad\n",
+     "ValueError: bad"),  # the training's own, raised while it handled another one
 ])  # fmt: skip
 def test_a_broken_runs_error_is_its_exception(tmp_path, tail, want):
-    """The exception that ended the training, at most five lines from it on, not a hint or a line printed after it; with
-    no traceback, the output's last five lines."""
+    """The exception that ended the training, at most five lines from it on, not a hint or a line printed after it, nor an
+    exception that did not end it; with no traceback of it, the output's last five lines."""
     run = write_run(tmp_path, "r", exit=1, last=3000, tail=tail.format(root=tmp_path))
     assert stop_rule.training_end(run, json.load(open(os.path.join(run, "args.json"))))["error"] == want
 

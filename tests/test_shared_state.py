@@ -10,6 +10,7 @@ import math
 import os
 import subprocess
 import sys
+import time
 
 import pytest
 import torch
@@ -943,14 +944,12 @@ def test_shared_state_options(capsys):
 def test_shared_state_checkpoints(kin, synthetic_mdp, tmp_path):
     """A checkpoint's --shared_state must be the run's (Review Focus 2). check_resume refuses a checkpoint without the flag (or
     from before it) resumed with it, and one with it resumed without it. evaluate_group refuses a checkpoint whose run had it
-    (its policy reads an env's two robots; --group plays one robot per world) before it touches the scene. evaluate refuses a
-    checkpoint with the flag on a task that is not the pairs' (PairMDP) or outside the two-robot scene (without --paired), and
-    one without it on the pairs' task."""
+    (its policy reads an env's two robots; --group plays one robot per world) before it touches the scene. evaluate refuses it
+    outside the two-robot scene (without --paired)."""
     from types import SimpleNamespace
 
     from ndm_gym.algos.blinkmimic import RESUME_MATCH, check_resume
     from ndm_gym.evaluate import evaluate, evaluate_group
-    from ndm_gym.tasks.pair_tracking import PairMDP
     from ndm_gym.tasks.tracking import MDP
 
     on, off = (SimpleNamespace(**{**RESUME_MATCH, "shared_state": s}) for s in (True, False))
@@ -965,33 +964,50 @@ def test_shared_state_checkpoints(kin, synthetic_mdp, tmp_path):
             raise AssertionError(f"the scene's {name} was read before the checkpoint was refused")
 
     motion = _pair_motion(kin, tmp_path)
-    pairs, rows = PairMDP(kin, motion, synthetic_mdp.default_q), MDP(kin, motion, synthetic_mdp.default_q)
+    mdp = MDP(kin, motion, synthetic_mdp.default_q)
     before = {"algo": "supertrack", "goal_frames": 10, "hist": 10, "amp": "none"}  # a run from before the flag
     ck_off, ck_on = {"args": before, "pi": {}}, {"args": {**before, "shared_state": True}, "pi": {}}
     with pytest.raises(ValueError, match="--shared_state"):
-        evaluate_group(Untouched(), kin, motion, pairs, [ck_off, ck_on], 1)
-    one_robot, two_robot = SimpleNamespace(device="cpu"), SimpleNamespace(device="cpu", instance_clip=torch.arange(len(motion.names)))
-    for env, task, ck, why in ((two_robot, rows, ck_on, "PairMDP"), (one_robot, pairs, ck_on, "--paired"), (two_robot, pairs, ck_off, "PairMDP")):
-        with pytest.raises(ValueError, match=f"--shared_state.*{why}"):
-            evaluate(env, kin, motion, task, ck)
+        evaluate_group(Untouched(), kin, motion, mdp, [ck_off, ck_on], 1)
+    with pytest.raises(ValueError, match="--shared_state.*--paired"):
+        evaluate(SimpleNamespace(device="cpu"), kin, motion, mdp, ck_on)
 
 
-def test_evaluation_reads_the_runs_flag(tmp_path):
-    """ndm_gym.evaluate builds the pairs' task (PairMDP) when the evaluated run had --shared_state: as --run_dir's args.json says,
-    else (no args.json there) as --ckpt's arguments say; without either, the one-robot task. A run from before the flag had
-    it off."""
-    import json
+@pytest.mark.parametrize("args", [{"shared_state": True}, {"shared_state": False}, {}], ids=["with", "without", "before the flag"])
+def test_evaluation_takes_the_task_from_the_checkpoint(kin, synthetic_mdp, tmp_path, monkeypatch, args):
+    """ndm_gym.evaluate builds the one-robot task and its scene before it looks for a checkpoint, a watcher (--watch) often before
+    its training has written anything. So evaluate goes by the checkpoint: the policy of a run with --shared_state is given the
+    pairs' observations (PairMDP, with the partner terms), that of a run without it, or from before it, the one-robot task's."""
+    from types import SimpleNamespace
 
-    from ndm_gym.evaluate import run_shared_state
+    from ndm_gym.evaluate import evaluate
+    from ndm_gym.tasks.pair_tracking import PairMDP
+    from ndm_gym.tasks.tracking import MDP
 
-    ck = tmp_path / "ckpt_000004.pt"
-    torch.save({"args": {"shared_state": True}, "pi": {}}, ck)
-    assert run_shared_state(str(tmp_path), str(ck)) is True and run_shared_state(str(tmp_path), None) is False
-    for flag in (True, False):  # args.json first
-        (tmp_path / "args.json").write_text(json.dumps({"shared_state": flag}))
-        assert run_shared_state(str(tmp_path), str(ck)) is flag
-    (tmp_path / "args.json").write_text(json.dumps({"algo": "supertrack"}))
-    assert run_shared_state(str(tmp_path), str(ck)) is False
+    class Read(Exception):
+        pass
+
+    class Policy(nn.Module):  # in the run's policy's place: it stops the evaluation at the first observations
+        def __init__(self, *sizes, **kw):
+            super().__init__()
+
+        def forward(self, hist, goal):
+            raise Read(hist)
+
+    monkeypatch.setattr("ndm_gym.policies.pair_policy.PairTrackingPolicy", Policy)
+    monkeypatch.setattr("ndm_gym.policies.tracking_policy.TrackingPolicy", Policy)
+    motion = _pair_motion(kin, tmp_path)
+    n = len(motion.names)
+    f, S, xi = pair_states(motion, n // 2, 0)
+    side = lambda s: [i for i, m in enumerate(motion.meta) if m["side"] == s]  # noqa: E731
+    scene = SimpleNamespace(device="cpu", instance_clip=torch.tensor(side(0) + side(1)), alpha=torch.ones(29), grip=None, reset=lambda ids, f0: None,
+                            state=lambda: S, a_prev=torch.randn(n, 29), xi=xi, f=f, done_eval=torch.zeros(n, dtype=torch.bool),
+                            failed_eval=torch.zeros(n, dtype=torch.bool))  # fmt: skip
+    ck = {"args": {"algo": "supertrack", "goal_frames": 10, "hist": 10, "amp": "none", **args}, "pi": {}}
+    with pytest.raises(Read) as e:
+        evaluate(scene, kin, motion, MDP(kin, motion, synthetic_mdp.default_q), ck)
+    want = (PairMDP if args.get("shared_state") else MDP)(kin, motion, synthetic_mdp.default_q).obs(S, scene.a_prev, xi, f)
+    assert torch.equal(e.value.args[0], want.unsqueeze(1).repeat(1, 10, 1))
 
 
 @pytest.mark.slow
@@ -1037,7 +1053,7 @@ def test_hold_configurations_train_and_evaluate(tmp_path, config):
     """The partner dance's configurations as they are launched, the grip and the shared state from their options alone (neither
     on the command line): a run on the hold pair (test_grip.write_hold_pair, 300 frames), 64 robots, 8 iterations, a checkpoint
     every 4, records both flags in args.json, captures its three graphs and has no row non-finite; its last checkpoint,
-    evaluated with --paired --grip (the shared state from args.json), gives finite results and the pair's measures with the
+    evaluated with --paired --grip (the shared state from the checkpoint), gives finite results and the pair's measures with the
     grip's. two-g1-hold-supermimic is SuperMimic's only run with the grip (test_shared_state_trains_and_evaluates runs
     two-g1-supermimic without it)."""
     from test_grip import write_hold_pair
@@ -1061,6 +1077,43 @@ def test_hold_configurations_train_and_evaluate(tmp_path, config):
     assert len(res) == 1 and all(math.isfinite(v) for v in res[0]["per_clip"].values()), res
     p = res[0]["pairs"]["hold"]
     assert isinstance(p["hold_share"], float) and isinstance(p["grip_share"], float) and p["grip_releases"] >= 0, p
+
+
+@pytest.mark.slow
+@pytest.mark.skipif(not HAVE_SIM, reason="the trainer needs a GPU and Isaac Lab")
+def test_a_watcher_started_before_its_training(tmp_path):
+    """ndm-eval --watch on a run's folder before the run, as scripts/run_train.sh starts the two, with the args.json of an earlier
+    attempt without --shared_state in it. Once the watcher has its scene (it then writes eval.csv's header), the run,
+    two-g1-hold-supertrack on the hold pair (300 frames): the watcher evaluates its checkpoint on the pairs' task, which the
+    checkpoint itself asks for (test_evaluation_takes_the_task_from_the_checkpoint), and is still watching afterwards."""
+    from test_grip import write_hold_pair
+
+    pair, log, out = tmp_path / "pair", tmp_path / "run", tmp_path / "watcher.out"
+    write_hold_pair(pair, T=300, window=(10, 290))
+    log.mkdir()
+    (log / "args.json").write_text(json.dumps({"algo": "supertrack"}))
+    clips = ["--motions", "interhuman", "--motion_dir", str(pair)]
+
+    def watch_until(there, seconds: float):
+        end = time.time() + seconds
+        while not there.exists() and watcher.poll() is None and time.time() < end:
+            time.sleep(1)
+        assert there.exists() and watcher.poll() is None, out.read_text()[-3000:]
+
+    with open(out, "w") as f:
+        watcher = subprocess.Popen([sys.executable, "-m", "ndm_gym.evaluate", "--run_dir", str(log), *clips, "--paired", "--grip", "--watch"],
+                                   cwd=REPO, stdout=f, stderr=subprocess.STDOUT)  # fmt: skip
+    try:
+        watch_until(log / "eval.csv", 600)
+        run("-m", "ndm_gym.train", "--config", "two-g1-hold-supertrack", *clips, "--num_envs", "64", "--pi_batch", "256", "--wm_batch", "256",
+            "--warmup_steps", "16", "--wm_only_iters", "1", "--log_every", "1", "--ckpt_every", "4", "--iterations", "4",
+            "--log_dir", str(log))  # fmt: skip
+        watch_until(log / "ckpt_000004_eval.json", 300)  # written after the checkpoint's row of eval.csv
+    finally:
+        watcher.kill()
+        watcher.wait()
+    rows = list(csv.DictReader(open(log / "eval.csv")))
+    assert [int(x["iteration"]) for x in rows] == [4] and math.isfinite(float(rows[0]["mpjpe_g"])), rows
 
 
 @pytest.mark.slow
@@ -1193,7 +1246,7 @@ def test_fit_refuses_shared_state(monkeypatch, capsys):
     monkeypatch.setattr(sys, "argv", [*base, "--paired", "--shared_state"])
     with pytest.raises(SystemExit) as e:
         parse_args()
-    assert e.value.code == 2 and "--shared_state" in capsys.readouterr().err
+    assert e.value.code == 2 and "error: --shared_state is not supported" in capsys.readouterr().err  # the usage line names it too
 
 
 def test_grad_stats_refuses_shared_state():

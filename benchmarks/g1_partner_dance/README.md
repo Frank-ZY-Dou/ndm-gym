@@ -67,8 +67,8 @@ reference's holding the robots keep. SuperTrack and SuperMimic train the policy,
   0.66 s at most, are bridged; 2203's and 2257's longest, 1.0-1.1 s, are not); windows under 0.5 s are dropped. The pass
   also cuts a clip to a stretch (2544's). Its clips go to `data/interhuman_hold/`, with the windows in each clip's
   record.
-- **One state for the pair** (`--shared_state`, with `--paired`, in `ndm-train`; `ndm-eval` takes it from the run's
-  `args.json`, else from the checkpoint), behind a flag whose default, off, keeps today's path bit for bit, as
+- **One state for the pair** (`--shared_state`, with `--paired`, in `ndm-train`; `ndm-eval` takes it from the
+  checkpoint), behind a flag whose default, off, keeps today's path bit for bit, as
   [#15](https://github.com/Frank-ZY-Dou/ndm-gym/pull/15) put two hands in one state: the pair's two G1s as one
   instance of the world model and of the policy, for SuperTrack and SuperMimic with the MLP and RigidFormer world
   models. Every batch keeps one robot per row, in pair order (rows j and j + n/2 are an env's two robots,
@@ -101,9 +101,8 @@ reference's holding the robots keep. SuperTrack and SuperMimic train the policy,
     than `1GPU`; an odd `--pi_batch` or `--wm_batch`; every other trainer that takes `ndm-train`'s options
     (`ndm_gym.train_hoi`, `train_hand` and the rest); `tools/wm_diagnose.py`, `tools/grad_stats.py`,
     `ndm_gym/wmbench/fit.py` and `ndm_gym/wmbench/replay_engine.py`, which would feed the pair's world model rows that
-    are not pairs; a resumed run whose `--shared_state` differs from its checkpoint's; and, in `ndm-eval`, a checkpoint with the flag evaluated without `--paired` or with `--group`, and a
-    checkpoint whose flag differs from its run's `args.json` (the task is the pairs' exactly when `args.json` has the
-    flag).
+    are not pairs; a resumed run whose `--shared_state` differs from its checkpoint's; and, in `ndm-eval`, a checkpoint
+    with the flag evaluated without `--paired` or with `--group`.
   - With the flag off, the SuperTrack golden tests and the SuperMimic equivalence tests pass unchanged.
   - Its tests, `tests/test_shared_state.py`: CPU tests of the pair order, the partner terms, the world models, the
     RigidFormer's pair inputs, the policy, the replay, the mirror, the algorithms' updates, the refusals and the
