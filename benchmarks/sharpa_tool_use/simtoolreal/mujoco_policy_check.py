@@ -91,6 +91,7 @@ def main():
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--out", default=None)
     p.add_argument("--record", default=None, help="an npz of the first episode's states, for render_strike.py")
+    p.add_argument("--arm_moving_average", type=float, default=None, help="overrides the config's, for a policy trained with another")
     a = p.parse_args()
 
     with open(f"dextoolbench/trajectories/hammer/{a.tool}/{a.task}.json") as f:
@@ -119,6 +120,8 @@ def main():
     cfg_path, ckpt = Path(a.policy) / "config.yaml", Path(a.policy) / "model.pth"
     player = RlPlayer(N_OBS, N_ACT, str(cfg_path), str(ckpt), device="cpu")
     env_cfg = player.cfg["task"]["env"]
+    if a.arm_moving_average is not None:
+        env_cfg["armMovingAverage"] = a.arm_moving_average
     obs_list = env_cfg["obsList"]
     urdf = create_urdf_object(robot_name="iiwa14_left_sharpa_adjusted_restricted")
     scales = np.array(NAME_TO_OBJECT[a.tool].scale)
@@ -224,7 +227,7 @@ def main():
         "tool": a.tool, "task": a.task, "scene": a.scene, "timestep": model.opt.timestep, "substeps": substeps,
         "goals": len(goals), "strike_goals": strike_goals, "j_min_Ns": j_min(model) if strike_goals else None,
         "v_min_m_s": V_MIN if strike_goals else None, "start_noise_m": a.start_noise, "z_offset_m": a.z_offset,
-        "seed": a.seed,
+        "arm_moving_average": env_cfg["armMovingAverage"], "seed": a.seed,
         "mean_goal_pct": float(np.mean([e["goal_pct"] for e in episodes])),
         **({"mean_goal_pct_with_strikes": float(np.mean([e["goal_pct_with_strikes"] for e in episodes])),
             "strike_goals_struck": int(sum(e["strike_goals_struck"] for e in episodes)),

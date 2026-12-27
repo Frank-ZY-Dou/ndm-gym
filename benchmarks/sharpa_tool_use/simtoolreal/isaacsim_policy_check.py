@@ -41,6 +41,7 @@ def parse():
     p.add_argument("--start_noise", type=float, default=0.0, help="the other episodes' tool start, uniform in x and y (m)")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--out", default=None)
+    p.add_argument("--arm_moving_average", type=float, default=None, help="overrides the default 0.1, for a policy trained with another")
     AppLauncher.add_app_launcher_args(p)
     a = p.parse_args()
     a.headless = True
@@ -75,6 +76,8 @@ def main() -> None:
     cfg.assets.object_urdf = str(obj.decomposed_urdf_path)
     cfg.assets.object_scale = tuple(obj.scale)
     cfg.assets.table_urdf = TABLE_URDF
+    if a.arm_moving_average is not None:
+        cfg.action.arm_moving_average = a.arm_moving_average
     rs = cfg.reset
     rs.reset_position_noise_x = rs.reset_position_noise_y = rs.reset_position_noise_z = 0.0
     rs.reset_dof_pos_random_interval_arm = rs.reset_dof_pos_random_interval_fingers = rs.reset_dof_vel_random_interval = 0.0
@@ -128,7 +131,7 @@ def main() -> None:
 
     row = {
         "simulator": "isaacsim", "tool": a.tool, "task": a.task, "physics_dt": cfg.sim.dt, "decimation": cfg.decimation,
-        "goals": n_goals, "start_noise_m": a.start_noise, "z_offset_m": Z_OFFSET, "seed": a.seed,
+        "goals": n_goals, "arm_moving_average": cfg.action.arm_moving_average, "start_noise_m": a.start_noise, "z_offset_m": Z_OFFSET, "seed": a.seed,
         "mean_goal_pct": float(np.mean([e["goal_pct"] for e in episodes])), "episodes": episodes,
         "wall_s": time.perf_counter() - t0,
     }  # fmt: skip
