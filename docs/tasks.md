@@ -31,6 +31,7 @@ These tasks share the pipeline. Scripts in `tools/` prepare the data; none of th
 | task, robot or character | simulator |
 |---|---|
 | [Manipulation demonstration tracking](tasks/robomimic.md), robomimic's Lift, Square and Transport<br><sub>one or two Franka Pandas with their grippers</sub> | MuJoCo-Warp |
+| [Bimanual demonstration tracking](tasks/aloha.md), ACT's simulated Transfer Cube and Insertion<br><sub>ALOHA's two ViperX 300 S arms with their grippers</sub> | MuJoCo-Warp |
 
 ### Quadrupeds and animals
 
@@ -100,6 +101,8 @@ The script that prepares each task's data, and the command that runs the task.
   data: `benchmarks/wuji_piano/download_assets.py`; command: `benchmarks/wuji_piano/run.sh`
 - [Manipulation demonstration tracking](tasks/robomimic.md)<br>
   data: `tools/download_robomimic.py`; command: `python -m ndm_gym.train_robomimic`
+- [Bimanual demonstration tracking](tasks/aloha.md)<br>
+  data: `tools/make_aloha_demos.py`; command: `python -m ndm_gym.train_robomimic`
 - [Quadruped motion tracking](tasks/quadruped.md)<br>
   data: `tools/download_lifelike.sh`, `tools/convert_lifelike.py`; command: `python -m ndm_gym.train_quadruped`
 - [Animal motion tracking](tasks/animals.md)<br>
@@ -129,6 +132,8 @@ Where both algorithms are available, SuperTrack and SuperMimic share the trainin
   (MuJoCo-Warp).
 - **Manipulation:** one or two Franka Pandas [tracking robomimic's human demonstrations](tasks/robomimic.md) of Lift, Square and Transport, the
   objects with them (MuJoCo-Warp).
+- **Bimanual manipulation:** ALOHA's two arms [tracking demonstrations of ACT's scripted policies](tasks/aloha.md)
+  on Transfer Cube and Insertion, the objects with them (MuJoCo-Warp).
 - **Animals:** MIMIC-MJX's stick insect [tracking its recorded kinematics](tasks/animals.md) (MuJoCo-Warp); its rat and fruit fly in progress.
 - **Unitree H1** (19 DoF): [one policy tracking 34 LAFAN1 clips](tasks/humanoid.md) (MuJoCo-Warp, without Isaac Lab).
 - **Deformable interaction:** soft-body and cloth grasping, 4,225–10,201-vertex stiff and two-layer cloth drapes, and

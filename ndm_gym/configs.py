@@ -83,6 +83,15 @@ ROBOMIMIC_SM = f"--algo supermimic --bptt_decay 0.95 --target_rate_w 64 {HAND_SY
 # the benchmark's runs (benchmarks/robomimic_manipulation_tracking): a cap of 6,000 iterations with the learning rate's decay over
 # it, the solver at 20 iterations, a checkpoint kept every 250 for the stop rule (stop_rule.py) and the time to the target
 ROBOMIMIC_RUN = "--solver_iterations 20 --iterations 6000 --lr_decay_iters 6000 --ckpt_every 250 --ckpt_keep"
+# bimanual demonstration tracking (benchmarks/aloha_bimanual_tracking): the options its runs used, the manipulation task's
+# starting point (the hand task's settings and systems options; not ROBOMIMIC_ST's and ROBOMIMIC_SM's tuned ones), with episodes
+# of up to 500 control steps (10 s at ACT's 50 Hz, the manipulation task's 200 steps at 20 Hz): its three tuning rounds' choice
+# for both algorithms; the benchmark's runs: 12,000 iterations with the cosine over them (its second round's choice for both),
+# the solver at 20 iterations, a checkpoint kept every 200. They have no smoothness term: the reported runs add --target_rate_w 400
+# to both (64 at the manipulation task's 20 Hz charges a target's speed what 400 charges it at 50 Hz) and train until settled
+ALOHA_ST = f"--algo supertrack --lr 4e-4 --st_fail_w 2 --st_task_weights {HAND_SYSTEMS}"
+ALOHA_SM = f"--algo supermimic {HAND_SYSTEMS}"
+ALOHA_RUN = "--episode 500 --solver_iterations 20 --iterations 12000 --lr_decay_iters 12000 --ckpt_every 200 --ckpt_keep"
 # the animals' settings (benchmarks/mimic_mjx_animal_tracking): the hand task's fast configurations with a world-model rate of 2e-3
 # (SuperTrack's on LAFAN1, here for both), a policy batch of 2,048 and the fused forward kinematics; one policy on clips 0-9 of a
 # body's reference. A run's length is its cap (the learning rate decayed over it) and a checkpoint kept every ANIMAL_EVERY
@@ -267,6 +276,20 @@ CONFIGS = {
                                  "(stop_rule.py): smooth targets (--target_rate_w 64), success 100 / 100 / 89.2 %, object 1.01 / 2.55 / 4.50 mm on "
                                  "Lift / Square / Transport; the target in 1.11 / 4.53 min, Transport not reached (seeds 10-12, 256 perturbed "
                                  "rollouts, A100 40GB SXM4)"),
+        "aloha-supertrack": (f"{ALOHA_ST} {ALOHA_RUN}",
+                             "one demonstration of ACT's simulated ALOHA tasks (add --task aloha_transfer_cube or aloha_insertion; --demo 0 by "
+                             "default, the benchmark's Insertion runs --demo 4), 12,000 iterations, without the smoothness term; the benchmark's "
+                             "reported runs add --target_rate_w 400 --iterations 24000 (a cap: they stop once settled): success "
+                             "100 / 100 / 100 %, object 1.11 / 1.05 / 1.31 mm on Transfer Cube; 100 / 0.4 / 100 %, objects "
+                             "1.44 / 1.32 / 1.27 mm on Insertion (seeds 0 / 1 / 2, 256 perturbed rollouts, A100 40GB SXM4); the runs without "
+                             "the term: benchmarks/aloha_bimanual_tracking/results.md"),
+        "aloha-supermimic": (f"{ALOHA_SM} {ALOHA_RUN}",
+                             "one demonstration of ACT's simulated ALOHA tasks (add --task aloha_transfer_cube or aloha_insertion; --demo 0 by "
+                             "default, the benchmark's Insertion runs --demo 4), 12,000 iterations, without the smoothness term; the benchmark's "
+                             "reported runs add --target_rate_w 400 --iterations 24000 (a cap: they stop once settled): success "
+                             "100 / 100 / 100 %, object 2.64 / 1.46 / 1.39 mm on Transfer Cube; 0 / 0 / 0 %, objects "
+                             "4.99 / 4.72 / 4.34 mm on Insertion (seeds 0 / 1 / 2, 256 perturbed rollouts, A100 40GB SXM4); the runs without "
+                             "the term: benchmarks/aloha_bimanual_tracking/results.md"),
     },
     "train_hoi": {
         "hoi-supertrack": (HOI_ST, "HDMI's 13 tasks (add --task; roll_ball-hand also --st_contact_all, traverse_door also --st_contact_lead 32 "

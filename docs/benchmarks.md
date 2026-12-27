@@ -25,6 +25,7 @@ pages for the deformable backends).
 | **Adroit Door** | Native MuJoCo door opening from DAPG demonstrations | [results (A100)](../benchmarks/adroit_door/results_a100.md) |
 | **Adroit suite** | Native Pen, Hammer and Relocate demonstration tracking | [results](../benchmarks/adroit_suite/v2/results.md), [historical single-seed results](../benchmarks/adroit_suite/results_v1.md) |
 | **Manipulation demonstrations** | Franka Panda arms on robomimic Lift, Square and Transport | [results](../benchmarks/robomimic_manipulation_tracking/results.md) |
+| **Bimanual demonstrations** | ALOHA's two arms on ACT's simulated Transfer Cube and Insertion | [results](../benchmarks/aloha_bimanual_tracking/results.md) |
 | **Drawer and folding door** | A Panda on two fixtures: SuperTrack and SuperMimic trained offline and online on the CPU | [online comparison](../benchmarks/folding_doors/online.md) · pilots: [drawer](../benchmarks/folding_doors/drawer_pilot.md), [door](../benchmarks/folding_doors/trifold_pilot.md) |
 | **Racing quadrotor** | Autonomous and piloted flights on Race Against the Machine | [results (A100)](../benchmarks/quadrotor_racing_tracking/results_a100.md) |
 

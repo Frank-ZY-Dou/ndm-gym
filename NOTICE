@@ -47,6 +47,12 @@ docs/media/robomimic holds renders (and a grid of them) of policies tracking pro
 recorded in, drawn with the models, meshes and textures of robosuite 1.5.0 (https://github.com/ARISE-Initiative/robosuite;
 MIT), the demonstration laid over each in translucent blue.
 
+docs/media/aloha holds renders of policies tracking demonstrations of ACT's scripted policies in ACT's simulated ALOHA scenes,
+drawn with ACT's models and meshes (https://github.com/tonyzhaozh/act; MIT, Copyright (c) 2023 Tony Z. Zhao; Zhao et al., RSS
+2023), the demonstration laid over each in translucent blue. The meshes of the ViperX 300 S arms, but for the fingers', are
+Trossen Robotics' (https://github.com/Interbotix/interbotix_ros_manipulators; BSD-3-Clause, Copyright (c) 2023, Trossen
+Robotics).
+
 docs/media/animals holds renders (and a grid of them) of policies tracking reference clips of MIMIC-MJX
 (https://huggingface.co/datasets/talmolab/MIMIC-MJX; MIT; Zhang, Yang et al., arXiv 2511.20532), drawn with the stick
 insect's body and arena of vnl-playground (https://github.com/talmolab/vnl-playground; BSD-3-Clause), the reference laid over

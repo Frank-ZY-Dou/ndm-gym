@@ -75,6 +75,7 @@ is one control step, covering several physics steps. For RoboKit and mbrl-lib it
 | [G1 with an object, HDMI's scenes](benchmarks/ndm_speed/results.md)&nbsp;†<br><sub>MuJoCo Warp in Isaac Lab</sub> | 45.3× | <sub>not timed yet</sub> |
 | [Adroit hand, a door](benchmarks/adroit_door/results_a100.md#the-world-model-as-the-simulator)<br><sub>MuJoCo Warp</sub> | 69.7× | 64.3× |
 | [Two Pandas, Transport](benchmarks/robomimic_manipulation_tracking/results.md#the-world-model-as-the-simulator) †<br><sub>MuJoCo Warp</sub> | 765× | 757× |
+| [ALOHA's two arms, Transfer Cube](benchmarks/aloha_bimanual_tracking/results.md#the-world-model-as-the-simulator)&nbsp;†<br><sub>MuJoCo Warp</sub> | 126× | 135× |
 | [Stick insect](benchmarks/mimic_mjx_animal_tracking/results.md#the-world-model-as-the-simulator)&nbsp;†<br><sub>MuJoCo Warp</sub> | 46.0× | 46.1× |
 | [Racing drone](benchmarks/quadrotor_racing_tracking/results_a100.md#the-world-model-as-the-simulator)&nbsp;†<br><sub>MuJoCo Warp</sub> | 22.8× | 22.6× |
 | [RoboKit](benchmarks/robokit_ndm/results.md), planning three tasks&nbsp;†<br><sub>the same planner on MuJoCo Warp</sub> | 1.8 to 3.0× | 1.8 to 3.0× |
@@ -118,7 +119,7 @@ of what is possible. RWM, the Robotic World Model ([Li et al., 2025](https://arx
 MPJPE). MLP world models on A100 40GB SXM4 GPUs, three seeds each. **Bold**: the better value, where the two ranges (mean ± standard
 deviation) do not overlap.
 
-**Eight other tasks.** One measure of accuracy each, the position error wherever a task has one, and the training time to a target where
+**Nine other tasks.** One measure of accuracy each, the position error wherever a task has one, and the training time to a target where
 both algorithms were timed to one. HDMI's tasks show their success instead.
 
 | <sub>task and measure</sub> | <sub>SuperTrack</sub> | <sub>SuperMimic</sub> |
@@ -134,12 +135,15 @@ both algorithms were timed to one. HDMI's tasks show their success instead.
 | <sub>minutes to 99 % of the doors open&nbsp;↓</sub> | 35.5<br><sub>± 13.6</sub> | **13.1**<br><sub>± 7.9</sub> |
 | [Two Pandas, Transport](docs/tasks/robomimic.md)<br><sub>object error, mm&nbsp;↓</sub> | 2.05<br><sub>± 0.14</sub> | 2.68<br><sub>± 0.52</sub> |
 | <sub>minutes to the target&nbsp;↓</sub> | **7.90**<br><sub>± 4.45</sub> | 21.93<br><sub>± 7.10</sub> |
+| [ALOHA's two arms, Transfer Cube](docs/tasks/aloha.md)<br><sub>object error, mm&nbsp;↓</sub> | 1.16<br><sub>± 0.14</sub> | 1.83<br><sub>± 0.70</sub> |
+| <sub>minutes to the target&nbsp;↓</sub> | **1.0**<br><sub>± 0.2</sub> | 11.2<br><sub>± 2.2</sub> |
 | [Stick insect](docs/tasks/animals.md)<br><sub>body position error, mm&nbsp;↓</sub> | **0.256**<br><sub>± 0.001</sub> | 0.283<br><sub>± 0.001</sub> |
 | [Racing drone](docs/tasks/quadrotor.md)<br><sub>position error, 18 flights, mm&nbsp;↓</sub> | **2.31**<br><sub>± 0.00</sub> | 4.94<br><sub>± 0.12</sub> |
 | <sub>minutes to the target, three tracks&nbsp;↓</sub> | 0.32 to 0.38 | 0.67 to 0.71 |
 
 - **Not in the table:** SuperMimic has the lower joint angle error on the muscles and the stick insect, the lower rotation error on the
-  drone and the higher return on the two G1s.
+  drone and the higher return on the two G1s. On ALOHA's second task, Insertion, two of SuperTrack's three runs succeed and none of
+  SuperMimic's.
 - **Runs:** three to six seeds on A100 GPUs (HDMI's tasks on an H100). The muscles use the RigidFormer, and the rest use the MLP. On the two
   G1s, the Allegro hand, the door (SuperTrack's) and the drone, the accuracy comes from runs set up for accuracy, the time from runs set up
   for speed.
@@ -194,7 +198,7 @@ Each group name opens its results side by side. Each task name opens its page: d
 | **[Humanoids](docs/leaderboard.md#humanoids)** | <a name="lafan1-motion-tracking"></a><a name="training-speed"></a><a name="ndms-beside-steel-the-g1"></a><a name="blinkmimics-options"></a>[LAFAN1 on a G1](docs/tasks/lafan1.md) · <a name="humanoid-motion-tracking-on-mujoco-warp-h1"></a>[LAFAN1 on an H1](docs/tasks/humanoid.md) · <a name="two-g1s-one-two-person-clip"></a>[two G1s](docs/tasks/two_g1s.md) · <a name="human-object-interaction-hdmis-tasks"></a><a name="ndms-as-simulators-hdmis-scenes"></a>[human-object interaction](docs/tasks/hoi.md)<br><sub>Isaac Lab 3 with MuJoCo Warp, Steel, MuJoCo Warp</sub> |
 | **[Muscles](docs/leaderboard.md#muscles)** | <a name="muscle-actuated-character"></a>[a character with 284 muscles](docs/tasks/muscles.md)<br><sub>Newton with MuJoCo Warp</sub> |
 | **[Hands](docs/leaderboard.md#hands)** | <a name="hand-object-tracking"></a>[hand and object](docs/tasks/hand.md) · <a name="adroit-door-tracking"></a>[Adroit Door](docs/tasks/adroit_door.md) · <a name="adroit-pen-hammer-and-relocate-tracking"></a>[Pen, Hammer, Relocate](docs/tasks/adroit_suite.md) · <a name="wuji-hand-piano-playing"></a>[piano](docs/tasks/wuji_piano.md)<br><sub>MuJoCo Warp, MuJoCo</sub> |
-| **[Arms](docs/leaderboard.md#arms)** | <a name="manipulation-demonstration-tracking"></a>[robomimic's Lift, Square, Transport](docs/tasks/robomimic.md)<br><sub>MuJoCo Warp</sub> |
+| **[Arms](docs/leaderboard.md#arms)** | <a name="manipulation-demonstration-tracking"></a>[robomimic's Lift, Square, Transport](docs/tasks/robomimic.md) · <a name="bimanual-demonstration-tracking"></a>[ALOHA's Transfer Cube and Insertion](docs/tasks/aloha.md)<br><sub>MuJoCo Warp</sub> |
 | **[Quadrupeds and animals](docs/leaderboard.md#quadrupeds-and-animals)** | <a name="quadruped-motion-tracking"></a>[Unitree Go2](docs/tasks/quadruped.md) (no results yet) · <a name="animal-motion-tracking"></a>[stick insect](docs/tasks/animals.md)<br><sub>MuJoCo Warp</sub> |
 | **[Drones](docs/leaderboard.md#drones)** | <a name="quadrotor-trajectory-tracking"></a>[racing quadrotor](docs/tasks/quadrotor.md)<br><sub>MuJoCo Warp</sub> |
 | **[Objects, cloth, soft bodies](docs/leaderboard.md#objects-cloth-soft-bodies)** | [many rigid bodies](docs/multibody_contact.md) · <a name="multiphysics-ipc-libuipc"></a>[rods, cubes, cloth](docs/libuipc.md) · [deformables](docs/nedo.md) · <a name="drawer-and-folding-door-checks"></a>[drawer and folding door](docs/tasks/folding_doors.md)<br><sub>MuJoCo, libuipc, Newton, NeDO</sub> |
@@ -262,7 +266,9 @@ The library alone (world models, policies, algorithms; no simulator, no training
   [A drawer and a folding door](docs/tasks/folding_doors.md) for a Panda, by [Sakai](https://github.com/lauyihong) ([#26](https://github.com/Frank-ZY-Dou/ndm-gym/pull/26),
   [#28](https://github.com/Frank-ZY-Dou/ndm-gym/pull/28)). SuperTrack and SuperMimic are trained on both.
   [PMM's real-time locomotion](docs/tasks/pmm_locomotion.md) on the CPU, by
-  [Rubbly](https://github.com/Shimingyi) ([#29](https://github.com/Frank-ZY-Dou/ndm-gym/pull/29)).
+  [Rubbly](https://github.com/Shimingyi) ([#29](https://github.com/Frank-ZY-Dou/ndm-gym/pull/29)). [ALOHA's two arms](docs/tasks/aloha.md)
+  on demonstrations of ACT's two simulated tasks, by [Jingdong Zhang](https://github.com/Evergreen0929)
+  ([#16](https://github.com/Frank-ZY-Dou/ndm-gym/pull/16)).
 - **Corrections:** manipulation tracking reads each run at its best checkpoint up to its stop. Multi-body contact trains until the
   validation error stops falling.
 
@@ -355,7 +361,9 @@ The site is [frank-zy-dou.github.io/ndm-gym](https://frank-zy-dou.github.io/ndm-
   humanoid motion tracking on MuJoCo-Warp: a Unitree H1 on LAFAN1 ([#12](https://github.com/Frank-ZY-Dou/ndm-gym/pull/12)).
 - [Jingdong Zhang](https://github.com/Evergreen0929): manipulation demonstration tracking, Panda arms on robomimic's Lift,
   Square and Transport ([#10](https://github.com/Frank-ZY-Dou/ndm-gym/pull/10)); animal motion tracking on MIMIC-MJX's
-  data: a rat, a fruit fly and a stick insect ([#8](https://github.com/Frank-ZY-Dou/ndm-gym/pull/8)).
+  data: a rat, a fruit fly and a stick insect ([#8](https://github.com/Frank-ZY-Dou/ndm-gym/pull/8));
+  bimanual demonstration tracking, ALOHA's two arms on ACT's Transfer Cube and Insertion
+  ([#16](https://github.com/Frank-ZY-Dou/ndm-gym/pull/16)).
 - [Jiawei Fang](https://github.com/fangjw-0722): the hand clips' download tool checks a cached file against the pinned
   revision's checksum before reusing it ([#21](https://github.com/Frank-ZY-Dou/ndm-gym/pull/21)).
 - [Sakai](https://github.com/lauyihong) contributed the Panda drawer, guided folding door and passage tests
@@ -372,7 +380,7 @@ Everything the library covers (methods, simulators, data, robot models, tools), 
 [`docs/coverage.md`](docs/coverage.md).
 
 <details>
-<summary>59 entries: what is implemented, data, robot models, simulation and planning, tools</summary>
+<summary>61 entries: what is implemented, data, robot models, simulation and planning, tools</summary>
 
 Implemented:
 - **SuperTrack:** L. Fussell, K. Bergamin, D. Holden. *SuperTrack: Motion Tracking for Physically Simulated Characters
@@ -457,6 +465,10 @@ Data:
   R. Martín-Martín, A. Joshi, K. Lin, A. Maddukuri, S. Nasiriany, Y. Zhu. *robosuite: A Modular Simulation Framework and
   Benchmark for Robot Learning.* arXiv preprint, 2020. [arXiv:2009.12293](https://arxiv.org/abs/2009.12293) ·
   [code](https://github.com/ARISE-Initiative/robosuite) (v1.5.0)
+- **ALOHA and ACT** (the bimanual scenes and the scripted policies of their demonstrations): T. Z. Zhao, V. Kumar,
+  S. Levine, C. Finn. *Learning Fine-Grained Bimanual Manipulation with Low-Cost Hardware.* RSS 2023.
+  [arXiv:2304.13705](https://arxiv.org/abs/2304.13705) · [code](https://github.com/tonyzhaozh/act) ·
+  [project](https://tonyzhaozh.github.io/aloha/)
 - **MIMIC-MJX** (the animal clips, the bodies' edits and terminations): Zhang, Yang et al. *MIMIC-MJX: Neuromechanical
   Emulation of Animal Behavior.* arXiv preprint, 2025. [arXiv:2511.20532](https://arxiv.org/abs/2511.20532) ·
   [data](https://huggingface.co/datasets/talmolab/MIMIC-MJX) · [bodies](https://github.com/talmolab/vnl-playground)
@@ -507,6 +519,9 @@ Robot models:
   Learning.* CoRL 2023. [paper](https://proceedings.mlr.press/v229/zakka23a.html) · [code](https://github.com/google-research/robopianist)
 - **Wuji Hand 2** (the piano task's hand models, Beta 2): Wuji Technology.
   [code](https://github.com/wuji-technology/wuji-description/tree/v2026.9.11/hand2/hand2_beta2) (release v2026.9.11)
+- **ViperX 300 S** (ALOHA's arms: their meshes in ACT's scenes): Trossen Robotics.
+  [interbotix_ros_manipulators](https://github.com/Interbotix/interbotix_ros_manipulators) (`interbotix_xsarm_descriptions`,
+  BSD-3-Clause)
 - **Gymnasium-Robotics** (the Adroit hand and its door, pen, hammer and relocate scenes): R. de Lazcano, K. Andreas, J. J. Tai, S. R. Lee,
   J. Terry. *Gymnasium Robotics.* 2024. [code](https://github.com/Farama-Foundation/Gymnasium-Robotics) ·
   [documentation](https://robotics.farama.org/)

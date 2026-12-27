@@ -130,6 +130,7 @@ nav:
           - Wuji Hand piano: tasks/wuji_piano.md
       - Arms:
           - robomimic's demonstrations: tasks/robomimic.md
+          - ALOHA's bimanual demonstrations: tasks/aloha.md
       - Quadrupeds and animals:
           - Quadruped (Go2): tasks/quadruped.md
           - Animals (MIMIC-MJX): tasks/animals.md

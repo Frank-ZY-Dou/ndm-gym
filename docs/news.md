@@ -64,6 +64,9 @@
 - **[2026-12] Contributed** by [Rubbly](https://github.com/Shimingyi) ([#29](https://github.com/Frank-ZY-Dou/ndm-gym/pull/29)).
   PMM's released controller [steered by a joystick in real time on the CPU](tasks/pmm_locomotion.md), in MuJoCo or in
   its own world model. No run fell.
+- **[2026-12] Contributed** by [Jingdong Zhang](https://github.com/Evergreen0929) ([#16](https://github.com/Frank-ZY-Dou/ndm-gym/pull/16)).
+  ALOHA's two arms [track demonstrations of ACT's simulated tasks](tasks/aloha.md), a cube hand-over and
+  a peg insertion.
 
 ## October and November 2026
 

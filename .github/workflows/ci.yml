@@ -1,5 +1,5 @@
 # Check lint, byte compilation, the installed CPU wheel, downloads, and the documentation build.
-# CPU tests cover NeDO, libuipc, multi-body contact and planning. Run the full local suite with
+# CPU tests cover NeDO, libuipc, multi-body contact and planning, and bimanual tracking. Run the full local suite with
 # `make test` or omit the slow tests with `make test-fast`. Some tests require Isaac Lab, MuJoCo-Warp,
 # a GPU or the LAFAN1 motions.
 name: ci
@@ -46,6 +46,7 @@ jobs:
           tests/test_folding_doors.py tests/test_trifold.py tests/test_drawer_training.py tests/test_trifold_training.py
           tests/test_folding_doors_online.py
           tests/test_folding_doors_results.py
+          tests/test_aloha_tracking.py
         env:
           OMP_NUM_THREADS: "1"
           MKL_NUM_THREADS: "1"

@@ -29,7 +29,7 @@ FORMER = """
 gallery -speed speedup-tables -leaderboard -recommended-settings -news -features -installation -getting-started drawer-and-folding-door-checks
 pmm-real-time-locomotion -results lafan1-motion-tracking training-speed two-g1s-one-two-person-clip muscle-actuated-character
 hand-object-tracking quadrotor-trajectory-tracking adroit-door-tracking adroit-pen-hammer-and-relocate-tracking wuji-hand-piano-playing
-quadruped-motion-tracking manipulation-demonstration-tracking animal-motion-tracking humanoid-motion-tracking-on-mujoco-warp-h1
+quadruped-motion-tracking manipulation-demonstration-tracking bimanual-demonstration-tracking animal-motion-tracking humanoid-motion-tracking-on-mujoco-warp-h1
 blinkmimics-options human-object-interaction-hdmis-tasks ndms-as-simulators-hdmis-scenes ndms-beside-steel-the-g1 ndms-in-robokits-planner
 ndms-in-mbrl-libs-planner multiphysics-ipc-libuipc key-findings -ablations -drift-over-long-rollouts
 -do-learned-simulators-rank-policies-like-the-physics -documentation -development -contributors -papers-and-repositories -citation

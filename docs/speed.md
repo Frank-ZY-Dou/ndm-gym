@@ -20,6 +20,7 @@ planning, with each number to be read against the hardware and timing scope stat
 | [HDMI's scenes](../benchmarks/ndm_speed/results.md)&nbsp;†<br><sub>MuJoCo Warp in Isaac Lab</sub> | 45.3 | <sub>not timed yet</sub> |
 | [Adroit door](../benchmarks/adroit_door/results_a100.md#the-world-model-as-the-simulator)<br><sub>MuJoCo Warp</sub> | 69.7 | 64.3 |
 | [Robomimic's Transport](../benchmarks/robomimic_manipulation_tracking/results.md#the-world-model-as-the-simulator) †<br><sub>MuJoCo Warp</sub> | 765 | 757 |
+| [ALOHA's Transfer Cube](../benchmarks/aloha_bimanual_tracking/results.md#the-world-model-as-the-simulator)&nbsp;†<br><sub>MuJoCo Warp</sub> | 126 | 135 |
 | [Stick insect](../benchmarks/mimic_mjx_animal_tracking/results.md#the-world-model-as-the-simulator)&nbsp;†<br><sub>MuJoCo Warp</sub> | 46.0 | 46.1 |
 | [Racing quadrotor](../benchmarks/quadrotor_racing_tracking/results_a100.md#the-world-model-as-the-simulator) †<br><sub>MuJoCo Warp</sub> | 22.8 | 22.6 |
 
@@ -132,6 +133,12 @@ target, SuperTrack's has the lower error there.
   term (the same network) as bf16 copies (compiled, one CUDA graph), SuperTrack's acceleration model 11.63 M against
   MuJoCo Warp's 15,196 for a control step of the training's scene (765x), SuperMimic's increment model 11.06 M against
   14,614 (757x); Lift 256x / 256x and Square 725x / 736x<br> GPU: one A100 40GB SXM4
+- **NDM simulation: ALOHA's Transfer Cube**
+  ([details](../benchmarks/aloha_bimanual_tracking/results.md#the-world-model-as-the-simulator)): world-steps per second at
+  4,096 worlds, not engineered: the world models of the configurations' seed-0 runs without the smoothness term (the
+  same network) as bf16 copies (compiled, one CUDA graph), SuperTrack's acceleration model 18.99 M against MuJoCo Warp's
+  150,401 for a control step of the training's scene (126x), SuperMimic's increment model 19.06 M against 141,465
+  (135x); Insertion 125x / 139x<br> GPU: one A100 40GB SXM4
 - **NDM simulation: MIMIC-MJX's stick insect**
   ([details](../benchmarks/mimic_mjx_animal_tracking/results.md#the-world-model-as-the-simulator)): world-steps per second
   at 4,096 worlds, not engineered: the world models of the configurations' seed-13 runs as bf16 copies (compiled, one
@@ -195,6 +202,14 @@ SXM4
   11.63 M and 11.06 M world-steps/s, 765x and 757x MuJoCo Warp's 15,196 and 14,614 for a control step of the scene (25
   physics steps); Lift 256x / 256x, Square 725x / 736x
   ([results](../benchmarks/robomimic_manipulation_tracking/results.md#the-world-model-as-the-simulator))
+
+**[NDM as the simulator](tasks/aloha.md)**, ALOHA's Transfer Cube, 4,096 worlds on an A100 40GB SXM4
+
+- **⏱ throughput, not engineered:** SuperTrack's acceleration model and SuperMimic's increment model, MLPs as bf16
+  copies<br>
+  18.99 M and 19.06 M world-steps/s, 126x and 135x MuJoCo Warp's 150,401 and 141,465 for a control step of the scene (10
+  physics steps); Insertion 125x / 139x
+  ([results](../benchmarks/aloha_bimanual_tracking/results.md#the-world-model-as-the-simulator))
 
 **[NDM as the simulator](tasks/animals.md)**, MIMIC-MJX's stick insect, 4,096 worlds on an A100 40GB SXM4
 

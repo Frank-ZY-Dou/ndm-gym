@@ -278,8 +278,8 @@ contributed runs on an L40S, not re-verified on an A100
 
 ## Arms
 
-[Pandas on robomimic's demonstrations](tasks/robomimic.md). The target is a success rate of 0.99 with the object within 10 mm. The times are
-not engineered.
+[Pandas on robomimic's demonstrations](tasks/robomimic.md) and [ALOHA's two arms](tasks/aloha.md) on demonstrations of ACT's scripted
+policies. The target is a success rate of 0.99 with the object within 10 mm. The times are not engineered.
 
 |  | <sub>SuperTrack</sub> | <sub>SuperMimic</sub> |
 |---|---:|---:|
@@ -293,6 +293,14 @@ not engineered.
 | <sub>minutes to the target&nbsp;↓</sub> | **7.90**<br><sub>± 4.45</sub> | 21.93<br><sub>± 7.10</sub> |
 | <sub>object error, mm&nbsp;↓</sub> | 2.05<br><sub>± 0.14</sub> | 2.68<br><sub>± 0.52</sub> |
 | <sub>success, %&nbsp;↑</sub> | 100 | 99.9<br><sub>± 0.2</sub> |
+| **ALOHA, Transfer Cube** |  |  |
+| <sub>minutes to the target&nbsp;↓</sub> | **1.0**<br><sub>± 0.2</sub> | 11.2<br><sub>± 2.2</sub> |
+| <sub>object error, mm&nbsp;↓</sub> | 1.16<br><sub>± 0.14</sub> | 1.83<br><sub>± 0.70</sub> |
+| <sub>success per seed, %&nbsp;↑</sub> | 100 / 100 / 100 | 100 / 100 / 100 |
+| **ALOHA, Insertion** |  |  |
+| <sub>minutes to the target&nbsp;↓</sub> | 24.0 and 21.6, 2 of 3 runs | not reached |
+| <sub>object error, mm&nbsp;↓</sub> | **1.34**<br><sub>± 0.09</sub> | 4.69<br><sub>± 0.33</sub> |
+| <sub>success per seed, %&nbsp;↑</sub> | 100 / 0.4 / 100 | 0 / 0 / 0 |
 
 [A drawer and a folding door](tasks/folding_doors.md): online transitions on CPU. Both methods are on that page.
 
@@ -308,6 +316,18 @@ Square / Transport
 - **🎯 most accurate:** `robomimic-supertrack`<br>
   object position 0.25 / 0.86 / 2.05 mm at a success rate of 100 / 100 / 100 % (seeds 10-12, A100 40GB SXM4;
   `robomimic-supermimic` 0.58 / 1.97 / 2.68 mm at 100 / 100 / 99.9 %)
+
+**[Bimanual demonstration tracking](tasks/aloha.md)**, ALOHA's two arms, ACT's Transfer Cube /
+Insertion
+
+- **⏱ time to the target, not engineered:** `aloha-supertrack` with `--target_rate_w 400`<br>
+  Transfer Cube: 1.0 min, every run; Insertion: 24.0 and 21.6 min, 2 of 3 runs (seeds 0-2, A100 40GB SXM4;
+  `aloha-supermimic` with the same weight: 11.2 min, every run; not reached)
+- **🎯 most accurate:** `aloha-supertrack` with `--target_rate_w 400`<br>
+  object position 1.16 / 1.34 mm; success per seed 100 / 100 / 100 % and 100 / 0.4 / 100 % (seeds 0-2, A100 40GB SXM4;
+  `aloha-supermimic` with the same weight 1.83 / 4.69 mm, 100 / 100 / 100 % and 0 / 0 / 0 %; on Insertion ACT's reward
+  reaches 3 or more (3: the peg touches the socket; 4: it touches the pin) in 100 / 0.4 / 100 % and 100 / 100 / 100 % of
+  the rollouts; the demonstration's recorded targets alone: 100 / 100 %)
 
 </details>
 
@@ -457,8 +477,16 @@ Adroit Pen, Hammer and Relocate: native final success and normalized tracking RM
 runs on an L40S, not re-verified on an A100.
 
 Manipulation: Lift / Square / Transport; the target is the hand task's, a success rate of 0.99 (robosuite's test at the
-last frame, a tracking proxy) with the object within 10 mm. Commands: [Recommended settings](settings.md),
-each task's page and [how the numbers were made](#how-the-numbers-were-made).
+last frame, a tracking proxy) with the object within 10 mm. Bimanual manipulation: Transfer Cube / Insertion, smooth
+targets; the same target, with success as ACT's reward of 4 read off the simulator's contacts.
+
+Each run trains until it has settled (its last five checkpoints agree; from 12,000 iterations on, the cap 24,000): all
+twelve runs settled. Insertion's success is given per seed. The motion check passes for SuperTrack on both tasks and for
+SuperMimic on neither.
+
+In the tuning, on another demonstration of each task, it passed for both algorithms on Transfer Cube and for neither on
+Insertion. Commands: [Recommended settings](settings.md), each task's page and [how the numbers were
+made](#how-the-numbers-were-made).
 
 SuperTrack and SuperMimic share each task's simulator, data, networks and evaluation.
 
