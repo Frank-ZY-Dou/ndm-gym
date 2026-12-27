@@ -157,8 +157,8 @@ both algorithms were timed to one. HDMI's tasks show their success instead.
 | <sub>minutes to the target, three tracks&nbsp;↓</sub> | 0.32 to 0.38 | 0.67 to 0.71 |
 
 - **Not in the table:** SuperMimic has the lower joint angle error on the muscles and the stick insect, the lower rotation error on the
-  drone and the higher return on the two G1s. On ALOHA's second task, Insertion, two of SuperTrack's three runs succeed and none of
-  SuperMimic's.
+  drone and the higher return on the two G1s. On ALOHA's second task, Insertion, 8 of SuperTrack's ten runs succeed and none of
+  SuperMimic's ten.
 - **Runs:** three to six seeds on A100 GPUs (HDMI's tasks on an H100). The muscles use the Transformer, and the rest use the MLP. On the two
   G1s, the Allegro hand, the door (SuperTrack's) and the drone, the accuracy comes from runs set up for accuracy, the time from runs set up
   for speed.

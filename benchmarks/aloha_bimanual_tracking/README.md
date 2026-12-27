@@ -154,7 +154,10 @@ rule: the floor of half the rollouts and the order if no weight passes were adde
   - The runs of the first two rounds' budgets (6,000 and 12,000 iterations, demonstration 0 of both tasks, the last
     checkpoint evaluated) stay in the results beside them, as they were.
 - **Seeds:** training seeds 0, 1, 2 per configuration, every seed reported; mean and sample SD; the GPU and settings
-  stated.
+  stated. With the smoothness term, Insertion has ten more seeds, 3 to 12, and its result covers these ten. The first three
+  seeds stand beside them and are not added to them.
+- **Runs that succeed:** a run succeeds if at least half of its 256 perturbed rollouts succeed at the checkpoint where it
+  stops. The two algorithms' counts over Insertion's ten seeds are compared with Fisher's exact test, two-sided, at 0.05.
 - **Evaluation:** 256 rollouts of the whole demonstration from perturbed starts, without exploration noise. Beside them
   the same rollouts without a policy: under the reference's joint positions as the targets, and under the position
   targets the demonstration recorded, open loop.
@@ -172,7 +175,8 @@ rule: the floor of half the rollouts and the order if no weight passes were adde
   reference); SuperTrack first, both numbers side by side. Insertion's main rows have the share of the rollouts that
   reach stage 3 or more (3: the peg touches the socket; 4: it touches the pin) and the objects' error beside the success.
 - **Motion:** each run's rollout from the unperturbed start beside the demonstration's same frames, by the same bounds for
-  both algorithms. A case passes the motion check if its three rollouts reach the end and, each measure the mean over them:
+  both algorithms. A case passes the motion check if the rollouts of all its seeds reach the end and, each measure the mean
+  over them:
   - from 0.5 s on, the arms' joint jerk is at most 1.5 times, the share of their velocity power above 5 Hz at most 2 times
     and the position targets' change per step at most 2 times the demonstration's, as in the manipulation task;
   - in the first 0.5 s, the jerk is at most 1.5 times that of the demonstration's joint positions played as targets without
@@ -180,7 +184,7 @@ rule: the floor of half the rollouts and the order if no weight passes were adde
     left shoulder, 0.55 rad in two steps, after which the servos ring);
   - no arm joint comes within 1 % of its range from a limit that the demonstration does not come near;
   - a held object's slip in its gripper is at most 1 mm per step more than the demonstration's.
-- **Clips:** a rollout is shown only if it reaches the end, passes the motion check on its own and succeeds, and only of a
+- **Clips:** a rollout is shown only if it reaches the end, passes the motion check on its own and succeeds, and only for a
   task whose motion passed the check in the choice of the weight.
 - **Time:** each run alone on one A100, 40 GB with the smoothness term and 80 GB without it. The clock starts at the first
   training iteration. A checkpoint is kept every 200 iterations; the time to the target is that of the first checkpoint from

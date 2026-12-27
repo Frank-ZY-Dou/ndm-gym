@@ -10,16 +10,16 @@ state kept.
 Transfer Cube: the right arm picks a cube up and hands it to the left arm in the air. Insertion: each arm picks up one
 part, and the peg goes into the socket in the air until it touches the pin inside.
 
-**On Transfer Cube every rollout of both algorithms succeeds, and SuperTrack reaches the target sooner. On Insertion two of SuperTrack's
-three runs succeed and none of SuperMimic's.**
+**On Transfer Cube every rollout of both algorithms succeeds, and SuperTrack reaches the target sooner. On Insertion 8 of SuperTrack's
+ten runs succeed and none of SuperMimic's ten.**
 
 | goal | configuration | Transfer Cube | Insertion |
 |---|---|---:|---:|
-| most accurate: object error, mm | `aloha-supertrack` | 1.16 | 1.34 |
-| time to the target, not engineered: min | `aloha-supertrack` | 1.0, every run | 24.0 and 21.6, 2 of 3 runs |
+| most accurate: object error, mm | `aloha-supertrack` | 1.16 | 1.30 |
+| time to the target, not engineered: min | `aloha-supertrack` | 1.0, every run | 19.7 ± 4.1, 8 of 10 runs |
 
-`--config` of `train_robomimic` takes the name; add `--target_rate_w 400 --iterations 24000`, `--task` and `--demo`. Seeds 0-2, A100 40GB
-SXM4.
+`--config` of `train_robomimic` takes the name; add `--target_rate_w 400 --iterations 24000`, `--task` and `--demo`. A100 40GB SXM4;
+Transfer Cube with seeds 0-2, Insertion with seeds 3-12.
 
 The target is a success rate of at least 0.99 with the tracked objects within 10 mm, counted from the last checkpoint that misses
 it (so it holds at every later checkpoint up to the stop).
@@ -35,44 +35,68 @@ it (so it holds at every later checkpoint up to the stop).
 | episodes ended, %&nbsp;↓ | 0 | 0 |
 | minutes to the target&nbsp;↓ | **1.0 ± 0.2** | 11.2 ± 2.2 |
 | motion check | passes | does not pass |
-| motion check in the tuning, one run | passes | passes |
+| motion check in tuning, one run | passes | passes |
 | **Insertion** | | |
+| runs that succeed&nbsp;↑ | 8 of 10 | 0 of 10 |
+| success, %&nbsp;↑ | 100 in 8 of 10 runs, 0 in 2 | 0 in all ten |
+| ACT's reward of 3 or more, %&nbsp;↑ | 100 in 8 of 10 runs, 0 in 2 | 100 in 8 of 10 runs, 0 in 2 |
+| object error, mm&nbsp;↓ | **1.30 ± 0.06** | 5.85 ± 1.38 |
+| arm joint error, rad&nbsp;↓ | **0.016 ± 0.001** | 0.093 ± 0.015 |
+| episodes ended, %&nbsp;↓ | 0 | 0 |
+| minutes to the target&nbsp;↓ | 19.7 ± 4.1, 8 of 10 runs | not reached |
+| motion check | passes | passes |
+| motion check in tuning, one run | does not pass | does not pass |
+
+Transfer Cube: seeds 0, 1 and 2. Insertion: seeds 3 to 12. **Bold**: the better value, where the two ranges (mean ± standard deviation) do
+not overlap.
+
+- **Success** is ACT's reward of 4, read off the simulator's contacts. On Insertion a reward of 3 means that the peg touches the socket,
+  4 that it touches the pin. On Transfer Cube the reward of 3 or more is 100 / 100 / 100 % for both as well.
+- **A run succeeds** on Insertion if at least half of its 256 perturbed rollouts succeed at the checkpoint where it stops. In each of
+  these twenty runs every rollout succeeds or none does. The two counts, 8 of 10 and 0 of 10, differ with p = 0.0007 (Fisher's exact test,
+  two-sided).
+- **The target** is reached by every run on Transfer Cube, on Insertion by 8 of SuperTrack's ten runs and none of SuperMimic's ten.
+- **Open loop**, without a policy, the demonstration's recorded targets succeed in 100 % of the rollouts on both tasks, the reference's
+  joint positions in 0 %.
+- **Training to the stop** in minutes, SuperTrack / SuperMimic: 20.3 / 23.0 on Transfer Cube, 23.9 / 27.7 on Insertion, each run alone on
+  an A100 40GB SXM4. Every run settled: 3 of 3 for each algorithm on Transfer Cube, 10 of 10 on Insertion.
+
+Times past 12,000 iterations are extrapolated, as the iterations times the pace up to there, because from there on the checkpoints'
+evaluations share the GPU. On Insertion these are ten of the twenty stops and two of the eight times to the target
+([which](../../benchmarks/aloha_bimanual_tracking/results.md#time-to-the-target)).
+
+### Insertion's first three seeds
+
+Insertion's result covers its ten seeds, 3 to 12. Its first three seeds, 0 to 2, stand beside them and are not added to them
+([every seed](../../benchmarks/aloha_bimanual_tracking/results.md#results)).
+
+| | SuperTrack | SuperMimic |
+|---|---:|---:|
 | success per seed, %&nbsp;↑ | 100 / 0.4 / 100 | 0 / 0 / 0 |
 | ACT's reward of 3 or more per seed, %&nbsp;↑ | 100 / 0.4 / 100 | 100 / 100 / 100 |
 | object error, mm&nbsp;↓ | **1.34 ± 0.09** | 4.69 ± 0.33 |
 | arm joint error, rad&nbsp;↓ | **0.016 ± 0.000** | 0.099 ± 0.008 |
 | episodes ended, %&nbsp;↓ | 0 | 0 |
 | minutes to the target&nbsp;↓ | 24.0 and 21.6, 2 of 3 runs | not reached |
+| minutes to the stop | 24.1 | 27.2 |
+| runs settled | 3 of 3 | 3 of 3 |
 | motion check | passes | does not pass |
-| motion check in the tuning, one run | does not pass | does not pass |
 
-Seeds 0, 1 and 2. **Bold**: the better value, where the two ranges (mean ± standard deviation) do not overlap.
-
-- **Success** is ACT's reward of 4, read off the simulator's contacts. On Insertion a reward of 3 means that the peg touches the socket,
-  4 that it touches the pin. On Transfer Cube the reward of 3 or more is 100 / 100 / 100 % for both as well.
-- **The target** is reached by every run on Transfer Cube, on Insertion by two of SuperTrack's three runs and none of SuperMimic's.
-- **Open loop**, without a policy, the demonstration's recorded targets succeed in 100 % of the rollouts on both tasks, the reference's
-  joint positions in 0 %.
-- **Training to the stop** in minutes, SuperTrack / SuperMimic: 20.3 / 23.0 on Transfer Cube, 24.1 / 27.2 on Insertion, each run alone on
-  an A100 40GB SXM4. Every run settled, 3 of 3 for each algorithm on each task.
-
-Times past 12,000 iterations are extrapolated, as the iterations times the pace up to there, because from there on the
-checkpoints' evaluations share the GPU: Insertion's stops at 13,200 and 12,200 iterations (SuperTrack, seeds 0 and 1)
-and at 12,400 and 13,000 (SuperMimic, seeds 1 and 2), and the 24.0 min to the target of SuperTrack's seed 0.
+Four of the six stops and one of the two times to the target are extrapolated in the same way
+([which](../../benchmarks/aloha_bimanual_tracking/results.md#time-to-the-target)).
 
 ### Insertion's last contact
 
-- On Insertion SuperTrack's runs succeed in 100 / 0.4 / 100 % of their rollouts (seeds 0 / 1 / 2) and SuperMimic's in 0
-  / 0 / 0 %, at the checkpoint each run stops at. Success needs a contact between the peg and the pin.
+Success on Insertion requires contact between the peg and the pin. Where the peg stops without that contact, in each run's
+one unperturbed rollout:
 
-    At 363 of the six runs' 374 checkpoints nearly all rollouts touch it or nearly none, and every run changed between
-    the two during training.
+- SuperTrack, seeds 5 and 12: the peg is in the socket and comes within 0.8 and 1.1 mm of the pin.
+- SuperMimic, the ten seeds: in eight runs, the peg touches the socket's rim, 16 to 21 mm from the pin. In one, it is in
+  the socket, 8.4 mm from the pin. In one, it is beside the opening.
+- The first three seeds: SuperTrack's seed 1 ends with the peg in the socket, about 0.4 mm short of where seeds 0 and 2
+  touch the pin. SuperMimic's seeds end 11 to 19 mm short of the pin, with the peg against the socket's walls.
 
-    SuperTrack's seed 1 ends with the peg in the socket, about 0.4 mm short of where seeds 0 and 2 touch the pin;
-    SuperMimic's seeds end 11 to 19 mm short of the pin, the peg against the socket's walls (each run's one unperturbed
-    rollout).
-
-    Neither algorithm's objective has a term for contacts: SuperTrack's loss and SuperMimic's reward follow the poses.
+Neither algorithm's objective has a term for contacts. SuperTrack's loss and SuperMimic's reward follow the poses.
 
 ## Clip
 
@@ -95,7 +119,7 @@ The term (`--target_rate_w 400`, the same for both algorithms) charges each step
 squared: a jump costs, following the demonstration does not.
 
 With it the jerk is 1.16 to 2.02 times the demonstration's, the share 1.10 to 2.51 times and the targets' change per
-step 0.98 to 1.13 times (all from 0.5 s on; with the term each the mean over three seeds; [each
+step 0.98 to 1.13 times (all from 0.5 s on; with the term each the mean over a row's seeds; [each
 row](../../benchmarks/aloha_bimanual_tracking/results.md#smooth-motion)).
 
 `--target_rate_w w` is the [manipulation task's term](robomimic.md#smooth-targets), the same for both algorithms: per
@@ -127,12 +151,13 @@ arms' jerk at most 1.5 times, their share above 5 Hz and the targets' change at 
 the rollouts from the unperturbed start. The first 0.5 s, where the demonstration itself starts with a jump, has [its
 own bounds](../../benchmarks/aloha_bimanual_tracking/results.md#smooth-motion).
 
-The motion check passes for SuperTrack on both tasks and for SuperMimic on neither. In the tuning, on another
+The motion check passes for SuperTrack on both tasks and for SuperMimic on Insertion (seeds 3-12), but not on Transfer
+Cube. On Insertion's first three seeds (0-2), it passes for SuperTrack and not for SuperMimic. In tuning, on another
 demonstration of each task, it passed for both algorithms on Transfer Cube and for neither on Insertion.
 
-A clip is shown only of a task whose motion passed in the tuning, and only of a rollout that passes on its own and
+A clip is shown only for a task whose motion passed in tuning, and only for a rollout that passes on its own and
 succeeds: on Transfer Cube three of SuperTrack's three rollouts do and none of SuperMimic's three. Insertion's motion
-did not pass in the tuning for either algorithm, so it has no clip.
+did not pass in tuning for either algorithm, so it has no clip.
 
 ## The runs
 
@@ -188,8 +213,11 @@ python benchmarks/aloha_bimanual_tracking/time_to.py logs/cube_st     # its stop
 python -m ndm_gym.evaluate_robomimic --ckpt logs/cube_st/ckpt_<stop>.pt --out logs/cube_st/eval
 MUJOCO_GL=egl python tools/render_robomimic.py --rollout logs/cube_st/eval/rollout_0.npz --out transfer_cube.webp
 
-# the benchmark's runs (two tasks, both algorithms, seeds 0-2; each trained to the cap, its stop found afterwards)
+# the benchmark's runs (both algorithms; each trained to the cap, its stop found afterwards): both tasks with seeds 0-2,
+# then Insertion with seeds 3-12
 CAP=24000 OPTS="--target_rate_w 400" benchmarks/aloha_bimanual_tracking/run_formal.sh
+CAP=24000 OPTS="--target_rate_w 400" TASKS=insertion SEEDS="3 4 5 6 7 8 9 10 11 12" \
+  benchmarks/aloha_bimanual_tracking/run_formal.sh
 ```
 
 ## Setup
