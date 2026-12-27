@@ -42,7 +42,9 @@ both algorithms. The [runs without it](#runs-without-the-smoothness-term), on an
   checkpoints' saving; the kernels' compilation was in the cache. Up to 12,000 iterations the training has the GPU to
   itself. From there on each new checkpoint's evaluation shares it, so a later time is the iterations times the pace up to
   12,000. Time to the target, not engineered: there is no per-phase time table.
-- Mean ± sample SD over the three training seeds; where the seeds differ in kind, each seed's value.
+- Mean ± sample SD over the three training seeds; where the seeds differ in kind, each seed's value. Each run's metrics, every
+  checkpoint's evaluation, its stop and the time to the target:
+  [`a100_runs/target_rate_400/`](a100_runs/README.md#the-runs-with-the-smoothness-term).
 
 ```bash
 CAP=24000 OPTS="--target_rate_w 400" benchmarks/aloha_bimanual_tracking/run_formal.sh

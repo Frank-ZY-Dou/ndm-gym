@@ -1,5 +1,9 @@
 # Bimanual demonstration tracking: the A100 runs
 
+The runs with the smoothness term on the position targets are in `target_rate_400/`
+([below](#the-runs-with-the-smoothness-term)). The rest of the folder, and the text up to there, is about the runs without
+the term.
+
 The benchmark's 12 runs under its stopping rule (`benchmarks/aloha_bimanual_tracking/run_formal.sh`: trained to the cap
 of 48,000 iterations, each stopped at the first checkpoint from 12,000 iterations on at which it has settled) with every
 kept checkpoint's evaluation (`python benchmarks/aloha_bimanual_tracking/time_to.py logs/aloha_formal/*_s?`); each
@@ -10,7 +14,7 @@ and `tuning_round2/`, as `w1` to `w4`, on demonstration 1 of each task; `tuning_
 Cube's demonstration 1 and Insertion's demonstration 5); the runs at 12,000 iterations on demonstration 0 as they were
 (`second_round_12000/`: the 12 runs, their `cold_cache_seed0/` and `evaluated_again/`); and the first round's runs at
 6,000 iterations as they were (`first_round_6000/`, likewise).
-[The results](../results.md) are computed from these files.
+[The results without the term](../results.md#runs-without-the-smoothness-term) are computed from these files.
 
 Per run, JSON records only (no logs, no checkpoints):
 
@@ -163,3 +167,31 @@ The 12 runs at 6,000 iterations, their empty-cache runs and the first tuning rou
 | tuning_round/v4/transfer_cube_supermimic | 91.4 % | 100 / 99 / 91 / 91 % | not recorded | 8.10 mm | 8.6 % | 20.4 | not reached |  | no |
 | tuning_round/v4/insertion_supertrack | 0.0 % | 100 / 100 / 0 / 0 % | not recorded | 9.72 mm | 0.0 % | 21.5 | not reached |  | no |
 | tuning_round/v4/insertion_supermimic | 1.2 % | 98 / 98 / 66 / 1 % | not recorded | 11.65 mm | 9.4 % | 23.1 | not reached |  | no |
+
+## The runs with the smoothness term
+
+`target_rate_400/<task>_<algorithm>_s<seed>/`: Transfer Cube's demonstration 0 and Insertion's demonstration 4 with training
+seeds 0, 1 and 2, for both algorithms with `--target_rate_w 400` and a cap of 24,000 iterations. Each run was alone on an
+NVIDIA A100-SXM4-40GB. [The results](../results.md#results) are computed from these files, except for the motion check and
+the peg's distance from the pin. Those come from the unperturbed rollouts' states (not in the folder).
+
+- `eval/metrics.json` and `time_to.json`: as above. From 12,000 iterations on, checkpoints were evaluated alongside
+  training. Training ended once the stop was found, 7 to 12 checkpoints after the stop.
+- `train.json`: the stop (`at_stop`: the iteration and the minutes), the configuration and its options.
+- **Minutes:** after 12,000 iterations, checkpoint evaluations shared the GPU, and the minutes in these files include that.
+  The table and the results page report the iterations times the pace up to that point.
+
+| run | success | reward reached: 1 / 2 / 3 / 4 | final state | object position | episodes ended | stopped at iteration | settled | training (min) | to the target (min) | at iteration |
+|---|---|---|---|---|---|---|---|---|---|---|
+| target_rate_400/transfer_cube_supertrack_s0 | 100.0 % | 100 / 100 / 100 / 100 % | 100.0 % | 1.11 mm | 0.0 % | 12,000 | yes | 20.3 | 1.2 | 800 |
+| target_rate_400/transfer_cube_supertrack_s1 | 100.0 % | 100 / 100 / 100 / 100 % | 100.0 % | 1.05 mm | 0.0 % | 12,000 | yes | 20.3 | 0.9 | 600 |
+| target_rate_400/transfer_cube_supertrack_s2 | 100.0 % | 100 / 100 / 100 / 100 % | 100.0 % | 1.31 mm | 0.0 % | 12,000 | yes | 20.3 | 0.9 | 600 |
+| target_rate_400/transfer_cube_supermimic_s0 | 100.0 % | 100 / 100 / 100 / 100 % | 100.0 % | 2.64 mm | 0.0 % | 12,000 | yes | 23.0 | 9.9 | 5,200 |
+| target_rate_400/transfer_cube_supermimic_s1 | 100.0 % | 100 / 100 / 100 / 100 % | 100.0 % | 1.46 mm | 0.0 % | 12,000 | yes | 23.0 | 13.7 | 7,200 |
+| target_rate_400/transfer_cube_supermimic_s2 | 100.0 % | 100 / 100 / 100 / 100 % | 100.0 % | 1.39 mm | 0.0 % | 12,000 | yes | 22.9 | 9.9 | 5,200 |
+| target_rate_400/insertion_supertrack_s0 | 100.0 % | 100 / 100 / 100 / 100 % | 100.0 % | 1.44 mm | 0.0 % | 13,200 | yes | 25.5 | 24.0 | 12,400 |
+| target_rate_400/insertion_supertrack_s1 | 0.4 % | 100 / 100 / 0 / 0 % | 100.0 % | 1.32 mm | 0.0 % | 12,200 | yes | 23.6 | not reached |  |
+| target_rate_400/insertion_supertrack_s2 | 100.0 % | 100 / 100 / 100 / 100 % | 100.0 % | 1.27 mm | 0.0 % | 12,000 | yes | 23.2 | 21.6 | 11,200 |
+| target_rate_400/insertion_supermimic_s0 | 0.0 % | 100 / 100 / 100 / 0 % | 0.0 % | 4.99 mm | 0.0 % | 12,000 | yes | 26.0 | not reached |  |
+| target_rate_400/insertion_supermimic_s1 | 0.0 % | 100 / 100 / 100 / 0 % | 0.0 % | 4.72 mm | 0.0 % | 12,400 | yes | 27.3 | not reached |  |
+| target_rate_400/insertion_supermimic_s2 | 0.0 % | 100 / 100 / 100 / 0 % | 0.0 % | 4.34 mm | 0.0 % | 13,000 | yes | 28.2 | not reached |  |
