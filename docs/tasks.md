@@ -24,6 +24,7 @@ These tasks share the pipeline. Scripts in `tools/` prepare the data; none of th
 | [Hand-object tracking](tasks/hand.md), SPIDER's clips<br><sub>XHand, Allegro hand or Inspire hand on a floating palm</sub> | MuJoCo-Warp |
 | [Adroit Door tracking](tasks/adroit_door.md), a DAPG door-opening demonstration<br><sub>the Adroit hand, a passive door and latch</sub> | MuJoCo on the CPU |
 | [Adroit Pen, Hammer and Relocate](tasks/adroit_suite.md)<br><sub>native Adroit hand, passive manipulated objects</sub> | native MuJoCo CPU collection, CUDA learning |
+| [Wuji Hand 2 cube reorientation](tasks/wuji_reorientation.md)<br><sub>fixed right hand, one cube</sub> | MuJoCo Warp, MuJoCo |
 | [Wuji Hand piano playing](tasks/wuji_piano.md), Eden's *Ode to Joy*<br><sub>two floating Wuji Hand 2 hands, 88 passive keys</sub> | MuJoCo-Warp |
 
 ### Arms
@@ -96,6 +97,8 @@ The script that prepares each task's data, and the command that runs the task.
   data: `tools/replay_adroit_door.py`, `tools/prepare_adroit_door.py`; command: `python -m ndm_gym.train_door_full`
 - [Adroit Pen, Hammer and Relocate](tasks/adroit_suite.md)<br>
   data: `tools/replay_adroit.py`, `tools/prepare_adroit.py`; command: `python -m ndm_gym.train_adroit`
+- [Wuji Hand 2 cube reorientation](tasks/wuji_reorientation.md)<br>
+  [Export the scene](../benchmarks/wuji_reorientation/README.md#export-the-scene-once) and run `python -m ndm_gym.train_wuji_reorientation --out logs/wuji_reorientation/hand/train`
 - [Wuji Hand piano playing](tasks/wuji_piano.md)<br>
   data: `benchmarks/wuji_piano/download_assets.py`; command: `benchmarks/wuji_piano/run.sh`
 - [Manipulation demonstration tracking](tasks/robomimic.md)<br>

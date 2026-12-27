@@ -173,7 +173,8 @@ mm.
 and 2.03 times on three. The bound is 2.<br>
 ‡ 8 of 9 runs; the ninth does not reach the target and counts at its whole training time.
 
-**Adroit's tasks and the piano.** Pen, Hammer and Relocate are contributed runs on an L40S, not re-verified on an A100.
+**Adroit and Wuji hands.** Cube reorientation uses HandSuperMimic with a task-specific model on an RTX 6000D.
+The dash marks an unmeasured configuration. Pen, Hammer and Relocate are contributed runs on an L40S, not re-verified on an A100.
 
 |  | <sub>SuperTrack</sub> | <sub>SuperMimic</sub> |
 |---|---:|---:|
@@ -191,6 +192,9 @@ and 2.03 times on three. The bound is 2.<br>
 | **Adroit Relocate** |  |  |
 | <sub>tracking error, normalized&nbsp;↓</sub> | **0.0508**<br><sub>± 0.0027</sub> | 0.2059<br><sub>± 0.0255</sub> |
 | <sub>final success, %&nbsp;↑</sub> | 100.0<br><sub>± 0.0</sub> | 100.0<br><sub>± 0.0</sub> |
+| **[Wuji Hand 2, cube rotation](tasks/wuji_reorientation.md)** |  |  |
+| <sub>five goals without a reset, %&nbsp;↑</sub> | – | 96.83<br><sub>± 3.01</sub> |
+| <sub>official success, %&nbsp;↑</sub> | – | 98.17<br><sub>± 2.02</sub> |
 | **[Two Wuji hands, piano](tasks/wuji_piano.md)** |  |  |
 | <sub>Eden F1 of the notes&nbsp;↑</sub> | 0.903<br><sub>± 0.015</sub> | 0.833<br><sub>± 0.079</sub> |
 
@@ -266,6 +270,13 @@ contributed runs on an L40S, not re-verified on an A100
 - **🎯 most accurate, Relocate:** `train_adroit --method supertrack`<br>
   100.0 ± 0.0 %, 0.0508 ± 0.0027; `--method supermimic` 100.0 ± 0.0 %, 0.2059 ± 0.0255; the demonstration's controls
   alone 100.0 %, 0.0316 (seeds 0-2, L40S)
+
+**[Wuji Hand 2 cube reorientation](tasks/wuji_reorientation.md)**
+
+- HandSuperMimic with 32 imagined steps, training seeds 42–44, one RTX 6000D per seed.
+  The last checkpoints at 20,545,536 transitions completed 581/600 five-goal sequences in Warp and
+  589/600 targets in official Wuji evaluation. Evaluation seeds 43100 and 43200.
+  [All seeds and checkpoints](../benchmarks/wuji_reorientation/README.md#three-training-seeds).
 
 **[Wuji Hand piano](tasks/wuji_piano.md)**, two hands, Eden's *Ode to Joy*
 

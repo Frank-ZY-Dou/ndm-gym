@@ -244,3 +244,19 @@ SOFTWARE.
 - The unmounted Wuji Hand 2 beta2 hand descriptions and STL meshes come from Wuji Technology under MIT. The downloader fetches the upstream license at the same revision. [Wuji Technology, revision c2cd7f8](https://github.com/wuji-technology/wuji-description/tree/c2cd7f8d1ef8b6dc8cb907c17daa5a88b4442d95)
 - The passive keyboard comes from Eden’s asset dataset. Its authors credit RoboPianist, Copyright 2023 The RoboPianist Authors, Apache-2.0. The downloader fetches the keyboard and the accompanying attribution. [Pinned keyboard and notice](https://huggingface.co/datasets/Kashu7100/eden_assets/tree/f409faaf65d8a996425cc71a035c30845c7314d8/objects/piano)
 - The benchmark adapts Eden’s *Ode to Joy* arrangement and five-finger exercise (`eden/tasks/piano/songs.py`), its framewise scoring (`custom_terms/metrics.py`) and its piano configuration to MuJoCo-Warp: Copyright 2026 Kashu Yamazaki, Apache-2.0. `ndm_gym/tasks/piano.py` and `benchmarks/wuji_piano/five_finger_scale.py` state what they take and how they differ; the simulator integration, learning objectives and evaluation code are this repository's. [Eden at revision 148d972](https://github.com/embodied-ai-nexus/Eden/tree/148d972beaee94b801c6a55808f00445bedb381b) · [Eden Apache-2.0 license](benchmarks/wuji_piano/EDEN_LICENSE)
+
+## Wuji Hand 2 cube reorientation
+
+The scene exporter and official evaluator use [Wuji Technology's wuji-mjlab v2026.9.27](https://github.com/wuji-technology/wuji-mjlab/tree/26b99c6338641e8edc17caf87922e6e1767121fa).
+The NDM Gym task follows its observation layout, action processing and success criterion.
+The [setup instructions](benchmarks/wuji_reorientation/README.md#export-the-scene-once)
+fetch the source and assets into a local checkout. The WebP preview renders the Wuji hand and textured
+cube from this checkout, Copyright 2026 Wuji Technology Co., Ltd.
+[Apache-2.0 license](https://github.com/wuji-technology/wuji-mjlab/blob/26b99c6338641e8edc17caf87922e6e1767121fa/LICENSE)
+and [upstream notices](https://github.com/wuji-technology/wuji-mjlab/blob/26b99c6338641e8edc17caf87922e6e1767121fa/NOTICE).
+
+The palm-frame state, contact predictions and training configuration draw on
+[CumulusAlpha's Dex-Supermimic v1](https://github.com/CumulusAlpha/Dex-Supermimic/tree/1fe2d744892debd05f6eb8034509cb5873f14ff1)
+([upstream license](https://github.com/CumulusAlpha/Dex-Supermimic/blob/1fe2d744892debd05f6eb8034509cb5873f14ff1/LICENSE)).
+We consulted the model interfaces and checkpoint layout. The Wuji task uses NDM Gym's HandSuperMimic
+policy and value updates with a task-specific dynamics model. No upstream trainer or weights are bundled.
