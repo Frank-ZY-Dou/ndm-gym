@@ -118,6 +118,13 @@ The simulator is MuJoCo Warp.
   machine's simulator time. Timed again beside RWM, the simulators and the other two models took from 6.1 % less to 2.1
   % more. [Every time](../benchmarks/ndm_speed/results.md#rwms-world-model-on-four-more-tasks).
 
+One command prints both steps of a task (`door`, `transport`, `stick` or `quadrotor`) on one GPU, each the median of three
+runs in one process. It takes the authors' code [as above](#rwms-step), but no data, trained weights or simulator:
+
+```bash
+python -m ndm_gym.wmbench.speed_rwm --rsl_rl_rwm rsl_rl_rwm --row transport
+```
+
 ## Gradients
 
 **Gradients** of SuperTrack's MLP world model on the G1, 4,096 worlds, one A100 40GB, each simulator in its faster setting
