@@ -322,6 +322,21 @@ policies. The target is a success rate of 0.99 with the object within 10 mm. The
 
 [A drawer and a folding door](tasks/folding_doors.md): online transitions on CPU. Both methods are on that page.
 
+[A KUKA arm with a Sharpa hand on DexToolBench's mallet](tasks/sharpa_tool.md), at 41M simulator steps, seed 0, a 45 GB MIG
+slice of a B200 per run. Goals within DexToolBench's 1 cm, and within the run's own training tolerance (given below each
+cell):
+
+|  | <sub>SuperTrack</sub> | <sub>SuperMimic</sub> |
+|---|---:|---:|
+| **mallet, `swing_down` with the strike** |  |  |
+| <sub>goals within 1 cm, %&nbsp;↑</sub> | 0.0 | 0.0 |
+| <sub>goals at the training tolerance, %&nbsp;↑</sub> | 2.8<br><sub>7.5 cm</sub> | 89.4<br><sub>4.0 cm</sub> |
+| <sub>strike goals struck, of 20&nbsp;↑</sub> | 0 | 10 |
+| <sub>goals with each strike required, %&nbsp;↑</sub> | 2.8<br><sub>7.5 cm</sub> | 75.3<br><sub>4.0 cm</sub> |
+| **mallet, `swing_side`** |  |  |
+| <sub>goals within 1 cm, %&nbsp;↑</sub> | 0.0 | 0.0 |
+| <sub>goals at the training tolerance, %&nbsp;↑</sub> | 4.7<br><sub>7.5 cm</sub> | 22.8<br><sub>4.4 cm</sub> |
+
 <details markdown="1">
 <summary>Arms: configurations, seeds and full results</summary>
 
@@ -347,6 +362,18 @@ Insertion
   others; on Insertion ACT's reward reaches 3 or more (3: the peg touches the socket; 4: it touches the pin) in every
   rollout of 8 of 10 runs and in none of the others, for each algorithm; the demonstration's recorded targets alone: 100
   / 100 %)
+
+**[Tool use with a Sharpa hand](tasks/sharpa_tool.md)**, a KUKA iiwa14 with a left Sharpa HA4 hand, DexToolBench's four
+hammer tasks
+
+- **41M simulator steps:** `python -m ndm_gym.train_sharpa --num_envs 2048 --iterations 20000 --lr_decay_iters 20000`,
+  `--strike` on `swing_down`<br>
+  no goal within 1 cm for either method on any task; at the training tolerance, the claw hammer 2.5 to 8.1 %
+  (SuperTrack) and 2.7 to 4.8 % (SuperMimic) (seed 0, a 45 GB MIG slice of a B200)
+- **133M simulator steps, SuperMimic alone:** `--iterations 65000 --tol_threshold 26` (`swing_down --strike`) and `23`
+  (`swing_side`)<br>
+  SuperMimic `swing_down` 3.3 % within 1 cm (no strike goal struck), `swing_side` 0.0 %; at the training tolerance
+  50.0 % (2.9 cm) and 18.4 % (4.4 cm); SimToolReal's recipe at the same budget, no goal within 1 cm (seed 0)
 
 </details>
 

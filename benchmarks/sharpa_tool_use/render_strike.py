@@ -14,12 +14,15 @@ from __future__ import annotations
 import argparse
 import os
 import subprocess
+import sys
 
 os.environ.setdefault("MUJOCO_GL", "egl")
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools"))
 import imageio_ffmpeg
 import mujoco
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
+from render import _font, draw_mark  # tools/render.py: the NDM Gym mark
 
 FPS = 30
 SLOW_BEFORE, SLOW_AFTER = 0.3, 0.2  # s of the slow-motion window around the strike
@@ -63,6 +66,9 @@ def main():
     p.add_argument("--width", type=int, default=1280)
     p.add_argument("--height", type=int, default=720)
     p.add_argument("--stills", type=float, nargs="*", default=None, help="instead of a video: PNGs at these times (s)")
+    p.add_argument("--preview", default=None, help="also an animated WebP preview, as tools/compare_videos.py makes for a page")
+    p.add_argument("--preview_width", type=int, default=800)
+    p.add_argument("--preview_seconds", type=float, default=None, help="the preview's length, from the start (default: all)")
     a = p.parse_args()
 
     run = np.load(a.run, allow_pickle=False)
@@ -108,6 +114,11 @@ def main():
         cam.lookat[:] = data.xpos[model.body("tool").id] + [0.0, 0.0, 0.12]
     cam.distance, cam.azimuth, cam.elevation = 0.9 if nail >= 0 else 1.2, 55.0, -12.0
     font, small = ImageFont.truetype(FONT, 30), ImageFont.truetype(FONT, 24)
+    bold = _font(0, round(20 * a.height / 432))
+    # the verdict line, in the largest size up to 24 that leaves room for the mark at its right
+    room = a.width - 30 - 2 * round(12 * a.height / 432) - ImageDraw.Draw(Image.new("RGB", (1, 1))).textlength("NDM Gym", font=bold) - 10
+    vsize = next((z for z in range(24, 11, -1) if ImageFont.truetype(FONT, z).getlength(verdict) <= room), 12)
+    vfont = ImageFont.truetype(FONT, vsize)
     ffmpeg = None if a.stills is not None else subprocess.Popen(
         [imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
          "-s", f"{a.width}x{a.height}", "-r", str(FPS), "-i", "-", "-pix_fmt", "yuv420p", "-c:v", "libx264", "-crf", "20",
@@ -127,7 +138,8 @@ def main():
         goal = f"   goal {int(run['goal'][i])}/{int(run['goals'])}" if "goal" in run.files else ""
         nail_f = f"   nail force {force[i]:7.1f} N" if nail >= 0 else ""
         d.text((30, 64), f"{mode}   t = {i * dt:5.2f} s{goal}{nail_f}", font=small, fill=(60, 60, 70))
-        d.text((30, a.height - 48), verdict, font=small, fill=(150, 30, 30))
+        d.text((30, a.height - 36 - vsize // 2), verdict, font=vfont, fill=(150, 30, 30))
+        draw_mark(d, a.width, a.height, bold)
         if ffmpeg is not None:
             ffmpeg.stdin.write(img.tobytes())
         return img
@@ -145,6 +157,7 @@ def main():
     if moment is None:
         ffmpeg.stdin.close()
         ffmpeg.wait()
+        preview(a)
         print(f"{a.out}: {len(qpos)} steps; {verdict}")
         return
     slow = max(1, round(1 / FPS / dt / 8))  # 8x slower than real time where the physics step allows
@@ -153,7 +166,21 @@ def main():
         frame(i, f"{(1 / FPS) / (slow * dt):.0f}x slow motion")
     ffmpeg.stdin.close()
     ffmpeg.wait()
+    preview(a)
     print(f"{a.out}: {len(qpos)} physics steps, strike moment at {moment * dt:.2f} s; {verdict}")
+
+
+def preview(a: argparse.Namespace) -> None:
+    """The WebP preview of the video, with tools/compare_videos.py's settings (12 fps, quality 60)."""
+    if a.preview is None:
+        return
+    length = [] if a.preview_seconds is None else ["-t", f"{a.preview_seconds:.2f}"]
+    subprocess.run(
+        [imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-loglevel", "error", "-i", a.out, *length,
+         "-vf", f"fps=12,scale={a.preview_width}:-1:flags=lanczos", "-c:v", "libwebp_anim", "-quality", "60", "-loop", "0",
+         "-an", a.preview],
+        check=True,
+    )  # fmt: skip
 
 
 if __name__ == "__main__":

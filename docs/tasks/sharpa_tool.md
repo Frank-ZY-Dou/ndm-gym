@@ -1,17 +1,70 @@
 # Tool use with a Sharpa hand on a KUKA arm
 
+Contributed by [TimSong412](https://github.com/TimSong412) ([#27](https://github.com/Frank-ZY-Dou/ndm-gym/pull/27)).
+
 A KUKA iiwa14 arm with a left Sharpa HA4 hand picks up a tool and moves it through a sequence of goal poses: DexToolBench's
 hammer tasks, with SimToolReal's reward, goal advance and action (K. Kedia, T. G. W. Lum, J. Bohg, C. K. Liu,
 [arXiv:2602.16863](https://arxiv.org/abs/2602.16863); code [tylerlum/simtoolreal](https://github.com/tylerlum/simtoolreal),
-MIT). The scene runs on MuJoCo-Warp directly (`ndm_gym/sim/rigid/sharpa_sim.py`). One policy learns one task. The study
-that uses it, its baseline and its results are in [`benchmarks/sharpa_tool_use/`](https://github.com/Frank-ZY-Dou/ndm-gym/tree/main/benchmarks/sharpa_tool_use).
+MIT). On `swing_down`, `--strike` also requires the hammer to strike a nail at least 1 m/s fast, with an impulse of at
+least its mass × 1 m/s. The scene runs on MuJoCo-Warp directly (`ndm_gym/sim/rigid/sharpa_sim.py`). One policy learns
+one task.
+
+| goal | configuration | result |
+|---|---|---|
+| goals within DexToolBench's 1 cm, the four hammer tasks, 41M simulator steps | SuperTrack and SuperMimic, 2,048 worlds, seed 0 | 0.0% / 0.0% on every task |
+| goals at the run's training tolerance, mallet `swing_down`, 41M steps | SuperTrack and SuperMimic `--strike`, seed 0 | 2.8% at 7.5 cm, 0 / 20 strike goals struck / 89.4% at 4.0 cm, 10 / 20 struck |
+| goals at the run's training tolerance, mallet `swing_side`, 41M steps | SuperTrack and SuperMimic, seed 0 | 4.7% at 7.5 cm / 22.8% at 4.4 cm |
+| goals within 1 cm, the mallet's two tasks, 133M steps | SuperMimic with the 70% curriculum, and SimToolReal's recipe (Isaac Sim), seed 0 | `swing_down` 3.3%, `swing_side` 0.0% (SuperMimic) / 0.0% and 0.0% |
+
+SuperMimic reaches goals within 1 cm only at the matched budget, on the mallet's `swing_down` (3.3%, the first goal or
+two of 36, no strike goal struck); SimToolReal's recipe reaches none there, and 77.8% and 99.7% at 64 times that budget. The study, its SimToolReal baseline and every result are in
+[`benchmarks/sharpa_tool_use/`](https://github.com/Frank-ZY-Dou/ndm-gym/tree/main/benchmarks/sharpa_tool_use)
+([results](https://github.com/Frank-ZY-Dou/ndm-gym/blob/main/benchmarks/sharpa_tool_use/results.md)).
+
+## Results
+
+The last checkpoint of each run at 41M simulator steps (20,000 iterations, 2,048 worlds), scored on DexToolBench's
+protocol in MuJoCo-Warp: 10 episodes, the tool's start shifted by up to 1 cm after the first. Mean percentage of goals
+reached within 1 cm, and within the checkpoint's own training tolerance (in brackets), seed 0, one 45 GB MIG slice of a
+B200 per run:
+
+| tool · task | SuperTrack, 1 cm | SuperMimic, 1 cm | SuperTrack, training tolerance | SuperMimic, training tolerance |
+|---|---:|---:|---:|---:|
+| claw hammer · `swing_down` | 0.0 | 0.0 | 8.1 (4.9 cm) | 2.7 (7.5 cm) |
+| claw hammer · `swing_down --strike` | 0.0 | 0.0 | 2.7 (6.8 cm) | 3.0 (7.5 cm) |
+| claw hammer · `swing_side` | 0.0 | 0.0 | 2.5 (7.5 cm) | 4.8 (7.5 cm) |
+| mallet · `swing_down` | 0.0 | 0.0 | 2.8 (7.5 cm) | 2.8 (6.8 cm) |
+| mallet · `swing_down --strike` | 0.0 | 0.0 | 2.8 (7.5 cm) | 89.4 (4.0 cm) |
+| mallet · `swing_side` | 0.0 | 0.0 | 4.7 (7.5 cm) | 22.8 (4.4 cm) |
+
+Over the last 1,000 training iterations, SuperTrack's runs lift the mallet in 0% to 2% of the episodes, and SuperMimic's
+in 89% to 100%. With `--strike`, the strike goals struck at the training tolerance are 0 / 20 (SuperTrack) and 10 / 20
+(SuperMimic) on the mallet, and 0 / 30 for both on the claw hammer.
+
+The clips are the first evaluation episode (the start without a shift) of the mallet's runs at their training tolerance,
+`swing_down` with `--strike` and its gate on. Each is the run's saved checkpoint with the highest training goal fraction
+over the 1,000 iterations up to it: iteration 20,000 for SuperTrack's, 12,000 for SuperMimic's.
+
+<table>
+<tr><td><img src="https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/sharpa_tool/swing_down_supertrack.webp" alt="SuperTrack on the mallet's swing_down"/></td>
+<td><img src="https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/sharpa_tool/swing_down_supermimic.webp" alt="SuperMimic on the mallet's swing_down"/></td></tr>
+<tr><td><img src="https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/sharpa_tool/swing_side_supertrack.webp" alt="SuperTrack on the mallet's swing_side"/></td>
+<td><img src="https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/sharpa_tool/swing_side_supermimic.webp" alt="SuperMimic on the mallet's swing_side"/></td></tr>
+</table>
+
+SuperTrack, left; SuperMimic, right. Top: `swing_down` with the strike; bottom: `swing_side`.
+
+## Commands
 
 ```bash
 pip install -e '.[hand]'                                    # MuJoCo-Warp
 # SimToolReal's checkout in data/simtoolreal (its robot, tools and DexToolBench's trajectories), then the scenes:
-python benchmarks/sharpa_tool_use/build_scene.py --tool claw_hammer --table strike   # and --table plain, and mallet_hammer
-python -m ndm_gym.train_sharpa --algo supertrack --tool claw_hammer --task swing_down --log_dir logs/claw_down_st
-python -m ndm_gym.evaluate_sharpa --ckpt logs/claw_down_st/last.pt --episodes 10            # DexToolBench's protocol
+python benchmarks/sharpa_tool_use/build_scene.py --simtoolreal data/simtoolreal --tool mallet_hammer --table strike \
+  --out data/sharpa_tool_use                                # and --table plain, and claw_hammer
+python -m ndm_gym.train_sharpa --algo supertrack --tool mallet_hammer --task swing_down --strike --num_envs 2048 \
+  --iterations 20000 --lr_decay_iters 20000 --seed 0 --log_dir logs/mallet_down_st
+python -m ndm_gym.evaluate_sharpa --ckpt logs/mallet_down_st/last.pt               # DexToolBench's protocol
+python -m ndm_gym.evaluate_sharpa --ckpt logs/mallet_down_st/last.pt --table strike   # with each strike required
 ```
 
 ## Scene
@@ -70,7 +123,8 @@ On `swing_down` on the strike table, `--strike` adds the study's force requireme
 - **Its speed:** the striking point's downward speed before its first step.
 - **When it counts:** at least 1 m/s fast and J_min strong, where J_min is the tool's mass × 1 m/s (0.048 N·s for the claw
   hammer, 0.333 N·s for the mallet).
-- **Struck:** a strike goal is struck by a strike that counts while it, or the goal after it, is current.
+- **Struck:** a strike goal is struck by a strike that counts while it, or the goal after it, is current (at the start
+  of the strike's first step). Strike goals must be at least two goals apart, so that no strike counts for two.
 - **The gate:** the goal after a strike goal is not near until the strike goal is struck.
 
 The strike's state (the striking point's speed, the steps in contact, the current strike's impulse and speed, the struck
@@ -93,21 +147,23 @@ replay's transitions:
 
 **Each method's terms.** SuperMimic's reward then holds the strike's terms. SuperTrack's errors add the striking point's
 speed shortfall below 1 m/s and the predicted impulse's shortfall below J_min, each as a fraction, within 10 cm of the nail
-while the goal is not struck.
+while the goal is not struck. SuperTrack's impulse term counts a step's impulse whatever the speed and however long the
+contact; SuperMimic's reward counts only the first two steps of a strike at least 1 m/s fast, as the evaluation does.
 
 **Log.** The trainer logs the strike goals struck per 1,000 steps, and the impulse model's recall, false-positive rate and
 mean error on the steps in contact, in units of J_min.
 
 **Evaluation.** `evaluate_sharpa --table strike` measures the strikes as the stage-2 checks do, for any policy, with
 `strike.py`'s `Strikes` and `episode_strikes`. A strike goal counts as struck only if `Strikes.struck_between` finds a
-strike at least 1 m/s fast and J_min strong between the goals before and after it, so a slow push past J_min fails. The
-goals advance without the gate, and each episode reports three measures:
+strike at least 1 m/s fast and J_min strong while the strike goal or the goal after it is current, so a slow push past
+J_min fails. The goals advance without the gate, and each episode reports three measures, for every policy alike:
 - DexToolBench's goal fraction;
 - the goal fraction with each strike required: the goals up to the first strike goal reached without a strike;
 - the strike goals struck.
 
-A policy trained with `--strike` swings when the gate holds the next goal back, so its episodes are also run with the gate
-on. Its last two measures come from those episodes, still decided by `Strikes.struck_between`.
+A policy trained with `--strike` sees the gate and can swing again when it holds the next goal back, so its episodes are
+also run with the gate on. Their two strike measures are reported apart (`gated_*`), still decided by
+`Strikes.struck_between`; they are not comparable with a policy that cannot see the gate.
 
 ## Methods
 
@@ -135,4 +191,4 @@ carried by the task's own transition:
 includes the warmup at each start: a `--resume` refills the replay, which is not saved. The count carries across
 `--resume`, as SimToolReal's rl_games counts and saves its frames.
 
-No named configuration (`--config`) is measured yet.
+No named configuration (`--config`) is defined for this task.
