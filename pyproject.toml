@@ -33,6 +33,8 @@ sim = [
     "newton @ git+https://github.com/newton-physics/newton.git@71eeba16a717d4dcf0b9dd7056a7b6f863054dc3",
 ]
 hand = ["mujoco==3.15.0", "mujoco-warp==3.15.0", "warp-lang==1.17.0", "h5py>=3.10"]
+# The released pen scene uses a different MuJoCo version from the Isaac Lab and hand extras.
+pen-spin = ["mjlab==1.6.0", "mujoco==3.11.0", "mujoco-warp==3.11.0", "warp-lang==1.17.0", "numpy>=2,<2.5"]
 nedo-standalone = ["numpy>=2.0", "scipy>=1.14", "pyyaml>=6.0", "trimesh>=5.1", "warp-lang>=1.10"]  # zhojyu/nedo standalone runner (docs/nedo.md)
 pmm = ["mujoco==3.15.0", "onnxruntime>=1.20"]  # benchmarks/pmm_locomotion: PMM's ONNX networks on the CPU (benchmarks/pmm_locomotion/download.sh)
 render = ["pillow>=10", "matplotlib>=3.8", "imageio-ffmpeg>=0.5"]  # tools/render*.py, plot.py, compare_videos.py (and ffmpeg)
