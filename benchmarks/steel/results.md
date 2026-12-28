@@ -5,9 +5,10 @@ every substep, the robot's kinematics and dynamics, its collisions and its conta
 replaying LAFAN1 tracking, at 4,096 worlds on one A100 40GB SXM4:
 
 - **Throughput.** The MLP world models of `lafan1-supertrack-accurate` and `lafan1-supermimic-accurate` step 14.80 M and
-  14.06 M control steps per second. That is 16.9x and 16.1x [Steel](https://www.skild.ai/blogs/steel) (Skild AI's solver in
-  Newton) at its fastest setting that passes the accuracy criteria below (0.875 M), and 42.4x and 40.2x MuJoCo Warp in
-  Isaac Lab, the task's simulator (0.349 M).
+  14.06 M control steps per second. That is 16.9x and 16.1x [Steel](https://www.skild.ai/blogs/steel) (Skild AI's solver
+  in Newton) at its fastest setting that passes the accuracy criteria below (0.875 M), and 42.4x and 40.2x MuJoCo Warp
+  in Isaac Lab, the task's simulator (0.349 M). Measured a second time, on another machine with this GPU, they step
+  14.87 M and 14.06 M: 17.0x and 16.1x Steel's 0.874 M ([times](../../docs/speed.md#rwms-step)).
 - **Error.** After 32 control steps, their tracked bodies are 19.6 and 22.8 mm from the task's simulator, and Steel's are
   30.2 mm.
 - **Where the time goes.** Steel spends 47.5 % of its kernel time on articulation dynamics, 25.9 % on collision and 20.3 %

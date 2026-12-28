@@ -23,7 +23,7 @@ methods, which learn policies by backpropagating through model rollouts: SuperTr
 
 For planning, an NDM can [simulate many candidate trajectories in
 parallel](docs/speed.md) on a GPU. SuperTrack's and SuperMimic's
-models step a G1 16.9 and 16.1 times faster than [Steel](https://www.skild.ai/blogs/steel), Skild AI's GPU solver, and 42.4
+models step a G1 17.0 and 16.1 times faster than [Steel](https://www.skild.ai/blogs/steel), Skild AI's GPU solver, and 42.4
 and 40.2 times faster than MuJoCo Warp in Isaac Lab. All results here are in simulation.
 
 <a name="teaser"></a>
@@ -63,23 +63,23 @@ and 40.2 times faster than MuJoCo Warp in Isaac Lab. All results here are in sim
 <p align="center"><img src="docs/media/speedups.webp" alt="Speedups of the neural dynamics models against physics simulators, and of RoboKit's and mbrl-lib's planning on them" width="760"/></p>
 <p align="center"><sub>Bars: time per step on the same task, with the baseline at full width, at 4,096 parallel worlds (Adroit door: 16,384). Planner rows: planning time.<br>Acceleration models, and rows that name no model, are SuperTrack's. Increment and semi-implicit models are SuperMimic's.<br>The G1's forward step and gradient: NablaEngine's own scene and an earlier network. The piano: the model steps what the policy observes, the simulator the full scene.</sub></p>
 
-**How many times faster a step of the world model is than the simulator's on the same task**, for the models of the two methods. A step
-is one control step, covering several physics steps. For RoboKit and mbrl-lib it is the planning time.
+**How many times faster a step of the world model is than the simulator's on the same task**, for the models of SuperTrack, SuperMimic and
+RWM. A step is one control step, covering several physics steps. For RoboKit and mbrl-lib it is the planning time.
 
-| <sub>task and simulator</sub> | <sub>SuperTrack</sub> | <sub>SuperMimic</sub> |
-|---|---:|---:|
-| [G1 on LAFAN1 motions](benchmarks/steel/results.md)<br><sub>Steel</sub> | 16.9× | 16.1× |
-| [G1, another scene](benchmarks/ndm_speed/results.md)<br><sub>NablaEngine</sub> | 6.2× | <sub>not timed yet</sub> |
-| <sub>gradient of a 32-step rollout, NablaEngine</sub> | 3.42× | <sub>not timed yet</sub> |
-| [Two G1s](benchmarks/g1_boxing/results.md#speed)<br><sub>MuJoCo Warp in Isaac Lab</sub> | 27.0× | <sub>not timed yet</sub> |
-| [G1 with an object, HDMI's scenes](benchmarks/ndm_speed/results.md)&nbsp;†<br><sub>MuJoCo Warp in Isaac Lab</sub> | 45.3× | <sub>not timed yet</sub> |
-| [Adroit hand, a door](benchmarks/adroit_door/results_a100.md#the-world-model-as-the-simulator)<br><sub>MuJoCo Warp</sub> | 69.7× | 64.3× |
-| [Two Pandas, Transport](benchmarks/robomimic_manipulation_tracking/results.md#the-world-model-as-the-simulator) †<br><sub>MuJoCo Warp</sub> | 765× | 757× |
-| [ALOHA's two arms, Transfer Cube](benchmarks/aloha_bimanual_tracking/results.md#the-world-model-as-the-simulator)&nbsp;†<br><sub>MuJoCo Warp</sub> | 126× | 135× |
-| [Stick insect](benchmarks/mimic_mjx_animal_tracking/results.md#the-world-model-as-the-simulator)&nbsp;†<br><sub>MuJoCo Warp</sub> | 46.0× | 46.1× |
-| [Racing drone](benchmarks/quadrotor_racing_tracking/results_a100.md#the-world-model-as-the-simulator)&nbsp;†<br><sub>MuJoCo Warp</sub> | 22.8× | 22.6× |
-| [RoboKit](benchmarks/robokit_ndm/results.md), planning three tasks&nbsp;†<br><sub>the same planner on MuJoCo Warp</sub> | 1.8 to 3.0× | 1.8 to 3.0× |
-| [mbrl-lib](benchmarks/mbrl_lib/results.md), planning two tasks&nbsp;†<br><sub>the same planner on MuJoCo Warp</sub> | 9.9 and 20.8× | 10.5 and 20.9× |
+| <sub>task and simulator</sub> | <sub>Super<wbr>Track</sub> | <sub>Super<wbr>Mimic</sub> | <sub>RWM</sub> |
+|---|---:|---:|---:|
+| [G1 on LAFAN1 motions](benchmarks/steel/results.md)<br><sub>Steel</sub> | 17.0× | 16.1× | 3.7×† |
+| [G1, another scene](benchmarks/ndm_speed/results.md)<br><sub>Nabla<wbr>Engine</sub> | 6.2× | <sub>not timed yet</sub> | <sub>not timed yet</sub> |
+| <sub>gradient of a 32-step rollout, Nabla<wbr>Engine</sub> | 3.42× | <sub>not timed yet</sub> | <sub>not applic<wbr>able</sub> |
+| [Two G1s](benchmarks/g1_boxing/results.md#speed)<br><sub>MuJoCo Warp in Isaac Lab</sub> | 27.0× | <sub>not timed yet</sub> | <sub>not timed yet</sub> |
+| [G1 with an object, HDMI's scenes](benchmarks/ndm_speed/results.md) †<br><sub>MuJoCo Warp in Isaac Lab</sub> | 45.3× | <sub>not timed yet</sub> | <sub>not timed yet</sub> |
+| [Adroit hand, a door](benchmarks/adroit_door/results_a100.md#the-world-model-as-the-simulator)<br><sub>MuJoCo Warp</sub> | 69.7× | 64.3× | 13.2×<wbr>† |
+| [Two Pandas, Trans<wbr>port](benchmarks/robomimic_manipulation_tracking/results.md#the-world-model-as-the-simulator) †<br><sub>MuJoCo Warp</sub> | 765× | 757× | 235× |
+| [Two ALOHA arms, Transfer Cube](benchmarks/aloha_bimanual_tracking/results.md#the-world-model-as-the-simulator)&nbsp;†<br><sub>MuJoCo Warp</sub> | 126× | 135× | <sub>not timed yet</sub> |
+| [Stick insect](benchmarks/mimic_mjx_animal_tracking/results.md#the-world-model-as-the-simulator)&nbsp;†<br><sub>MuJoCo Warp</sub> | 46.0× | 46.1× | 11.1× |
+| [Racing drone](benchmarks/quadrotor_racing_tracking/results_a100.md#the-world-model-as-the-simulator)&nbsp;†<br><sub>MuJoCo Warp</sub> | 22.8× | 22.6× | 1.3× |
+| [RoboKit](benchmarks/robokit_ndm/results.md), plan<wbr>ning three tasks&nbsp;†<br><sub>the same planner on MuJoCo Warp</sub> | 1.8 to 3.0× | 1.8 to 3.0× | <sub>not timed yet</sub> |
+| [mbrl-lib](benchmarks/mbrl_lib/results.md), plan<wbr>ning two tasks&nbsp;†<br><sub>the same planner on MuJoCo Warp</sub> | 9.9 and 20.8× | 10.5 and 20.9× | <sub>not timed yet</sub> |
 
 † Speed not yet optimized. Each step runs 4,096 parallel worlds on one A100 40GB. The Adroit door runs 16,384. Two G1s and mbrl-lib ran on
 an A100 80GB, HDMI's scenes on an H100.
@@ -87,6 +87,15 @@ an A100 80GB, HDMI's scenes on an H100.
 - **G1:** Steel is the fastest simulator we measured on these motions. NablaEngine, a differentiable simulator, was timed on its own G1
   scene, not on LAFAN1's motions, beside an earlier SuperTrack network. On that scene, this network is 23.2 times faster than MuJoCo Warp. On
   the LAFAN1 motions, SuperTrack's and SuperMimic's models are 42.4 and 40.2 times faster than MuJoCo Warp in Isaac Lab.
+- **First row:** one run on one machine. On another machine, SuperTrack's and SuperMimic's models were 16.9× and 16.1×. Those two run on
+  paths engineered for speed, RWM on its authors' code, unmodified.
+- **RWM:** the authors' step as they wrote it, with an ensemble of five. Its state holds height and tilt, but no horizontal position or
+  heading. With the robot's pose moved as in our training, the step takes 2.32 ms (2.0 times faster than Steel). Rewards and observations
+  are in no cell. RWM's policy training takes no gradient through the model ([details](docs/speed.md#rwms-step)).
+- **RWM on other tasks:** on the door, Transport, the stick insect and the racing drone it has the sizes of our fits to these tasks and
+  random weights. A step's time depends on the sizes only. Its network predicts no horizontal position or heading for the stick insect; with
+  the pose moved too, a step is 6.5 times faster than the simulator's. Its network predicts no position or heading for the drone; with the
+  pose moved too, a step takes longer than the simulator's (0.67×). [Details](docs/speed.md#rwm-on-four-more-tasks).
 - **HDMI's scenes:** the table gives the MLP. The RigidFormer is 6.4 times faster than the simulator.
 
 [Every measurement, the piano, and the gradients against MuJoCo Warp and MJX](docs/speed.md#speedup-tables)
@@ -235,7 +244,7 @@ The library alone (world models, policies, algorithms; no simulator, no training
 ## 💡 Key findings
 
 - **A step is one network pass.** On the G1 at 4,096 worlds, SuperTrack's and SuperMimic's models take 0.28 and 0.29 ms a step. Steel takes
-  4.68 ms, most of it articulation dynamics and collision ([why](docs/speed.md#why-a-world-model-is-faster)).
+  4.69 ms, most of it articulation dynamics and collision ([why](docs/speed.md#why-a-world-model-is-faster)).
 - **Pose error and return.** On LAFAN1 and on two G1s, SuperTrack has the lower pose error and SuperMimic has the higher return
   ([leaderboard](docs/leaderboard.md)).
 - **SuperTrack on LAFAN1.** Without this library's additions to the paper's objective (failure penalty, balance weights, task penalties,
@@ -394,7 +403,7 @@ Implemented:
 - **XMimic** (the options of [`docs/algorithms/xmimic.md`](docs/algorithms/xmimic.md)): N. Bohlinger, J. Peters. *XMimic and XSoma:
   Learning Humanoid Motion Tracking and Locomotion in Under a Minute.* arXiv preprint, 2026.
   [arXiv:2611.20452](https://arxiv.org/abs/2611.20452) · [code](https://github.com/nico-bohlinger/xmimic)
-- **RWM** (being evaluated on LAFAN1, from its own code): C. Li, A. Krause, M. Hutter. *Robotic World Model: A Neural
+- **RWM** (its own code: timed on the G1, being evaluated on LAFAN1): C. Li, A. Krause, M. Hutter. *Robotic World Model: A Neural
   Network Simulator for Robust Policy Optimization in Robotics.* arXiv preprint, 2025.
   [arXiv:2501.10100](https://arxiv.org/abs/2501.10100) · [code](https://github.com/leggedrobotics/rsl_rl_rwm) ·
   [Isaac Lab tasks](https://github.com/leggedrobotics/robotic_world_model)
@@ -642,6 +651,8 @@ MIT ([`LICENSE`](LICENSE)).
 - **PMM** (MIT, 2026 the PMM authors) runs unmodified from the submodule `third_party/pmm` at a pinned commit, its networks
   and its Geno model included; none of its code is copied. Its networks were trained on LAFAN1-resolved (LAFAN1,
   CC BY-NC-ND 4.0), which is not redistributed; the render of its model is in [NOTICE](NOTICE).
+- **RWM's code,** [leggedrobotics/rsl_rl_rwm](https://github.com/leggedrobotics/rsl_rl_rwm) (BSD-3-Clause), runs unmodified from the user's
+  own checkout of a pinned commit; none of it is copied.
 - **InterHuman** (CC BY-NC-SA 4.0) is not redistributed; `tools/convert_interhuman.py` calls HoloMotion's HoloRetarget
   (Apache-2.0) from the user's own installation.
 - **Race Against the Machine** (TII Racing, CC BY 4.0): the flights (release v3.0.0, with On Your Own's piloted ones)

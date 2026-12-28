@@ -201,3 +201,74 @@ faster setting:
   of its 5 iterations, which gives its forward loss (3.34473 and 3.33268 at 1,024 and 4,096 worlds, against its forward
   3.34477 and 3.33267; NablaEngine and MuJoCo Warp read 3.34579 and 3.33408). Its as-published setting pads every contact pair and
   runs out of memory in reverse mode at every N; the tuned one sizes the capacities from MuJoCo C on 256 worlds.
+
+## RWM's world model beside Steel on the G1
+
+One A100-SXM4-40GB (driver 565.57.01) with an Intel Xeon Platinum 8357B, 2026-12-28. A step takes every robot from its state and
+action to the next state. Times are ms a step, the median of three processes of 200 steps each, with 4,096 robots unless a row says
+otherwise. Every row replays the same recorded LAFAN1 windows: six segments of 32 steps and one of 8, the restarts between them not
+timed. Before the first segment a process runs 20 steps and then steps for another second.
+
+- **RWM** runs its authors' code,
+  [leggedrobotics/rsl_rl_rwm](https://github.com/leggedrobotics/rsl_rl_rwm/tree/5d9688892099b10b30a2860e2179d5b74f867a8a), unmodified: in
+  float32 with PyTorch's defaults, nothing compiled or fused by us. [How to time it](../../docs/speed.md#rwms-step).
+- **The other rows** are those of [the study with Steel](../steel/results.md), timed again beside it with the same command lines.
+  "Recorded" is that study's time, on another machine with the same GPU model.
+
+| | three processes | median | recorded | difference |
+|---|---|---|---|---|
+| Steel, fastest passing setting | 4.689 / 4.688 / 4.714 | 4.689 | 4.681 | +0.2 % |
+| SuperTrack's model, fastest path | 0.2755 / 0.2755 / 0.2760 | 0.2755 | 0.2768 | -0.5 % |
+| SuperMimic's model, fastest path | 0.2909 / 0.2913 / 0.2920 | 0.2913 | 0.2914 | 0.0 % |
+| SuperTrack's model, as trained | 0.3057 / 0.3053 / 0.3064 | 0.3057 | 0.3076 | -0.6 % |
+| SuperMimic's model, as trained | 0.3384 / 0.3386 / 0.3385 | 0.3385 | 0.3418 | -1.0 % |
+| SuperTrack's model, as trained, 1,024 robots | 0.16955 / 0.16725 / 0.16703 | 0.16725 | 0.19896 | -15.9 % |
+| SuperMimic's model, as trained, 1,024 robots | 0.18657 / 0.17843 / 0.17842 | 0.17843 | 0.20218 | -11.7 % |
+
+| RWM's world model | three processes | median | times faster than Steel | PyTorch operations a step |
+|---|---|---|---|---|
+| the authors' step (the speed tables' number) | 1.2904 / 1.2732 / 1.2766 | 1.2766 | 3.67 | 94 |
+| the robot's pose moved too | 2.3215 / 2.3114 / 2.3597 | 2.3215 | 2.02 | 214 |
+
+- **Against Steel**, from this run alone: SuperTrack's model is 17.0 times faster, SuperMimic's 16.1 and RWM's 3.67. On the
+  other machine the first two were 16.9 and 16.1.
+- **Two rows for RWM.** The authors' state is seen from the robot: 68 numbers with the height and the tilt, but without the horizontal
+  position and the heading. In the second row the predicted velocities move the robot's pose. It gives the horizontal position and the
+  heading, and the height in place of the predicted one. Both rows start each segment with empty memory and an empty action history.
+- **RWM's operations** include views. This library's are one of the 94, which takes the step's setpoint, and 121 of the 214.
+- **Implementations, not methods.** The fastest paths of SuperTrack's and SuperMimic's models run the network in bf16, the input features
+  and the integration fused into one kernel each, and the whole step as one CUDA graph.
+- **At 1,024 robots** the time fell by 15.9 % for SuperTrack's model and by 11.7 % for SuperMimic's, against the record. At
+  4,096 robots every time is within 1 % of the record.
+- **RWM's network:** two GRU layers of 256 and heads of 128, five ensemble members, 1.25 M parameters. The range of the three processes,
+  divided by the median, is 1.35 % for the authors' step and 2.08 % for the second row.
+
+## RWM's world model on four more tasks
+
+One A100-SXM4-40GB (driver 565.57.01) with an Intel Xeon Platinum 8357B, 2026-12-28. A step takes every world from its state and
+action to the next state, with 16,384 worlds on the Adroit door and 4,096 on the other tasks. Times are ms a step.
+
+- **RWM** runs the code of the section above at the sizes of our fits to these tasks, with random weights, start states and actions:
+  three processes of 200 steps each. [What a step is](../../docs/speed.md#rwm-on-four-more-tasks).
+- **The simulator** (MuJoCo Warp) and the other two models ran beside it in the tasks' own programs: the median of five runs in one
+  process. In parentheses are the times recorded for [the door](../adroit_door/results_a100.md#the-world-model-as-the-simulator),
+  [Transport](../robomimic_manipulation_tracking/results.md#the-world-model-as-the-simulator),
+  [the stick insect](../mimic_mjx_animal_tracking/results.md#the-world-model-as-the-simulator) and
+  [the quadrotor](../quadrotor_racing_tracking/results_a100.md#the-world-model-as-the-simulator), on another machine with the same GPU
+  model.
+
+| | Adroit door | Transport | stick insect | racing quadrotor |
+|---|---|---|---|---|
+| simulator, timed beside SuperTrack's model | 41.31 (41.34) | 263.7 (269.5) | 12.17 (12.18) | 1.259 (1.256) |
+| simulator, timed beside SuperMimic's model | 38.83 (38.82) | 263.2 (280.3) | 12.17 (12.18) | 1.256 (1.253) |
+| SuperTrack's model | 0.5948 (0.5932) | 0.3583 (0.3522) | 0.2705 (0.2649) | 0.05502 (0.05513) |
+| SuperMimic's model | 0.6049 (0.6037) | 0.3736 (0.3703) | 0.2685 (0.2645) | 0.05511 (0.05558) |
+| RWM, the authors' step | 3.044 / 3.044 / 3.034 | 1.169 / 1.174 / 1.167 | 1.102 / 1.100 / 1.096 | 0.9630 / 0.9668 / 0.9620 |
+| RWM, places or pose moved too | 3.107 / 3.105 / 3.110 | 1.321 / 1.306 / 1.325 | 1.887 / 1.885 / 1.898 | 1.868 / 1.886 / 1.877 |
+
+- **RWM's numbers in the speed tables** divide the mean of the two recorded simulator times by the median of the authors' step: 13.2,
+  235, 11.1 and 1.30. With the simulator's times of this run they are 13.2, 225, 11.1 and 1.31.
+- **SuperTrack's and SuperMimic's numbers** there are the recorded ones. The times of this run are from 6.1 % below to 2.1 % above the
+  recorded times.
+- **Transport's models** here are from training seed 10, the recorded ones from seed 0: networks of the same sizes. **The quadrotor's**
+  are from training seed 0; the recorded times are means over seeds 0 to 2.

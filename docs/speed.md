@@ -13,25 +13,109 @@ planning, with each number to be read against the hardware and timing scope stat
 **How many times faster a world model's step is than the simulator's**, at 4,096 parallel worlds (the Adroit door: 16,384) on one A100
 40GB SXM4.
 
-| <sub>task, compared with</sub> | <sub>SuperTrack, ×</sub> | <sub>SuperMimic, ×</sub> |
-|---|---:|---:|
-| [G1, LAFAN1 windows](../benchmarks/steel/results.md)<br><sub>Steel</sub> | 16.9 | 16.1 |
-| [Two G1s](../benchmarks/g1_boxing/results.md#speed)<br><sub>MuJoCo Warp in Isaac Lab</sub> | 27.0 | <sub>not timed yet</sub> |
-| [HDMI's scenes](../benchmarks/ndm_speed/results.md)&nbsp;†<br><sub>MuJoCo Warp in Isaac Lab</sub> | 45.3 | <sub>not timed yet</sub> |
-| [Adroit door](../benchmarks/adroit_door/results_a100.md#the-world-model-as-the-simulator)<br><sub>MuJoCo Warp</sub> | 69.7 | 64.3 |
-| [Robomimic's Transport](../benchmarks/robomimic_manipulation_tracking/results.md#the-world-model-as-the-simulator) †<br><sub>MuJoCo Warp</sub> | 765 | 757 |
-| [ALOHA's Transfer Cube](../benchmarks/aloha_bimanual_tracking/results.md#the-world-model-as-the-simulator)&nbsp;†<br><sub>MuJoCo Warp</sub> | 126 | 135 |
-| [Stick insect](../benchmarks/mimic_mjx_animal_tracking/results.md#the-world-model-as-the-simulator)&nbsp;†<br><sub>MuJoCo Warp</sub> | 46.0 | 46.1 |
-| [Racing quadrotor](../benchmarks/quadrotor_racing_tracking/results_a100.md#the-world-model-as-the-simulator) †<br><sub>MuJoCo Warp</sub> | 22.8 | 22.6 |
+| <sub>task, compared with</sub> | <sub>SuperTrack, ×</sub> | <sub>SuperMimic, ×</sub> | <sub>RWM, ×</sub> |
+|---|---:|---:|---:|
+| [G1, LAFAN1 windows](../benchmarks/steel/results.md)<br><sub>Steel</sub> | 17.0 | 16.1 | 3.67&nbsp;† |
+| [Two G1s](../benchmarks/g1_boxing/results.md#speed)<br><sub>MuJoCo Warp in Isaac Lab</sub> | 27.0 | <sub>not timed yet</sub> | <sub>not timed yet</sub> |
+| [HDMI's scenes](../benchmarks/ndm_speed/results.md)&nbsp;†<br><sub>MuJoCo Warp in Isaac Lab</sub> | 45.3 | <sub>not timed yet</sub> | <sub>not timed yet</sub> |
+| [Adroit door](../benchmarks/adroit_door/results_a100.md#the-world-model-as-the-simulator)<br><sub>MuJoCo Warp</sub> | 69.7 | 64.3 | 13.2&nbsp;† |
+| [Robomimic's Transport](../benchmarks/robomimic_manipulation_tracking/results.md#the-world-model-as-the-simulator) †<br><sub>MuJoCo Warp</sub> | 765 | 757 | 235 |
+| [ALOHA's Transfer Cube](../benchmarks/aloha_bimanual_tracking/results.md#the-world-model-as-the-simulator)&nbsp;†<br><sub>MuJoCo Warp</sub> | 126 | 135 | <sub>not timed yet</sub> |
+| [Stick insect](../benchmarks/mimic_mjx_animal_tracking/results.md#the-world-model-as-the-simulator)&nbsp;†<br><sub>MuJoCo Warp</sub> | 46.0 | 46.1 | 11.1 |
+| [Racing quadrotor](../benchmarks/quadrotor_racing_tracking/results_a100.md#the-world-model-as-the-simulator) †<br><sub>MuJoCo Warp</sub> | 22.8 | 22.6 | 1.30 |
 
 † Speed not yet optimized.
 
-- **Models:** SuperTrack uses an acceleration model, and SuperMimic uses an increment model. On the G1, SuperMimic's is semi-implicit.
-- **Steel** runs at its fastest setting that passes the accuracy criteria.
+- **Models:** SuperTrack uses an acceleration model, SuperMimic an increment model, and RWM a recurrent network. On the G1,
+  SuperMimic's is semi-implicit.
+- **Steel** runs at its fastest setting that passes the accuracy criteria. Its row is [one run](#rwms-step) on one machine.
 - **Two G1s:** the MLP world model, 4,096 pairs on one A100 80GB.
 - **HDMI's scenes:** the MLP world model, on one H100.
 - **[Wuji piano](../benchmarks/wuji_piano/results_a100.md#the-world-model-as-the-simulator) †:** 1,523-1,530× MuJoCo Warp across four seed-0
   models (both algorithms, both horizons). A model steps the policy's observed state of 192 numbers. MuJoCo Warp steps the full scene.
+
+### RWM's step
+
+RWM's world model is timed with its authors' code,
+[leggedrobotics/rsl_rl_rwm](https://github.com/leggedrobotics/rsl_rl_rwm/tree/5d9688892099b10b30a2860e2179d5b74f867a8a)
+(BSD-3-Clause), unmodified: one step of 4,096 G1s from the state and the action to the next state, on one A100 40GB SXM4
+with an Intel Xeon Platinum 8357B. It is 3.67 times faster than Steel (4.69 ms).
+
+|  | <sub>the authors' step:<br>the tables' numbers</sub> | <sub>the robot's pose<br>moved too</sub> |
+|---|---:|---:|
+| ms per step<br><sub>median of three processes, least to most</sub> | 1.2766<br><sub>1.2732 to 1.2904</sub> | 2.3215<br><sub>2.3114 to 2.3597</sub> |
+| times faster than Steel | 3.67 | 2.02 |
+| time, relative | 1 | 1.82 |
+| PyTorch operations per step<br><sub>of them, this library's</sub> | 94<br><sub>1</sub> | 214<br><sub>121</sub> |
+
+- **A step** is 94 PyTorch operations, views and one of ours included; in the second column 214, 121 of them ours. It
+  runs in float32 with PyTorch's defaults. Nothing was compiled or fused by us. On the G1, SuperTrack's and SuperMimic's
+  models run on paths engineered for speed: the network in bf16, the input features and the integration fused into one
+  kernel each, the whole step compiled and replayed as one CUDA graph. The times compare implementations, not methods.
+- **The state** of the authors' step is seen from the robot: height, direction of gravity, joints and velocities, 68
+  numbers. It holds height and tilt, but no horizontal position or heading. The next states of SuperTrack's and
+  SuperMimic's models hold these too. In the second column the robot's pose is moved by the predicted velocities, as in
+  our training. It gives the horizontal position and the heading, and the height in place of the predicted one.
+- **What is timed:** 200 steps, in six segments of 32 and one of 8. Each segment starts from its recorded states with
+  empty memory and an empty action history, as right after a reset. The restarts are not timed. Before the first segment
+  the step runs 20 times and then for another second.
+- **Rewards and observations** are in no cell.
+- **The network** has the sizes of the authors' G1 examples: two GRU layers of 256, heads of 128 and a history of 32
+  steps. Its ensemble has five members, as in the offline example. The online example has one.
+- **One run:** Steel (4.689 ms) and the models of SuperTrack (0.2755 ms), SuperMimic (0.2913 ms) and RWM ran on one
+  machine, three processes each: this is the first row of the table above. [On another
+  machine](../benchmarks/steel/results.md), SuperTrack's and SuperMimic's models were 16.9× and 16.1×, 0.6 % less and
+  0.2 % less than here. [Every process's
+  time](../benchmarks/ndm_speed/results.md#rwms-world-model-beside-steel-on-the-g1).
+
+One command prints both columns on one GPU. The authors' code also needs `tensordict` and `tensorboard`:
+
+```bash
+git clone https://github.com/leggedrobotics/rsl_rl_rwm.git
+git -C rsl_rl_rwm checkout 5d9688892099b10b30a2860e2179d5b74f867a8a
+pip install tensordict tensorboard
+python -m ndm_gym.wmbench.speed_rwm --rsl_rl_rwm rsl_rl_rwm --fresh --out speed_rwm.csv
+```
+
+`--fresh` starts from new weights and drawn states, so it needs no checkpoint and no recording. It reproduces the
+operations and their sizes, not the trained weights and the recorded states that gave the numbers above (`--checkpoint`,
+`--replay`).
+
+### RWM on four more tasks
+
+RWM's step at the sizes of our fits to these tasks: 4,096 parallel worlds, on the door 16,384, on one A100 40GB SXM4.
+The simulator is MuJoCo Warp.
+
+|  | <sub>Adroit door</sub> | <sub>Trans<wbr>port</sub> | <sub>Stick insect</sub> | <sub>Racing quad<wbr>rotor</sub> |
+|---|---:|---:|---:|---:|
+| numbers in the state<br><sub>and in the actions</sub> | 60<br><sub>28</sub> | 126<br><sub>18</sub> | 92<br><sub>41</sub> | 9<br><sub>4</sub> |
+| simulator, ms per step | 40.08 | 274.9 | 12.18 | 1.255 |
+| **the authors' step**, ms<br><sub>least to most</sub> | 3.044<br><sub>3.034 to 3.044</sub> | 1.169<br><sub>1.167 to 1.174</sub> | 1.100<br><sub>1.096 to 1.102</sub> | 0.9630<br><sub>0.9620 to 0.9668</sub> |
+| times faster<br><sub>the tables' numbers</sub> | 13.2 | 235 | 11.1 | 1.30 |
+| times faster<br><sub>than the simulator timed beside it</sub> | 13.2 | 225 | 11.1 | 1.31 |
+| **places or pose moved too**, ms<br><sub>least to most</sub> | 3.107<br><sub>3.105 to 3.110</sub> | 1.321<br><sub>1.306 to 1.325</sub> | 1.887<br><sub>1.885 to 1.898</sub> | 1.877<br><sub>1.868 to 1.886</sub> |
+| times faster | 12.9 | 208 | 6.45 | 0.668 |
+| PyTorch operations per step<br><sub>of them, this library's</sub> | 84<br><sub>12</sub> | 134<br><sub>62</sub> | 177<br><sub>105</sub> | 176<br><sub>104</sub> |
+
+- **The authors' step** is 73 PyTorch operations, views and one of ours included. It is the G1's step above with the
+  same layers and ensemble, without the head for the termination. Nothing was compiled or fused by us.
+- **Places or pose moved too:** on the door and Transport the network predicts every position. Our fits then set the
+  places in the room, the arm's slide and the six objects, by the predicted velocities. For the stick insect it predicts
+  no horizontal position or heading, for the quadrotor no position or heading. There the whole pose lies beside the
+  network and is moved by the predicted velocities. On the quadrotor such a step takes longer than the simulator's.
+- **Why the multiples differ:** with 4,096 worlds the authors' step takes 0.9630 to 1.169 ms, as its hidden layers are
+  the same on every task. The simulator takes from 1.255 ms for one rigid body (quadrotor) to 274.9 ms for two arms and
+  six objects (Transport).
+- **The weights** are random: a step's time depends on the sizes only. These numbers say nothing about the accuracy.
+- **The simulator's time** is the mean of two, one timed beside SuperTrack's model and one beside SuperMimic's. On the
+  door and Transport each starts from states of that model's policy (41.34 and 38.82 ms on the door, 269.5 and 280.3 ms
+  on Transport).
+- **Medians:** of three processes for RWM, of five runs in one process for the simulators and the other two models. On
+  the quadrotor, the tables' numbers of these are means over three training seeds. The multiples are of the unrounded
+  times.
+- **The other numbers of these rows:** they are from another machine, and the tables' numbers for RWM divide that
+  machine's simulator time. Timed again beside RWM, the simulators and the other two models took from 6.1 % less to 2.1
+  % more. [Every time](../benchmarks/ndm_speed/results.md#rwms-world-model-on-four-more-tasks).
 
 ## Gradients
 
@@ -61,16 +145,16 @@ planning, with each number to be read against the hardware and timing scope stat
 ## Why a world model is faster
 
 **Why a world model steps faster than a rigid-body solver** (the G1 at 4,096 worlds on one A100 40GB SXM4,
-[results](../benchmarks/steel/results.md)):
+[results](../benchmarks/steel/results.md); the times of a step are from [the second run](#rwms-step)):
 
 - A world model's step is one network pass over the batch. The network is 80 % of its kernel time, and the step takes
   0.28 and 0.29 ms (SuperTrack's and SuperMimic's MLP world models).
 - A solver's step is the robot's dynamics and contacts. [Steel](https://www.skild.ai/blogs/steel) (Skild AI), at its
   fastest setting that passes the accuracy criteria, spends 47.5 % of its kernel time on articulation dynamics, 25.9 % on
-  collision and 20.3 % on contact rows: 4.68 ms a step.
-- So the world models step 16.9x and 16.1x faster than Steel there, and 42.4x and 40.2x faster than MuJoCo Warp in Isaac
-  Lab. After 32 steps their body errors are 19.6 and 22.8 mm, Steel's 30.2 mm, against the task's simulator, which the world
-  models learned from.
+  collision and 20.3 % on contact rows: 4.69 ms a step.
+- So the world models step 17.0x and 16.1x faster than Steel there. In the first run they were 42.4x and 40.2x faster
+  than MuJoCo Warp in Isaac Lab. After 32 steps their body errors are 19.6 and 22.8 mm, Steel's 30.2 mm, against the
+  task's simulator, which the world models learned from.
 
 ## Training on a faster solver
 
@@ -95,9 +179,9 @@ target, SuperTrack's has the lower error there.
   the median of three tasks<br> GPU: HDMI's scenes: one H100; two G1s: one A100 80GB
 - **NDM simulation: the G1 on LAFAN1's replay windows, beside Steel** ([details](../benchmarks/steel/results.md)): control
   steps per second at 4,096 worlds: SuperTrack's acceleration MLP (`lafan1-supertrack-accurate`) and SuperMimic's
-  semi-implicit MLP (`lafan1-supermimic-accurate`) as bf16 copies with the fused step, 14.80 M and 14.06 M, beside
-  Steel's fastest setting that passes the accuracy criteria, 0.875 M (16.9x, 16.1x); MuJoCo Warp in Isaac Lab 0.349 M
-  (42.4x, 40.2x).
+  semi-implicit MLP (`lafan1-supermimic-accurate`) as bf16 copies with the fused step, 14.87 M and 14.06 M, beside
+  Steel's fastest setting that passes the accuracy criteria, 0.874 M (17.0x, 16.1x), in [the second run](#rwms-step). In
+  the first run, on another machine, 14.80 M, 14.06 M and 0.875 M; MuJoCo Warp in Isaac Lab there 0.349 M (42.4x, 40.2x).
 
     On four GPUs 89.2 M and 87.1 M, Steel's 4.13 M. The network is 80 % of the world model's kernel time; articulation
     dynamics and collision are 73 % of Steel's<br> GPU: one A100 40GB SXM4 (four for the four-GPU numbers)
@@ -168,9 +252,10 @@ SXM4
 
 - **🚀 fastest:** SuperTrack's acceleration model and SuperMimic's semi-implicit model (`lafan1-supertrack-accurate`,
   `lafan1-supermimic-accurate`), MLPs as bf16 copies with the fused step<br>
-  14.80 M and 14.06 M control steps/s, 16.9x and 16.1x Steel's fastest setting that passes the accuracy criteria (0.875
-  M), 42.4x and 40.2x MuJoCo Warp in Isaac Lab (0.349 M); body error after 32 steps 19.6 and 22.8 mm, Steel's 30.2 mm;
-  on four GPUs 89.2 M and 87.1 M, Steel's 4.13 M ([results](../benchmarks/steel/results.md))
+  14.87 M and 14.06 M control steps/s, 17.0x and 16.1x Steel's fastest setting that passes the accuracy criteria (0.874
+  M), in [the second run](#rwms-step); in the first run 14.80 M and 14.06 M, 42.4x and 40.2x MuJoCo Warp in Isaac Lab
+  (0.349 M); body error after 32 steps 19.6 and 22.8 mm, Steel's 30.2 mm; on four GPUs 89.2 M and 87.1 M, Steel's 4.13 M
+  ([results](../benchmarks/steel/results.md))
 
 **[NDM as the simulator](tasks/hoi.md#the-world-model-as-the-simulator)**, HDMI's move_suitcase, 4096 worlds on an H100
 

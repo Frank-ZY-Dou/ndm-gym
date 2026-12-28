@@ -12,11 +12,12 @@ MuJoCo Warp's place; the policies are scored on MuJoCo Warp.
 
 | goal | configuration | result |
 |---|---|---|
-| fastest step | `lafan1-supertrack-accurate`, `lafan1-supermimic-accurate` | 16.9x and 16.1x Steel |
+| fastest step | `lafan1-supertrack-accurate`, `lafan1-supermimic-accurate` | 17.0x and 16.1x Steel |
 | time to the target, not engineered | `lafan1-supertrack-fast`, `lafan1-supermimic-fast` | 3.9 and 3.7 min, trained on Steel |
 
 - **Step:** SuperTrack's acceleration model and SuperMimic's semi-implicit model, MLPs as [bf16 copies with the fused
-  step](../world_models.md#inference-copies). A100 40GB SXM4, medians of three runs, against Steel's fastest passing setting.
+  step](../world_models.md#inference-copies). A100 40GB SXM4, medians of three processes, against Steel's fastest passing setting
+  ([times](../speed.md#rwms-step)).
 - **Target:** return 0.82 on MuJoCo Warp when trained on Steel's fastest passing setting, with merged inertia corrected and omitting options
   Steel's training simulator lacks. A100 40GB PCIe, seeds 0-2.
 
@@ -34,6 +35,8 @@ steps against the task's simulator, which the world models learned from ([detail
 | MuJoCo Warp 3.17 in Newton, on Steel's model | 0.357 | 0.20 |
 | MuJoCo Warp 3.15 in Isaac Lab 3, the task's simulator | 0.349 | the reference |
 
+- **Two measurements:** the table is the first. In [the second](../speed.md#rwms-step), on another machine, its first three rows are 14.87,
+  14.06 and 0.874 M control steps/s: 17.0x and 16.1x Steel.
 - **World models:** bf16 copies with the fused step.
 - **Steel, fastest passing setting:** 4 substeps, 1 iteration, its speed options. **Steel at the task's physics:** 4 substeps, 12
   iterations.

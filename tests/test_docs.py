@@ -269,6 +269,69 @@ def test_front_page_numbers_stand_on_the_linked_pages():
     assert checked > 60
 
 
+def test_the_g1s_speedups_are_the_same_everywhere():
+    """SuperTrack's, SuperMimic's and RWM's numbers against Steel: the README's table, and every other place that quotes them. The first
+    measurement, in benchmarks/steel/results.md, keeps its own numbers, and so do the news."""
+
+    def row(page, start):
+        found = [row for rows in tables(read(page)) for row in rows if visible(row[0]).startswith(start)]
+        assert len(found) == 1, (page, start)
+        return [visible(c).rstrip("×† ") for c in found[0][1:]]
+
+    st, sm, rwm = row("README.md", "G1 on LAFAN1 motions")
+    assert all(re.fullmatch(r"\d+\.\d", x) for x in (st, sm, rwm))
+    more = row("docs/speed.md", "G1, LAFAN1 windows")
+    assert more[:2] == [st, sm] and f"{float(more[2]):.1f}" == rwm
+    places = {
+        "README.md": [f"models step a G1 {st} and {sm} times faster than [Steel]"],
+        "docs/speed.md": [f"step {st}x and {sm}x faster than Steel", f"({st}x, {sm}x)", f"{st}x and {sm}x Steel's fastest setting",
+                          f"It is {more[2]} times faster than Steel"],
+        "docs/tasks/lafan1_steel.md": [f"| {st}x and {sm}x Steel |", f": {st}x and {sm}x Steel."],
+        "benchmarks/steel/results.md": [f": {st}x and {sm}x Steel's"],
+        "benchmarks/ndm_speed/results.md": [f"SuperTrack's model is {st} times faster, SuperMimic's {sm} and RWM's {more[2]}."],
+    }  # fmt: skip
+    for page, quoted in places.items():
+        one = " ".join(read(page).split())
+        assert [one.count(q) for q in quoted] == [1] * len(quoted), (page, quoted)
+    chart = re.findall(r'"G1, LAFAN1 windows\\n[a-z -]+ model", ([\d.]+), "vs Steel', read("tools/make_speedup_chart.py"))
+    assert chart == [st, sm]
+    ms, pose = row("docs/speed.md", "ms per step"), row("docs/speed.md", "times faster than Steel")
+    assert pose[0] == more[2]
+    note = re.search(r"the step takes ([\d.]+) ms \(([\d.]+) times faster than Steel\)", " ".join(read("README.md").split()))
+    assert note.group(1) == f"{float(ms[1].split()[0]):.2f}" and note.group(2) == f"{float(pose[1]):.1f}"
+
+
+def test_rwms_speed_on_four_more_tasks():
+    """RWM's cells in the two speed tables follow from the times in docs/speed.md, and these from every process's time in the record."""
+
+    def numbers(page):
+        """Task by task, the numbers in each cell of the table on these four."""
+        (rows,) = [t for t in tables(read(page)) if visible(t[0][1]) == "Adroit door"]
+        return [[re.findall(r"\d+(?:\.\d+)?", visible(c)) for c in cells] for _, _, *cells in list(zip(*rows))[1:]]
+
+    def cell(page, start):
+        (row,) = [row for rows in tables(read(page)) for row in rows if len(row) == 4 and visible(row[0]).startswith(start)]
+        return visible(row[3]).rstrip("×† ")
+
+    def near(printed, x):  # x comes from numbers that are rounded themselves
+        return abs(float(printed) - x) <= 0.5 * 10 ** -len(printed.partition(".")[2]) + 0.001 * x
+
+    names, slower = [("Adroit hand, a door", "Adroit door"), ("Two Pandas", "Robomimic's Transport"), ("Stick insect", "Stick insect")], []
+    names.append(("Racing drone", "Racing quadrotor"))
+    for (front, docs), page, record in zip(names, numbers("docs/speed.md"), numbers("benchmarks/ndm_speed/results.md"), strict=True):
+        _, (simulator,), step, (times,), (beside,), moved, (with_the_pose,), _ = page
+        here, recorded = (sum(float(run[k]) for run in record[:2]) / 2 for k in (0, 1))
+        for shown, three in (step, record[4]), (moved, record[5]):
+            low, middle, high = sorted(three, key=float)
+            assert shown == [middle, low, high], docs
+        assert near(simulator, recorded) and near(times, float(simulator) / float(step[0])) and near(beside, here / float(step[0])), docs
+        assert near(with_the_pose, float(simulator) / float(moved[0])), docs
+        assert cell("docs/speed.md", docs) == times and cell("README.md", front) == f"{float(times):.{int(float(times) < 100)}f}", docs
+        slower.append(float(with_the_pose))
+    note = " ".join(read("README.md").split())
+    assert f"a step is {slower[2]:.1f} times faster than the simulator's" in note and f"longer than the simulator's ({slower[3]:.2f}×)" in note
+
+
 def test_pages_include_the_readme():
     title = "🤝 Contributors"
     assert hooks.README.findall(read("docs/index.md")) == [title]
