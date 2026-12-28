@@ -130,6 +130,7 @@ def test_the_front_page_is_neutral():
 
 
 RULE = "**Bold**: the better value, where the two ranges (mean ± standard deviation) do not overlap."
+RULE_OF_SEVERAL = "**Bold**: the best value, where its range (mean ± standard deviation) overlaps no other."
 SPREAD = re.compile(r"^(-?[\d.]+) ± ([\d.]+)(?: ?(?:mm|%|°))?$")
 PAIRS = [
     ("SuperTrack", "SuperMimic"),
@@ -142,6 +143,16 @@ MORE_IS_BETTER = re.compile(r"\breturn|\bsuccess|\bgoals reached|\bopen", re.I)
 LESS_IS_BETTER = re.compile(r"error|MPJPE|failed|end early|ended|minutes|\btime\b|angle", re.I)
 
 
+def more_is_better(row, group, head):
+    """Whether more is better in a row: its own words say so, else its group's, else the table's head; None where none of them does."""
+    values = [k for k, c in enumerate(row) if SPREAD.match(visible(c))]
+    for name in (" ".join(c for k, c in enumerate(row) if k not in values), group, " ".join(head)):
+        more = "↑" in name if ("↑" in name) != ("↓" in name) else bool(MORE_IS_BETTER.search(name))
+        if ("↑" in name) != ("↓" in name) or more != bool(LESS_IS_BETTER.search(name)):
+            return more
+    return None
+
+
 def compared(page):
     """Every pair of results in a row of the page's tables: (row, column of the first, of the second, whether more is better)."""
     for rows in tables(read(page)):
@@ -152,14 +163,7 @@ def compared(page):
                 group = row[0]
                 continue
             for i, j in pairs:
-                values = [k for k, c in enumerate(row) if SPREAD.match(visible(c))]
-                for name in (" ".join(c for k, c in enumerate(row) if k not in values), group, " ".join(head)):
-                    more = "↑" in name if ("↑" in name) != ("↓" in name) else bool(MORE_IS_BETTER.search(name))
-                    if ("↑" in name) != ("↓" in name) or more != bool(LESS_IS_BETTER.search(name)):
-                        break
-                else:
-                    more = None
-                yield row, i, j, more
+                yield row, i, j, more_is_better(row, group, head)
 
 
 @pytest.mark.parametrize("page", [p for p in PAGES if p != "docs/algorithms.md"])  # there the bold is on names
@@ -182,7 +186,31 @@ def test_bold_where_the_ranges_do_not_overlap(page):
         checked += 1
     assert checked >= {"README.md": 25, "docs/leaderboard.md": 40, "docs/rigidformer_and_mlp.md": 20, "docs/tasks/lafan1.md": 24}.get(page, 0)
     if marked:
-        assert RULE in " ".join(read(page).split()), page
+        text = " ".join(read(page).split())
+        assert RULE in text or RULE_OF_SEVERAL in text, page
+
+
+@pytest.mark.parametrize("page, rows", [("README.md", 8), ("docs/tasks/lafan1.md", 4), ("benchmarks/g1_lafan1_tracking/results.md", 4)])
+def test_bold_beside_rwm(page, rows):
+    """Where RWM stands beside the two algorithms, a row's best mean is bold if its range overlaps no other, and nothing else is. The page
+    says so. RWM's return after 3 h never stands without that of the runs trained on."""
+    text, checked = " ".join(read(page).split()), 0
+    for head, *body in tables(read(page)):
+        group = ""
+        for row in body[1:] if "RWM" in map(visible, head) else []:
+            group = group if any(row[1:]) else row[0]
+            found = {k: tuple(map(float, SPREAD.match(visible(c)).groups())) for k, c in enumerate(row) if SPREAD.match(visible(c))}
+            if len(found) < 2:
+                assert "**" not in "".join(row[1:]), row
+                continue
+            more = more_is_better(row, group, head)
+            assert more is not None, row
+            best = (max if more else min)(found, key=lambda k: found[k][0])
+            alone = all(abs(m - found[best][0]) > d + found[best][1] for k, (m, d) in found.items() if k != best)
+            assert ["**" in c for c in row[1:]] == [alone and k == best for k in range(1, len(row))], row
+            checked += 1
+    assert checked >= rows and RULE_OF_SEVERAL in text
+    assert "0.578 ± 0.001" in text.replace("<br><sub>", " ") and "0.607 ± 0.007" in text and "7.7 ± 0.5 h" in text
 
 
 def test_bold_of_the_pairs_without_a_printed_spread():

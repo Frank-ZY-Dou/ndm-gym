@@ -8,7 +8,11 @@ and no critic. SuperMimic maximizes the imagined reward, with a critic beyond th
 - **Arrows**: ↓ lower is better, ↑ higher is better.
 - **GPU**: an A100 unless the text above a table says otherwise. Below each table, a collapsible section holds the configurations and seeds.
 
-RWM is being evaluated on LAFAN1. Which configuration to run: [recommended settings](settings.md).
+**RWM on LAFAN1,** from its authors' code with this library's task, seeds 6-8: return 0.578 ± 0.001, 16.0 ± 0.6 of 40 clips failed and
+a root-relative MPJPE of 52.0 ± 2.4 mm after 3 h. The same runs trained on to 7.7 ± 0.5 h: 0.607 ± 0.007, 14.4 ± 0.8 and 54.9 ± 3.1 mm
+([details](tasks/lafan1.md#rwm-beside-supertrack-and-supermimic)).
+
+Which configuration to run: [recommended settings](settings.md).
 
 ## Humanoids
 

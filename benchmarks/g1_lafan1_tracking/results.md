@@ -81,6 +81,53 @@ What the RigidFormer configurations carry beyond [their starting point](#the-rig
 - **The read-out.** Both RigidFormer configurations were screened with the same lighter read-outs. SuperMimic-RF keeps its own,
   which scored higher than each lighter one.
 
+## RWM beside SuperTrack and SuperMimic
+
+One policy for the 40 clips, with the simulator, the data and the scoring of the other sections. RWM is the Robotic World
+Model ([Li et al., 2025](https://arxiv.org/abs/2501.10100)). It runs its authors' code,
+[leggedrobotics/rsl_rl_rwm](https://github.com/leggedrobotics/rsl_rl_rwm/tree/5d9688892099b10b30a2860e2179d5b74f867a8a) v2.0,
+unmodified; this library adds the task through that code's own extension points. Each run on one A100 40GB SXM4; mean ± sd
+over the seeds, 12-14 for SuperTrack and SuperMimic (the MLP configurations of the section above) and 6-8 for RWM. **Bold**:
+the best value, where its range (mean ± standard deviation) overlaps no other.
+
+| | SuperTrack | SuperMimic | RWM | RWM, trained on |
+|---|---|---|---|---|
+| training time | 3 h | 3 h | 3 h | 7.7 ± 0.5 h |
+| return | 0.899 ± 0.003 | **0.913 ± 0.002** | 0.578 ± 0.001 | 0.607 ± 0.007 |
+| failed clips (of 40) | 0.0 ± 0.0 | 0.0 ± 0.0 | 16.0 ± 0.6 | 14.4 ± 0.8 |
+| MPJPE-local (mm) | **10.8 ± 0.2** | 16.4 ± 0.3 | 52.0 ± 2.4 | 54.9 ± 3.1 |
+| joint angle (deg) | **2.10 ± 0.07** | 2.93 ± 0.04 | 7.33 ± 0.11 | 7.91 ± 0.14 |
+
+| RWM, seeds 6 / 7 / 8 | training time (h) | return | failed clips | MPJPE-local (mm) | joint angle (deg) |
+|---|---|---|---|---|---|
+| after 3 h | 3 | 0.577 / 0.577 / 0.579 | 16.1 / 16.5 / 15.4 | 49.3 / 53.4 / 53.4 | 7.23 / 7.30 / 7.46 |
+| trained on | 7.97 / 7.14 / 7.96 | 0.607 / 0.600 / 0.613 | 15.25 / 14.25 / 13.75 | 55.7 / 51.5 / 57.5 | 8.07 / 7.83 / 7.85 |
+
+- **How the numbers are read:** SuperTrack's and SuperMimic's are the mean of three evaluations of each run's last
+  checkpoint. RWM's checkpoints, one every 500 iterations of the second part, are evaluated four times each. Its numbers
+  after 3 h lie on the straight line between the checkpoints before and after that time; where its runs stop, they are the
+  mean of the last checkpoint's four evaluations. Means and standard deviations are of the unrounded values. The best
+  checkpoints of the three seeds have 0.619, 0.600 and 0.613.
+- **RWM's two columns** are the same three runs and belong together. Its setting was chosen at 6.2 h of training, not at 3 h.
+  In the last column it had more time than the other two methods.
+- **Where RWM's runs stop:** at the first checkpoint, from iteration 3,500 of the second part on, at which the best return so
+  far had gained less than 0.01 in the last 1,500 iterations. The rule was fixed beforehand.
+- **From 3 h on** RWM's return rises and fewer clips fail, but the mean pose error grows from 52.0 to 54.9 mm. None of its
+  three runs reaches return 0.82; the best checkpoint has 0.619.
+- **Tuning:** SuperTrack had 17 long runs and SuperMimic 18, of 3 h or a little less. RWM had 21 of about 6.2 h, four of them
+  with the state it reports, and a shorter one. In the other 17 its network also read the robot's position and heading, which
+  its authors' examples leave out. SuperTrack and SuperMimic also had 64 and 63 short runs, tests with several seeds, a new
+  start from BlinkMimic's released recipe, and faster code: their 3 h hold about five times the iterations of their own
+  earlier code.
+- **How RWM's setting was chosen:** among four runs of about 6.2 h with seed 0, by the rule of SuperTrack's and SuperMimic's
+  tuning rounds: within 0.01 of the highest return the fewest failed clips decide. The chosen run had return 0.600, 14.5
+  failed clips and the largest pose error of the four, 55.7 mm. The run with the highest return had 0.610, 16.0 and 43.6 mm.
+- **The setting:** 4,096 simulated robots in both parts, an initial action noise of 0.4. In the second part also 8,192
+  imagined robots, rollouts of 24 steps and 40 updates of the world model an iteration. The [network and its
+  state](../../docs/speed.md#rwms-step) are those of the speed table.
+- **What the numbers say:** they describe these implementations at these budgets on the training clips. They do not rank the
+  algorithms. A failed clip's pose and joint-angle errors are means up to the failure.
+
 ## The most accurate configurations
 
 The named most accurate configurations with the MLP world model: 3 h of training each on one A100 40GB SXM4, seeds

@@ -61,7 +61,8 @@ with an Intel Xeon Platinum 8357B. It is 3.67 times faster than Steel (4.69 ms).
   the step runs 20 times and then for another second.
 - **Rewards and observations** are in no cell.
 - **The network** has the sizes of the authors' G1 examples: two GRU layers of 256, heads of 128 and a history of 32
-  steps. Its ensemble has five members, as in the offline example. The online example has one.
+  steps. Its ensemble has five members, as in the offline example and in [RWM's runs on
+  LAFAN1](tasks/lafan1.md#rwm-beside-supertrack-and-supermimic). The online example has one.
 - **One run:** Steel (4.689 ms) and the models of SuperTrack (0.2755 ms), SuperMimic (0.2913 ms) and RWM ran on one
   machine, three processes each: this is the first row of the table above. [On another
   machine](../benchmarks/steel/results.md), SuperTrack's and SuperMimic's models were 16.9× and 16.1×, 0.6 % less and

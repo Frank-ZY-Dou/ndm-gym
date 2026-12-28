@@ -104,29 +104,35 @@ an A100 80GB, HDMI's scenes on an H100.
 
 ## 🏆 Leaderboard
 
-Both algorithms train a policy by backpropagating through rollouts that the world model imagines. **SuperTrack** minimizes the tracking
-errors, with no reward and no critic. **SuperMimic** maximizes the imagined reward, with a critic beyond the horizon. Both are this
+SuperTrack and SuperMimic train a policy by backpropagating through rollouts that the world model imagines. **SuperTrack** minimizes the
+tracking errors, with no reward and no critic. **SuperMimic** maximizes the imagined reward, with a critic beyond the horizon. Both are this
 library's re-implementations; their numbers may differ from the authors' own code.
 
 **LAFAN1 on a Unitree G1: one policy for 40 clips** of Ubisoft's motion capture. Return is the reward sum over its maximum, so 0.82 is 82 %
-of what is possible. RWM, the Robotic World Model ([Li et al., 2025](https://arxiv.org/abs/2501.10100)), is being evaluated.
+of what is possible. RWM, the Robotic World Model ([Li et al., 2025](https://arxiv.org/abs/2501.10100)), runs its authors' code,
+unmodified. Its policy training takes no gradient through the world model.
 
 |  | <sub>Super<wbr>Track</sub> | <sub>Super<wbr>Mimic</sub> | <sub>RWM</sub> |
 |---|---:|---:|---:|
 | **fast (to return 0.82)** |  |  |  |
-| [minutes](docs/tasks/lafan1_speed.md), one GPU&nbsp;↓ | 4.13<br><sub>± 0.18</sub> | **3.52**<br><sub>± 0.30</sub> | – |
-| minutes, four GPUs&nbsp;↓ | 1.47<br><sub>± 0.05</sub> | 1.42<br><sub>± 0.09</sub> | – |
-| pose error there, one GPU, mm&nbsp;↓ | **22.4**<br><sub>± 0.7</sub> | 27.0<br><sub>± 1.0</sub> | – |
-| **accurate (3 h)** |  |  |  |
-| [pose error](docs/tasks/lafan1.md), mm&nbsp;↓ | **10.8**<br><sub>± 0.2</sub> | 16.4<br><sub>± 0.3</sub> | – |
-| joint angle error, deg&nbsp;↓ | **2.10**<br><sub>± 0.07</sub> | 2.93<br><sub>± 0.04</sub> | – |
-| return&nbsp;↑ | 0.899<br><sub>± 0.003</sub> | **0.913**<br><sub>± 0.002</sub> | – |
-| failed clips of 40&nbsp;↓ | 0.0<br><sub>± 0.0</sub> | 0.0<br><sub>± 0.0</sub> | – |
-| failed clips, 2 m/s pushes&nbsp;↓ | 21.7<br><sub>± 0.6</sub> | **11.7**<br><sub>± 1.5</sub> | – |
+| [minutes](docs/tasks/lafan1_speed.md) on one GPU&nbsp;↓ | 4.13<br><sub>± 0.18</sub> | **3.52**<br><sub>± 0.30</sub> | <sub>not reach<wbr>ed</sub> |
+| minutes on four GPUs&nbsp;↓ | 1.47<br><sub>± 0.05</sub> | 1.42<br><sub>± 0.09</sub> | – |
+| pose error there, one GPU, mm&nbsp;↓ | **22.4**<br><sub>± 0.7</sub> | 27.0<br><sub>± 1.0</sub> | <sub>not reach<wbr>ed</sub> |
+| **accu<wbr>rate (3 h)** |  |  |  |
+| [pose error](docs/tasks/lafan1.md), mm&nbsp;↓ | **10.8**<br><sub>± 0.2</sub> | 16.4<br><sub>± 0.3</sub> | 52.0<br><sub>± 2.4</sub> |
+| joint angle error, deg&nbsp;↓ | **2.10**<br><sub>± 0.07</sub> | 2.93<br><sub>± 0.04</sub> | 7.33<br><sub>± 0.11</sub> |
+| return&nbsp;↑ | 0.899<br><sub>± 0.003</sub> | **0.913**<br><sub>± 0.002</sub> | 0.578<br><sub>± 0.001</sub> |
+| failed clips of 40&nbsp;↓ | 0.0<br><sub>± 0.0</sub> | 0.0<br><sub>± 0.0</sub> | 16.0<br><sub>± 0.6</sub> |
+| failed clips, pushed at 2 m/s&nbsp;↓ | 21.7<br><sub>± 0.6</sub> | **11.7**<br><sub>± 1.5</sub> | – |
 
-↓: lower is better, ↑: higher. Pose error: the bodies' mean distance to the reference with the root's position removed (root-relative
-MPJPE). MLP world models on A100 40GB SXM4 GPUs, three seeds each. **Bold**: the better value, where the two ranges (mean ± standard
-deviation) do not overlap.
+↓: lower is better, ↑: higher, –: not measured. Pose error: the bodies' mean distance to the reference with the root's position removed
+(root-relative MPJPE). SuperTrack's and SuperMimic's world models are MLPs, RWM's is a recurrent network with an ensemble of five
+heads. A100 40GB SXM4 GPUs, three seeds each. **Bold**: the best value, where its range (mean ± standard deviation) overlaps no other.
+
+- None of **RWM's** three runs reaches return 0.82. Trained on to its stopping point, 7.7 ± 0.5 h, the same three runs have a return of
+  0.607 ± 0.007, 14.4 ± 0.8 failed clips and a pose error of 54.9 ± 3.1 mm. Its setting was chosen at 6.2 h of training, not at 3 h.
+- **Tuning:** SuperTrack had 17 long runs, SuperMimic 18 and RWM 21, four of them with the state it reports. SuperTrack and SuperMimic
+  also had 64 and 63 short runs and code engineered for speed ([details](docs/tasks/lafan1.md#rwm-beside-supertrack-and-supermimic)).
 
 **Nine other tasks.** One measure of accuracy each, the position error wherever a task has one, and the training time to a target where
 both algorithms were timed to one. HDMI's tasks show their success instead.
@@ -403,10 +409,11 @@ Implemented:
 - **XMimic** (the options of [`docs/algorithms/xmimic.md`](docs/algorithms/xmimic.md)): N. Bohlinger, J. Peters. *XMimic and XSoma:
   Learning Humanoid Motion Tracking and Locomotion in Under a Minute.* arXiv preprint, 2026.
   [arXiv:2611.20452](https://arxiv.org/abs/2611.20452) · [code](https://github.com/nico-bohlinger/xmimic)
-- **RWM** (its own code: timed on the G1, being evaluated on LAFAN1): C. Li, A. Krause, M. Hutter. *Robotic World Model: A Neural
+- **RWM** (its own code, on LAFAN1 and in the speed table): C. Li, A. Krause, M. Hutter. *Robotic World Model: A Neural
   Network Simulator for Robust Policy Optimization in Robotics.* arXiv preprint, 2025.
-  [arXiv:2501.10100](https://arxiv.org/abs/2501.10100) · [code](https://github.com/leggedrobotics/rsl_rl_rwm) ·
-  [Isaac Lab tasks](https://github.com/leggedrobotics/robotic_world_model)
+  [arXiv:2501.10100](https://arxiv.org/abs/2501.10100) · [its uncertainty-aware version](https://arxiv.org/abs/2504.16680) ·
+  [code](https://github.com/leggedrobotics/rsl_rl_rwm) · [Isaac Lab tasks](https://github.com/leggedrobotics/robotic_world_model) ·
+  [offline examples](https://github.com/leggedrobotics/robotic_world_model_lite)
 - **RigidFormer:** Z. Dou, M. Guo, H. Wu, D. Roble, T. Stuyck, W. Matusik. *RigidFormer: Learning Rigid Dynamics using
   Transformers.* NeurIPS 2026. [arXiv:2605.09196](https://arxiv.org/abs/2605.09196) ·
   [project page](https://frank-zy-dou.github.io/projects/RigidFormer/)

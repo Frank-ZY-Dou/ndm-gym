@@ -61,6 +61,46 @@ the two ranges (mean ± standard deviation) do not overlap.
 Checkpoints of these configurations' runs on seeds 7-9: [Hugging Face](https://huggingface.co/frankzydou/ndm-gym)
 (`g1_lafan1_tracking/supertrack-mlp-accurate/`, `supermimic-mlp-accurate/`; non-commercial use, as LAFAN1).
 
+### RWM beside SuperTrack and SuperMimic
+
+RWM is the Robotic World Model ([Li et al., 2025](https://arxiv.org/abs/2501.10100)). It runs its authors' code,
+[leggedrobotics/rsl_rl_rwm](https://github.com/leggedrobotics/rsl_rl_rwm/tree/5d9688892099b10b30a2860e2179d5b74f867a8a) v2.0,
+unmodified. This library adds the task through that code's own extension points. The simulator, the data and the scoring are the
+same. The added code is not in this repository yet.
+
+Its world model is a recurrent network with an ensemble of five heads. No gradient passes through it into the policy. The policy
+first learns in the simulator, 1.6 h, while the model is fitted. In the second part it learns from rollouts that the model
+imagines, with a third of its samples still from the simulator.
+
+One A100 40GB SXM4 a run. SuperTrack's and SuperMimic's configurations are the MLP's above, seeds 12-14; RWM has seeds 6-8 ([every
+seed](../../benchmarks/g1_lafan1_tracking/results.md#rwm-beside-supertrack-and-supermimic)). **Bold**: the best value, where its
+range (mean ± standard deviation) overlaps no other.
+
+| | SuperTrack | SuperMimic | RWM | RWM, trained on |
+|---|---|---|---|---|
+| training time | 3 h | 3 h | 3 h | 7.7 ± 0.5 h |
+| normalized return | 0.899 ± 0.003 | **0.913 ± 0.002** | 0.578 ± 0.001 | 0.607 ± 0.007 |
+| failed clips (of 40) | 0.0 ± 0.0 | 0.0 ± 0.0 | 16.0 ± 0.6 | 14.4 ± 0.8 |
+| MPJPE, root-relative (mm) | **10.8 ± 0.2** | 16.4 ± 0.3 | 52.0 ± 2.4 | 54.9 ± 3.1 |
+| joint-angle error (deg) | **2.10 ± 0.07** | 2.93 ± 0.04 | 7.33 ± 0.11 | 7.91 ± 0.14 |
+
+- **How the numbers are read:** SuperTrack's and SuperMimic's are the mean of three evaluations of each run's last checkpoint.
+  RWM's checkpoints, one every 500 iterations of the second part, are evaluated four times each. Its numbers after 3 h lie on the
+  straight line between the checkpoints before and after that time; where its runs stop, they are the mean of the last
+  checkpoint's four evaluations.
+- **RWM's two columns** are the same three runs and belong together. Its setting was chosen at 6.2 h of training, not at 3 h. In
+  the last column it had more time than the other two methods.
+- **Where RWM's runs stop:** at the first checkpoint, from iteration 3,500 of the second part on, at which the best return so far
+  had gained less than 0.01 in the last 1,500 iterations. The rule was fixed beforehand.
+- **From 3 h on** RWM's return rises and fewer clips fail, but the mean pose error grows from 52.0 to 54.9 mm. None of its three
+  runs reaches return 0.82; the best checkpoint has 0.619.
+- **Tuning:** SuperTrack had 17 long runs and SuperMimic 18, of 3 h or a little less. RWM had 21 of about 6.2 h, four of them with
+  the state it reports, and a shorter one. In the other 17 its network also read the robot's position and heading, which its
+  authors' examples leave out. SuperTrack and SuperMimic also had 64 and 63 short runs, tests with several seeds, a new start from
+  BlinkMimic's released recipe, and faster code: their 3 h hold about five times the iterations of their own earlier code.
+- **What the numbers say:** they describe these implementations at these budgets on the training clips. They do not rank the
+  algorithms. A failed clip's pose and joint-angle errors are means up to the failure.
+
 ### The RigidFormer beside the MLP
 
 RigidFormer: the small RigidFormer's configurations, 3 h each on one A100 40GB SXM4, seeds 12-14, beside the MLP's; the four

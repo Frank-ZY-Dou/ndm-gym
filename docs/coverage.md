@@ -15,7 +15,7 @@ this repository yet.
 | XMimic | [nico-bohlinger/xmimic](https://github.com/nico-bohlinger/xmimic) | its changes as options; its own code timed |
 | ∇Mimic (NablaMimic) | [sailab-ai/NablaMimic](https://github.com/sailab-ai/NablaMimic) | its own code timed |
 | ∇PO (NablaPO) | [sailab-ai/NablaPO](https://github.com/sailab-ai/NablaPO) | its own code timed; the hand tasks as a task family for it on NablaEngine ([contributed](https://github.com/Frank-ZY-Dou/ndm-gym/pull/23)) |
-| RWM | [leggedrobotics/rsl_rl_rwm](https://github.com/leggedrobotics/rsl_rl_rwm), [robotic_world_model](https://github.com/leggedrobotics/robotic_world_model), [robotic_world_model_lite](https://github.com/leggedrobotics/robotic_world_model_lite) | its own code timed (its step on [the G1](speed.md#rwms-step) and on [four more tasks](speed.md#rwm-on-four-more-tasks)); its training through `--algo rwm` *(ongoing)* |
+| RWM | [leggedrobotics/rsl_rl_rwm](https://github.com/leggedrobotics/rsl_rl_rwm), [robotic_world_model](https://github.com/leggedrobotics/robotic_world_model), [robotic_world_model_lite](https://github.com/leggedrobotics/robotic_world_model_lite) | its own code: its step on [the G1](speed.md#rwms-step) and on [four more tasks](speed.md#rwm-on-four-more-tasks), [its result on LAFAN1](tasks/lafan1.md#rwm-beside-supertrack-and-supermimic); `--algo rwm` *(ongoing)* |
 | RigidFormer | [paper](https://arxiv.org/abs/2605.09196) | world-model backbone and [multi-body contact with CEM planning](multibody_contact.md) |
 | DiffMimic | [paper](https://arxiv.org/abs/2304.03274) | its demonstration replay as an option (`--st_ref_replay`) |
 | NeRD | [NVlabs/neural-robot-dynamics](https://github.com/NVlabs/neural-robot-dynamics) | NeRD-style world model *(ongoing)* |
