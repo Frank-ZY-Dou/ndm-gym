@@ -59,8 +59,8 @@ def striking_point(model: mujoco.MjModel, goal_poses: list[np.ndarray]) -> np.nd
 def speed_down(model: mujoco.MjModel, data: mujoco.MjData, point_local: np.ndarray) -> float:
     """The downward speed of a point fixed in the tool (m/s), from the tool's motion."""
     body = model.body("tool").id
-    vel = np.zeros(6)  # angular, then linear, at the body's origin, in the world frame
-    mujoco.mj_objectVelocity(model, data, mujoco.mjtObj.mjOBJ_BODY, body, vel, 0)
+    vel = np.zeros(6)  # angular, then linear, at the body's frame origin (mjOBJ_XBODY; mjOBJ_BODY's is the centre of mass), in the world frame
+    mujoco.mj_objectVelocity(model, data, mujoco.mjtObj.mjOBJ_XBODY, body, vel, 0)
     r = data.xmat[body].reshape(3, 3) @ point_local
     return float(-(vel[3:] + np.cross(vel[:3], r))[2])
 
@@ -93,12 +93,22 @@ class Strikes:
         return any(start <= s["step"] <= end and s["speed"] >= v_min and s["impulse"] >= j_min for s in self.strikes)
 
 
+def check_strike_goals(strike_goals) -> None:
+    """Two strike goals next to each other would share their spans, and one strike could strike both: refused."""
+    g = sorted(strike_goals)
+    if any(b - a < 2 for a, b in zip(g, g[1:])):
+        raise ValueError(f"strike goals must be at least two goals apart, got {g}")
+
+
 def strike_goal_spans(goal_steps: list[int], steps: int, strike_goals) -> dict[int, tuple[int, int]]:
-    """For each strike goal that became current, the control steps from the one that reached the goal before it to the one
-    that reached the goal after it (or the episode's last step): the head may meet the nail just before or just after the
-    strike goal's pose. ``goal_steps``: the control step at which each goal was reached, counting steps from 1."""
+    """For each strike goal that became current, the control steps while it or the goal after it is current: from the
+    step after the one that reached the goal before it, to the one that reached the goal after it (or the episode's last
+    step). The head may meet the nail just before or just after the strike goal's pose. A step belongs to the goal current
+    at its start, as in training (``ndm_gym.tasks.sharpa_tool``). ``goal_steps``: the control step at which each goal was
+    reached, counting steps from 1."""
+    check_strike_goals(strike_goals)
     return {
-        g: (goal_steps[g - 1] if 0 < g <= len(goal_steps) else 0, goal_steps[g + 1] if g + 1 < len(goal_steps) else steps)
+        g: (goal_steps[g - 1] + 1 if 0 < g <= len(goal_steps) else 0, goal_steps[g + 1] if g + 1 < len(goal_steps) else steps)
         for g in strike_goals
         if g <= len(goal_steps)
     }

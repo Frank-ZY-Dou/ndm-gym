@@ -17,12 +17,11 @@ policy: each control step's impulse on the nail and the striking point's downwar
 a strike goal is struck by a strike at least v_min (1 m/s) fast and J_min (the tool's mass times 1 m/s) strong
 (``Strikes.struck_between``) between the goals before and after it. Each episode reports DexToolBench's goal fraction,
 the goal fraction with each strike required (its goals up to the first strike goal reached without a strike; the
-README's force success), and the strike goals struck. The goals advance as DexToolBench's, without the gate, so the
-first fraction is DexToolBench's. A policy that does not see the strike gets the other two from the same episodes. A
-policy trained with ``--strike`` sees the strike in its observation (the strike table's geometry) and swings when the
-gate holds the next goal back, so its episodes are run again with the gate on (``gated_episodes``), and the other two
-come from those; strike.py's measure still decides what counts there, so a hit the task's rule took but
-``Strikes.struck_between`` does not stops the count at its strike goal. Writes one JSON with every episode's
+README's force success), and the strike goals struck. The goals advance as DexToolBench's, without the gate, and all
+three come from these episodes for every policy, so that they compare alike. A policy trained with ``--strike`` sees the
+strike in its observation (the strike table's geometry) and swings again when the gate holds the next goal back, so its
+episodes are also run with the gate on (``gated_episodes``); their two strike measures are reported apart
+(``gated_mean_goal_pct_with_strikes``, ``gated_strike_goals_struck``), still decided by strike.py. Writes one JSON with every episode's
 goals, end, nail impulse and strike measures (``--out``, or printed).
 
 Run: ``python -m ndm_gym.evaluate_sharpa --ckpt logs/<run>/last.pt --episodes 10``
@@ -166,25 +165,29 @@ def main():
         return eps
 
     eps = rollout(gate=False, record=a.record)  # DexToolBench's goal advance: its goal fraction
-    # with strikes required: a policy trained with --strike sees the gate, and strikes when it holds the next goal back, so
-    # its episodes are run again with the gate on; strike.py's measure still decides what counts. Any other policy does not
-    # see the gate, so its gated episodes would be the same up to the first missed strike: its ungated episodes are used.
+    # with strikes required, the comparison for every policy comes from these ungated episodes: the first strike goal reached
+    # without a strike ends the count. A policy trained with --strike sees the gate and can swing again when it holds the
+    # next goal back, so its episodes are also run with the gate on, reported apart (gated_*); strike.py's measure still
+    # decides what counts. Other policies do not see the gate (its observation comes with --strike).
     gated = rollout(gate=True, record=a.record and a.record.replace(".npz", "_gated.npz")) if strike is not None and trained_strike else None
     row = {"ckpt": a.ckpt, "iteration": ck.get("iteration"), "sim_steps": ck.get("sim_steps"), "tool": args.tool, "task": args.task, "algo": args.algo, "scene": scene,
            "goals": G, "tolerance": a.tolerance, "train_tolerance": ck.get("tol"), "trained_with_strike": trained_strike,
            "mean_goal_pct": float(np.mean([e["goal_pct"] for e in eps]))}  # fmt: skip
     if strike is not None:
-        req = gated if gated is not None else eps  # the episodes whose strikes are required
         row |= {"strike_goals": list(meas.strike.goals), "j_min_Ns": meas.j_min, "v_min_m_s": strike.V_MIN,
-                "with_strikes_from": "gated episodes" if gated is not None else "the same episodes",
-                "mean_goal_pct_with_strikes": float(np.mean([e["goal_pct_with_strikes"] for e in req])),
-                "strike_goals_struck": int(sum(e["strike_goals_struck"] for e in req)), "strike_goals_total": len(meas.strike.goals) * n}  # fmt: skip
+                "mean_goal_pct_with_strikes": float(np.mean([e["goal_pct_with_strikes"] for e in eps])),
+                "strike_goals_struck": int(sum(e["strike_goals_struck"] for e in eps)), "strike_goals_total": len(meas.strike.goals) * n}  # fmt: skip
+        if gated is not None:  # the gate on: not comparable with the policies that cannot see it
+            row |= {"gated_mean_goal_pct_with_strikes": float(np.mean([e["goal_pct_with_strikes"] for e in gated])),
+                    "gated_strike_goals_struck": int(sum(e["strike_goals_struck"] for e in gated))}  # fmt: skip
     row["episodes"] = eps
     if gated is not None:
         row["gated_episodes"] = gated
     summary = f"mean_goal_pct {row['mean_goal_pct']:.1f}"
     if strike is not None:
         summary += f" with_strikes {row['mean_goal_pct_with_strikes']:.1f} struck {row['strike_goals_struck']}/{row['strike_goals_total']}"
+        if gated is not None:
+            summary += f" gated: with_strikes {row['gated_mean_goal_pct_with_strikes']:.1f} struck {row['gated_strike_goals_struck']}"
     print(json.dumps(row, indent=1) if a.out is None else summary, flush=True)
     if a.out:
         os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)

@@ -64,9 +64,12 @@ def replay(ep: dict, extra: tuple = ()) -> "strike.Strikes":
 
 
 def test_goals_with_strikes():
-    # strike goals 2 and 5 of 8; a strike goal's span runs from the goal before it to the goal after it
-    assert strike.strike_goal_spans([10, 20, 30, 40, 50, 60], 70, (2, 5)) == {2: (20, 40), 5: (50, 70)}
-    assert strike.strike_goal_spans([10, 20], 25, (2, 5)) == {2: (20, 25)}  # goal 2 current, goal 5 never
+    # strike goals 2 and 5 of 8; a strike goal's span runs while it or the goal after it is current: from the step after the
+    # one that reached the goal before it, as training assigns a step to the goal current at its start
+    assert strike.strike_goal_spans([10, 20, 30, 40, 50, 60], 70, (2, 5)) == {2: (21, 40), 5: (51, 70)}
+    assert strike.strike_goal_spans([10, 20], 25, (2, 5)) == {2: (21, 25)}  # goal 2 current, goal 5 never
+    with pytest.raises(ValueError, match="two goals apart"):  # adjacent strike goals would share their spans
+        strike.strike_goal_spans([10, 20, 30, 40], 50, (2, 3))
     assert strike.goals_with_strikes(8, {2: True, 5: True}, (2, 5)) == 8
     assert strike.goals_with_strikes(8, {2: True, 5: False}, (2, 5)) == 6  # goals 0-5: goal 6 waits for goal 5's strike
     assert strike.goals_with_strikes(8, {2: False, 5: True}, (2, 5)) == 3
@@ -132,6 +135,32 @@ def test_impulse_matches_momentum_and_physics_step():
     assert 0.9 * mass * speed < coarse < 2.0 * mass * speed
     assert fine == pytest.approx(coarse, rel=0.05)
     assert drop(1 / 240, 2 * speed) == pytest.approx(2 * coarse, rel=0.1)
+
+
+def test_speed_down_is_the_points_velocity():
+    """speed_down is the downward velocity of the point itself (mj_jac there), for a tool whose centre of mass is off its
+    body's origin and that turns: the centre of mass's velocity plus the turn about the origin would be off by
+    omega x (R ipos)."""
+    xml = SCENE.format(dt=1 / 240).replace(
+        '<geom name="head" type="box" size="0.02 0.02 0.02" mass="0.3"/>',
+        '<geom name="head" type="box" size="0.02 0.02 0.02" pos="0.07 0 0" mass="0.3"/>'
+        '<geom name="handle" type="box" size="0.1 0.01 0.01" pos="-0.05 0 0" mass="0.05"/>',
+    )
+    model = mujoco.MjModel.from_xml_string(xml)
+    data = mujoco.MjData(model)
+    assert np.linalg.norm(model.body_ipos[model.body("tool").id]) > 0.03
+    rng = np.random.default_rng(0)
+    q = rng.standard_normal(4)
+    data.qpos[3:7] = q / np.linalg.norm(q)
+    data.qvel[:3] = (0.2, -0.1, -0.5)
+    data.qvel[3:6] = (1.0, 10.0, -2.0)  # turning fast about y, as a swung hammer does
+    mujoco.mj_forward(model, data)
+    body = model.body("tool").id
+    for point in (np.array([0.09, 0.0, -0.02]), np.array([-0.15, 0.01, 0.0])):
+        world = data.xpos[body] + data.xmat[body].reshape(3, 3) @ point
+        jacp = np.zeros((3, model.nv))
+        mujoco.mj_jac(model, data, jacp, None, world, body)
+        assert strike.speed_down(model, data, point) == pytest.approx(-(jacp @ data.qvel)[2], abs=1e-9)
 
 
 def test_resting_weight_is_not_a_strike():

@@ -192,6 +192,8 @@ class ToolTask:
         if strike is not None:
             if not strike.goals or max(strike.goals) >= self.num_goals or min(strike.goals) < 0 or strike.j_min <= 0:
                 raise ValueError(f"strike goals within the task's {self.num_goals} goals and J_min > 0, got {strike}")
+            if any(b - a < 2 for a, b in zip(sorted(strike.goals), sorted(strike.goals)[1:])):
+                raise ValueError(f"strike goals at least two goals apart (adjacent ones would share a strike), got {strike.goals}")
             pad[[g + 1 for g in strike.goals]] = True
         self.is_strike, self.gated = pad[1:], pad[:-1]  # (G + 1,), indexed by g
         self.in_seg = self.is_strike | self.gated

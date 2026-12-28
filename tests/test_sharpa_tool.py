@@ -409,3 +409,26 @@ def test_interaction_count_across_resume(tmp_path, monkeypatch):
     with open(tmp_path / "train_log.csv") as f:
         logged = [int(float(r["sim_steps"])) for r in csv.DictReader(f)]
     assert logged == [(w + 1) * n, (w + 2) * n, (2 * w + 3) * n, (2 * w + 4) * n]
+    # a checkpoint from before sim_steps counted every warmup cannot be resumed: how many warmups it left out is unknown
+    old = torch.load(last, weights_only=False)
+    del old["sim_steps_with_warmup"]
+    torch.save(old, tmp_path / "old.pt")
+    with pytest.raises(ValueError, match="predates counting every warmup"):
+        train_sharpa.main([*base, "--iterations", "6", "--resume", str(tmp_path / "old.pt")])
+
+
+def test_log_line_keeps_counts_whole():
+    """train_log.csv writes the iteration and sim_steps whole, at the scale of a 40,000-iteration run of 2,048 worlds."""
+    from ndm_gym.train_sharpa import LOG_COLUMNS, log_line
+
+    row = [0.5] * len(LOG_COLUMNS)
+    row[LOG_COLUMNS.index("iteration")], row[LOG_COLUMNS.index("sim_steps")] = 40_064, 82_051_072
+    cells = dict(zip(LOG_COLUMNS, log_line(row).split(","), strict=True))
+    assert cells["iteration"] == "40064" and cells["sim_steps"] == "82051072" and cells["lr"] == "0.5"
+
+
+def test_adjacent_strike_goals_are_refused(setup):
+    _, _, task = setup
+    spec = StrikeSpec((0.05, 0.0, -0.01), (0.1, 0.55, 0.61), (1, 2), 0.08)
+    with pytest.raises(ValueError, match="two goals apart"):
+        ToolTask(task.scene, task.kin, GOALS, task.cfg, tolerance=0.02, strike=spec)

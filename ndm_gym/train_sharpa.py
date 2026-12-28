@@ -39,6 +39,14 @@ TOOLS, TASKS = ("claw_hammer", "mallet_hammer"), ("swing_down", "swing_side")
 LOG_COLUMNS = ("iteration", "wall_h", "sim_steps", "wm_loss", "pi_loss", "v_loss", "imag_r", "pi_gradnorm", "imag_survival", "sim_r",
                "goal_frac", "lifted_frac", "ep_len", "term_frac", "goals_per_kstep", "nail_steps", "struck_per_kstep", "imp_recall", "imp_false_pos",
                "imp_err_jmin", "tol", "it_per_s", "lr")  # fmt: skip
+INT_COLUMNS = ("iteration", "sim_steps")  # written whole: a count of 82,051,072 is not 8.20511e+07
+
+
+def log_line(row) -> str:
+    """A train_log.csv row: the counts as integers, the rest to six significant digits."""
+    return ",".join(f"{int(x):d}" if k in INT_COLUMNS else f"{x:.6g}" for k, x in zip(LOG_COLUMNS, row, strict=True))
+
+
 # ndm_gym.train's defaults that this training replaces
 SHARPA_DEFAULTS = {"algo": "supermimic", "num_envs": 4096, "iterations": 20_000, "lr_decay_iters": 20_000, "buffer_steps": 256,
                    "warmup_steps": 32, "wm_only_iters": 300, "horizon": 16, "goal_frames": 3, "wm_hidden": [1024, 1024, 1024],
@@ -196,6 +204,9 @@ def main(argv: list[str] | None = None):
     log_path, header = os.path.join(args.log_dir, "train_log.csv"), ",".join(LOG_COLUMNS)
     resume_ck = torch.load(args.resume, map_location=dev, weights_only=False) if args.resume else None
     if resume_ck is not None:
+        if not resume_ck.get("sim_steps_with_warmup", False):
+            raise ValueError("--resume: the checkpoint predates counting every warmup in sim_steps, which cannot be recovered "
+                             "if it was resumed before; start a new run")  # fmt: skip
         for k in RESUME_MATCH:
             ran = resume_ck["args"][k] if k in resume_ck["args"] else RESUME_ADDED[k]
             if ran != getattr(args, k):
@@ -227,9 +238,6 @@ def main(argv: list[str] | None = None):
         task.tol.fill_(tol)
         tol_changed = resume_ck["tol_changed"]
         sim_steps = resume_ck["sim_steps"]
-        if not resume_ck.get("sim_steps_with_warmup", False):  # an older checkpoint: iteration x N, its one warmup left out
-            sim_steps += resume_ck["args"]["warmup_steps"] * N
-            print(f"--resume: the checkpoint's sim_steps left out its warmup; counting it: {sim_steps}", flush=True)
         del resume_ck
     buffer = ReplayBuffer(args.buffer_steps, args.num_envs, dev, fields=replay_fields(task), priorities=False)
     buffer.window_keys = WINDOW_KEYS
@@ -297,7 +305,7 @@ def main(argv: list[str] | None = None):
                 1000 * a["struck"] / a["steps"],
                 *algo.imp_stats.tolist(),
             ]
-            log_f.write(",".join(f"{x:.6g}" for x in row) + "\n")
+            log_f.write(log_line(row) + "\n")
             log_f.flush()
             print(" ".join(f"{k}={x:.4g}" for k, x in zip(LOG_COLUMNS, row, strict=True)), flush=True)
             if sim.contact_overflow():
