@@ -17,3 +17,7 @@ from .door_supertrack import DoorSuperTrack  # noqa: E402
 from .door_supermimic import DoorSuperMimic  # noqa: E402
 
 DOOR_ALGOS = {"residual": DoorResidual, "supertrack": DoorSuperTrack, "supermimic": DoorSuperMimic}
+
+from .wuji_pen_spin_algos import PenSuperMimic, PenSuperTrack  # noqa: E402
+
+WUJI_PEN_SPIN_ALGOS = {"hand-supertrack": PenSuperTrack, "hand-supermimic": PenSuperMimic}
