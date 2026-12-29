@@ -4,7 +4,8 @@ without a collision candidate between two props or a prop and the ground, no wor
 steps from HDMI's resets, the props' solved accelerations zero and platform0 carrying the robot; and every task's
 candidate pairs with the filter equal to those without it minus the prop-prop and prop-ground pairs, which carry no
 contact outside topple; wmbench/speed_hoi.py's physics scene placed at the clip's frame 0 (hdmi_sim.place_scene). Each
-simulation is a process of this file (``--worker``); marked slow, needs a GPU, Isaac Lab and the converted HDMI clips."""
+simulation is a process of this file (``--worker``); marked slow, needs a GPU, Isaac Lab and the converted HDMI clips.
+speed_hoi.py's contact setting, on stand-ins for the simulator (needs Isaac Lab's packages)."""
 
 import argparse
 import importlib.util
@@ -121,6 +122,49 @@ def test_solid_prop_boxes():
     turned.shape_transform[boxes[0]] = wp.transform((0.1, 0.2, 0.3), (0.3826834, 0.0, 0.0, 0.9238795))
     with pytest.raises(RuntimeError, match="not upright"):
         solid_prop_boxes(turned, pa)
+
+
+@needs_isaaclab
+def test_speed_hoi_contact_manifold(monkeypatch, capsys):
+    """speed_hoi's --sim_contact_manifold: off by default, handed to every simulator that --mode physics and env set up, refused for
+    the world model's step; and make_hdmi_sim's settings with it are those without it but for MuJoCo-Warp's multiccd."""
+    from contextlib import nullcontext
+
+    import ndm_gym.core.nets as nets
+    import ndm_gym.sim.rigid.hdmi_sim as hs
+    from ndm_gym.wmbench import speed_hoi
+
+    one, many = (hs.make_hdmi_sim("cpu", substeps=4, contact_manifold=m).physics.solver_cfg.to_dict() for m in (False, True))
+    assert (one.pop("enable_multiccd"), many.pop("enable_multiccd")) == (False, True) and one == many
+    assert (one["nconmax"], one["njmax"]) == (192, 500)
+
+    class Enough(Exception):
+        pass
+
+    asked = []
+
+    def make(device, substeps=1, contact_manifold=False):
+        asked.append((substeps, contact_manifold))
+        if len(asked) == 2:  # the launcher's and the scene's
+            raise Enough
+        return None
+
+    monkeypatch.setattr(hs, "make_hdmi_sim", make)
+    monkeypatch.setattr(speed_hoi, "launch_simulation", lambda cfg, args: nullcontext())
+    monkeypatch.setattr(nets, "AMP_DTYPE", nets.AMP_DTYPE)
+    monkeypatch.setattr(torch.backends.cuda.matmul, "allow_tf32", torch.backends.cuda.matmul.allow_tf32)
+    base = ["speed_hoi", "--task", "move_suitcase", "--out", "o.csv", "--mode"]
+    for mode, substeps in (("physics", 4), ("env", 1)):
+        for more, manifold in (([], False), (["--sim_contact_manifold"], True)):
+            asked.clear()
+            monkeypatch.setattr(sys, "argv", base + [mode, *more])
+            with pytest.raises(Enough):
+                speed_hoi.main()
+            assert asked == [(substeps, manifold)] * 2, mode
+    monkeypatch.setattr(sys, "argv", base + ["ndm", "--sim_contact_manifold"])
+    with pytest.raises(SystemExit):
+        speed_hoi.parse_args()
+    assert "--sim_contact_manifold sets the simulator" in capsys.readouterr().err
 
 
 def place_worker(task: str, out: str):

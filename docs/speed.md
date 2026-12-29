@@ -37,10 +37,11 @@ planning, with each number to be read against the hardware and timing scope stat
 
 ### RWM's step
 
-RWM's world model is timed with its authors' code,
+RWM's world model is timed with its authors' code, unmodified:
 [leggedrobotics/rsl_rl_rwm](https://github.com/leggedrobotics/rsl_rl_rwm/tree/5d9688892099b10b30a2860e2179d5b74f867a8a)
-(BSD-3-Clause), unmodified: one step of 4,096 G1s from the state and the action to the next state, on one A100 40GB SXM4
-with an Intel Xeon Platinum 8357B. It is 3.67 times faster than Steel (4.69 ms).
+(BSD-3-Clause) at commit `5d9688892` of 7 December 2026. The tag `rwm-v2.0` has moved to a newer commit since. One step takes
+4,096 G1s from the state and the action to the next state, on one A100 40GB SXM4 with an Intel Xeon Platinum 8357B. It is
+3.67 times faster than Steel (4.69 ms).
 
 |  | <sub>the authors' step:<br>the tables' numbers</sub> | <sub>the robot's pose<br>moved too</sub> |
 |---|---:|---:|

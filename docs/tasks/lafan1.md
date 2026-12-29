@@ -66,9 +66,10 @@ Checkpoints of these configurations' runs on seeds 7-9: [Hugging Face](https://h
 ### RWM beside SuperTrack and SuperMimic
 
 RWM is the Robotic World Model ([Li et al., 2025](https://arxiv.org/abs/2501.10100)). It runs its authors' code,
-[leggedrobotics/rsl_rl_rwm](https://github.com/leggedrobotics/rsl_rl_rwm/tree/5d9688892099b10b30a2860e2179d5b74f867a8a) v2.0,
-unmodified. This library adds the task through that code's own extension points. The simulator, the data and the scoring are the
-same. The added code is not in this repository yet.
+[leggedrobotics/rsl_rl_rwm](https://github.com/leggedrobotics/rsl_rl_rwm/tree/5d9688892099b10b30a2860e2179d5b74f867a8a) at
+commit `5d9688892` of 7 December 2026, unmodified. The tag `rwm-v2.0` has moved to a newer commit since. This library adds the
+task through that code's own extension points. The simulator, the data and the scoring are the same. The added code is not in
+this repository yet.
 
 Its world model is a recurrent network with an ensemble of five heads. No gradient passes through it into the policy. The policy
 first learns in the simulator, 1.6 h, while the model is fitted. In the second part it learns from rollouts that the model

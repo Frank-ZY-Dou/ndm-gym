@@ -173,7 +173,7 @@ The world models of the configurations above step the scene in place of the simu
 | Transformer | 16.5 | 16.5 |
 
 One A100 40GB SXM4, 4,096 pairs, not engineered. The simulator, Isaac Lab with MuJoCo Warp, makes 0.308 million robot-steps per second
-([details](../../benchmarks/ndm_speed/results.md#both-algorithms-beside-the-simulator)).
+([details and commands](../../benchmarks/ndm_speed/results.md#both-algorithms-beside-the-simulator)).
 
 ## Setup
 

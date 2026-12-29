@@ -9,6 +9,7 @@ import importlib.util
 import os
 import re
 import subprocess
+import sys
 
 import pytest
 
@@ -391,6 +392,40 @@ def test_two_g1s_and_hdmis_scenes_are_the_same_everywhere():
     front, speed = (" ".join(read(page).split()) for page in ("README.md", "docs/speed.md"))
     assert "16.5 times faster than the simulator's for two G1s and 6.3 times for HDMI's scenes, the same for both algorithms" in front
     assert f"from {spans[0]} (SuperTrack) and from {spans[1]} (SuperMimic)" in speed and "29.1x and 29.6x Isaac Lab with MuJoCo Warp" in speed
+
+
+@pytest.mark.skipif(importlib.util.find_spec("isaaclab") is None, reason="speed_pair.py and speed_hoi.py import Isaac Lab's packages")
+def test_the_commands_of_two_g1s_and_hdmis_scenes(monkeypatch):
+    """The results page's commands, run by bash with a function in python's place that prints what it is given: one for every number of the
+    section, read by the programs' own parsers, with the counts, the networks, the paths and the contact setting that the section names."""
+    from ndm_gym.wmbench import speed_hoi, speed_pair
+
+    text = read("benchmarks/ndm_speed/results.md")
+    block = re.search(r"^```bash\n(.*?)^```", text[text.index("\n## Both algorithms beside the simulator\n") :], re.M | re.S).group(1)
+    given = subprocess.run(["bash", "-euc", 'python() { printf "%s\\n" "$@" ""; }\n' + block], capture_output=True, text=True, check=True).stdout
+    got = []
+    for module, words in ((run[1], run[2:]) for run in map(str.splitlines, given.rstrip("\n").split("\n\n"))):
+        monkeypatch.setattr(sys, "argv", [module, *words])
+        a = {"ndm_gym.wmbench.speed_pair": speed_pair, "ndm_gym.wmbench.speed_hoi": speed_hoi}[module].parse_args()
+        assert (a.num_envs, a.warmup, a.warm_seconds, a.steps, a.repeats, a.amp) == (4096, 20, 1.0, 200, 3, "bf16"), words
+        path = (a.compile, a.inference_copy, a.fused, a.rf_attention, a.rf_kernels)
+        if module.endswith("pair"):
+            assert (a.pair, a.single, a.replay, a.grad_horizon) == ("data/interhuman/interhuman_1566.npz", False, None, 0), words
+            got.append(("two G1s", a.mode) if a.mode == "physics" else ("two G1s", a.wm_args, path))
+        elif a.mode == "physics":
+            got.append((a.task, a.mode, a.sim_contact_manifold))
+        else:
+            sizes = a.hidden if a.backbone == "mlp" else [a.rf_dim, a.rf_layers, a.rf_heads, a.rf_registers]
+            got.append((a.task, a.kind, a.backbone, sizes, path))
+    mlp = ("reduce-overhead", "bf16", True, "token", "none")  # a bf16 copy with the fused step; the attention is the Transformer's only
+    transformer = ("reduce-overhead", "amp", True, "token", "whole")  # one kernel, from fp32 parameters
+    want = [("two G1s", "physics"), ("two G1s", "--config two-g1-supertrack", mlp), ("two G1s", "--config two-g1-supermimic", mlp),
+            ("two G1s", "--config two-g1-supertrack-rf", transformer), ("two G1s", "--config two-g1-supermimic-rf", transformer)]  # fmt: skip
+    for task in ("move_suitcase", "open_door-feet", "truman"):
+        want += [(task, "physics", True), (task, "physics", False)]
+        for kind in ("accel", "increment"):
+            want += [(task, kind, "mlp", [2048, 2048, 2048], mlp), (task, kind, "rigidformer", [128, 3, 4, 2], transformer)]
+    assert sorted(map(str, got)) == sorted(map(str, want)) and len(got) == 23
 
 
 def test_rwms_speed_on_four_more_tasks():

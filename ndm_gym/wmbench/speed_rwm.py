@@ -1,10 +1,10 @@
 """Throughput of RWM's world model in its authors' own code: the step that their training takes in imagination, timed as
 ``speed_pair.py --single --mode ndm --replay`` times this library's world models.
 
-One call is ``RecurrentDynamics.step`` of https://github.com/leggedrobotics/rsl_rl_rwm (BSD-3-Clause) at its release rwm-v2.0, the commit
-below; their ``MBPOPPO`` calls it for every imagined step. Nothing of their code is copied here: --rsl_rl_rwm names a checkout, and anything
-but an unchanged one of that commit is refused. The step runs as it does there: in inference mode, with PyTorch's default precision, nothing
-compiled, the network in the mode that their training leaves it in.
+One call is ``RecurrentDynamics.step`` of https://github.com/leggedrobotics/rsl_rl_rwm (BSD-3-Clause) at the commit below, of 7 December
+2026; the tag rwm-v2.0 has moved to a newer commit since. Their ``MBPOPPO`` calls it for every imagined step. Nothing of their code is copied
+here: --rsl_rl_rwm names a checkout, and anything but an unchanged one of that commit is refused. The step runs as it does there: in inference
+mode, with PyTorch's default precision, nothing compiled, the network in the mode that their training leaves it in.
 
 A step goes from the state and the action to the next state, as in the other rows. The state is 68 numbers of the G1, seen from the robot
 as in the authors' examples: the root's height, the direction of gravity, the joint angles, the root's linear and angular velocity, the
@@ -66,7 +66,7 @@ from ndm_gym.state import STATE_DIM as RECORDED_DIM
 from ndm_gym.wmbench.speed_pair import gpu_driver, replay_schedule, replay_windows, segment_lengths, timed_segments
 
 COLUMNS = "pair,mode,envs,robots,steps,seconds,robot_steps_per_s,pair_steps_per_s,ms_per_step,amp,gpu,driver,peak_mem_gb,detail"  # speed_pair's
-COMMIT = "5d9688892099b10b30a2860e2179d5b74f867a8a"  # leggedrobotics/rsl_rl_rwm, its release rwm-v2.0
+COMMIT = "5d9688892099b10b30a2860e2179d5b74f867a8a"  # leggedrobotics/rsl_rl_rwm, 7 December 2026
 PARTS = (1, 3, NUM_J, 3, 3, NUM_J)  # the state's parts, in the order named above
 STATE_DIM, NUM_LABELS = sum(PARTS), 1  # the label: the termination
 NETWORK = {"rnn_type": "gru", "rnn_hidden_dim": 256, "rnn_num_layers": 2, "hidden_dims": (128,), "label_hidden_dims": (128,)}  # their G1 examples'
@@ -78,7 +78,7 @@ NEW = 0.625
 
 def parse_args(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    p.add_argument("--rsl_rl_rwm", type=str, required=True, help="a checkout of github.com/leggedrobotics/rsl_rl_rwm at its release rwm-v2.0")
+    p.add_argument("--rsl_rl_rwm", type=str, required=True, help=f"a checkout of github.com/leggedrobotics/rsl_rl_rwm at commit {COMMIT}")
     p.add_argument("--checkpoint", type=str, default=None, help="a checkpoint of the authors' trainer, whose world model is timed (with --replay)")
     p.add_argument("--replay", type=str, default=None, help="the recorded windows, as speed_pair's --replay")
     p.add_argument("--fresh", action="store_true", help="new weights instead of --checkpoint's and, without --replay, drawn states and setpoints")
@@ -125,7 +125,10 @@ def authors_code(checkout: str) -> str:
         return r.stdout.strip()
 
     if git("rev-parse", "HEAD") != COMMIT or not os.path.samefile(git("rev-parse", "--show-toplevel"), checkout):
-        raise ValueError(f"--rsl_rl_rwm {checkout}: not a checkout of github.com/leggedrobotics/rsl_rl_rwm at {COMMIT}")
+        raise ValueError(
+            f"--rsl_rl_rwm {checkout}: not a checkout of github.com/leggedrobotics/rsl_rl_rwm at {COMMIT}; in a clone of it, run: "
+            f"git checkout {COMMIT}"
+        )
     changed = git("status", "--porcelain")
     if changed:
         raise ValueError(f"--rsl_rl_rwm {checkout} is changed: {changed.splitlines()[0]}")

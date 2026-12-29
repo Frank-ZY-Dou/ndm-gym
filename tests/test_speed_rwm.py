@@ -12,8 +12,8 @@
 - the device: one with a number becomes the current one before anything is loaded;
 - what is refused.
 
-What needs the authors' code runs in processes of its own (NDM_RWM_V2_RSL_RL names a checkout of github.com/leggedrobotics/rsl_rl_rwm at its release
-rwm-v2.0, else these tests are skipped).
+What needs the authors' code runs in processes of its own (NDM_RWM_V2_RSL_RL names a checkout of github.com/leggedrobotics/rsl_rl_rwm at commit
+5d9688892099, else these tests are skipped).
 """
 
 from __future__ import annotations
@@ -536,15 +536,17 @@ def test_a_device_with_a_number_becomes_the_current_one(device, current, monkeyp
 
 
 def test_other_code_is_refused(tmp_path):
-    """No checkout, another commit, a changed file, another rsl_rl: the row names the authors' release, so nothing else may run."""
+    """No checkout, another commit, a changed file, another rsl_rl: the row names the authors' commit, so nothing else may run; the refusal
+    says how to check it out (the authors' tag moves)."""
     from ndm_gym.wmbench.speed_rwm import authors_code
 
     git = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-C", str(tmp_path / "other")]
     (tmp_path / "other").mkdir()
     subprocess.run([*git[:-2], "init", "-q", git[-1]], check=True)
     subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "another"], check=True)
-    with pytest.raises(ValueError, match="not a checkout of github.com/leggedrobotics/rsl_rl_rwm at 5d9688892099"):
+    with pytest.raises(ValueError, match="not a checkout of github.com/leggedrobotics/rsl_rl_rwm at 5d9688892099") as refused:
         authors_code(str(tmp_path / "other"))
+    assert str(refused.value).endswith("run: git checkout 5d9688892099b10b30a2860e2179d5b74f867a8a")
     with pytest.raises(ValueError, match="--rsl_rl_rwm .*missing"):
         authors_code(str(tmp_path / "missing"))
     _run(f"""

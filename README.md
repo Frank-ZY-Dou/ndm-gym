@@ -673,7 +673,7 @@ MIT ([`LICENSE`](LICENSE)).
   and its Geno model included; none of its code is copied. Its networks were trained on LAFAN1-resolved (LAFAN1,
   CC BY-NC-ND 4.0), which is not redistributed; the render of its model is in [NOTICE](NOTICE).
 - **RWM's code,** [leggedrobotics/rsl_rl_rwm](https://github.com/leggedrobotics/rsl_rl_rwm) (BSD-3-Clause), runs unmodified from the user's
-  own checkout of a pinned commit; none of it is copied.
+  own checkout of commit `5d9688892` (7 December 2026); none of it is copied.
 - **InterHuman** (CC BY-NC-SA 4.0) is not redistributed; `tools/convert_interhuman.py` calls HoloMotion's HoloRetarget
   (Apache-2.0) from the user's own installation.
 - **Race Against the Machine** (TII Racing, CC BY 4.0): the flights (release v3.0.0, with On Your Own's piloted ones)

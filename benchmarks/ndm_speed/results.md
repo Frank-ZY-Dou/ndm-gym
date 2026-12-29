@@ -111,6 +111,37 @@ Million robot-steps per second; in parentheses, times the simulator:
 | truman | 0.230 | 28.9x | 29.4x | 6.3x | 6.2x |
 | median (least to most) | | 28.9x (24.4 to 29.1) | 29.4x (24.3 to 29.5) | 6.3x (5.0 to 6.3) | 6.2x (5.0 to 6.2) |
 
+The commands of one pass, a process for each number. [The two G1s' clip](../../docs/tasks/two_g1s.md#commands) and
+[HDMI's clips](../../docs/tasks/hoi.md#commands) are converted first:
+
+```bash
+COUNT="--num_envs 4096 --warmup 20 --warm_seconds 1 --steps 200 --repeats 3"
+MLP="--mode ndm --compile reduce-overhead --inference_copy bf16 --fused"
+TRANSFORMER="--mode ndm --compile reduce-overhead --inference_copy amp --fused --rf_kernels whole"
+
+# two G1s: the simulator, then the models that the named configurations train
+PAIR="python -m ndm_gym.wmbench.speed_pair --pair data/interhuman/interhuman_1566.npz $COUNT --out pair.csv"
+$PAIR --mode physics
+for name in two-g1-supertrack two-g1-supermimic; do
+  $PAIR $MLP --wm_args="--config $name"
+  $PAIR $TRANSFORMER --wm_args="--config $name-rf"
+done
+
+# HDMI's scenes: the simulator with the contact setting of training, with one contact point, then the models
+for task in move_suitcase open_door-feet truman; do
+  SCENE="python -m ndm_gym.wmbench.speed_hoi --task $task $COUNT --out hoi.csv"
+  $SCENE --mode physics --sim_contact_manifold
+  $SCENE --mode physics
+  for kind in accel increment; do    # SuperTrack's accelerations, SuperMimic's increments
+    $SCENE $MLP --kind $kind --backbone mlp --hidden 2048 2048 2048
+    $SCENE $TRANSFORMER --kind $kind --backbone rigidformer \
+      --rf_dim 128 --rf_layers 3 --rf_heads 4 --rf_registers 2
+  done
+done
+```
+
+On an H100 the Transformer's single kernel is refused; `--rf_kernels blocks` runs its blocks as kernels there.
+
 <a name="accuracy-of-rigidformers-inference-paths"></a>
 
 ## Accuracy of the Transformer's inference paths
@@ -260,8 +291,9 @@ otherwise. Every row replays the same recorded LAFAN1 windows: six segments of 3
 timed. Before the first segment a process runs 20 steps and then steps for another second.
 
 - **RWM** runs its authors' code,
-  [leggedrobotics/rsl_rl_rwm](https://github.com/leggedrobotics/rsl_rl_rwm/tree/5d9688892099b10b30a2860e2179d5b74f867a8a), unmodified: in
-  float32 with PyTorch's defaults, nothing compiled or fused by us. [How to time it](../../docs/speed.md#rwms-step).
+  [leggedrobotics/rsl_rl_rwm](https://github.com/leggedrobotics/rsl_rl_rwm/tree/5d9688892099b10b30a2860e2179d5b74f867a8a) at commit
+  `5d9688892` of 7 December 2026, unmodified: in float32 with PyTorch's defaults, nothing compiled or fused by us. The tag `rwm-v2.0` has
+  moved to a newer commit since. [How to time it](../../docs/speed.md#rwms-step).
 - **The other rows** are those of [the study with Steel](../steel/results.md), timed again beside it with the same command lines.
   "Recorded" is that study's time, on another machine with the same GPU model.
 

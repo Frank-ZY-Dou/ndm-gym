@@ -128,7 +128,7 @@ control step at a time. It is an MLP or a Transformer-based network structure (i
 | median of the three | 6.3 | 6.3 |
 
 One A100 40GB SXM4, 4,096 environments, not engineered. The simulator has the contact setting of training
-([details](../../benchmarks/ndm_speed/results.md#both-algorithms-beside-the-simulator)).
+([details and commands](../../benchmarks/ndm_speed/results.md#both-algorithms-beside-the-simulator)).
 
 SuperTrack's networks on one H100 80GB, the simulator with one contact point for a pair of convex shapes:
 
