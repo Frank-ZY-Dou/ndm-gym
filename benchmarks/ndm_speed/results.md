@@ -140,7 +140,8 @@ for task in move_suitcase open_door-feet truman; do
 done
 ```
 
-On an H100 the Transformer's single kernel is refused; `--rf_kernels blocks` runs its blocks as kernels there.
+The Transformer's commands need a GPU of compute capability 8.0 or later (bf16 tensor cores), for example an A100. On an H100 its single
+kernel is refused; `--rf_kernels blocks` runs its blocks as kernels there.
 
 <a name="accuracy-of-rigidformers-inference-paths"></a>
 
