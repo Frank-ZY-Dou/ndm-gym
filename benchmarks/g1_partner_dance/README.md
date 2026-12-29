@@ -1,6 +1,6 @@
 # Partner dancing with a hand hold: two G1s on InterHuman's dances
 
-The plan of a task and the rules of its benchmark, fixed before its runs; no results yet. It extends
+The plan of a task, the rules of its benchmark, fixed before its runs, and their results ([results.md](results.md)). It extends
 [Two G1s](../../docs/tasks/two_g1s.md), in which two G1s track a retargeted two-person clip in one scene, to dances in
 which the people hold hands for seconds at a time.
 
@@ -75,8 +75,9 @@ reference's holding the robots keep. SuperTrack and SuperMimic train the policy,
 - **One state for the pair** (`--shared_state`, with `--paired`, in `ndm-train`; `ndm-eval` takes it from the
   checkpoint), behind a flag whose default, off, keeps today's path bit for bit, as
   [#15](https://github.com/Frank-ZY-Dou/ndm-gym/pull/15) put two hands in one state: the pair's two G1s as one
-  instance of the world model and of the policy, for SuperTrack and SuperMimic with the MLP and RigidFormer world
-  models. Every batch keeps one robot per row, in pair order (rows j and j + n/2 are an env's two robots,
+  instance of the world model and of the policy, for SuperTrack and SuperMimic, with an MLP world model or one with a
+  Transformer-based network structure (i.e., RigidFormer, [Dou et al., 2026](https://arxiv.org/abs/2605.09196)).
+  Every batch keeps one robot per row, in pair order (rows j and j + n/2 are an env's two robots,
   `ndm_gym/pair_order.py`); the networks join each pair's two rows into one input and split their output back into
   rows. Reward, termination, the losses, the replay's columns, the normalizers, the critic and the per-row kernels stay
   per robot, so the fused kernels `--st_wm_fused`, `--critic_fused` and `--fused_adam` run with the flag (a GPU test
@@ -84,7 +85,7 @@ reference's holding the robots keep. SuperTrack and SuperMimic train the policy,
   - **The world model** (`pair=True` of the three MLP world models): each robot's features gain the partner's root in
     the robot's heading frame (its position, 3, and its rotation in 6D, 6: 9 terms), and the network reads both robots'
     features and gives both robots' outputs.
-  - **The RigidFormer** (`RigidFormerNet(pair=True)`): each row's tokens are embedded as today, with a side embedding,
+  - **The Transformer** (`RigidFormerNet(pair=True)`): each row's tokens are embedded as today, with a side embedding,
     and the pair's two token sets form one set, of 32 tokens with the `-rf` configurations, so their fused training
     kernel runs. The rotary positions are in side 1's heading frame, with each robot's registers at its own ground
     projection. One bias class covers two tokens of different robots. FiLM takes both robots' contexts and partner
@@ -110,13 +111,13 @@ reference's holding the robots keep. SuperTrack and SuperMimic train the policy,
     checkpoint with the flag evaluated without `--paired` or with `--group`.
   - With the flag off, the SuperTrack golden tests and the SuperMimic equivalence tests pass unchanged.
   - Its tests, `tests/test_shared_state.py`: CPU tests of the pair order, the partner terms, the world models, the
-    RigidFormer's pair inputs, the policy, the replay, the mirror, the algorithms' updates, the refusals and the
+    Transformer's pair inputs, the policy, the replay, the mirror, the algorithms' updates, the refusals and the
     checkpoints; and, marked slow, a run of each configuration's trainer and its evaluation (the `-rf` runs among
     them), and the two-robot scene's rows. `tests/test_rf_train.py` (GPU) compares the fused kernels with the plain
     path for a pair.
 - `tools/pair_hand_gap.py` and `tools/join_hands.py` with their CPU tests (`tests/test_pair_hand_gap.py`,
   `tests/test_join_hands.py`), the measures in the evaluation (`ndm_gym/pair_measures.py`, `tests/test_pair_measures.py`),
-  in this pull request; a CPU test for each new component; a task page in `docs/`, `configs.py` entries and renders from
+  a CPU test for each new component; a task page in `docs/`, `configs.py` entries and renders from
   `tools/render.py`.
 
 ## Measures

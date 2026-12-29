@@ -1,0 +1,95 @@
+{
+ "run": {
+  "config": "two-g1-supertrack",
+  "options": [
+   "--iterations",
+   "15000"
+  ],
+  "clip": "interhuman_1922.npz",
+  "seed": 6
+ },
+ "group": [
+  "st_neither_1922_s6",
+  "st_neither_1922_s7",
+  "st_neither_1922_s8"
+ ],
+ "stop": 11000,
+ "reason": "rule",
+ "checkpoints": {
+  "1000": {
+   "hold_share": 0.8512666666666666,
+   "mpjpe_g": 0.1094194824496905,
+   "pair_success": 1.0
+  },
+  "2000": {
+   "hold_share": 0.9,
+   "mpjpe_g": 0.1380863438049952,
+   "pair_success": 1.0
+  },
+  "3000": {
+   "hold_share": 0.42566666666666664,
+   "mpjpe_g": 0.18118467926979065,
+   "pair_success": 1.0
+  },
+  "4000": {
+   "hold_share": 0.9769,
+   "mpjpe_g": 0.12275910874207814,
+   "pair_success": 1.0
+  },
+  "5000": {
+   "hold_share": 0.5615333333333333,
+   "mpjpe_g": 0.13470829526583353,
+   "pair_success": 1.0
+  },
+  "6000": {
+   "hold_share": 1.0,
+   "mpjpe_g": 0.09946725269158681,
+   "pair_success": 1.0
+  },
+  "7000": {
+   "hold_share": 0.9820666666666668,
+   "mpjpe_g": 0.08426575859387715,
+   "pair_success": 1.0
+  },
+  "8000": {
+   "hold_share": 1.0,
+   "mpjpe_g": 0.07672928522030513,
+   "pair_success": 1.0
+  },
+  "9000": {
+   "hold_share": 0.8205,
+   "mpjpe_g": 0.06827060381571452,
+   "pair_success": 1.0
+  },
+  "10000": {
+   "hold_share": 0.9128333333333334,
+   "mpjpe_g": 0.08331981301307678,
+   "pair_success": 1.0
+  },
+  "11000": {
+   "hold_share": 0.9410333333333334,
+   "mpjpe_g": 0.06677363564570744,
+   "pair_success": 1.0
+  },
+  "12000": {
+   "hold_share": 0.5025666666666667,
+   "mpjpe_g": 0.0744976873199145,
+   "pair_success": 1.0
+  },
+  "13000": {
+   "hold_share": 0.8461666666666666,
+   "mpjpe_g": 0.06900785863399506,
+   "pair_success": 1.0
+  },
+  "14000": {
+   "hold_share": 0.4820333333333333,
+   "mpjpe_g": 0.06758316357930501,
+   "pair_success": 1.0
+  },
+  "15000": {
+   "hold_share": 1.0,
+   "mpjpe_g": 0.06891464193662007,
+   "pair_success": 1.0
+  }
+ }
+}

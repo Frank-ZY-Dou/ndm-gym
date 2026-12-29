@@ -196,13 +196,15 @@ CONFIGS = {
                                    "--motion_dir data/interhuman_hold/interhuman_<clip>.npz); two-g1-supertrack's options with the grip "
                                    "(--grip) and one state for the pair (--shared_state), to the benchmark's cap of 15,000 iterations "
                                    "(benchmarks/g1_partner_dance/README.md), as the tuning round kept it, without a change "
-                                   "(benchmarks/g1_partner_dance/results.md). Not measured yet: the results will be added here"),
+                                   "(benchmarks/g1_partner_dance/results.md): hold share 86.6 +- 5.5 %, global MPJPE 133.4 +- 13.6 mm "
+                                   "within 15,000 iterations, the mean of seven dances (seeds 6-8, A100 80GB SXM4)"),
         "two-g1-hold-supermimic": (TWO_G1_HOLD_SM,
                                    "the partner dance: two G1s holding hands, on an InterHuman clip joined by tools/join_hands.py (add "
                                    "--motion_dir data/interhuman_hold/interhuman_<clip>.npz); two-g1-supermimic's options with the grip "
                                    "(--grip) and one state for the pair (--shared_state), to the benchmark's cap of 15,000 iterations "
                                    "(benchmarks/g1_partner_dance/README.md), with the tuning round's pick, --lr 2e-4 "
-                                   "(benchmarks/g1_partner_dance/results.md). Not measured yet: the results will be added here"),
+                                   "(benchmarks/g1_partner_dance/results.md): hold share 93.4 +- 1.1 %, global MPJPE 156.5 +- 12.7 mm "
+                                   "within 15,000 iterations, the mean of seven dances (seeds 6-8, A100 80GB SXM4)"),
         "two-g1-supertrack-3gpu": (f"{TWO_G1_ST_FAST} {AWL3}",
                                    "two G1s on three A100 40GB SXM4 (CUDA_VISIBLE_DEVICES of three GPUs; add --motion_dir): actor, world-model "
                                    "learner and policy learner one GPU each, two-g1-supertrack's options; return 0.88 after 1.63 +- 0.15 min, "

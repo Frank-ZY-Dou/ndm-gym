@@ -1,0 +1,96 @@
+{
+ "run": {
+  "config": "two-g1-supertrack",
+  "options": [
+   "--iterations",
+   "15000",
+   "--grip"
+  ],
+  "clip": "interhuman_1995.npz",
+  "seed": 8
+ },
+ "group": [
+  "st_grip_1995_s6",
+  "st_grip_1995_s7",
+  "st_grip_1995_s8"
+ ],
+ "stop": 10000,
+ "reason": "rule",
+ "checkpoints": {
+  "1000": {
+   "hold_share": 0.8549333333333333,
+   "mpjpe_g": 0.11977857599655788,
+   "pair_success": 1.0
+  },
+  "2000": {
+   "hold_share": 0.5614333333333333,
+   "mpjpe_g": 0.14910727242628732,
+   "pair_success": 1.0
+  },
+  "3000": {
+   "hold_share": 0.6057666666666667,
+   "mpjpe_g": 0.10255610197782516,
+   "pair_success": 1.0
+  },
+  "4000": {
+   "hold_share": 0.4075333333333333,
+   "mpjpe_g": 0.09558921804030736,
+   "pair_success": 1.0
+  },
+  "5000": {
+   "hold_share": 0.7719,
+   "mpjpe_g": 0.10770286619663239,
+   "pair_success": 1.0
+  },
+  "6000": {
+   "hold_share": 0.8328000000000001,
+   "mpjpe_g": 0.07859691480795543,
+   "pair_success": 1.0
+  },
+  "7000": {
+   "hold_share": 0.9899999999999999,
+   "mpjpe_g": 0.05521407102545103,
+   "pair_success": 1.0
+  },
+  "8000": {
+   "hold_share": 0.9590333333333333,
+   "mpjpe_g": 0.08385090778271358,
+   "pair_success": 1.0
+  },
+  "9000": {
+   "hold_share": 0.9501666666666667,
+   "mpjpe_g": 0.07378241916497548,
+   "pair_success": 1.0
+  },
+  "10000": {
+   "hold_share": 0.7187333333333333,
+   "mpjpe_g": 0.1367171456416448,
+   "pair_success": 1.0
+  },
+  "11000": {
+   "hold_share": 0.8582333333333333,
+   "mpjpe_g": 0.06987619151671727,
+   "pair_success": 1.0
+  },
+  "12000": {
+   "hold_share": 0.8117333333333333,
+   "mpjpe_g": 0.07813567171494167,
+   "pair_success": 1.0
+  },
+  "13000": {
+   "hold_share": 0.8438333333333333,
+   "mpjpe_g": 0.07831596583127975,
+   "pair_success": 1.0
+  },
+  "14000": {
+   "hold_share": 0.8217333333333333,
+   "mpjpe_g": 0.06088673944274584,
+   "pair_success": 1.0
+  },
+  "15000": {
+   "hold_share": 0.7818333333333333,
+   "mpjpe_g": 0.0652361661195755,
+   "pair_success": 1.0
+  }
+ }
+}

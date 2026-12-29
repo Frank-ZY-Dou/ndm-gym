@@ -28,6 +28,11 @@
     tracks 34 LAFAN1 clips. Return and success are level, 0.929 and 0.929, 0.969 and 0.975 (SuperTrack / SuperMimic,
     seeds 9-11, H200).
 
+    Two G1s [dance hand in hand](tasks/g1_partner_dance.md) on seven InterHuman clips, with a grip between the held hands
+    and one state for the pair. With both, the hold share is 86.6 and 93.4 % within 15,000 iterations (SuperTrack /
+    SuperMimic, level; seeds 6-8, the mean of seven dances, A100 80GB SXM4), without them 66.3 and 71.8 % ([every
+    seed](../benchmarks/g1_partner_dance/results.md#every-seed)).
+
     [Deformable interaction](nedo.md): a learned inner-update optimizer (NeDO; its rigid bodies use upstream's
     experimental learned rigid optimizer) beside Newton's block-descent solver (VBD) on four base Newton scenes, and
     NeDO alone on two standalone cloth scenes (1× A100 40GB); neither solver is cheaper everywhere (passing cells differ

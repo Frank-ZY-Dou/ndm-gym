@@ -12,7 +12,7 @@ energy gradient.
 
 | Backend | Physics regime | Execution | Role here | Details |
 |---|---|---|---|---|
-| **Isaac Lab 3 + MuJoCo-Warp** | Rigid articulated bodies & contact | GPU batched (4,096+ worlds) | Humanoid tracking (G1, Two G1s) and HDMI human-object interaction | [LAFAN1](tasks/lafan1.md) · [HOI](tasks/hoi.md) |
+| **Isaac Lab 3 + MuJoCo-Warp** | Rigid articulated bodies & contact | GPU batched (4,096+ worlds) | Humanoid tracking (G1, Two G1s), the partner dance with its grip, and HDMI human-object interaction | [LAFAN1](tasks/lafan1.md) · [partner dance](tasks/g1_partner_dance.md) · [HOI](tasks/hoi.md) |
 | **MuJoCo-Warp** | Rigid articulated bodies & contact | GPU batched | Hands, Wuji piano and cube, quadrotor, Go2, robomimic, ALOHA, stick insect, H1; primary speed baseline | [NDM speed](../benchmarks/ndm_speed/results.md) |
 | **MuJoCo (CPU)** | Rigid articulated bodies & contact | CPU | Native Adroit Door / suite; Wuji's evaluation of the cube reorientation; mbrl-lib execution; MJX in speed comparison | [Adroit Door](tasks/adroit_door.md) · [mbrl-lib](tasks/mbrl.md) |
 | **Newton (`SolverVBD`)** | Rigid, muscles, volumetric soft bodies & cloth | GPU / CPU | MuscleVAE character simulation; classical VBD baseline beside `SolverNeDO` | [Muscles](tasks/muscles.md) · [NeDO](nedo.md) |

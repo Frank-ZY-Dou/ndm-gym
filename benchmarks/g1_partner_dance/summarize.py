@@ -16,6 +16,8 @@ three seeds; over the seven dances, each seed's mean of the seven, then the mean
 three failed evaluations with every share 0 and no other value, and a mean is given only when every evaluation behind it
 has a finite value: otherwise it is —. † marks the numbers of a setup that ended at the cap without the rule stopping it,
 and ‡ those with a broken run in them. An evaluation has both robots up when neither fails and its global MPJPE is finite.
+One value is higher or lower than another only where every seed of the one is beyond every seed of the other; otherwise the
+two are level.
 
     python benchmarks/g1_partner_dance/summarize.py round                    # the table and the picks, from a100_runs/round
     python benchmarks/g1_partner_dance/summarize.py results                  # the results' tables, from a100_runs/results
@@ -157,6 +159,7 @@ RESULT_SEEDS = (6, 7, 8)
 NAMES = {"st": "SuperTrack", "sm": "SuperMimic"}
 VERSIONS = {"neither": "neither", "state": "the shared state alone", "grip": "the grip alone", "hold": "both"}
 GRIPPED = ("grip", "hold")  # the versions with the grip
+COMPARED = (("state", "neither"), ("grip", "neither"), ("hold", "neither"), ("hold", "state"), ("hold", "grip"))  # one against another
 CAP = ("--iterations", "15000")
 RUNS = {
     ("st", "neither"): ("two-g1-supertrack", CAP),
@@ -355,7 +358,8 @@ def seven(of: list[Setup], key: str) -> list[float | None]:
 
 
 def ahead(values: dict[str, list[float]], highest: bool) -> list[str]:
-    """The algorithm whose every seed is above (or, not ``highest``, below) every seed of the other; all of them when none is."""
+    """The one, of two algorithms or versions, whose every seed is above (or, not ``highest``, below) every seed of the other; both when
+    neither is."""
     sign = 1 if highest else -1
     for algo, vals in values.items():
         if all(min(sign * v for v in vals) > max(sign * v for v in other) for a, other in values.items() if a != algo):
@@ -427,6 +431,26 @@ def versions_table(results: dict) -> str:
     return table(f"algorithm | dance | version | {titles(MEASURED)} | both stay up", rows, 3)
 
 
+def compared(one: Setup, other: Setup) -> str:
+    """The measures that are higher or lower in one version than in the other: every seed beyond every seed (``ahead``). A measure that a
+    broken run leaves without a value is named too; the others are level."""
+    words = {"higher": [], "lower": [], "no value": []}
+    for title, key, _ in MEASURED:
+        x, y = one.values(key), other.values(key)
+        first = ["no value"] if None in x + y else ahead({"higher": x, "lower": y}, highest=True)
+        if len(first) == 1:
+            words[first[0]].append(title.split(" (")[0])
+    return marked("; ".join(f"{word}: {', '.join(measures)}" for word, measures in words.items() if measures) or "level", one, other)
+
+
+def compared_table(results: dict) -> str:
+    """Each part against neither, and both against neither and against each part alone, on the dances on which every version runs."""
+    columns = [(algo, dance) for algo in NAMES for dance in TURNING]
+    rows = [[f"{VERSIONS[one]}, against {VERSIONS[other]}", *(compared(results[a, one, d], results[a, other, d]) for a, d in columns)]
+            for one, other in COMPARED]  # fmt: skip
+    return table(f"versions | {' | '.join(f'{NAMES[algo]}, {dance}' for algo, dance in columns)}", rows, 5)
+
+
 def time_table(results: dict, gpu: str) -> str:
     """The four versions' time per iteration, each the mean ± sample SD of its six runs on 1995 and 2255."""
     rows = []
@@ -490,6 +514,7 @@ def results_tables(records: str) -> dict[str, str]:
         "Global MPJPE (mm)": dances_table(results, *GLOBAL[1:]),
         "Other measures": other_table(results),
         "What the grip and the shared state add": versions_table(results),
+        "The versions compared": compared_table(results),
         "The grip": table(f"algorithm | version | dance | {titles(GRIP)}", grips, 3),
         "Time per iteration": time_table(results, gpu),
         "Training time to the stop (min)": minutes_table(results),
