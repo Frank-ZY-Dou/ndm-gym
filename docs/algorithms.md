@@ -9,9 +9,10 @@ buffer and schedule.
 | [`supermimic`](algorithms/supermimic.md) | the imagined reward backpropagated through the world model (first-order gradients) | SuperMimic's increment model | beyond the horizon |
 | [`blinkmimic`](blinkmimic.md) | SuperMimic with BlinkMimic's recipe: a preset of the options below | BlinkMimic's semi-implicit model (`--wm_structured`) | beyond the horizon |
 
-Each algorithm can use either world model:
+Each algorithm can use either world model, an MLP or a Transformer-based network structure (i.e., RigidFormer,
+[Dou et al., 2026](https://arxiv.org/abs/2605.09196); the suffix -RF):
 
-| | MLP world model (default) | RigidFormer world model |
+| | MLP world model (default) | Transformer world model |
 |---|---|---|
 | **SuperTrack** | `--algo supertrack` | **SuperTrack-RF**: `--algo supertrack --wm_backbone rigidformer` |
 | **SuperMimic** | `--algo supermimic` | **SuperMimic-RF**: `--algo supermimic --wm_backbone rigidformer` |

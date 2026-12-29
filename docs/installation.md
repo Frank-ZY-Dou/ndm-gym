@@ -4,7 +4,7 @@ Install the library with pip, or include the simulator and data with the setup s
 
 | | `pip install` | `scripts/setup.sh` |
 |---|---|---|
-| world models (MLP, RigidFormer), policies, algorithms, kinematics, in Python | yes | yes |
+| world models (an MLP and a Transformer-based network structure, i.e., RigidFormer, [Dou et al., 2026](https://arxiv.org/abs/2605.09196)), policies, algorithms, kinematics, in Python | yes | yes |
 | offline world-model fits on collected datasets (`ndm_gym.wmbench.fit`) | yes, with the data and a CUDA GPU | yes |
 | training, evaluation, data collection (`ndm-train`, `ndm-eval`, `ndm_gym.wmbench.collect`) | no | yes |
 | Isaac Lab 3, Newton and MuJoCo-Warp at the tested versions | no | yes |
@@ -34,16 +34,16 @@ pip install -e ".[test]"
 bash tools/download_data.sh --no-usd    # the G1 description (BSD-3-Clause) and the LAFAN1 motions (CC BY-NC-ND 4.0)
 ```
 
-`--no-usd` skips USD conversion, which needs Isaac Lab and is used only by the simulator. G1 kinematics, RigidFormer
+`--no-usd` skips USD conversion, which needs Isaac Lab and is used only by the simulator. G1 kinematics, the Transformer
 and the motion library read `data/g1_description/g1_29dof.xml`. Without a clone, supply a path to
 `ArticulationKinematics` instead of using `data/` (see
-[Quickstart](quickstart.md#the-rigidformer)).
+[Quickstart](quickstart.md#the-transformer)).
 
 Optional dependencies:
 
 | extra | installs | for |
 |---|---|---|
-| `ndm_gym[hand]` | MuJoCo-Warp, Warp and MuJoCo at the tested versions, h5py | the hand-object task's simulator (`train_hand`); the manipulation and bimanual tasks' simulator and their demonstration files (`train_robomimic`) |
+| `ndm_gym[hand]` | MuJoCo-Warp, Warp and MuJoCo at the tested versions, h5py | the hand-object task's simulator (`train_hand`); the cube reorientation's (`train_wuji_reorientation`); the manipulation and bimanual tasks' simulator and their demonstration files (`train_robomimic`) |
 | `ndm_gym[render]` | Pillow, matplotlib | the rendering and plotting scripts in `tools/` (they also call ffmpeg) |
 | `ndm_gym[sim]` | MuJoCo-Warp, Warp, Newton and MuJoCo at the versions of Isaac Lab's lock | the simulator's packages that pip can install; Isaac Lab 3 itself comes from `scripts/setup.sh` |
 | `ndm_gym[contacts]` | SciPy | the MuJoCo world models' contact inputs (`fit_mjcf --contacts`) |

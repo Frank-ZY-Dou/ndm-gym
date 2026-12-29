@@ -1,7 +1,8 @@
 # MuscleVAE in NDM Gym: design
 
-MuscleVAE's character and muscle model in `ndm_gym`, with SuperTrack and SuperMimic (§4) and a RigidFormer world model
-with a token per body and per muscle, or per body as in the reported runs (§5).
+MuscleVAE's character and muscle model in `ndm_gym`, with SuperTrack and SuperMimic (§4) and a world model with a
+Transformer-based network structure (i.e., RigidFormer, [Dou et al., 2026](https://arxiv.org/abs/2605.09196)), using a
+token per body and per muscle, or per body as in the reported runs (§5).
 
 **Paper:** Y. Feng, X. Xu, L. Liu, *MuscleVAE: Model-Based Controllers of Muscle-Actuated Characters*, SIGGRAPH Asia 2023
 Conference Papers ([doi:10.1145/3610548.3618137](https://doi.org/10.1145/3610548.3618137),
@@ -150,7 +151,9 @@ Mapping details:
 - **The muscle state is the 15 part values** (MuscleVAE's), not the 284 × 3 per-muscle states, so the model's state
   is not fully Markov.
 
-## 5. RigidFormer with muscle tokens
+<a name="5-rigidformer-with-muscle-tokens"></a>
+
+## 5. The Transformer with muscle tokens
 
 - **Tokens:** 284 muscle tokens, 23 body tokens and 2 registers, 309 in all (the G1 has 32).
     - Body tokens carry what muscle features cannot: root height, gravity direction, contacts and velocities. The
@@ -182,11 +185,11 @@ Mapping details:
   | world model | parameters | fit, 2048 windows x 8 steps | policy BPTT, 4096 x 32 | inference at 4096 envs |
   |---|---|---|---|---|
   | MLP 2048 x 3 | 10.0 M | 32 ms | 102 ms | 0.81 ms per step, 5.1 M env-steps/s |
-  | RigidFormer, width 128, 3 blocks | 0.92 M | 1300 ms | 8.9 s (peak 21.5 GB) | 71.8 ms per step, 57 k env-steps/s |
-  | RigidFormer, width 64, 2 blocks | 0.20 M | 659 ms | 4.5 s | 34.9 ms per step, 117 k env-steps/s |
+  | Transformer, width 128, 3 blocks | 0.92 M | 1300 ms | 8.9 s (peak 21.5 GB) | 71.8 ms per step, 57 k env-steps/s |
+  | Transformer, width 64, 2 blocks | 0.20 M | 659 ms | 4.5 s | 34.9 ms per step, 117 k env-steps/s |
 
   MuscleSim at 4096 environments (training settings): 37.2 ms per control step, 110 k env-steps/s. With 309 tokens a
-  step of the width-128 RigidFormer costs 41-89 times the MLP's; in inference it runs at half the simulator's speed (57 k against
+  step of the width-128 Transformer costs 41-89 times the MLP's; in inference it runs at half the simulator's speed (57 k against
   110 k env-steps/s), the width-64 one at about its speed (117 k).
 
 ### Body tokens (`--rf_muscle_tokens body`)
@@ -195,7 +198,7 @@ The 23 body tokens and the registers only, to cut the cost of a step (table belo
 
 - **Muscle wrench:** each body token adds the force and the torque about its origin that the muscles exert on it,
   from the first substep's clipped PD forces through the anchors (`MuscleModel.body_wrench`), in the heading frame.
-  Only the RigidFormer gets it; the MLP's inputs are unchanged.
+  Only the Transformer gets it; the MLP's inputs are unchanged.
 - **Muscle encoder:** each muscle's 13 scalar features (above, without the path's geometry) go through a shared linear
   map plus a learned per-muscle embedding and a SiLU, `--rf_muscle_dim` wide (default 32). Each body token adds the
   mean of the encodings of the muscles attached to it, mapped to the token width.
@@ -221,7 +224,7 @@ The 23 body tokens and the registers only, to cut the cost of a step (table belo
   pass about 5.5 ms more).
 
 - **Fused options:** `--rf_fused_train` (with `--rf_registers 9`: 32 tokens) runs the blocks' bf16 passes as the LAFAN1
-  RigidFormer's fused kernels (`kernels/rf_train.py`); `--rf_fused_features` computes the muscles' lengths, length rates and
+  Transformer's fused kernels (`kernels/rf_train.py`); `--rf_fused_features` computes the muscles' lengths, length rates and
   wrench with fused kernels (`kernels/muscle_geometry.py`: a muscle's anchors walked in registers, per-body sums without
   atomics; within fp32 rounding of `robots.muscles` in float64, gradients included, `tests/test_muscle_geometry.py`). The
   features then take 1.5 ms forward and 5.0 ms forward and backward at 4096 environments (3.6 and 8.4 ms compiled

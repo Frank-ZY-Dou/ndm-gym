@@ -103,17 +103,18 @@ python -m ndm_gym.wmbench.speed_hoi --task move_suitcase --mode physics --num_en
 python -m ndm_gym.wmbench.speed_hoi --task move_suitcase --mode ndm --backbone mlp --kind accel --compile reduce-overhead \
     --inference_copy bf16 --fused --num_envs 4096 --out speed.csv      # the MLP's bf16 copy
 python -m ndm_gym.wmbench.speed_hoi --task move_suitcase --mode ndm --backbone rigidformer --kind accel --compile reduce-overhead \
-    --inference_copy amp --rf_attention token --fused --rf_kernels blocks --num_envs 4096 --out speed.csv   # the RigidFormer, fused blocks
+    --inference_copy amp --rf_attention token --fused --rf_kernels blocks --num_envs 4096 --out speed.csv   # the Transformer (below), fused blocks
 ```
 
 ## The world model as the simulator
 
 An NDM steps HDMI's scenes in place of the physics engine: the robot, the object and the contact forces, one 20 ms
-control step at a time.
+control step at a time. It is an MLP or a Transformer-based network structure (i.e., RigidFormer,
+[Dou et al., 2026](https://arxiv.org/abs/2605.09196)).
 
-**The MLP's [bf16 copy](../world_models.md#inference-copies) is the fastest, the RigidFormer the most accurate over many steps.**
+**The MLP's [bf16 copy](../world_models.md#inference-copies) is the fastest, the Transformer the most accurate over many steps.**
 
-| million env-steps/s&nbsp;↑ | physics | MLP | RigidFormer |
+| million env-steps/s&nbsp;↑ | physics | MLP | Transformer |
 |---|---:|---:|---:|
 | move_suitcase | 0.35 | 16.28 | 2.30 |
 | open_door-feet | 0.44 | 16.47 | 2.31 |
@@ -128,9 +129,9 @@ One H100 80GB, 4096 environments, not engineered ([details](../../benchmarks/ndm
 | goal | configuration | result |
 |---|---|---|
 | throughput, not engineered | the MLP world model (acceleration parameterization) as a bf16 copy | 16.28 M env-steps/s on move_suitcase, 45.9x physics (4096 environments, one H100 80GB); the increment parameterization was not timed |
-| most accurate | the RigidFormer, either parameterization (one fit each, level within fit noise) | open-loop errors lower than the MLP's on all 13 tasks: keypoints after 8 steps, the object after 32 (median ratios 0.90 and 0.76 with accelerations, 0.86 and 0.81 with increments) |
+| most accurate | the Transformer, either parameterization (one fit each, level within fit noise) | open-loop errors lower than the MLP's on all 13 tasks: keypoints after 8 steps, the object after 32 (median ratios 0.90 and 0.76 with accelerations, 0.86 and 0.81 with increments) |
 
-**In short:** the MLP's bf16 copy for throughput; the RigidFormer for open-loop accuracy, at 2.30 M env-steps/s (6.5x
+**In short:** the MLP's bf16 copy for throughput; the Transformer for open-loop accuracy, at 2.30 M env-steps/s (6.5x
 physics) with fused Triton blocks.
 
 ## Setup

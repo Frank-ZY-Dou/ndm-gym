@@ -7,6 +7,8 @@
   memory and the member carried through a segment, the member's mean as the next state;
 - the second row: the network's numbers are the first row's bit for bit, but for the height; the pose by its definition;
 - the rows: their columns, the sizes counted by hand;
+- --row: the four tasks' sizes and operators, as docs/speed.md holds them; the places and the pose, by hand and in the authors' loop; what is
+  printed;
 - the device: one with a number becomes the current one before anything is loaded;
 - what is refused.
 
@@ -18,6 +20,7 @@ from __future__ import annotations
 
 import math
 import os
+import re
 import subprocess
 import sys
 import textwrap
@@ -333,6 +336,185 @@ def test_two_rows_say_what_was_timed(tmp_path, fresh):
     """)
 
 
+# --row: the numbers of a task's state as the network reads it, of its state in the room and of its actions, the worlds, and the operators of the step
+# that also moves the places or the pose, with this library's among them. The authors' step has 73, of which one is this library's.
+SIZES = {
+    "door": (60, 60, 28, 16384, 84, 12),
+    "transport": (126, 126, 18, 4096, 134, 62),
+    "stick": (92, 97, 41, 4096, 177, 105),
+    "quadrotor": (9, 15, 4, 4096, 176, 104),
+}
+
+
+def test_the_other_tasks_have_the_pages_sizes():
+    from ndm_gym.wmbench.speed_rwm import ROWS
+
+    assert {name: (row.state, row.room, row.actions, row.worlds) for name, row in ROWS.items()} == {name: x[:4] for name, x in SIZES.items()}
+    with open(os.path.join(REPO, "docs", "speed.md"), encoding="utf-8") as f:
+        page = f.read().partition("\n### RWM on four more tasks\n")[2]
+
+    def pairs(name):  # a row of the section's table: every cell holds a number and, below it, a second one
+        line = next(x for x in page.splitlines() if x.startswith(f"| {name}"))
+        return [tuple(map(int, x)) for x in re.findall(r"\| (\d+)<br><sub>(\d+)</sub>", line)]
+
+    assert pairs("numbers in the state") == [(x[0], x[2]) for x in SIZES.values()]
+    assert pairs("PyTorch operations per step") == [x[4:] for x in SIZES.values()]
+
+
+def test_the_places_follow_their_velocities():
+    """By hand; everything but the places is the network's.
+
+    - The door: 0.01 s in five steps of the simulator, so the new velocity counts 0.6 times and the old one 0.4 times. The arm's slide, the first
+      of the 30 joints, goes on by 0.01 (0.6 x 2 + 0.4 x 1) = 0.016 from 0.5. The network said 9.
+    - Transport: 0.05 s in 25 steps, 0.52 and 0.48. The first object goes on by 0.05 (0.52 (2, 1, 0) + 0.48 (1, 0, -1)) = (0.076, 0.026, -0.024),
+      the second one, twice as fast, by twice as much, and so on."""
+    from ndm_gym.wmbench.speed_rwm import ROWS, move_places
+
+    old, new = torch.arange(60.0) / 10 + 3, torch.arange(60.0) / 7 - 4
+    old[0], old[30], new[0], new[30] = 0.5, 1.0, 9.0, 2.0
+    said, want = new.clone(), new.clone()
+    want[0] = 0.516
+    assert torch.allclose(move_places(ROWS["door"], old, new), want) and torch.equal(new, said)
+
+    def transport(places, velocities, rest):
+        """The objects' places and rotations, the 18 joints, their velocities, the objects' velocities and rates."""
+        objects = [torch.cat((p, r)) for p, r in zip(places, rest[:36].split(6))]
+        return torch.cat((*objects, rest[36:72], *(torch.cat((v, w)) for v, w in zip(velocities, rest[72:].split(3)))))
+
+    speed = torch.arange(1.0, 7.0).unsqueeze(-1)
+    start, slow, fast, way = (speed * torch.tensor(x) for x in ((1.0, 10.0, -1.0), (1.0, 0.0, -1.0), (2.0, 1.0, 0.0), (0.076, 0.026, -0.024)))
+    before, after = torch.arange(90.0) / 9 + 5, torch.arange(90.0) / 11 - 6
+    got = move_places(ROWS["transport"], transport(start, slow, before), transport(start + 50, fast, after))
+    assert got.shape == (126,) and torch.allclose(got, transport(start + way, fast, after), atol=1e-5)
+
+
+def test_the_pose_moves_beside_the_network():
+    """By hand, the state in the room and the numbers with which the network goes on.
+
+    - The stick insect stands and faces the room's y axis. It walks ahead, at 1 m/s and then at 2, and turns to the left, at 4 rad/s and then at 8.
+      In 0.01 s, the new velocity counted 0.6 times, the heading grows by 0.01 (4.8 + 1.6) = 0.064 rad. The network's height, 0.9, gives way to
+      the place's.
+    - The quadrotor climbs, at 1 m/s and then, seen from itself, at 2. The network says that gravity has tilted by 0.1 rad towards its nose: it
+      pitches forward by as much. The new velocity counts 0.625 times (four steps of the simulator). The network's nine numbers go on as they are.
+    - What the network reads of a body that lies on its right side: a quarter turn about x takes its y axis up and its z axis to the room's -y. So
+      gravity points along its -y, and the room's (1, 2, 3) is its (1, 3, -2). The rotation's columns may have any length."""
+    from ndm_gym.wmbench.speed_rwm import ROWS, PoseBeside
+
+    def state(*parts):
+        return torch.cat([torch.as_tensor(x, dtype=torch.double).flatten() for x in parts])
+
+    def same(a, b):
+        return torch.allclose(a, b, atol=1e-12)
+
+    stick, drone, q, qd = PoseBeside(ROWS["stick"], "cpu"), PoseBeside(ROWS["quadrotor"], "cpu"), torch.arange(41.0) / 10, -torch.arange(41.0) / 5
+    said = state(0.9, (0, 0, -2), q, (2, 0, 0), (0, 0, 8), qd)
+    given, room = stick.move(state((3, 4, 0.7), (0, -1, 1, 0, 0, 0), q + 1, (0, 1, 0), (0, 0, 4), qd + 1), said)
+    c, s = math.cos(math.pi / 2 + 0.064), math.sin(math.pi / 2 + 0.064)
+    assert same(room, state((3 + 0.012 * c, 4 + 0.012 * s + 0.004, 0.7), (c, -s, s, c, 0, 0), q, (2 * c, 2 * s, 0), (0, 0, 8), qd))
+    assert same(given[:1], state(0.7)) and torch.equal(given[1:], said[1:])
+    c, s = math.cos(0.1), math.sin(0.1)
+    said = state((s, 0, -c), (0, 0, 2), (0, 0, 0))
+    given, room = drone.move(state((3, 4, 5), (1, 0, 0, 1, 0, 0), (0, 0, 1), (0, 0, 0)), said)
+    assert same(room, state((3 + 0.0125 * s, 4, 5 + 0.0125 * c + 0.00375), (c, 0, 0, 1, -s, 0), (2 * s, 0, 2 * c), (0, 0, 0)))
+    assert torch.equal(given, said)
+    lies = (5, 6, 0.3), (2, 0, 0, 0, 0, 3)
+    assert same(stick.read(state(*lies, q, (1, 2, 3), (4, 5, 6), qd)), state(0.3, (0, -1, 0), q, (1, 3, -2), (4, 5, 6), qd))
+    assert same(drone.read(state(*lies, (1, 2, 3), (4, 5, 6))), state((0, -1, 0), (1, 3, -2), (4, 5, 6)))
+
+
+def test_the_other_tasks_two_steps():
+    """The command itself, with three worlds and one step for each timed run; then two steps of both kinds from the same drawn start.
+
+    - The operators are the page's.
+    - In the first step the network reads the same and says the same, bit for bit. After it only what stands for a place differs: the arm's slide, the
+      objects' places, the stick insect's height. None of the quadrotor's nine numbers does.
+    - The second step starts from the places and the pose that the first one handed on. In both, a place goes on by the velocities at the step's two
+      ends."""
+    _run(f"""
+    import contextlib, io
+    kept, code = [], speed_rwm.authors_code(CODE)
+    speed_rwm.authors_code = lambda checkout: code   # imported once for the four
+    def one_step(calls, lengths, warmup, warm_seconds, sync):
+        kept.append(calls)
+        with torch.inference_mode():
+            calls.restart(0)
+            calls.step(0)
+        return 0.0
+    speed_rwm.time_segments = one_step
+    columns = {{"door": [0], "transport": [9 * i + k for i in range(6) for k in range(3)], "stick": [0], "quadrotor": []}}
+    # in the state in the room: a place's first column, its velocities' first one, how many; the seconds of a step, the new velocity's share
+    motion = {{"door": ([(0, 30, 1)], 0.01, 0.6), "transport": ([(9 * i, 90 + 6 * i, 3) for i in range(6)], 0.05, 0.52),
+              "stick": ([(0, 50, 3)], 0.01, 0.6), "quadrotor": ([(0, 9, 3)], 0.01, 0.625)}}
+    for name, (state, room, acts, _, operators, ours) in {SIZES}.items():
+        kept.clear()
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            speed_rwm.main(["--rsl_rl_rwm", CODE, "--row", name, "--num_envs", "3", "--repeats", "1", "--steps", "5", "--replay_windows", "6",
+                            "--replay_len", "4", "--device", "cpu"])
+        counts = [x.split(", ", 3)[3] for x in out.getvalue().splitlines()[:2]]
+        assert counts == [f"{{n}} PyTorch operations, {{k}} of them this library's" for n, k in ((73, 1), (operators, ours))], (name, counts)
+        heard, went = [], []
+        for calls in kept:
+            model, seen = calls.dynamics.world_model, []
+            model.register_forward_hook(lambda module, x, y, seen=seen: seen.append([z for z in (*x, *y) if z is not None]))
+            assert model.training and model.label_heads is None and calls.dynamics.state_bound_margin == 0.5
+            torch.manual_seed(2)
+            with torch.inference_mode():
+                calls.restart(0)
+                states = [calls.rollout.state]
+                for j in (0, 1):
+                    calls.step(j)
+                    states.append(calls.rollout.state)
+            heard.append(seen)
+            went.append(states)
+        assert len(heard[0][0]) == 6 and all(torch.equal(x, y) for x, y in zip(heard[0][0], heard[1][0], strict=True)), name
+        alone, (start, one, two) = went[0][1][0], went[1]
+        assert alone.shape == (3, state) and start[-1].shape == (3, room) and calls.actions.shape == (4, 3, acts), name
+        assert (one[0] != alone).any(0).nonzero().flatten().tolist() == columns[name], name
+        assert torch.equal(heard[1][1][0][:, 0], one[0]), name   # normalized by 0 and 1
+        places, dt, new = motion[name]
+        for a, b in ((start[-1].double(), one[-1].double()), (one[-1].double(), two[-1].double())):
+            for p, v, n in places:
+                p, v = slice(p, p + n), slice(v, v + n)
+                assert float((a[:, p] + dt * (new * b[:, v] + (1 - new) * a[:, v]) - b[:, p]).abs().max()) < 1e-6, (name, p)
+        assert name != "stick" or torch.equal(two[0][:, 0], two[1][:, 2])   # the height is the place's
+    """)
+
+
+def test_what_another_task_prints():
+    """Three timed runs of five steps, whose seconds are given here: the median, the least and the most, in ms per step. The door's network by hand: a
+    GRU of 3 (256 (60 + 28) + 256 x 256 + 512) + 3 (2 x 256 x 256 + 512) numbers, ten heads of 256 x 128 + 128 + 128 x 60 + 60 and 600 bounds of the
+    spread make 1,067,440. Then a real run, whose median of two is their mean."""
+    _run("""
+    import contextlib, io, re
+    real, seconds, asked = speed_rwm.time_segments, iter((0.035, 0.010, 0.015, 0.045, 0.025, 0.020)), []
+    def given(calls, *how):
+        asked.append(how[:3])
+        real(calls, [1], 0, 0.0, how[3])
+        return next(seconds)
+    def printed(*words):
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            speed_rwm.main(["--rsl_rl_rwm", CODE, "--num_envs", "3", "--replay_windows", "6", "--replay_len", "4", "--steps", "5", "--warmup", "2",
+                            "--warm_seconds", "0", "--device", "cpu", *words])
+        return out.getvalue().splitlines()
+    speed_rwm.time_segments = given
+    lines = printed("--row", "door")
+    assert asked == [([4, 1], 2, 0.0)] * 6
+    want = ["the authors' step: 3.000 ms per step (2.000 to 7.000), 73 PyTorch operations, 1 of them this library's",
+            "the places moved too: 5.000 ms per step (4.000 to 9.000), 84 PyTorch operations, 12 of them this library's"]
+    assert lines[:2] == ["[speed_rwm] door, 3 worlds, " + x for x in want], lines
+    assert len(lines) == 3 and lines[2].startswith(
+        "[speed_rwm] median (least to most) of 3 timed runs of 5 steps | RWM v2.0 1.07 M parameters state 60 actions 28 labels 0 gru 2x256 members 5 "
+        "heads 128 label heads none history 32 margin 0.5 | authors' step rsl_rl_rwm 5d9688892099 recurrent_dynamics.py "), lines[2]
+    speed_rwm.time_segments, speed_rwm.authors_code = real, lambda checkout: "imported already"
+    lines = printed("--row", "quadrotor", "--repeats", "2")
+    for line, what in zip(lines, ("the authors' step: ", "the pose moved too: "), strict=False):
+        assert line.startswith("[speed_rwm] quadrotor, 3 worlds, " + what), line
+        middle, least, most = map(float, re.findall("[0-9]+[.][0-9]{3}", line))
+        assert 0 < least <= middle <= most and abs(middle - (least + most) / 2) < 0.002, line
+    assert " of 2 timed runs of 5 steps | " in lines[2]
+    """)
+
+
 @pytest.mark.parametrize("device, current", [("cuda:2", ["cuda:2"]), ("cuda:0", ["cuda:0"]), ("cuda", []), ("cpu", [])])
 def test_a_device_with_a_number_becomes_the_current_one(device, current, monkeypatch):
     """The waits, the peak of the memory, the card's name and its driver are those of the current device. No GPU is needed: ``set_device`` is
@@ -416,5 +598,25 @@ def test_the_arguments():
     assert not parse_args([*base, *files]).fresh and parse_args([*base, "--fresh", "--replay", "w.npz"]).replay == "w.npz"
     for bad in ([], files[:2], files[2:], ["--fresh", *files], [*files, "--members", "5"], ["--fresh", "--members", "0"], ["--fresh", "--num_envs", "0"],
                 ["--fresh", "--steps", "0"], ["--fresh", "--warmup", "-1"]):  # fmt: skip
+        with pytest.raises(SystemExit):
+            parse_args([*base, *bad])
+
+
+def test_the_arguments_of_another_task():
+    """--row needs the authors' code alone: the worlds are the table's, the timed runs three. A file that it would not use is refused. Without --row,
+    --out is needed, and --repeats has no use."""
+    from ndm_gym.wmbench.speed_rwm import parse_args
+
+    base = ["--rsl_rl_rwm", "code"]
+    for name, x in SIZES.items():
+        a = parse_args([*base, "--row", name])
+        assert (a.row, a.num_envs, a.repeats, a.members, a.fresh, a.out) == (name, x[3], 3, 5, True, None)
+        assert (a.steps, a.warmup, a.warm_seconds, a.replay_windows, a.replay_len) == (200, 20, 1.0, 8192, 32)
+    a = parse_args([*base, "--row", "door", "--num_envs", "7", "--repeats", "5", "--members", "1", "--fresh"])
+    assert (a.num_envs, a.repeats, a.members) == (7, 5, 1)
+    door = ["--row", "door"]
+    for bad in (["--row", "wall"], [*door, "--out", "o.csv"], [*door, "--replay", "w.npz"], [*door, "--checkpoint", "m.pt"],
+                [*door, "--checkpoint", "m.pt", "--replay", "w.npz"], [*door, "--repeats", "0"], [*door, "--num_envs", "0"], ["--fresh"],
+                ["--fresh", "--out", "o.csv", "--repeats", "3"]):  # fmt: skip
         with pytest.raises(SystemExit):
             parse_args([*base, *bad])

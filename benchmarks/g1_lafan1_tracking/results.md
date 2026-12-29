@@ -1,8 +1,10 @@
 # Results in detail
 
-The [task's page](../../docs/tasks/lafan1.md) reports the main A100 results. Tables here come from run files: `tools/ablations.py`
-generates the H100 tables, `tools/rf_checks.py` the RigidFormer checks, `tools/grad_diag_report.py` the policy-gradient
-diagnostic and `nablamimic/nm_table.py` NablaMimic's; the other tables come from the same run files.
+The [task's page](../../docs/tasks/lafan1.md) reports the main A100 results. The world models are an MLP and a
+Transformer-based network structure (i.e., RigidFormer, [Dou et al., 2026](https://arxiv.org/abs/2605.09196); the suffix -RF).
+Tables here come from run files: `tools/ablations.py` generates the H100 tables, `tools/rf_checks.py` the Transformer checks,
+`tools/grad_diag_report.py` the policy-gradient diagnostic, and `nablamimic/nm_table.py` NablaMimic's. The other tables come
+from the same run files.
 
 ## How the numbers were obtained
 
@@ -11,17 +13,16 @@ with seed 0 after their starting configurations, 3 h each. Among the seed-0 runs
 SuperMimic (counting the starting configurations and SuperTrack's round-1 run without task penalties), those within
 0.01 of the highest evaluation return at 3 h are ranked by fewer failed clips, then by return (three SuperMimic runs
 tied at 0 failed clips). Selected configurations run on seeds 1-3, 3 h on one A100 40GB per run (8 physical cores,
-24 GB memory cap). The RigidFormer runs take
-these configurations with RigidFormer (RF-S, world-model learning rate 4e-4, chosen offline on the world-model
-benchmark's test sets), compared with the MLP at 3 h and at equal iterations (12,670 and 13,540, the MLP finals' mean
-counts at 3 h); the H100 supplement and the RigidFormer checks use them. SuperTrack-RF's and SuperMimic-RF's final
-configurations, tuned online as the MLP was: [below](#rigidformers-final-configurations). The standard evaluation plays
-each of the 40 LAFAN1 clips once from its first frame, without noise or
-randomization. Differences come with Welch 95% intervals over seeds. Every section below except the training speed and the policy-gradient
-diagnostic fixed its rule before its runs. Both algorithms are re-implementations on this pipeline, not
-the authors' code; the configuration SuperMimic's tuning rounds selected differs from the paper's (action noise 0.3 instead
-of 0.1, imagination kicks 0.3, reward kernels ×0.7). Its most accurate configuration takes the paper's action noise
-0.1 and SuperTrack's offsets about the reference pose; how the named configurations were chosen after the tuning rounds:
+24 GB memory cap). The Transformer runs take these configurations with the Transformer (RF-S, world-model learning rate 4e-4,
+chosen offline on the world-model benchmark's test sets), compared with the MLP at 3 h and at equal iterations (12,670 and
+13,540, the MLP finals' mean counts at 3 h); the H100 supplement and the Transformer checks use them. SuperTrack-RF's and
+SuperMimic-RF's final configurations, tuned online as the MLP was: [below](#the-transformers-final-configurations). The
+standard evaluation plays each of the 40 LAFAN1 clips once from its first frame, without noise or randomization. Differences
+come with Welch 95% intervals over seeds. Every section below except the training speed and the policy-gradient diagnostic
+fixed its rule before its runs. Both algorithms are re-implementations on this pipeline, not the authors' code; the
+configuration SuperMimic's tuning rounds selected differs from the paper's (action noise 0.3 instead of 0.1, imagination kicks
+0.3, reward kernels ×0.7). Its most accurate configuration takes the paper's action noise 0.1 and SuperTrack's offsets about
+the reference pose; how the named configurations were chosen after the tuning rounds:
 [below](#the-most-accurate-configurations).
 
 ## The four accurate configurations, seeds 12-14
@@ -63,7 +64,7 @@ Bold where an interval excludes 0. With no failed clip in any run, every differe
 - **Same budget, fewer iterations.** SuperTrack-RF runs 70 % and SuperMimic-RF 39 % of the MLP's iterations in the 3 h. Each
   scores 0.009 below its MLP in return. SuperTrack-RF's joint angle is level with its MLP's.
 
-What the RigidFormer configurations carry beyond [their starting point](#the-rigidformers-most-accurate-configurations):
+What the Transformer configurations carry beyond [their starting point](#the-transformers-most-accurate-configurations):
 
 | option | configurations | what it changes |
 |---|---|---|
@@ -78,7 +79,7 @@ What the RigidFormer configurations carry beyond [their starting point](#the-rig
   noise SuperMimic-RF's return no longer falls back late in a run; SuperTrack-RF's return and pose error are level with the
   earlier noise's. The per-token read-out does fewer operations a step, and its 3 h scores were level with the default
   read-out's.
-- **The read-out.** Both RigidFormer configurations were screened with the same lighter read-outs. SuperMimic-RF keeps its own,
+- **The read-out.** Both Transformer configurations were screened with the same lighter read-outs. SuperMimic-RF keeps its own,
   which scored higher than each lighter one.
 
 ## RWM beside SuperTrack and SuperMimic
@@ -169,9 +170,11 @@ exclude 0.
   the order is the same: SuperTrack 0.898 ± 0.003 and 10.8 ± 0.0 mm at its last checkpoints, SuperMimic 0.913 ± 0.001
   and 16.7 ± 0.2 mm at 64,000 iterations (one evaluation per run).
 
-## The RigidFormer's most accurate configurations
+<a name="the-rigidformers-most-accurate-configurations"></a>
 
-The small RigidFormer world model's accurate configurations (`--rf_merge joints --rf_dim 128 --rf_layers 2`: one token per
+## The Transformer's most accurate configurations
+
+The small Transformer world model's accurate configurations (`--rf_merge joints --rf_dim 128 --rf_layers 2`: one token per
 anatomical joint, width 128, 2 blocks) before the options they now carry ([above](#the-four-accurate-configurations-seeds-12-14)):
 3 h of training each on one A100 40GB SXM4, seeds 7-9, scored as the
 main comparison (the last checkpoint's three standard evaluations and its pushes of 1 and 2 m/s); mean ± sd over the seeds, beside
@@ -198,9 +201,9 @@ the MLP's rows. No run dropped late (an evaluation during training below 0.60 af
 | SuperTrack-RF - SuperTrack MLP | **-0.012 [-0.018, -0.006]** | **+1.1 [0.5, 1.7]** | **+0.07 [0.01, 0.13]** | +0.0 [-2.5, 2.5] | -1.7 [-9.6, 6.3] |
 | SuperMimic-RF - SuperMimic MLP | **-0.022 [-0.033, -0.012]** | **+1.4 [0.1, 2.7]** | **+0.34 [0.06, 0.62]** | -0.3 [-1.8, 1.1] | -0.3 [-1.6, 1.0] |
 
-- **Same budget, fewer iterations.** All four rows train 3 h on one A100 40GB SXM4. An iteration of the RigidFormer takes longer
+- **Same budget, fewer iterations.** All four rows train 3 h on one A100 40GB SXM4. An iteration of the Transformer takes longer
   than the MLP's: SuperTrack-RF runs 57 % and SuperMimic-RF 37 % of the MLP's iterations in the 3 h, and scores below the MLP's row.
-- **How they were chosen.** Each algorithm's small RigidFormer comes from ten rounds of single changes for the time to return
+- **How they were chosen.** Each algorithm's small Transformer comes from ten rounds of single changes for the time to return
   0.82 (seed 0), the same change for both where it applies and each algorithm's own options besides. The fastest of each then
   trained 3 h in two arms, its schedule as it was and the learning rate's cosine over the 3 h (`--lr_decay_hours 3`), one run each
   with seed 0, and the better arm, the cosine for both, trained on seeds 7-9 (SuperTrack-RF: return 0.889 against 0.875,
@@ -216,7 +219,7 @@ replaced them. SuperTrack's and SuperMimic's 3 h configurations, two arms each, 
 options (`SPEED` of `ndm_gym/configs.py`; SuperMimic also `--critic_cudagraphs`), one A100 40GB SXM4 per run, all on one
 code version. Each algorithm's second arm takes a setting of the other algorithm's configuration that it can take. Both of
 SuperMimic's arms use the paper's action noise 0.1: with 0.3 and the speed options its return falls late
-([below](#rigidformers-final-configurations)). Scored as the main comparison: the last checkpoint's three standard
+([below](#the-transformers-final-configurations)). Scored as the main comparison: the last checkpoint's three standard
 evaluations and its pushes of 1 and 2 m/s; mean ± sd over the seeds.
 
 | algorithm | arm | return | failed clips | MPJPE-local (mm) | joint angle (deg) | failed at 1 m/s pushes | failed at 2 m/s pushes | iterations in 3 h | late drop, seeds 7 / 8 / 9 |
@@ -245,8 +248,8 @@ seeds. The intervals are Welch 95% intervals of SuperTrack's row minus SuperMimi
 SuperMimic maximizes the return directly and SuperTrack minimizes the pose errors directly; each leads on the measure it
 optimizes. No run's return fell late (an evaluation during training below 0.60 after its first at or above 0.82).
 SuperTrack's configuration scored 0.861 ± 0.003 and 14.5 ± 0.2 mm in its earlier 3 h runs on the same seeds
-([below](#rigidformers-final-configurations)); here, on one code version with SuperMimic's runs, 0.857 ± 0.004 and
-15.2 ± 1.0 mm.
+([below](#the-transformers-final-configurations)); here, on one code version with SuperMimic's runs, 0.857 ± 0.004 and 15.2 ±
+1.0 mm.
 
 ## Training speed
 
@@ -611,10 +614,11 @@ by both evaluators.
 
 ## H100 supplement
 
-Selected configurations and their RigidFormer versions before its tuning, seeds 1-3, one H100 each (16 physical cores per run; other GPUs
+Selected configurations and their Transformer versions before its tuning, seeds 1-3, one H100 each (16 physical cores per run; other GPUs
 on the host were not controlled), scored as on the A100, with a checkpoint every 2000 iterations. Open an issue for run
 files. The last three rows use training logs, with noise and randomization, before and after SuperMimic's evaluation
-drop. RigidFormer runs end before those windows. SuperMimic's paper reports return 0.82 after 1.2 h with its own configuration.
+drop. The Transformer's runs end before those windows. SuperMimic's paper reports return 0.82 after 1.2 h with its own
+configuration.
 
 <!-- h100:begin -->
 | | SuperTrack | SuperTrack-RF | SuperMimic | SuperMimic-RF |
@@ -679,16 +683,18 @@ fell below 0.60 by iteration 22000-24000 and ended at 0.02-0.15). No seed drops:
 | iterations in 3 h | 27,450 | 27,462 | 28,751 | 27,888 |
 <!-- noise:end -->
 
-## RigidFormer check 1: dynamics shifts
+<a name="rigidformer-check-1-dynamics-shifts"></a>
 
-The equal-iteration checkpoints of the MLP finals and of their RigidFormer versions before its tuning, seeds 1-3, each evaluated once
+## Transformer check 1: dynamics shifts
+
+The equal-iteration checkpoints of the MLP finals and of their Transformer versions before its tuning, seeds 1-3, each evaluated once
 with the feet's and the ground's friction at 0.2, 0.5 or 2.0 (training draws 0.3-1.2) or with 5 or 10 kg added to the
-torso. Rule: RigidFormer counts as more robust under a condition when at least one of return, failed clips and
+torso. Rule: the Transformer counts as more robust under a condition when at least one of return, failed clips and
 MPJPE-local is significantly better (Welch 95% interval) and none is significantly worse. Generated by
 `tools/rf_checks.py 1`.
 
 <!-- rfcheck1:begin -->
-| algorithm | case | metric | MLP | RigidFormer | RF - MLP [95% CI] | verdict |
+| algorithm | case | metric | MLP | Transformer | RF - MLP [95% CI] | verdict |
 |---|---|---|---|---|---|---|
 | SuperTrack | no shift: the watcher's evaluation (context) | return | 0.830 | 0.824 | -0.006 [-0.037, +0.025] | context, no verdict |
 |  |  | failed clips | 1.00 | 0.33 | -0.67 [-2.72, +1.38] |  |
@@ -696,7 +702,7 @@ MPJPE-local is significantly better (Welch 95% interval) and none is significant
 | SuperTrack | friction 0.2 | return | 0.264 | 0.315 | +0.051 [-0.043, +0.145] | no significant difference |
 |  |  | failed clips | 36.33 | 34.00 | -2.33 [-7.94, +3.27] |  |
 |  |  | MPJPE-local (mm) | 49.5 | 51.2 | +1.7 [-5.6, +9.0] |  |
-| SuperTrack | friction 0.5 | return | 0.815 | 0.809 | -0.006 [-0.029, +0.016] | RigidFormer worse (MPJPE-local (mm)) |
+| SuperTrack | friction 0.5 | return | 0.815 | 0.809 | -0.006 [-0.029, +0.016] | Transformer worse (MPJPE-local (mm)) |
 |  |  | failed clips | 1.67 | 0.67 | -1.00 [-2.31, +0.31] |  |
 |  |  | MPJPE-local (mm) | 21.1 | 23.2 | +2.1 [+0.9, +3.3] |  |
 | SuperTrack | friction 2.0 | return | 0.730 | 0.742 | +0.011 [-0.012, +0.034] | no significant difference |
@@ -731,21 +737,23 @@ MPJPE-local is significantly better (Welch 95% interval) and none is significant
 SuperTrack-RF's MPJPE-local is already 3.0 mm higher without a shift (first rows), so its friction-0.5 verdict reflects
 that gap rather than a loss of robustness.
 
-## RigidFormer check 2: sample efficiency
+<a name="rigidformer-check-2-sample-efficiency"></a>
 
-Fresh seeds 4-6, 8000 iterations, the full configurations with the MLP and with RigidFormer (RF-S, world-model learning
-rate 4e-4), all twelve runs on A100 80GB GPUs with one code version. Rule: at iterations 4000, 6000 and 8000,
-RigidFormer counts as more sample-efficient when at least one of return, failed clips and MPJPE-local is significantly
-better (Welch 95% interval) and none is significantly worse; the hypothesis holds for an algorithm when that is the case
-at two of the three checkpoints. Generated by `tools/rf_checks.py 2`.
+## Transformer check 2: sample efficiency
+
+Fresh seeds 4-6, 8000 iterations, the full configurations with the MLP and with the Transformer (RF-S, world-model learning
+rate 4e-4), all twelve runs on A100 80GB GPUs with one code version. Rule: at iterations 4000, 6000 and 8000, the Transformer
+counts as more sample-efficient when at least one of return, failed clips and MPJPE-local is significantly better (Welch 95%
+interval) and none is significantly worse; the hypothesis holds for an algorithm when that is the case at two of the three
+checkpoints. Generated by `tools/rf_checks.py 2`.
 
 <!-- rfcheck2:begin -->
-| algorithm | case | metric | MLP | RigidFormer | RF - MLP [95% CI] | verdict |
+| algorithm | case | metric | MLP | Transformer | RF - MLP [95% CI] | verdict |
 |---|---|---|---|---|---|---|
 | SuperTrack | iteration 4000 | return | 0.723 | 0.718 | -0.005 [-0.039, +0.029] | no significant difference |
 |  |  | failed clips | 5.00 | 5.00 | +0.00 [-4.97, +4.97] |  |
 |  |  | MPJPE-local (mm) | 40.0 | 40.8 | +0.8 [-3.3, +4.9] |  |
-| SuperTrack | iteration 6000 | return | 0.775 | 0.783 | +0.008 [-0.042, +0.058] | RigidFormer better (failed clips) |
+| SuperTrack | iteration 6000 | return | 0.775 | 0.783 | +0.008 [-0.042, +0.058] | Transformer better (failed clips) |
 |  |  | failed clips | 3.33 | 1.00 | -2.33 [-4.38, -0.28] |  |
 |  |  | MPJPE-local (mm) | 31.7 | 31.7 | -0.0 [-6.9, +6.8] |  |
 | SuperTrack | iteration 8000 | return | 0.811 | 0.802 | -0.010 [-0.031, +0.012] | no significant difference |
@@ -771,14 +779,14 @@ LAFAN1's own split: subject 5's 7 clips held out, training on the other 33. The
 40GB SXM4. Each run's last checkpoint got three standard evaluations on all 40 clips. The held-out and the training clips'
 values come from their per-clip results.
 
-Rule, as in the next check: on the held-out clips the RigidFormer counts as generalizing better when at least one of return,
+Rule, as in the next check: on the held-out clips the Transformer counts as generalizing better when at least one of return,
 failed clips and MPJPE-local is significantly better (Welch 95% interval) and none is significantly worse, and as generalizing
 worse in the mirror case. The training clips and the held-out minus training gap are context, without a verdict.
 
-The RigidFormer configurations were earlier ones. SuperTrack-RF collected with action noise 0.1 (now 0.035), SuperMimic-RF with
+The Transformer configurations were earlier ones. SuperTrack-RF collected with action noise 0.1 (now 0.035), SuperMimic-RF with
 0.3 (now 0.1) and without `--eprobe_lean --gc_freeze`, which only shorten an iteration.
 
-| algorithm | case | metric | MLP | RigidFormer | RF - MLP [95% CI] | verdict |
+| algorithm | case | metric | MLP | Transformer | RF - MLP [95% CI] | verdict |
 |---|---|---|---|---|---|---|
 | SuperTrack | held-out clips, 3 h | return | 0.703 | 0.700 | -0.003 [-0.010, +0.004] | no significant difference |
 |  |  | failed clips | 1.00 | 1.00 | +0.00 [+0.00, +0.00] |  |
@@ -799,15 +807,15 @@ The RigidFormer configurations were earlier ones. SuperTrack-RF collected with a
 |  |  | failed clips | 1.00 | 1.00 | +0.00 [+0.00, +0.00] |  |
 |  |  | MPJPE-local (mm) | 11.48 | 8.16 | -3.33 [-5.22, -1.44] |  |
 
-**On the held-out clips there is no significant difference between the RigidFormer and the MLP, for either algorithm.**
+**On the held-out clips there is no significant difference between the Transformer and the MLP, for either algorithm.**
 
-- **Training clips:** the RigidFormer is behind. MPJPE-local is 10.89 mm (MLP) and 11.51 mm (RigidFormer) for SuperTrack, 16.31
+- **Training clips:** the Transformer is behind. MPJPE-local is 10.89 mm (MLP) and 11.51 mm (Transformer) for SuperTrack, 16.31
   and 19.00 mm for SuperMimic. In the same 3 h it runs 69% (SuperTrack) and 37% (SuperMimic) of the MLP's iterations.
 - **The gap between the two sets of clips** is 3.33 mm smaller for SuperMimic-RF than for SuperMimic's MLP, mostly because its
   error on the training clips is 2.68 mm higher.
 - **One clip fails in every run:** the held-out fallAndGetUp1_subject5, in all three evaluations. No run fails a training clip.
 - **At equal iterations** the next check finds no significant difference either, with the configurations of that time. With
-  [later ones](#rigidformers-final-configurations), SuperMimic-RF's held-out return is 0.005 lower [-0.009, -0.000].
+  [later ones](#the-transformers-final-configurations), SuperMimic-RF's held-out return is 0.005 lower [-0.009, -0.000].
 
 | per seed (7 / 8 / 9) | iterations in 3 h | held-out clips: return | held-out clips: MPJPE-local (mm) | training clips: return | training clips: MPJPE-local (mm) | failed at 1 m/s pushes | failed at 2 m/s pushes |
 |---|---|---|---|---|---|---|---|
@@ -818,21 +826,23 @@ The RigidFormer configurations were earlier ones. SuperTrack-RF collected with a
 
 *Pushes: failed clips of all 40.*
 
-## RigidFormer check 3: unseen motions
+<a name="rigidformer-check-3-unseen-motions"></a>
+
+## Transformer check 3: unseen motions
 
 LAFAN1's own split: subject 5's 7 clips held out, training on the other 33. Seeds 1-3, each trained to the
-equal-iteration count (SuperTrack 12670, SuperMimic 13540), the full configurations with the MLP and with RigidFormer
-(RF-S, world-model learning rate 4e-4). All twelve runs on four H200s, two per GPU, with one code version; none died or
-was rerun. Every checkpoint got one standard evaluation on all 40 clips, and the held-out and training clips' values
-come from its per-clip results. Rule: at the last checkpoint, on the held-out clips, RigidFormer counts as generalizing
-better when at least one of return, failed clips and MPJPE-local is significantly better (Welch 95% interval) and none
-is significantly worse, and as generalizing worse in the mirror case. The training clips, the held-out minus training
-gap and the earlier checkpoints are context, without a verdict. Generated by `tools/rf_checks.py 3`. At the last
-checkpoint every run fails the held-out fallAndGetUp1_subject5; the training clip fallAndGetUp2_subject3 fails in two
-runs, and dance2_subject4, walk3_subject3 (training) and jumps1_subject5 (held-out) in one each.
+equal-iteration count (SuperTrack 12670, SuperMimic 13540), the full configurations with the MLP and with the Transformer
+(RF-S, world-model learning rate 4e-4). All twelve runs on four H200s, two per GPU, with one code version; none died or was
+rerun. Every checkpoint got one standard evaluation on all 40 clips, and the held-out and training clips' values come from its
+per-clip results. Rule: at the last checkpoint, on the held-out clips, the Transformer counts as generalizing better when at
+least one of return, failed clips and MPJPE-local is significantly better (Welch 95% interval) and none is significantly
+worse, and as generalizing worse in the mirror case. The training clips, the held-out minus training gap and the earlier
+checkpoints are context, without a verdict. Generated by `tools/rf_checks.py 3`. At the last checkpoint every run fails the
+held-out fallAndGetUp1_subject5; the training clip fallAndGetUp2_subject3 fails in two runs, and dance2_subject4,
+walk3_subject3 (training) and jumps1_subject5 (held-out) in one each.
 
 <!-- rfcheck3:begin -->
-| algorithm | case | metric | MLP | RigidFormer | RF - MLP [95% CI] | verdict |
+| algorithm | case | metric | MLP | Transformer | RF - MLP [95% CI] | verdict |
 |---|---|---|---|---|---|---|
 | SuperTrack | held-out clips, it 12670 | return | 0.685 | 0.650 | -0.035 [-0.146, +0.075] | no significant difference |
 |  |  | failed clips | 1.00 | 1.33 | +0.33 [-1.10, +1.77] |  |
@@ -858,66 +868,70 @@ Held-out clips at every checkpoint (mean over seeds 1-3; context):
 | algorithm | model | iteration | return | failed clips | MPJPE-local (mm) |
 |---|---|---|---|---|---|
 | SuperTrack | MLP | 2000 | 0.551 | 1.33 | 60.4 |
-| SuperTrack | RigidFormer | 2000 | 0.499 | 1.67 | 78.8 |
+| SuperTrack | Transformer | 2000 | 0.499 | 1.67 | 78.8 |
 | SuperTrack | MLP | 4000 | 0.645 | 1.00 | 45.6 |
-| SuperTrack | RigidFormer | 4000 | 0.632 | 1.00 | 47.1 |
+| SuperTrack | Transformer | 4000 | 0.632 | 1.00 | 47.1 |
 | SuperTrack | MLP | 6000 | 0.665 | 1.00 | 35.1 |
-| SuperTrack | RigidFormer | 6000 | 0.618 | 1.67 | 39.7 |
+| SuperTrack | Transformer | 6000 | 0.618 | 1.67 | 39.7 |
 | SuperTrack | MLP | 8000 | 0.671 | 1.00 | 36.4 |
-| SuperTrack | RigidFormer | 8000 | 0.633 | 1.67 | 35.1 |
+| SuperTrack | Transformer | 8000 | 0.633 | 1.67 | 35.1 |
 | SuperTrack | MLP | 10000 | 0.677 | 1.00 | 35.7 |
-| SuperTrack | RigidFormer | 10000 | 0.677 | 1.00 | 39.4 |
+| SuperTrack | Transformer | 10000 | 0.677 | 1.00 | 39.4 |
 | SuperTrack | MLP | 12000 | 0.631 | 1.67 | 32.9 |
-| SuperTrack | RigidFormer | 12000 | 0.652 | 1.33 | 32.1 |
+| SuperTrack | Transformer | 12000 | 0.652 | 1.33 | 32.1 |
 | SuperTrack | MLP | 12670 | 0.685 | 1.00 | 28.7 |
-| SuperTrack | RigidFormer | 12670 | 0.650 | 1.33 | 36.0 |
+| SuperTrack | Transformer | 12670 | 0.650 | 1.33 | 36.0 |
 | SuperMimic | MLP | 2000 | 0.568 | 1.00 | 58.2 |
-| SuperMimic | RigidFormer | 2000 | 0.557 | 1.00 | 59.5 |
+| SuperMimic | Transformer | 2000 | 0.557 | 1.00 | 59.5 |
 | SuperMimic | MLP | 4000 | 0.660 | 1.33 | 46.0 |
-| SuperMimic | RigidFormer | 4000 | 0.663 | 1.00 | 44.6 |
+| SuperMimic | Transformer | 4000 | 0.663 | 1.00 | 44.6 |
 | SuperMimic | MLP | 6000 | 0.694 | 1.00 | 36.8 |
-| SuperMimic | RigidFormer | 6000 | 0.690 | 1.00 | 38.4 |
+| SuperMimic | Transformer | 6000 | 0.690 | 1.00 | 38.4 |
 | SuperMimic | MLP | 8000 | 0.706 | 1.00 | 34.1 |
-| SuperMimic | RigidFormer | 8000 | 0.717 | 1.00 | 36.2 |
+| SuperMimic | Transformer | 8000 | 0.717 | 1.00 | 36.2 |
 | SuperMimic | MLP | 10000 | 0.705 | 1.00 | 34.7 |
-| SuperMimic | RigidFormer | 10000 | 0.706 | 1.00 | 34.9 |
+| SuperMimic | Transformer | 10000 | 0.706 | 1.00 | 34.9 |
 | SuperMimic | MLP | 12000 | 0.709 | 1.00 | 32.9 |
-| SuperMimic | RigidFormer | 12000 | 0.672 | 1.33 | 32.4 |
+| SuperMimic | Transformer | 12000 | 0.672 | 1.33 | 32.4 |
 | SuperMimic | MLP | 13540 | 0.713 | 1.00 | 31.3 |
-| SuperMimic | RigidFormer | 13540 | 0.704 | 1.00 | 32.5 |
+| SuperMimic | Transformer | 13540 | 0.704 | 1.00 | 32.5 |
 <!-- rfcheck3:end -->
 
-## RigidFormer tuned online
+<a name="rigidformer-tuned-online"></a>
+
+## The Transformer tuned online
 
 SuperTrack-RF and SuperMimic-RF tuned online as the MLP was, 12 tuning runs each as the MLP had (selected: SuperTrack
 `--st_balance_w 2`, SuperMimic `--imag_start_perturb 0.4`; RF-S, world-model learning rate 4e-4), on seeds 1-3, one A100
-40GB each, against the MLP finals and against RigidFormer before its tuning. Equal iterations: the MLP finals' counts at
+40GB each, against the MLP finals and against the Transformer before its tuning. Equal iterations: the MLP finals' counts at
 3 h. Mean ± std over seeds;
 difference [Welch 95% interval], bold when it excludes 0.
 
-At equal iterations no metric differs significantly from the MLP finals. At 3 h without the speed options, where
-RigidFormer reaches about 4,400 iterations, return is 0.08-0.09 lower and MPJPE 14-19 mm higher. Against RigidFormer
+At equal iterations no metric differs significantly from the MLP finals. At 3 h without the speed options, where the
+Transformer reaches about 4,400 iterations, return is 0.08-0.09 lower and MPJPE 14-19 mm higher. Against the Transformer
 before its tuning, only SuperTrack's failures under 2 m/s pushes at 3 h differ.
 
 | algorithm | comparison | return | failed clips | MPJPE-local (mm) | joint angle (deg) | failed at 1 m/s pushes | failed at 2 m/s pushes |
 |---|---|---|---|---|---|---|---|
-| SuperTrack | selected RigidFormer - MLP finals, equal iterations | 0.824 ± 0.013; -0.008 [-0.034, 0.018] | 0.33 ± 0.33; -0.56 [-2.36, 1.25] | 22.8 ± 2.1; +2.8 [-1.8, 7.3] | 2.35 ± 0.09; +0.03 [-0.16, 0.22] | 9.0 ± 1.7; +1.3 [-3.4, 6.1] | 23.3 ± 3.5; -1.3 [-9.1, 6.5] |
-| SuperTrack | selected RigidFormer - MLP finals, at 3 h | 0.742 ± 0.024; **-0.090 [-0.142, -0.039]** | 3.22 ± 0.38; **+2.33 [0.57, 4.10]** | 39.4 ± 2.8; **+19.4 [12.9, 25.9]** | 3.14 ± 0.10; **+0.83 [0.62, 1.03]** | 7.7 ± 2.1; +0.0 [-5.0, 5.0] | 29.3 ± 1.2; **+4.7 [2.0, 7.3]** |
-| SuperTrack | selected RigidFormer - RigidFormer before tuning, equal iterations | 0.824 ± 0.013; +0.006 [-0.023, 0.035] | 0.33 ± 0.33; -0.33 [-1.09, 0.42] | 22.8 ± 2.1; -0.3 [-5.1, 4.4] | 2.35 ± 0.09; -0.13 [-0.33, 0.06] | 9.0 ± 1.7; +2.3 [-5.0, 9.6] | 23.3 ± 3.5; +1.0 [-11.5, 13.5] |
-| SuperTrack | selected RigidFormer - RigidFormer before tuning, at 3 h | 0.742 ± 0.024; +0.007 [-0.050, 0.064] | 3.22 ± 0.38; -1.33 [-2.76, 0.09] | 39.4 ± 2.8; +2.5 [-3.2, 8.3] | 3.14 ± 0.10; -0.07 [-0.27, 0.13] | 7.7 ± 2.1; -2.7 [-7.4, 2.1] | 29.3 ± 1.2; **+8.7 [3.4, 14.0]** |
-| SuperMimic | selected RigidFormer - MLP finals, equal iterations | 0.815 ± 0.022; -0.009 [-0.053, 0.036] | 0.11 ± 0.19; -1.11 [-3.92, 1.70] | 31.5 ± 3.9; +3.1 [-6.2, 12.5] | 5.69 ± 1.59; +0.79 [-3.15, 4.74] | 1.7 ± 0.6; +0.0 [-1.3, 1.3] | 8.3 ± 1.2; -1.0 [-3.6, 1.6] |
-| SuperMimic | selected RigidFormer - MLP finals, at 3 h | 0.744 ± 0.007; **-0.080 [-0.106, -0.054]** | 2.22 ± 0.38; +1.00 [-1.60, 3.60] | 42.3 ± 1.4; **+13.9 [10.9, 16.9]** | 7.71 ± 0.40; **+2.82 [1.83, 3.80]** | 2.7 ± 1.2; +1.0 [-1.4, 3.4] | 7.7 ± 2.1; -1.7 [-5.9, 2.6] |
-| SuperMimic | selected RigidFormer - RigidFormer before tuning, equal iterations | 0.815 ± 0.022; -0.012 [-0.063, 0.038] | 0.11 ± 0.19; +0.11 [-0.37, 0.59] | 31.5 ± 3.9; +1.5 [-7.0, 10.0] | 5.69 ± 1.59; -0.02 [-3.68, 3.63] | 1.7 ± 0.6; -1.3 [-7.5, 4.9] | 8.3 ± 1.2; +0.0 [-2.4, 2.4] |
-| SuperMimic | selected RigidFormer - RigidFormer before tuning, at 3 h | 0.744 ± 0.007; -0.004 [-0.020, 0.012] | 2.22 ± 0.38; +0.33 [-0.72, 1.39] | 42.3 ± 1.4; -1.3 [-6.1, 3.6] | 7.71 ± 0.40; +0.16 [-0.71, 1.03] | 2.7 ± 1.2; -1.3 [-3.8, 1.1] | 7.7 ± 2.1; -3.0 [-15.0, 9.0] |
+| SuperTrack | selected Transformer - MLP finals, equal iterations | 0.824 ± 0.013; -0.008 [-0.034, 0.018] | 0.33 ± 0.33; -0.56 [-2.36, 1.25] | 22.8 ± 2.1; +2.8 [-1.8, 7.3] | 2.35 ± 0.09; +0.03 [-0.16, 0.22] | 9.0 ± 1.7; +1.3 [-3.4, 6.1] | 23.3 ± 3.5; -1.3 [-9.1, 6.5] |
+| SuperTrack | selected Transformer - MLP finals, at 3 h | 0.742 ± 0.024; **-0.090 [-0.142, -0.039]** | 3.22 ± 0.38; **+2.33 [0.57, 4.10]** | 39.4 ± 2.8; **+19.4 [12.9, 25.9]** | 3.14 ± 0.10; **+0.83 [0.62, 1.03]** | 7.7 ± 2.1; +0.0 [-5.0, 5.0] | 29.3 ± 1.2; **+4.7 [2.0, 7.3]** |
+| SuperTrack | selected Transformer - Transformer before tuning, equal iterations | 0.824 ± 0.013; +0.006 [-0.023, 0.035] | 0.33 ± 0.33; -0.33 [-1.09, 0.42] | 22.8 ± 2.1; -0.3 [-5.1, 4.4] | 2.35 ± 0.09; -0.13 [-0.33, 0.06] | 9.0 ± 1.7; +2.3 [-5.0, 9.6] | 23.3 ± 3.5; +1.0 [-11.5, 13.5] |
+| SuperTrack | selected Transformer - Transformer before tuning, at 3 h | 0.742 ± 0.024; +0.007 [-0.050, 0.064] | 3.22 ± 0.38; -1.33 [-2.76, 0.09] | 39.4 ± 2.8; +2.5 [-3.2, 8.3] | 3.14 ± 0.10; -0.07 [-0.27, 0.13] | 7.7 ± 2.1; -2.7 [-7.4, 2.1] | 29.3 ± 1.2; **+8.7 [3.4, 14.0]** |
+| SuperMimic | selected Transformer - MLP finals, equal iterations | 0.815 ± 0.022; -0.009 [-0.053, 0.036] | 0.11 ± 0.19; -1.11 [-3.92, 1.70] | 31.5 ± 3.9; +3.1 [-6.2, 12.5] | 5.69 ± 1.59; +0.79 [-3.15, 4.74] | 1.7 ± 0.6; +0.0 [-1.3, 1.3] | 8.3 ± 1.2; -1.0 [-3.6, 1.6] |
+| SuperMimic | selected Transformer - MLP finals, at 3 h | 0.744 ± 0.007; **-0.080 [-0.106, -0.054]** | 2.22 ± 0.38; +1.00 [-1.60, 3.60] | 42.3 ± 1.4; **+13.9 [10.9, 16.9]** | 7.71 ± 0.40; **+2.82 [1.83, 3.80]** | 2.7 ± 1.2; +1.0 [-1.4, 3.4] | 7.7 ± 2.1; -1.7 [-5.9, 2.6] |
+| SuperMimic | selected Transformer - Transformer before tuning, equal iterations | 0.815 ± 0.022; -0.012 [-0.063, 0.038] | 0.11 ± 0.19; +0.11 [-0.37, 0.59] | 31.5 ± 3.9; +1.5 [-7.0, 10.0] | 5.69 ± 1.59; -0.02 [-3.68, 3.63] | 1.7 ± 0.6; -1.3 [-7.5, 4.9] | 8.3 ± 1.2; +0.0 [-2.4, 2.4] |
+| SuperMimic | selected Transformer - Transformer before tuning, at 3 h | 0.744 ± 0.007; -0.004 [-0.020, 0.012] | 2.22 ± 0.38; +0.33 [-0.72, 1.39] | 42.3 ± 1.4; -1.3 [-6.1, 3.6] | 7.71 ± 0.40; +0.16 [-0.71, 1.03] | 2.7 ± 1.2; -1.3 [-3.8, 1.1] | 7.7 ± 2.1; -3.0 [-15.0, 9.0] |
 
 Checkpoints of the selected configurations: SuperTrack last: iterations 12670, 12670, 12670; SuperTrack 3 h: iterations 4300, 4475, 4341; SuperMimic last: iterations 13540, 13540, 13540; SuperMimic 3 h: iterations 4348, 4380, 4462.
 
-## RigidFormer's final configurations
+<a name="rigidformers-final-configurations"></a>
 
-These were the named RigidFormer configurations until [the small RigidFormer's](#the-rigidformers-most-accurate-configurations)
+## The Transformer's final configurations
+
+These were the named Transformer configurations until [the small Transformer's](#the-transformers-most-accurate-configurations)
 replaced them; their runs used the earlier version of `--rf_fused_train`'s kernels (the same up to float rounding). SuperTrack-RF
 and SuperMimic-RF tuned online as the MLP was, with every speed option, on 3 h runs with seed 0 (one A100
-40GB each; the RigidFormer after 21 and 19 tuning runs in all, SuperTrack-RF's and SuperMimic-RF's, the MLP after 12),
+40GB each; the Transformer after 21 and 19 tuning runs in all, SuperTrack-RF's and SuperMimic-RF's, the MLP after 12),
 ranked by return and, within 0.01, by fewer failed clips: SuperTrack-RF `--st_balance_w 2 --wm_batches 5`,
 SuperMimic-RF `--imag_start_perturb 0.4 --wm_batches 7`, both `--wm_lr 4e-4`. The selected configurations then ran on
 fresh seeds 7-9, 3 h each, scored as the main comparison, next to the MLP configurations with the speed options that
@@ -936,9 +950,9 @@ Iterations reached in 3 h: SuperTrack-RF 12654, 12677, 12696; SuperMimic-RF 1071
 
 | algorithm | comparison | return | failed clips | MPJPE-local (mm) | joint angle (deg) | failed at 1 m/s pushes | failed at 2 m/s pushes |
 |---|---|---|---|---|---|---|---|
-| SuperTrack | RigidFormer - MLP | 0.832 ± 0.003; **-0.029 [-0.036, -0.022]** | 0.44 ± 0.51; +0.44 [-0.82, 1.71] | 21.0 ± 1.3; **+6.5 [3.4, 9.6]** | 2.24 ± 0.05; **+0.29 [0.18, 0.40]** | 5.3 ± 1.2; +2.0 [-0.4, 4.4] | 24.3 ± 3.1; **+6.7 [0.3, 13.0]** |
+| SuperTrack | Transformer - MLP | 0.832 ± 0.003; **-0.029 [-0.036, -0.022]** | 0.44 ± 0.51; +0.44 [-0.82, 1.71] | 21.0 ± 1.3; **+6.5 [3.4, 9.6]** | 2.24 ± 0.05; **+0.29 [0.18, 0.40]** | 5.3 ± 1.2; +2.0 [-0.4, 4.4] | 24.3 ± 3.1; **+6.7 [0.3, 13.0]** |
 | SuperTrack | MLP iterations in 3 h | 35621, 35794, 35796 | | | | | |
-| SuperMimic | RigidFormer - MLP | 0.804 ± 0.007; **+0.667 [0.246, 1.088]** | 0.78 ± 0.38; **-36.67 [-47.55, -25.79]** | 33.1 ± 0.5; -22.6 [-52.3, 7.1] | 6.05 ± 0.62; -3.64 [-7.76, 0.47] | 1.3 ± 0.6; **-38.0 [-40.4, -35.6]** | 9.0 ± 2.0; **-31.0 [-36.0, -26.0]** |
+| SuperMimic | Transformer - MLP | 0.804 ± 0.007; **+0.667 [0.246, 1.088]** | 0.78 ± 0.38; **-36.67 [-47.55, -25.79]** | 33.1 ± 0.5; -22.6 [-52.3, 7.1] | 6.05 ± 0.62; -3.64 [-7.76, 0.47] | 1.3 ± 0.6; **-38.0 [-40.4, -35.6]** | 9.0 ± 2.0; **-31.0 [-36.0, -26.0]** |
 | SuperMimic | MLP iterations in 3 h | 33184, 33205, 33244 | | | | | |
 
 With the speed options the MLP runs about 3x more iterations in 3 h. SuperTrack's MLP return is 0.861 ± 0.003 and its
@@ -951,7 +965,7 @@ over the seeds, SuperMimic-RF's 0.811. With action noise 0.1 and `--sm_residual`
 Held-out clips, as in check 3: both final configurations and the MLP's trained on the 33 clips of subjects 1-4 to equal
 iterations, seeds 7-9, scored on subject 5's 7 clips at the last checkpoint, with check 3's rule.
 
-| algorithm | case | metric | MLP | RigidFormer | RF - MLP [95% CI] | verdict |
+| algorithm | case | metric | MLP | Transformer | RF - MLP [95% CI] | verdict |
 |---|---|---|---|---|---|---|
 | SuperTrack | held-out clips, it 12670 | return | 0.682 | 0.684 | +0.002 [-0.021, +0.026] | no significant difference |
 |  |  | failed clips | 1.00 | 1.00 | +0.00 [+0.00, +0.00] |  |
@@ -962,7 +976,7 @@ iterations, seeds 7-9, scored on subject 5's 7 clips at the last checkpoint, wit
 | SuperTrack | held-out minus training (context) | return | -0.148 | -0.150 | -0.002 [-0.040, +0.036] | context, no verdict |
 |  |  | failed clips | 0.67 | 0.33 | -0.33 [-1.64, +0.98] |  |
 |  |  | MPJPE-local (mm) | 12.1 | 10.4 | -1.7 [-12.9, +9.5] |  |
-| SuperMimic | held-out clips, it 13540 | return | 0.708 | 0.703 | -0.005 [-0.009, -0.000] | RigidFormer worse (return) |
+| SuperMimic | held-out clips, it 13540 | return | 0.708 | 0.703 | -0.005 [-0.009, -0.000] | Transformer worse (return) |
 |  |  | failed clips | 1.00 | 1.00 | +0.00 [+0.00, +0.00] |  |
 |  |  | MPJPE-local (mm) | 33.7 | 31.4 | -2.2 [-5.8, +1.3] |  |
 | SuperMimic | training clips, it 13540 (context) | return | 0.818 | 0.827 | +0.009 [-0.002, +0.020] | context, no verdict |
@@ -972,26 +986,28 @@ iterations, seeds 7-9, scored on subject 5's 7 clips at the last checkpoint, wit
 |  |  | failed clips | 0.67 | 1.00 | +0.33 [-1.10, +1.77] |  |
 |  |  | MPJPE-local (mm) | 2.1 | 1.7 | -0.5 [-4.5, +3.5] |  |
 
-## Policy-gradient diagnostic (RigidFormer tuning, outside the study)
+<a name="policy-gradient-diagnostic-rigidformer-tuning-outside-the-study"></a>
+
+## Policy-gradient diagnostic (the Transformer's tuning, outside the study)
 
 Three options against spikes in the policy gradient through the world model, off by default: `--bptt_clip_k k` caps each
 rollout's state gradient after every imagined step at k times the batch median, `--rf_rope_detach` removes the gradient
-through RigidFormer's rotary positions, and `--wm_bptt_fp32` runs the world model without bf16 autocast in the policy
+through the Transformer's rotary positions, and `--wm_bptt_fp32` runs the world model without bf16 autocast in the policy
 update. From a finished run's last checkpoint, 1000 policy updates at learning rate 0 on a replay recorded with its
 policy, the same batches for every setting (`grad_diag.sh`, `tools/grad_stats.py`). Norms are the policy gradient's.
 "cos to mean direction" averages single updates' cosine with the mean direction of 500 other updates without any option,
 "cos of the > 3x ones" does so for the updates above three times the median norm, "consistency" is the length of the
 mean unit gradient (1 when all updates align), and "mean direction against base" is the cosine of this setting's mean
 direction with that of the run's own setting. `final_*_s1` are seed 1 of the MLP finals and `abl_*_rf_s1` that of
-their RigidFormer versions before its tuning (A100 40GB), `c2_*_s4` seed 4 of check 2 (A100 80GB); `_rf` marks RigidFormer. Generated
-by `tools/grad_diag_report.py`.
+their Transformer versions before its tuning (A100 40GB), `c2_*_s4` seed 4 of check 2 (A100 80GB); `_rf` marks the
+Transformer. Generated by `tools/grad_diag_report.py`.
 
-On every RigidFormer run the cap lowers the 99th percentile of the gradient norm and raises single updates' cosine with
+On every Transformer run the cap lowers the 99th percentile of the gradient norm and raises single updates' cosine with
 the mean direction (SuperTrack-RF seed 1: 17.0 to 4.5 with k = 10 and 4.1 with k = 3, cosine 0.90 to 0.97). On every
 run, with k = 10 the mean direction stays that of the uncapped gradient (cosine 0.997-0.999); with k = 3 it turns a
 little (0.96-0.995). Without autocast the updates above three times the median fall on SuperMimic-RF seed 1 (19 to 12)
-and rise on the other three RigidFormer runs, and an update takes about 50% longer. The rotary detach changes little.
-The RigidFormer tuning therefore tries the cap with k = 10 and k = 3; the rows of SuperTrack-RF seed 1 with the cap or
+and rise on the other three Transformer runs, and an update takes about 50% longer. The rotary detach changes little.
+The Transformer tuning therefore tries the cap with k = 10 and k = 3; the rows of SuperTrack-RF seed 1 with the cap or
 without autocast and the MLP's seed-1 rows were measured after that choice.
 
 <!-- graddiag:begin -->

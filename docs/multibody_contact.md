@@ -7,21 +7,22 @@ A world model predicts how rigid objects move through contact in three MuJoCo sc
 - `clutter_push_mpc`: a force-limited pusher moving a target block to a goal among other blocks.
 
 Accuracy is the open-loop position RMSE after 8, 16 or 32 frames on held-out episodes. In the pushing scene, a CEM planner
-chooses the pusher's moves on the model and MuJoCo executes them. Objects enter both models in a fixed order: along the
-chain, by layer, or by starting position.
+chooses the pusher's moves on the model and MuJoCo executes them. Two models are compared: a Transformer-based network
+structure (i.e., RigidFormer, [Dou et al., 2026](https://arxiv.org/abs/2605.09196)) and an MLP. Objects enter both
+models in a fixed order: along the chain, by layer, or by starting position.
 
 | goal | configuration | result |
 |---|---|---|
-| most accurate (8 dominoes / 8 pile objects / 6 blocks) | `MultiBodyRigidFormer`, 0.55 m contact cutoff | 32-frame RMSE 28.517 ± 2.150 / 59.932 ± 28.459 / 50.586 ± 7.528 mm; `MultiBodyMLP` 76.989 ± 3.825 / 75.853 ± 2.027 / 118.650 ± 5.535 mm. On the pile 2 of 5 seeds are above the MLP. 4.50 / 4.37 / 4.41× the MLP's time per training step (time to the target, not engineered). Seeds 0–4, one A100 40GB SXM4 per run |
-| most accurate with more objects than in training | `MultiBodyRigidFormer` trained on 8 / 8 / 6, run on 32 / 32 / 20 | 28.728 ± 3.600 / 133.027 ± 42.237 / 46.223 ± 3.835 mm; `MultiBodyMLP` trained on 32 / 32 / 20, 81.418 ± 0.733 / 188.236 ± 2.983 / 90.046 ± 1.890 mm. Seeds 0–4, A100 40GB SXM4 |
-| most accurate, planning success (10 blocks) | CEM MPC on `MultiBodyRigidFormer` trained on 10 blocks | 66.67 ± 6.12 % of 60 episodes; on `MultiBodyMLP` trained on 10, 0.33 ± 0.75 %. CEM on MuJoCo 98.33 %, a scripted heuristic 20.00 % (CPU). Seeds 0–4, A100 40GB SXM4 |
-| time to the target, not engineered | `MultiBodyMLP` and `MultiBodyRigidFormer`; target: the MLP's final 16-frame validation error on the same seed | `MultiBodyMLP` gets there first on 12 of 15 seeds, after 95.5–195.5 / 31.1–89.1 / 34.9–99.5 s; `MultiBodyRigidFormer` reaches it on 5 / 3 / 5 of 5 seeds, after 114.1–212.9 / 18.0–105.1 / 50.2–154.6 s, then goes lower. The MLP never reaches the RigidFormer's final error, except on 2 pile seeds (7.8 and 20.0 s). Seeds 0–4, A100 40GB SXM4 |
+| most accurate (8 dominoes / 8 pile objects / 6 blocks) | Transformer, 0.55 m contact cutoff | 32-frame RMSE 28.517 ± 2.150 / 59.932 ± 28.459 / 50.586 ± 7.528 mm; MLP 76.989 ± 3.825 / 75.853 ± 2.027 / 118.650 ± 5.535 mm. On the pile 2 of 5 seeds are above the MLP. 4.50 / 4.37 / 4.41× the MLP's time per training step (time to the target, not engineered). Seeds 0–4, one A100 40GB SXM4 per run |
+| most accurate with more objects than in training | Transformer trained on 8 / 8 / 6, run on 32 / 32 / 20 | 28.728 ± 3.600 / 133.027 ± 42.237 / 46.223 ± 3.835 mm; MLP trained on 32 / 32 / 20, 81.418 ± 0.733 / 188.236 ± 2.983 / 90.046 ± 1.890 mm. Seeds 0–4, A100 40GB SXM4 |
+| most accurate, planning success (10 blocks) | CEM MPC on the Transformer trained on 10 blocks | 66.67 ± 6.12 % of 60 episodes; on the MLP trained on 10, 0.33 ± 0.75 %. CEM on MuJoCo 98.33 %, a scripted heuristic 20.00 % (CPU). Seeds 0–4, A100 40GB SXM4 |
+| time to the target, not engineered | MLP and Transformer; target: the MLP's final 16-frame validation error on the same seed | The MLP gets there first on 12 of 15 seeds, after 95.5–195.5 / 31.1–89.1 / 34.9–99.5 s; the Transformer reaches it on 5 / 3 / 5 of 5 seeds, after 114.1–212.9 / 18.0–105.1 / 50.2–154.6 s, then goes lower. The MLP never reaches the Transformer's final error, except on 2 pile seeds (7.8 and 20.0 s). Seeds 0–4, A100 40GB SXM4 |
 
-After training, the RigidFormer's 32-frame error is below the MLP's on every seed for dominoes and pushing and on three of
+After training, the Transformer's 32-frame error is below the MLP's on every seed for dominoes and pushing and on three of
 five seeds for the pile, at about 4.4 times the MLP's time per training step, with the MLP first to its own final error on
 12 of 15 seeds (time to the target, not engineered).
 
-<p align="center"><img src="https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/multibody/grid.webp" alt="Top: 32 toppling dominoes in MuJoCo and as predicted open loop by the RigidFormer trained on 8 and by the MLP trained on 32. Bottom: one start among 10 blocks, the pusher's moves planned by CEM on MuJoCo, on the RigidFormer and on the MLP, both trained on 10, and executed in MuJoCo; the disc marks the goal" width="100%"/></p>
+<p align="center"><img src="https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/multibody/grid.webp" alt="Top: 32 toppling dominoes in MuJoCo and as predicted open loop by the Transformer trained on 8 and by the MLP trained on 32. Bottom: one start among 10 blocks, the pusher's moves planned by CEM on MuJoCo, on the Transformer and on the MLP, both trained on 10, and executed in MuJoCo; the disc marks the goal" width="100%"/></p>
 <p align="center"><sub>Top: 32 dominoes, one 32-frame window from the true state. Bottom: 10 blocks, each plan executed in MuJoCo.<br>Each model at its seed with the median 32-frame error, on the first test and planning episodes, at half speed.</sub></p>
 
 ## Why one model fits any number of objects
@@ -35,7 +36,8 @@ five seeds for the pile, at about 4.4 times the MLP's time per training step, wi
   weight falls smoothly to zero at the cutoff. Information still passes along chains of nearer neighbours.
 - **The flat MLP** concatenates all objects into one input vector. It is trained again for each object count.
 
-The model follows [RigidFormer](https://arxiv.org/abs/2605.09196) ([project page](https://frank-zy-dou.github.io/projects/RigidFormer/)).
+The model follows [Dou et al., 2026](https://arxiv.org/abs/2605.09196) ([project page](https://frank-zy-dou.github.io/projects/RigidFormer/)).
+In the code, the two models are `MultiBodyRigidFormer` and `MultiBodyMLP` (`ndm_gym/worldmodels/multibody_rf.py`).
 
 ## The cutoff keeps zero-shot error flat on dominoes
 
@@ -80,68 +82,68 @@ are not measured.
 
 | scene (objects) | model | mean ± sd, s0–s4 | s1–s4 |
 | --- | --- | --- | --- |
-| `domino_cascade` (8) | `MultiBodyRigidFormer` | 28.517 ± 2.150 | 28.623 ± 2.467 |
-|  | `MultiBodyMLP` | 76.989 ± 3.825 | 76.161 ± 3.864 |
-| `rigid_pile` (8) | `MultiBodyRigidFormer` | 59.932 ± 28.459 | 64.725 ± 30.442 |
-|  | `MultiBodyMLP` | 75.853 ± 2.027 | 75.793 ± 2.336 |
-| `clutter_push_mpc` (6) | `MultiBodyRigidFormer` | 50.586 ± 7.528 | 52.276 ± 7.519 |
-|  | `MultiBodyMLP` | 118.650 ± 5.535 | 119.437 ± 6.060 |
+| `domino_cascade` (8) | Transformer | 28.517 ± 2.150 | 28.623 ± 2.467 |
+|  | MLP | 76.989 ± 3.825 | 76.161 ± 3.864 |
+| `rigid_pile` (8) | Transformer | 59.932 ± 28.459 | 64.725 ± 30.442 |
+|  | MLP | 75.853 ± 2.027 | 75.793 ± 2.336 |
+| `clutter_push_mpc` (6) | Transformer | 50.586 ± 7.528 | 52.276 ± 7.519 |
+|  | MLP | 118.650 ± 5.535 | 119.437 ± 6.060 |
 
 Seed by seed:
 
 | scene (objects) | model | s0 | s1 | s2 | s3 | s4 |
 | --- | --- | --- | --- | --- | --- | --- |
-| `domino_cascade` (8) | `MultiBodyRigidFormer` | 28.090 | 30.021 | 28.616 | 25.159 | 30.698 |
-|  | `MultiBodyMLP` | 80.303 | 78.838 | 76.640 | 78.608 | 70.557 |
-| `rigid_pile` (8) | `MultiBodyRigidFormer` | 40.761 | 40.510 | 94.193 | 36.488 | 87.707 |
-|  | `MultiBodyMLP` | 76.091 | 74.070 | 73.861 | 78.842 | 76.399 |
-| `clutter_push_mpc` (6) | `MultiBodyRigidFormer` | 43.827 | 50.306 | 51.001 | 62.810 | 44.987 |
-|  | `MultiBodyMLP` | 115.503 | 117.237 | 128.239 | 117.877 | 114.394 |
+| `domino_cascade` (8) | Transformer | 28.090 | 30.021 | 28.616 | 25.159 | 30.698 |
+|  | MLP | 80.303 | 78.838 | 76.640 | 78.608 | 70.557 |
+| `rigid_pile` (8) | Transformer | 40.761 | 40.510 | 94.193 | 36.488 | 87.707 |
+|  | MLP | 76.091 | 74.070 | 73.861 | 78.842 | 76.399 |
+| `clutter_push_mpc` (6) | Transformer | 43.827 | 50.306 | 51.001 | 62.810 | 44.987 |
+|  | MLP | 115.503 | 117.237 | 128.239 | 117.877 | 114.394 |
 
 At 16 and 8 frames, mean ± sd over seeds 0–4 (each seed in the [per-seed results](../benchmarks/multibody_contact/results.md)):
 
 | scene | model | 16 frames | 8 frames |
 |---|---|---|---|
-| `domino_cascade` | `MultiBodyRigidFormer` | 17.404 ± 1.375 | 10.318 ± 0.868 |
-| | `MultiBodyMLP` | 35.251 ± 1.426 | 17.203 ± 0.585 |
-| `rigid_pile` | `MultiBodyRigidFormer` | 28.962 ± 9.321 | 14.951 ± 3.706 |
-| | `MultiBodyMLP` | 36.793 ± 0.975 | 18.063 ± 0.551 |
-| `clutter_push_mpc` | `MultiBodyRigidFormer` | 21.781 ± 3.099 | 9.700 ± 0.925 |
-| | `MultiBodyMLP` | 53.879 ± 0.981 | 22.549 ± 0.771 |
+| `domino_cascade` | Transformer | 17.404 ± 1.375 | 10.318 ± 0.868 |
+| | MLP | 35.251 ± 1.426 | 17.203 ± 0.585 |
+| `rigid_pile` | Transformer | 28.962 ± 9.321 | 14.951 ± 3.706 |
+| | MLP | 36.793 ± 0.975 | 18.063 ± 0.551 |
+| `clutter_push_mpc` | Transformer | 21.781 ± 3.099 | 9.700 ± 0.925 |
+| | MLP | 53.879 ± 0.981 | 22.549 ± 0.771 |
 
-On the pile, seeds 2 and 4 of the RigidFormer reached their best validation error early (steps 300 and 1,100).
+On the pile, seeds 2 and 4 of the Transformer reached their best validation error early (steps 300 and 1,100).
 They stopped at the earliest point the rule allows, 3,000 steps. Both are above the MLP on the same seed at 8, 16 and 32 frames.
 
 Training, mean ± sd over seeds 0–4. Wall time includes the evaluations; time to the target, not engineered.
 
 | scene | model | rule fired at step | steps run | best step |
 | --- | --- | --- | --- | --- |
-| `domino_cascade` | `MultiBodyRigidFormer` | 3,420 ± 396 | 4,420 ± 396 | 4,200 ± 640 |
-|  | `MultiBodyMLP` | 2,580 ± 864 | 3,580 ± 864 | 3,580 ± 864 |
-| `rigid_pile` | `MultiBodyRigidFormer` | 2,300 ± 424 | 3,300 ± 424 | 1,760 ± 1,048 |
-|  | `MultiBodyMLP` | 2,140 ± 195 | 3,140 ± 195 | 1,420 ± 576 |
-| `clutter_push_mpc` | `MultiBodyRigidFormer` | 3,440 ± 677 | 4,440 ± 677 | 3,780 ± 370 |
-|  | `MultiBodyMLP` | 2,020 ± 45 | 3,020 ± 45 | 1,380 ± 753 |
+| `domino_cascade` | Transformer | 3,420 ± 396 | 4,420 ± 396 | 4,200 ± 640 |
+|  | MLP | 2,580 ± 864 | 3,580 ± 864 | 3,580 ± 864 |
+| `rigid_pile` | Transformer | 2,300 ± 424 | 3,300 ± 424 | 1,760 ± 1,048 |
+|  | MLP | 2,140 ± 195 | 3,140 ± 195 | 1,420 ± 576 |
+| `clutter_push_mpc` | Transformer | 3,440 ± 677 | 4,440 ± 677 | 3,780 ± 370 |
+|  | MLP | 2,020 ± 45 | 3,020 ± 45 | 1,380 ± 753 |
 
 The final anneal and the time:
 
 | scene | model | anneal gain | ms per step | run, s |
 | --- | --- | --- | --- | --- |
-| `domino_cascade` | `MultiBodyRigidFormer` | 14.350 ± 9.057 % | 163.868 ± 2.925 | 723.67 ± 57.53 |
-|  | `MultiBodyMLP` | 17.127 ± 2.515 % | 36.435 ± 3.169 | 131.26 ± 37.94 |
-| `rigid_pile` | `MultiBodyRigidFormer` | 0.288 ± 0.441 % | 173.752 ± 4.193 | 572.80 ± 68.46 |
-|  | `MultiBodyMLP` | 0.000 ± 0.000 % | 39.780 ± 0.808 | 125.02 ± 10.03 |
-| `clutter_push_mpc` | `MultiBodyRigidFormer` | 6.196 ± 7.860 % | 170.242 ± 2.287 | 754.93 ± 107.26 |
-|  | `MultiBodyMLP` | 0.197 ± 0.441 % | 38.595 ± 0.859 | 116.53 ± 1.10 |
+| `domino_cascade` | Transformer | 14.350 ± 9.057 % | 163.868 ± 2.925 | 723.67 ± 57.53 |
+|  | MLP | 17.127 ± 2.515 % | 36.435 ± 3.169 | 131.26 ± 37.94 |
+| `rigid_pile` | Transformer | 0.288 ± 0.441 % | 173.752 ± 4.193 | 572.80 ± 68.46 |
+|  | MLP | 0.000 ± 0.000 % | 39.780 ± 0.808 | 125.02 ± 10.03 |
+| `clutter_push_mpc` | Transformer | 6.196 ± 7.860 % | 170.242 ± 2.287 | 754.93 ± 107.26 |
+|  | MLP | 0.197 ± 0.441 % | 38.595 ± 0.859 | 116.53 ± 1.10 |
 
 The anneal gain is how much the final anneal lowered the best validation error, in %. On dominoes, 9 of the 10 runs still
-gained more than 1 % over their last 500 steps, all inside the anneal (RigidFormer seeds 0–3, MLP seeds 0–4).
+gained more than 1 % over their last 500 steps, all inside the anneal (Transformer seeds 0–3, MLP seeds 0–4).
 
 ## Equal steps and equal wall-clock
 
 32-frame RMSE (mm) of each model's validation-selected checkpoint had it stopped there, with that checkpoint's step.
 
-| scene | seed | RigidFormer at the MLP's wall time | MLP, finished | at step 2,000: RigidFormer / MLP |
+| scene | seed | Transformer at the MLP's wall time | MLP, finished | at step 2,000: Transformer / MLP |
 |---|---|---|---|---|
 | `domino_cascade` | s0 | 64.774 (500) | 80.303 (3,100) | 50.322 / 100.357 |
 | | s1 | 86.534 (700) | 78.838 (3,300) | 53.132 / 100.040 |
@@ -159,14 +161,14 @@ gained more than 1 % over their last 500 steps, all inside the anneal (RigidForm
 | | s3 | 103.947 (600) | 117.877 (1,200) | 84.745 / 117.877 |
 | | s4 | 75.518 (500) | 114.394 (900) | 54.787 / 114.394 |
 
-At the MLP's whole training time (time to the target, not engineered), the RigidFormer has been evaluated through step
+At the MLP's whole training time (time to the target, not engineered), the Transformer has been evaluated through step
 500–1,200. Its selected checkpoint is from step 200–1,200:
 
 - `domino_cascade`: its error is lower on 4 of 5 seeds; seed 1 is higher (86.534 against 78.838 mm).
 - `rigid_pile`: lower on 3 of 5 seeds; seeds 2 and 4 are higher (94.193 and 86.763 against 73.861 and 76.399 mm).
 - `clutter_push_mpc`: lower on 5 of 5 seeds (75.518–103.947 against 114.394–128.239 mm).
 
-At step 2,000 both models select from the same evaluation points. The RigidFormer is lower on 5, 3 and 5 of 5 seeds.
+At step 2,000 both models select from the same evaluation points. The Transformer is lower on 5, 3 and 5 of 5 seeds.
 The training-only clock (wall time without the evaluations) gives the same counts.
 
 ## Time to the target, not engineered
@@ -174,7 +176,7 @@ The training-only clock (wall time without the evaluations) gives the same count
 Two targets per seed: each model's final 16-frame validation error, and when each model first reached it. Wall seconds;
 the training-only clock is in the [per-seed results](../benchmarks/multibody_contact/results.md#time-to-the-target-not-engineered).
 
-| scene | seed | MLP's final error, mm | MLP reaches it, s | RigidFormer reaches it, s |
+| scene | seed | MLP's final error, mm | MLP reaches it, s | Transformer reaches it, s |
 | --- | --- | --- | --- | --- |
 | `domino_cascade` | s0 | 35.030 | 95.5 | 145.6 |
 |  | s1 | 35.701 | 123.5 | 212.9 |
@@ -192,9 +194,9 @@ the training-only clock is in the [per-seed results](../benchmarks/multibody_con
 |  | s3 | 49.649 | 47.0 | 154.6 |
 |  | s4 | 49.604 | 34.9 | 85.2 |
 
-The RigidFormer's final error, and when each first reaches it:
+The Transformer's final error, and when each first reaches it:
 
-| scene | seed | RigidFormer's final error, mm | RigidFormer reaches it, s | MLP reaches it, s |
+| scene | seed | Transformer's final error, mm | Transformer reaches it, s | MLP reaches it, s |
 | --- | --- | --- | --- | --- |
 | `domino_cascade` | s0 | 16.417 | 726.4 | never |
 |  | s1 | 16.682 | 793.9 | never |
@@ -212,9 +214,9 @@ The RigidFormer's final error, and when each first reaches it:
 |  | s3 | 23.888 | 707.8 | never |
 |  | s4 | 20.621 | 713.0 | never |
 
-- **The MLP's target.** The MLP gets there first on 12 of 15 seeds. The RigidFormer gets there first on three
+- **The MLP's target.** The MLP gets there first on 12 of 15 seeds. The Transformer gets there first on three
   (`domino_cascade` seed 4, `rigid_pile` seed 3, `clutter_push_mpc` seed 2) and never on pile seeds 2 and 4.
-- **The RigidFormer's target.** The MLP never reaches it, except on pile seeds 2 and 4, where it does so first.
+- **The Transformer's target.** The MLP never reaches it, except on pile seeds 2 and 4, where it does so first.
 - **Two metrics.** These targets use the 16-frame validation error, the selection metric. The wall-clock table above uses
   the 32-frame test error, where the MLP's error grows more over the longer rollout.
 
@@ -223,7 +225,7 @@ The RigidFormer's final error, and when each first reaches it:
 32 / 8-frame RMSE (mm), mean ± sd over seeds 0–4. Each scene's first row is the training count on its test episodes;
 the other rows use the same 24 episodes at each count.
 
-| scene | objects | `MultiBodyRigidFormer` trained on 8 (6 blocks) | `MultiBodyRigidFormer` trained on 14 (10 blocks) | `MultiBodyMLP` trained on this count |
+| scene | objects | Transformer trained on 8 (6 blocks) | Transformer trained on 14 (10 blocks) | MLP trained on this count |
 |---|---|---|---|---|
 | `domino_cascade` | 8 | 28.517 ± 2.150 / 10.318 ± 0.868 | — | 76.989 ± 3.825 / 17.203 ± 0.585 |
 | | 14 | 28.246 ± 2.835 / 7.835 ± 0.642 | 25.247 ± 3.027 / 7.376 ± 0.503 | 96.726 ± 4.320 / 18.165 ± 0.526 |
@@ -246,7 +248,7 @@ the other rows use the same 24 episodes at each count.
   trained at 14, 20 and 32 objects, and seed 2 at 14.
 - **Pile, 8 frames.** Zero-shot error is about level with the MLP trained at each count: lower on 4, 2 and 3 of 5 seeds
   at 14, 20 and 32 objects.
-- **Trained at the larger count.** The RigidFormer is lower than the MLP on every seed in all three scenes. Its training
+- **Trained at the larger count.** The Transformer is lower than the MLP on every seed in all three scenes. Its training
   step took 4.39 / 4.59 / 4.33 times the MLP's there (166.455 / 177.018 / 169.909 against 37.951 / 38.607 / 39.257 ms;
   time to the target, not engineered).
 
@@ -261,25 +263,25 @@ Successes per seed with the 95% Wilson interval of the success fraction:
 
 | blocks | planner's model | success fraction, mean ± sd (s0–s4) | s1–s4 |
 | --- | --- | --- | --- |
-| 6 | `MultiBodyRigidFormer` trained on 6 | 0.5533 ± 0.1346 | 0.5417 ± 0.1525 |
-|  | `MultiBodyMLP` trained on 6 | 0.0100 ± 0.0091 | 0.0125 ± 0.0083 |
-| 10 | `MultiBodyRigidFormer` trained on 10 | 0.6667 ± 0.0612 | 0.6583 ± 0.0674 |
-|  | `MultiBodyRigidFormer` trained on 6 | 0.4633 ± 0.1063 | 0.4458 ± 0.1142 |
-|  | `MultiBodyMLP` trained on 10 | 0.0033 ± 0.0075 | 0.0042 ± 0.0083 |
-| 14 | `MultiBodyRigidFormer` trained on 6 | 0.3600 ± 0.0693 | 0.3583 ± 0.0799 |
-|  | `MultiBodyMLP` trained on 14 | 0.0300 ± 0.0342 | 0.0333 ± 0.0385 |
+| 6 | Transformer trained on 6 | 0.5533 ± 0.1346 | 0.5417 ± 0.1525 |
+|  | MLP trained on 6 | 0.0100 ± 0.0091 | 0.0125 ± 0.0083 |
+| 10 | Transformer trained on 10 | 0.6667 ± 0.0612 | 0.6583 ± 0.0674 |
+|  | Transformer trained on 6 | 0.4633 ± 0.1063 | 0.4458 ± 0.1142 |
+|  | MLP trained on 10 | 0.0033 ± 0.0075 | 0.0042 ± 0.0083 |
+| 14 | Transformer trained on 6 | 0.3600 ± 0.0693 | 0.3583 ± 0.0799 |
+|  | MLP trained on 14 | 0.0300 ± 0.0342 | 0.0333 ± 0.0385 |
 
 Seed by seed:
 
 | blocks | planner's model | s0 | s1 | s2 | s3 | s4 |
 | --- | --- | --- | --- | --- | --- | --- |
-| 6 | `MultiBodyRigidFormer` trained on 6 | 36/60 [0.4737, 0.7143] | 27/60 [0.3309, 0.5751] | 37/60 [0.4902, 0.7291] | 23/60 [0.2709, 0.5098] | 43/60 [0.5923, 0.8149] |
-|  | `MultiBodyMLP` trained on 6 | 0/60 [0.0000, 0.0602] | 1/60 [0.0029, 0.0886] | 1/60 [0.0029, 0.0886] | 0/60 [0.0000, 0.0602] | 1/60 [0.0029, 0.0886] |
-| 10 | `MultiBodyRigidFormer` trained on 10 | 42/60 [0.5749, 0.8010] | 34/60 [0.4410, 0.6843] | 43/60 [0.5923, 0.8149] | 42/60 [0.5749, 0.8010] | 39/60 [0.5236, 0.7583] |
-|  | `MultiBodyRigidFormer` trained on 6 | 32/60 [0.4089, 0.6537] | 33/60 [0.4249, 0.6691] | 28/60 [0.3463, 0.5911] | 17/60 [0.1851, 0.4077] | 29/60 [0.3618, 0.6069] |
-|  | `MultiBodyMLP` trained on 10 | 0/60 [0.0000, 0.0602] | 1/60 [0.0029, 0.0886] | 0/60 [0.0000, 0.0602] | 0/60 [0.0000, 0.0602] | 0/60 [0.0000, 0.0602] |
-| 14 | `MultiBodyRigidFormer` trained on 6 | 22/60 [0.2562, 0.4932] | 21/60 [0.2417, 0.4764] | 24/60 [0.2857, 0.5263] | 15/60 [0.1578, 0.3723] | 26/60 [0.3157, 0.5590] |
-|  | `MultiBodyMLP` trained on 14 | 1/60 [0.0029, 0.0886] | 0/60 [0.0000, 0.0602] | 0/60 [0.0000, 0.0602] | 4/60 [0.0262, 0.1593] | 4/60 [0.0262, 0.1593] |
+| 6 | Transformer trained on 6 | 36/60 [0.4737, 0.7143] | 27/60 [0.3309, 0.5751] | 37/60 [0.4902, 0.7291] | 23/60 [0.2709, 0.5098] | 43/60 [0.5923, 0.8149] |
+|  | MLP trained on 6 | 0/60 [0.0000, 0.0602] | 1/60 [0.0029, 0.0886] | 1/60 [0.0029, 0.0886] | 0/60 [0.0000, 0.0602] | 1/60 [0.0029, 0.0886] |
+| 10 | Transformer trained on 10 | 42/60 [0.5749, 0.8010] | 34/60 [0.4410, 0.6843] | 43/60 [0.5923, 0.8149] | 42/60 [0.5749, 0.8010] | 39/60 [0.5236, 0.7583] |
+|  | Transformer trained on 6 | 32/60 [0.4089, 0.6537] | 33/60 [0.4249, 0.6691] | 28/60 [0.3463, 0.5911] | 17/60 [0.1851, 0.4077] | 29/60 [0.3618, 0.6069] |
+|  | MLP trained on 10 | 0/60 [0.0000, 0.0602] | 1/60 [0.0029, 0.0886] | 0/60 [0.0000, 0.0602] | 0/60 [0.0000, 0.0602] | 0/60 [0.0000, 0.0602] |
+| 14 | Transformer trained on 6 | 22/60 [0.2562, 0.4932] | 21/60 [0.2417, 0.4764] | 24/60 [0.2857, 0.5263] | 15/60 [0.1578, 0.3723] | 26/60 [0.3157, 0.5590] |
+|  | MLP trained on 14 | 1/60 [0.0029, 0.0886] | 0/60 [0.0000, 0.0602] | 0/60 [0.0000, 0.0602] | 4/60 [0.0262, 0.1593] | 4/60 [0.0262, 0.1593] |
 
 The two references on the same episodes, on CPU and without a seed:
 
@@ -294,26 +296,26 @@ and the exact two-sided McNemar p, to six decimals.
 
 | blocks | former / latter | s0 | s1 | s2 | s3 | s4 |
 |---|---|---|---|---|---|---|
-| 6 | RigidFormer / MLP, both trained on 6 | 36/0, 0.000000 | 26/0, 0.000000 | 36/0, 0.000000 | 23/0, 0.000000 | 42/0, 0.000000 |
-| 6 | RigidFormer / heuristic | 28/4, 0.000019 | 20/5, 0.004077 | 26/1, 0.000000 | 14/3, 0.012726 | 34/3, 0.000000 |
-| 6 | RigidFormer / CEM on MuJoCo | 1/22, 0.000006 | 0/30, 0.000000 | 0/20, 0.000002 | 0/34, 0.000000 | 0/14, 0.000122 |
+| 6 | Transformer / MLP, both trained on 6 | 36/0, 0.000000 | 26/0, 0.000000 | 36/0, 0.000000 | 23/0, 0.000000 | 42/0, 0.000000 |
+| 6 | Transformer / heuristic | 28/4, 0.000019 | 20/5, 0.004077 | 26/1, 0.000000 | 14/3, 0.012726 | 34/3, 0.000000 |
+| 6 | Transformer / CEM on MuJoCo | 1/22, 0.000006 | 0/30, 0.000000 | 0/20, 0.000002 | 0/34, 0.000000 | 0/14, 0.000122 |
 | 6 | MLP / heuristic | 0/12, 0.000488 | 1/12, 0.003418 | 1/12, 0.003418 | 0/12, 0.000488 | 1/12, 0.003418 |
-| 10 | RigidFormer / MLP, both trained on 10 | 42/0, 0.000000 | 33/0, 0.000000 | 43/0, 0.000000 | 42/0, 0.000000 | 39/0, 0.000000 |
-| 10 | RigidFormer trained on 6 / MLP trained on 10 | 32/0, 0.000000 | 32/0, 0.000000 | 28/0, 0.000000 | 17/0, 0.000015 | 29/0, 0.000000 |
-| 10 | RigidFormer trained on 6 / heuristic | 24/4, 0.000180 | 24/3, 0.000049 | 17/1, 0.000145 | 11/6, 0.332306 | 19/2, 0.000221 |
-| 10 | RigidFormer trained on 6 / CEM on MuJoCo | 1/28, 0.000000 | 0/26, 0.000000 | 0/31, 0.000000 | 0/42, 0.000000 | 0/30, 0.000000 |
+| 10 | Transformer / MLP, both trained on 10 | 42/0, 0.000000 | 33/0, 0.000000 | 43/0, 0.000000 | 42/0, 0.000000 | 39/0, 0.000000 |
+| 10 | Transformer trained on 6 / MLP trained on 10 | 32/0, 0.000000 | 32/0, 0.000000 | 28/0, 0.000000 | 17/0, 0.000015 | 29/0, 0.000000 |
+| 10 | Transformer trained on 6 / heuristic | 24/4, 0.000180 | 24/3, 0.000049 | 17/1, 0.000145 | 11/6, 0.332306 | 19/2, 0.000221 |
+| 10 | Transformer trained on 6 / CEM on MuJoCo | 1/28, 0.000000 | 0/26, 0.000000 | 0/31, 0.000000 | 0/42, 0.000000 | 0/30, 0.000000 |
 | 10 | MLP trained on 10 / heuristic | 0/12, 0.000488 | 0/11, 0.000977 | 0/12, 0.000488 | 0/12, 0.000488 | 0/12, 0.000488 |
-| 14 | RigidFormer trained on 6 / MLP trained on 14 | 22/1, 0.000006 | 21/0, 0.000001 | 24/0, 0.000000 | 13/2, 0.007385 | 23/1, 0.000003 |
-| 14 | RigidFormer trained on 6 / heuristic | 21/2, 0.000066 | 19/1, 0.000040 | 23/2, 0.000019 | 15/3, 0.007538 | 26/3, 0.000015 |
-| 14 | RigidFormer trained on 6 / CEM on MuJoCo | 0/37, 0.000000 | 0/38, 0.000000 | 0/35, 0.000000 | 0/44, 0.000000 | 0/33, 0.000000 |
+| 14 | Transformer trained on 6 / MLP trained on 14 | 22/1, 0.000006 | 21/0, 0.000001 | 24/0, 0.000000 | 13/2, 0.007385 | 23/1, 0.000003 |
+| 14 | Transformer trained on 6 / heuristic | 21/2, 0.000066 | 19/1, 0.000040 | 23/2, 0.000019 | 15/3, 0.007538 | 26/3, 0.000015 |
+| 14 | Transformer trained on 6 / CEM on MuJoCo | 0/37, 0.000000 | 0/38, 0.000000 | 0/35, 0.000000 | 0/44, 0.000000 | 0/33, 0.000000 |
 | 14 | MLP trained on 14 / heuristic | 1/3, 0.625000 | 0/3, 0.250000 | 0/3, 0.250000 | 4/3, 1.000000 | 4/3, 1.000000 |
 
-- **The RigidFormer and the MLP.** Planning on the RigidFormer succeeds in 13–43 episodes per seed where planning on
+- **The Transformer and the MLP.** Planning on the Transformer succeeds in 13–43 episodes per seed where planning on
   the MLP fails; the reverse happens at most twice.
-- **CEM on MuJoCo is ahead** of the RigidFormer on every paired seed and count (n01 14–44, n10 at most 1).
-- **The heuristic.** The RigidFormer is ahead of it with p below 0.05 on every seed but one (trained on 6, at 10 blocks,
+- **CEM on MuJoCo is ahead** of the Transformer on every paired seed and count (n01 14–44, n10 at most 1).
+- **The heuristic.** The Transformer is ahead of it with p below 0.05 on every seed but one (trained on 6, at 10 blocks,
   seed 3: 11/6, p 0.332306). The MLP is behind it on every seed at 6 and 10 blocks and level at 14 (p 0.250000–1.000000).
-- **Not reported.** The RigidFormer trained on 10 has no paired tests against the references, and planning time is not
+- **Not reported.** The Transformer trained on 10 has no paired tests against the references, and planning time is not
   measured. Final distances and each seed's 60 outcomes are in the
   [per-seed results](../benchmarks/multibody_contact/results.md#closed-loop-planning).
 
@@ -345,12 +347,13 @@ and the exact two-sided McNemar p, to six decimals.
 
 - **Hardware.** One NVIDIA A100-SXM4-40GB per run; the reference controllers ran on CPU.
 
-| scene | `MultiBodyRigidFormer`: width, learning rate | `MultiBodyMLP`: hidden layers, learning rate |
+| scene | Transformer: width, learning rate | MLP: hidden layers, learning rate |
 |---|---|---|
 | `domino_cascade` | 96, `2e-3` | 768 × 3, `1e-3` |
 | `rigid_pile` | 128, `1e-3` | 512 × 3, `1e-3` |
 | `clutter_push_mpc` | 96, `4e-3` | 512 × 3, `1e-3` |
 
-All three RigidFormers use the 0.55 m cutoff. Every seed and every compared cell: [per-seed results](../benchmarks/multibody_contact/results.md).
-Code and the commands for every run: [`benchmarks/multibody_contact`](../benchmarks/multibody_contact/README.md#reproducing-the-published-numbers);
-model: `ndm_gym/worldmodels/multibody_rf.py`; tests: `tests/test_multibody_rf.py`, `tests/test_multibody_contact_options.py`.
+All three Transformer models use the 0.55 m cutoff. Every seed and every compared cell:
+[per-seed results](../benchmarks/multibody_contact/results.md). Code and the commands for every run:
+[`benchmarks/multibody_contact`](../benchmarks/multibody_contact/README.md#reproducing-the-published-numbers); model:
+`ndm_gym/worldmodels/multibody_rf.py`; tests: `tests/test_multibody_rf.py`, `tests/test_multibody_contact_options.py`.

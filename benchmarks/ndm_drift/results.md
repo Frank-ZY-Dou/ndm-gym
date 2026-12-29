@@ -42,7 +42,7 @@ open-loop rollouts.
 | task | recorded states | starts | models (training seeds) | error |
 |---|---|---|---|---|
 | racing quadrotor, the ellipse | the simulator under the policy with exploration noise 0.1, from training's perturbed starts at random frames | 4,096 worlds; at k, those whose flight has not ended | `quadrotor-supertrack-accurate`, `quadrotor-supermimic-accurate` (0-2) | position (mm) |
-| G1 on LAFAN1 | the task's simulator under a SuperTrack MLP policy in evaluation conditions, 4,096 worlds × 400 steps | 4,096 windows of 256 steps | `lafan1-supertrack-accurate`, `lafan1-supermimic-accurate` and their RigidFormer configurations (7-9) | tracked bodies' position (mm) |
+| G1 on LAFAN1 | the task's simulator under a SuperTrack MLP policy in evaluation conditions, 4,096 worlds × 400 steps | 4,096 windows of 256 steps | `lafan1-supertrack-accurate`, `lafan1-supermimic-accurate` and their configurations with a Transformer-based network structure (i.e., RigidFormer, [Dou et al., 2026](https://arxiv.org/abs/2605.09196)) (7-9) | tracked bodies' position (mm) |
 | Adroit door, door and latch started up to 0.3 rad open | each run's evaluation: 256 episodes of 226 steps from its perturbed starts | every 16th frame from 0 to 96, 1,792 starts | `--method supertrack --residual-scale 0.2 --door-latch-offset 0.3`, `--method supermimic --door-latch-offset 0.3` (0-2) | hand joints' RMSE and the door's angle (mrad) |
 
 ## Racing quadrotor
@@ -85,7 +85,7 @@ Position error (mm), mean over the worlds, mean ± SD over seeds 0-2:
 Tracked bodies' position error (mm), mean over the windows, mean ± SD over seeds 7-9; in the last two rows, the share of
 windows whose rollout the task's termination test has ended:
 
-| k | SuperTrack, MLP | SuperMimic, MLP | SuperTrack, RigidFormer | SuperMimic, RigidFormer |
+| k | SuperTrack, MLP | SuperMimic, MLP | SuperTrack, Transformer | SuperMimic, Transformer |
 |---:|---:|---:|---:|---:|
 | 1 | 0.533 ± 0.012 | 0.327 ± 0.002 | 0.673 ± 0.004 | 0.326 ± 0.003 |
 | 2 | 0.954 ± 0.017 | 0.715 ± 0.004 | 1.16 ± 0.01 | 0.655 ± 0.009 |
@@ -98,7 +98,7 @@ windows whose rollout the task's termination test has ended:
 | 128, ended | 91.2 % | 93.4 % | 89.6 % | 93.7 % |
 
 - **Three regimes.** Fitted exponents over 1-8 / 8-32 / 32-64 steps: 0.84 / 1.36 / 2.96 (SuperTrack, MLP), 1.12 / 1.40 /
-  2.76 (SuperMimic, MLP), 0.66 / 1.39 / 2.81 and 1.08 / 1.45 / 2.80 (RigidFormers). After 128 steps the errors are
+  2.76 (SuperMimic, MLP), 0.66 / 1.39 / 2.81 and 1.08 / 1.45 / 2.80 (the Transformers). After 128 steps the errors are
   1,132-1,178 mm: the models' robots have fallen.
 - **Against other engines** (the [Steel comparison](../steel/results.md)'s rows: the same recording, 8,192 windows of 32
   steps, on an A100 under each run's autocast). After 1 / 8 / 32 steps: Steel at the task's physics 0.46 / 3.72 / 24.90
@@ -110,7 +110,7 @@ windows whose rollout the task's termination test has ended:
 - **Other data.** Recordings 2 and 3 give errors within 0.10 mm (8 steps) and 0.71 mm (32 steps) of recording 1's. On
   held-out sets collected in training conditions (random friction, centre of mass and joint offsets; action noise 0.1)
   with earlier policies of each algorithm, the errors are higher. After 32 steps they are 24.5 / 28.1 mm (SuperTrack's /
-  SuperMimic's MLP) on the SuperTrack policy's set and 27.2 / 28.6 mm on the SuperMimic policy's; the RigidFormers' 22.7
+  SuperMimic's MLP) on the SuperTrack policy's set and 27.2 / 28.6 mm on the SuperMimic policy's; the Transformers' 22.7
   / 26.6 and 24.2 / 26.7 mm. On every set 88.7-93.9 % of the rollouts have ended by 128 steps.
 
 ## Adroit door
@@ -140,7 +140,7 @@ over seeds 0-2:
 ## HDMI's 13 human-object tasks
 
 The published offline fits ([NDMs as simulators](../ndm_speed/results.md)) were scored after 8 and 32 steps, each on its
-own windows. From 8 to 32 steps the keypoint error grows 4.15-6.36x over the 52 models (13 tasks; MLP and RigidFormer;
+own windows. From 8 to 32 steps the keypoint error grows 4.15-6.36x over the 52 models (13 tasks; MLP and Transformer;
 accelerations and increments), median 5.03x: exponents 1.03-1.33, median 1.17, the G1 on LAFAN1's range (1.36-1.45).
 
 ## How training keeps the drift short
@@ -163,7 +163,7 @@ accelerations and increments), median 5.03x: exponents 1.03-1.33, median 1.17, t
   | task | in the simulator | in imagination |
   |---|---|---|
   | racing quadrotor | action noise 0.1; starts at random frames with Gaussian noise of 0.1 m, 0.1 rad, 0.3 m/s and 0.5 rad/s | SuperTrack: noise 0.1 on its imagined actions |
-  | G1 on LAFAN1 | action noise 0.1 (0.3 for SuperMimic's RigidFormer); friction 0.3-1.2, torso centre of mass ± 2.5-5 cm, joint offsets ± 0.01 rad; perturbed starts; observation noise | SuperTrack: noise 0.1 on its PD offsets; SuperMimic: random root-velocity kicks (std 0.15 m/s) at the imagined starts; observation noise |
+  | G1 on LAFAN1 | action noise 0.1 (0.3 for SuperMimic's Transformer); friction 0.3-1.2, torso centre of mass ± 2.5-5 cm, joint offsets ± 0.01 rad; perturbed starts; observation noise | SuperTrack: noise 0.1 on its PD offsets; SuperMimic: random root-velocity kicks (std 0.15 m/s) at the imagined starts; observation noise |
   | Adroit door | action noise 0.1; the door and latch started up to 0.3 rad open | SuperTrack: noise 0.2 on its correction |
 
 - **Scored in the simulator.** The quadrotor's policies fly 256 rollouts of the whole flight from perturbed starts; the
@@ -176,7 +176,7 @@ accelerations and increments), median 5.03x: exponents 1.03-1.33, median 1.17, t
   5.71 mm (success 100 %, 256 perturbed starts), the G1's to an MPJPE-local of 10.8 / 16.7 mm, and the door's open 99.3
   / 99.5 % of starts. Open loop over one training window, their world models drift 8.69 / 10.7 mm, 20.1 / 23.3 mm and
   29.4 / 36.6 mrad.
-- **Lower open-loop error is not always a better policy.** On LAFAN1 the RigidFormer has 7-21 % lower open-loop error
+- **Lower open-loop error is not always a better policy.** On LAFAN1 the Transformer has 7-21 % lower open-loop error
   offline, and its online policies are level with the MLP's at equal iterations ([key
   findings](../../docs/findings.md)).
 - **Two drifts, one outcome.** On the door SuperMimic's model drifts less beyond 32 steps (8.77 against 14.9 mrad at 64

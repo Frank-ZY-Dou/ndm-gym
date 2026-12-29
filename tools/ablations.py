@@ -88,15 +88,15 @@ WORLD_MODEL = [
     ("ST-WM", "activation SiLU -> ELU", "b1_st_l1_base", "b3_st_elu"),
     ("ST-WM", "activation SiLU -> Mish", "b1_st_l1_base", "b3_st_mish"),
     ("ST-WM", "LayerNorm: on -> off", "b1_st_l1_base", "b3_st_noln"),
-    ("ST-WM", "backbone MLP -> RigidFormer", "b1_st_l1_base", "b4_st_rf"),
+    ("ST-WM", "backbone MLP -> Transformer", "b1_st_l1_base", "b4_st_rf"),
     ("ST-WM", "pre-failure windows 0 -> 25%", "b1_st_l1_base", "b5_st_failwin"),
     ("ST-WM", "data: + a second same-distribution set", "b1_st_l1_base", "b2_st_mix_same"),
     ("ST-WM", "data: + a set collected with action noise 0.3", "b1_st_l1_base", "b2_st_mix_noise"),
     ("ST-WM", "data: ST policy -> SM policy", "b1_st_l1_base", "b2_st_on_sm"),
     ("SM-WM", "LayerNorm: on -> off", "b1_sm_on_st", "b8_sm_noln"),
-    ("SM-WM", "backbone MLP -> RigidFormer", "b1_sm_on_st", "b4_sm_rf"),
-    ("ST-WM", "backbone MLP -> RigidFormer, tuned (lr 4e-4, as trained online)", "b1_st_l1_base", "rf_st_lr4e4"),
-    ("SM-WM", "backbone MLP -> RigidFormer, tuned (lr 4e-4, as trained online)", "b1_sm_on_st", "rf_sm_lr4e4"),
+    ("SM-WM", "backbone MLP -> Transformer", "b1_sm_on_st", "b4_sm_rf"),
+    ("ST-WM", "backbone MLP -> Transformer, tuned (lr 4e-4, as trained online)", "b1_st_l1_base", "rf_st_lr4e4"),
+    ("SM-WM", "backbone MLP -> Transformer, tuned (lr 4e-4, as trained online)", "b1_sm_on_st", "rf_sm_lr4e4"),
     ("SM-WM", "pre-failure windows 0 -> 25%", "b1_sm_on_st", "b5_sm_failwin"),
     ("SM-WM", "data: + a set collected with action noise 0.3", "b1_sm_on_st", "b2_sm_mix_noise"),
     ("SM-WM", "data: ST policy -> SM policy", "b1_sm_on_st", "b2_sm_on_sm"),
@@ -123,10 +123,10 @@ STUDY = [
     ("SuperTrack", "st_noimagnoise", "without the imagination noise on the offsets"),
     ("SuperMimic", "sm_nocritic", "without the critic"),
     ("SuperTrack", "st_paper", "the paper's objective (without the penalty, balance weights, task penalties, root terms)"),
-    ("SuperTrack", "st_rf", "RigidFormer world model before its tuning, at 3 h (equal wall-clock)", "h3"),
-    ("SuperTrack", "st_rf", "RigidFormer world model before its tuning, at the MLP runs' 3 h iteration count (equal iterations)"),
-    ("SuperMimic", "sm_rf", "RigidFormer world model before its tuning, at 3 h (equal wall-clock)", "h3"),
-    ("SuperMimic", "sm_rf", "RigidFormer world model before its tuning, at the MLP runs' 3 h iteration count (equal iterations)"),
+    ("SuperTrack", "st_rf", "Transformer world model before its tuning, at 3 h (equal wall-clock)", "h3"),
+    ("SuperTrack", "st_rf", "Transformer world model before its tuning, at the MLP runs' 3 h iteration count (equal iterations)"),
+    ("SuperMimic", "sm_rf", "Transformer world model before its tuning, at 3 h (equal wall-clock)", "h3"),
+    ("SuperMimic", "sm_rf", "Transformer world model before its tuning, at the MLP runs' 3 h iteration count (equal iterations)"),
 ]
 FULL = {"SuperTrack": "final_st", "SuperMimic": "final_sm"}
 STUDY_METRICS = [("norm_return", "return", 1.0, ".3f"), ("n_failed", "failed clips", 1.0, ".2f"), ("mpjpe_l", "root-relative MPJPE (mm)", 1e3, ".1f"),
@@ -466,11 +466,11 @@ README_ROWS = [
     ("SuperMimic", "world model without LayerNorm", "round3", "r3_sm_noln_s0"),
     ("World model", "more training data", "wm", ("b2_st_mix_same",)),
     ("World model", "no LayerNorm (both world models)", "wm", ("b3_st_noln", "b8_sm_noln")),
-    ("World model", "RigidFormer backbone at the default learning rate, SuperTrack's model", "wm", ("b4_st_rf",)),
-    ("World model", "RigidFormer backbone (lr 4e-4, as trained online), SuperTrack's model (SuperTrack-RF)", "wm", ("rf_st_lr4e4",)),
-    ("World model", "RigidFormer backbone (lr 4e-4, as trained online), SuperMimic's model (SuperMimic-RF)", "wm", ("rf_sm_lr4e4",)),
+    ("World model", "Transformer backbone at the default learning rate, SuperTrack's model", "wm", ("b4_st_rf",)),
+    ("World model", "Transformer backbone (lr 4e-4, as trained online), SuperTrack's model (SuperTrack-RF)", "wm", ("rf_st_lr4e4",)),
+    ("World model", "Transformer backbone (lr 4e-4, as trained online), SuperMimic's model (SuperMimic-RF)", "wm", ("rf_sm_lr4e4",)),
     ("World model", "L2 loss; pre-failure windows (both world models)", "wm", ("b1_st_l2", "b5_st_failwin", "b5_sm_failwin")),
-    ("World model", "RigidFormer backbone at the default learning rate, SuperMimic's model", "wm", ("b4_sm_rf",)),
+    ("World model", "Transformer backbone at the default learning rate, SuperMimic's model", "wm", ("b4_sm_rf",)),
     ("World model", "training data from a noisier policy (both world models; the three fits differ widely)", "wm", ("b2_st_mix_noise", "b2_sm_mix_noise")),
     ("World model", "error-prioritized windows; input noise; 4 integration substeps; GELU / ELU / Mish instead of SiLU", "wm",
      ("b1_st_prio", "b2_st_innoise", "b1_st_sub4", "b3_st_gelu", "b3_st_elu", "b3_st_mish")),
@@ -519,17 +519,17 @@ README_STUDY = [
     ("sm_r1", "", "SuperMimic", "the tuned changes together (against the configuration without them)", -1),
     ("sm_residual", "", "SuperMimic", "offsets about the reference pose (SuperTrack's actions)", 1),
 ]
-# RigidFormer's policy rows, after its tuning (the study's rows before it stay in table D): the tuned configurations
+# The Transformer's policy rows, after its tuning (the study's rows before it stay in table D): the tuned configurations
 # against the MLP finals at equal iterations (seeds 1-3) and the final configurations with every speed option against the
-# MLP with the same options at 3 h (seeds 7-9; results.md, "RigidFormer tuned online" and "RigidFormer's final
+# MLP with the same options at 3 h (seeds 7-9; results.md, "The Transformer tuned online" and "The Transformer's final
 # configurations"), by the study's rule: algorithm, factor, the effects whose Welch 95% interval excludes 0 as (metric,
 # +1 better / -1 worse)
 README_RF = [
-    ("SuperTrack", "RigidFormer world model, tuned (SuperTrack-RF), at equal iterations", []),
-    ("SuperTrack", "RigidFormer world model, final configuration (SuperTrack-RF), at 3 h, where the MLP runs 2.8x the iterations",
+    ("SuperTrack", "Transformer world model, tuned (SuperTrack-RF), at equal iterations", []),
+    ("SuperTrack", "Transformer world model, final configuration (SuperTrack-RF), at 3 h, where the MLP runs 2.8x the iterations",
      [("return", -1), ("mpjpe_mm", -1), ("push2", -1)]),
-    ("SuperMimic", "RigidFormer world model, tuned (SuperMimic-RF), at equal iterations", []),
-    ("SuperMimic", "RigidFormer world model, final configuration (SuperMimic-RF), at 3 h, where the MLP runs 3.1x the iterations and "
+    ("SuperMimic", "Transformer world model, tuned (SuperMimic-RF), at equal iterations", []),
+    ("SuperMimic", "Transformer world model, final configuration (SuperMimic-RF), at 3 h, where the MLP runs 3.1x the iterations and "
      "its evaluations drop late", [("return", 1), ("failed", 1), ("push1", 1), ("push2", 1)]),
 ]  # fmt: skip
 # the study's metrics that decide a verdict (joint-angle error is reported in table D but, as in the preliminary rows,
@@ -823,14 +823,14 @@ def rf_online_rows(log_dirs):
 
 
 def rf_online_markdown(rows, missing):
-    out = [f"**E. RigidFormer online** (seeds 1-3, from the training logs, equal iterations): MLP (the full configurations) against "
-           "RigidFormer before its tuning. The world-model errors are measured on the replay batches it trains on, "
+    out = [f"**E. The Transformer online** (seeds 1-3, from the training logs, equal iterations): MLP (the full configurations) against "
+           "the Transformer before its tuning. The world-model errors are measured on the replay batches it trains on, "
            f"before the update on that batch: each run's own policy data, not held out. They are averaged over each run's last {RF_LATE} iterations; "
            f"mean ± std over seeds. The policy-gradient statistics use the log rows after iteration {RF_PI_FROM}, each the mean "
            "over 50 iterations.", ""]
     if rows is None:
         return out + ["Pending: training logs of " + ", ".join(f"`{r}`" for r in missing) + ".", ""]
-    out += ["| algorithm | quantity | MLP | RigidFormer | change |", "|---|---|---|---|---|"]
+    out += ["| algorithm | quantity | MLP | Transformer | change |", "|---|---|---|---|---|"]
     for r in rows:
         if r["change"] is None:
             cells = [", ".join(format(x, r["fmt"]) for x in r[key]) for key in ("mlp", "rf")]
@@ -862,12 +862,14 @@ def readme_markdown(rows, records):
     out = ["✅ helps · ⚖️ trade-off · ❌ hurts · ➖ no clear effect. All numbers, and the preliminary single-seed runs: "
            f"[`ablations.md`]({records}).", "",
            "- **Policy rows:** the leave-one-out study, seeds 1-3, 3 h.",
-           "- **RigidFormer rows:** the tuned configurations at equal iterations (seeds 1-3; the RigidFormer after 12 tuning runs, the "
-           "MLP after 12), and the final ones at 3 h against the MLP's of that time with the same speed options (seeds 7-9; the "
-           "RigidFormer after 21 and 19 tuning runs, SuperTrack-RF's and SuperMimic-RF's, the MLP after 12).",
+           "- **Transformer rows:** the world model is a Transformer-based network structure (i.e., RigidFormer, "
+           "[Dou et al., 2026](https://arxiv.org/abs/2605.09196); the suffix -RF). These rows give the tuned configurations at equal "
+           "iterations (seeds 1-3; the Transformer after 12 tuning runs, the MLP after 12), and the final ones at 3 h against the MLP's "
+           "of that time with the same speed options (seeds 7-9; the Transformer after 21 and 19 tuning runs, SuperTrack-RF's and "
+           "SuperMimic-RF's, the MLP after 12).",
            "- In these rows an effect counts when its Welch 95% interval excludes 0 (return, failed clips, MPJPE, failed clips under 1 "
            "and 2 m/s pushes).",
-           "- **World-model rows:** the open-loop 32-step error of offline fits, three per variant; the table says which changes are "
+           "- **World-model rows:** open-loop 32-step error of offline fits, three per variant. The table marks which changes are "
            "significant.", "",
            "| | | factor | effect |", "|---|---|---|---|"]
     out += [f"| {VERDICT_MARK[r['verdict']]} | {r['group'].removesuffix(', seeds 1-3')} | {r['factor']} | {r['effect']} |" for r in rows]

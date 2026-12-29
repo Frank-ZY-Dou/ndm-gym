@@ -24,4 +24,6 @@
 
 ::: ndm_gym.worldmodels.animal
 
+::: ndm_gym.worldmodels.wuji_reorientation
+
 ::: ndm_gym.worldmodels.mjcf

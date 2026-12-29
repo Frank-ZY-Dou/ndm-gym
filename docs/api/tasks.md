@@ -25,3 +25,5 @@ HDMI's human-object interaction tasks and MuscleVAE's muscle-actuated tracking.
 ::: ndm_gym.tasks.animal_tracking
 
 ::: ndm_gym.tasks.humanoid_tracking
+
+::: ndm_gym.tasks.wuji_reorientation

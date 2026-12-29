@@ -48,7 +48,8 @@ learning/modules/distributions.py:139-158), and neither do we.
 ## 2. What world-model methods need in addition (HDMI uses PPO)
 
 World models add object dynamics and contact-force predictions for imagined rollouts
-([section 3](#3-world-models-and-imagination)). RigidFormer uses one token per object.
+([section 3](#3-world-models-and-imagination)). The Transformer-based network structure (i.e., RigidFormer,
+[Dou et al., 2026](https://arxiv.org/abs/2605.09196)) uses one token per object.
 
 ## 3. World models and imagination
 
@@ -148,7 +149,7 @@ to 256 features, which join the other inputs into the decoder.
 
 **Numerics and memory.** The 3×3 products in targets, increments and errors are computed elementwise, so they keep fp32
 precision when training enables TF32 (A100: rotation error 4.5e-4 for batched products, 9e-8 elementwise). The
-RigidFormer recomputes activations when its parameters are frozen (the policy's BPTT), by default as on LAFAN1
+Transformer recomputes activations when its parameters are frozen (the policy's BPTT), by default as on LAFAN1
 (`checkpoint="frozen"`): move_suitcase, pi_batch 512, horizon 32, peak memory per policy update on an A100 from 11.53 to
 2.39 GiB (SuperTrack) and from 11.68 to 2.53 GiB (SuperMimic), time from 745 to 771 ms and from 725 to 836 ms.
 

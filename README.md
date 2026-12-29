@@ -12,7 +12,7 @@
 
 <a href="https://frank-zy-dou.github.io/projects/NDMGym/">Project page</a> · <a href="https://frank-zy-dou.github.io/ndm-gym/">Documentation</a> ·
 <a href="#-speed">Speed</a> · <a href="#-leaderboard">Leaderboard</a> · <a href="#gallery">Gallery</a><br>
-<a href="#-rigidformer-or-mlp">RigidFormer or MLP</a> · <a href="#-tasks">Tasks</a> · <a href="#-start-here">Start here</a> ·
+<a href="#-transformer-or-mlp">Transformer or MLP</a> · <a href="#-tasks">Tasks</a> · <a href="#-start-here">Start here</a> ·
 <a href="#-key-findings">Key findings</a> · <a href="#-news">News</a><br>
 <a href="#-contributors">Contributors</a> · <a href="#-papers-and-repositories">Papers</a> · <a href="#-citation">Citation</a>
 </div>
@@ -66,20 +66,20 @@ and 40.2 times faster than MuJoCo Warp in Isaac Lab. All results here are in sim
 **How many times faster a step of the world model is than the simulator's on the same task**, for the models of SuperTrack, SuperMimic and
 RWM. A step is one control step, covering several physics steps. For RoboKit and mbrl-lib it is the planning time.
 
-| <sub>task and simulator</sub> | <sub>Super<wbr>Track</sub> | <sub>Super<wbr>Mimic</sub> | <sub>RWM</sub> |
+| <sub>task and simulator</sub> | <sub>Super&#8203;Track</sub> | <sub>Super&#8203;Mimic</sub> | <sub>RWM</sub> |
 |---|---:|---:|---:|
 | [G1 on LAFAN1 motions](benchmarks/steel/results.md)<br><sub>Steel</sub> | 17.0× | 16.1× | 3.7×† |
-| [G1, another scene](benchmarks/ndm_speed/results.md)<br><sub>Nabla<wbr>Engine</sub> | 6.2× | <sub>not timed yet</sub> | <sub>not timed yet</sub> |
-| <sub>gradient of a 32-step rollout, Nabla<wbr>Engine</sub> | 3.42× | <sub>not timed yet</sub> | <sub>not applic<wbr>able</sub> |
+| [G1, another scene](benchmarks/ndm_speed/results.md)<br><sub>Nabla&#8203;Engine</sub> | 6.2× | <sub>not timed yet</sub> | <sub>not timed yet</sub> |
+| <sub>gradient of a 32-step rollout, Nabla&#8203;Engine</sub> | 3.42× | <sub>not timed yet</sub> | <sub>not applic&shy;able</sub> |
 | [Two G1s](benchmarks/g1_boxing/results.md#speed)<br><sub>MuJoCo Warp in Isaac Lab</sub> | 27.0× | <sub>not timed yet</sub> | <sub>not timed yet</sub> |
 | [G1 with an object, HDMI's scenes](benchmarks/ndm_speed/results.md) †<br><sub>MuJoCo Warp in Isaac Lab</sub> | 45.3× | <sub>not timed yet</sub> | <sub>not timed yet</sub> |
-| [Adroit hand, a door](benchmarks/adroit_door/results_a100.md#the-world-model-as-the-simulator)<br><sub>MuJoCo Warp</sub> | 69.7× | 64.3× | 13.2×<wbr>† |
-| [Two Pandas, Trans<wbr>port](benchmarks/robomimic_manipulation_tracking/results.md#the-world-model-as-the-simulator) †<br><sub>MuJoCo Warp</sub> | 765× | 757× | 235× |
+| [Adroit hand, a door](benchmarks/adroit_door/results_a100.md#the-world-model-as-the-simulator)<br><sub>MuJoCo Warp</sub> | 69.7× | 64.3× | 13.2×&#8203;† |
+| [Two Pandas, Trans&shy;port](benchmarks/robomimic_manipulation_tracking/results.md#the-world-model-as-the-simulator) †<br><sub>MuJoCo Warp</sub> | 765× | 757× | 235× |
 | [Two ALOHA arms, Transfer Cube](benchmarks/aloha_bimanual_tracking/results.md#the-world-model-as-the-simulator)&nbsp;†<br><sub>MuJoCo Warp</sub> | 126× | 135× | <sub>not timed yet</sub> |
 | [Stick insect](benchmarks/mimic_mjx_animal_tracking/results.md#the-world-model-as-the-simulator)&nbsp;†<br><sub>MuJoCo Warp</sub> | 46.0× | 46.1× | 11.1× |
 | [Racing drone](benchmarks/quadrotor_racing_tracking/results_a100.md#the-world-model-as-the-simulator)&nbsp;†<br><sub>MuJoCo Warp</sub> | 22.8× | 22.6× | 1.3× |
-| [RoboKit](benchmarks/robokit_ndm/results.md), plan<wbr>ning three tasks&nbsp;†<br><sub>the same planner on MuJoCo Warp</sub> | 1.8 to 3.0× | 1.8 to 3.0× | <sub>not timed yet</sub> |
-| [mbrl-lib](benchmarks/mbrl_lib/results.md), plan<wbr>ning two tasks&nbsp;†<br><sub>the same planner on MuJoCo Warp</sub> | 9.9 and 20.8× | 10.5 and 20.9× | <sub>not timed yet</sub> |
+| [RoboKit](benchmarks/robokit_ndm/results.md), plan&shy;ning three tasks&nbsp;†<br><sub>the same planner on MuJoCo Warp</sub> | 1.8 to 3.0× | 1.8 to 3.0× | <sub>not timed yet</sub> |
+| [mbrl-lib](benchmarks/mbrl_lib/results.md), plan&shy;ning two tasks&nbsp;†<br><sub>the same planner on MuJoCo Warp</sub> | 9.9 and 20.8× | 10.5 and 20.9× | <sub>not timed yet</sub> |
 
 † Speed not yet optimized. Each step runs 4,096 parallel worlds on one A100 40GB. The Adroit door runs 16,384. Two G1s and mbrl-lib ran on
 an A100 80GB, HDMI's scenes on an H100.
@@ -96,7 +96,7 @@ an A100 80GB, HDMI's scenes on an H100.
   random weights. A step's time depends on the sizes only. Its network predicts no horizontal position or heading for the stick insect; with
   the pose moved too, a step is 6.5 times faster than the simulator's. Its network predicts no position or heading for the drone; with the
   pose moved too, a step takes longer than the simulator's (0.67×). [Details](docs/speed.md#rwm-on-four-more-tasks).
-- **HDMI's scenes:** the table gives the MLP. The RigidFormer is 6.4 times faster than the simulator.
+- **HDMI's scenes:** the table gives the MLP. The [Transformer](#-transformer-or-mlp) is 6.4 times faster than the simulator.
 
 [Every measurement, the piano, and the gradients against MuJoCo Warp and MJX](docs/speed.md#speedup-tables)
 
@@ -112,18 +112,18 @@ library's re-implementations; their numbers may differ from the authors' own cod
 of what is possible. RWM, the Robotic World Model ([Li et al., 2025](https://arxiv.org/abs/2501.10100)), runs its authors' code,
 unmodified. Its policy training takes no gradient through the world model.
 
-|  | <sub>Super<wbr>Track</sub> | <sub>Super<wbr>Mimic</sub> | <sub>RWM</sub> |
+|  | <sub>Super&#8203;Track</sub> | <sub>Super&#8203;Mimic</sub> | <sub>RWM</sub> |
 |---|---:|---:|---:|
 | **fast (to return 0.82)** |  |  |  |
-| [minutes](docs/tasks/lafan1_speed.md) on one GPU&nbsp;↓ | 4.13<br><sub>± 0.18</sub> | **3.52**<br><sub>± 0.30</sub> | <sub>not reach<wbr>ed</sub> |
+| [minutes](docs/tasks/lafan1_speed.md) on one GPU&nbsp;↓ | 4.13<br><sub>± 0.18</sub> | **3.52**<br><sub>± 0.30</sub> | <sub>not reach&shy;ed</sub> |
 | minutes on four GPUs&nbsp;↓ | 1.47<br><sub>± 0.05</sub> | 1.42<br><sub>± 0.09</sub> | – |
-| pose error there, one GPU, mm&nbsp;↓ | **22.4**<br><sub>± 0.7</sub> | 27.0<br><sub>± 1.0</sub> | <sub>not reach<wbr>ed</sub> |
-| **accu<wbr>rate (3 h)** |  |  |  |
+| pose error&nbsp;↓<br><sub>there, one GPU, mm</sub> | **22.4**<br><sub>± 0.7</sub> | 27.0<br><sub>± 1.0</sub> | <sub>not reach&shy;ed</sub> |
+| **accu&shy;rate (3 h)** |  |  |  |
 | [pose error](docs/tasks/lafan1.md), mm&nbsp;↓ | **10.8**<br><sub>± 0.2</sub> | 16.4<br><sub>± 0.3</sub> | 52.0<br><sub>± 2.4</sub> |
 | joint angle error, deg&nbsp;↓ | **2.10**<br><sub>± 0.07</sub> | 2.93<br><sub>± 0.04</sub> | 7.33<br><sub>± 0.11</sub> |
 | return&nbsp;↑ | 0.899<br><sub>± 0.003</sub> | **0.913**<br><sub>± 0.002</sub> | 0.578<br><sub>± 0.001</sub> |
 | failed clips of 40&nbsp;↓ | 0.0<br><sub>± 0.0</sub> | 0.0<br><sub>± 0.0</sub> | 16.0<br><sub>± 0.6</sub> |
-| failed clips, pushed at 2 m/s&nbsp;↓ | 21.7<br><sub>± 0.6</sub> | **11.7**<br><sub>± 1.5</sub> | – |
+| failed clips&nbsp;↓<br><sub>pushed at 2 m/s</sub> | 21.7<br><sub>± 0.6</sub> | **11.7**<br><sub>± 1.5</sub> | – |
 
 ↓: lower is better, ↑: higher, –: not measured. Pose error: the bodies' mean distance to the reference with the root's position removed
 (root-relative MPJPE). SuperTrack's and SuperMimic's world models are MLPs, RWM's is a recurrent network with an ensemble of five
@@ -159,7 +159,7 @@ both algorithms were timed to one. HDMI's tasks show their success instead.
 - **Not in the table:** SuperMimic has the lower joint angle error on the muscles and the stick insect, the lower rotation error on the
   drone and the higher return on the two G1s. On ALOHA's second task, Insertion, two of SuperTrack's three runs succeed and none of
   SuperMimic's.
-- **Runs:** three to six seeds on A100 GPUs (HDMI's tasks on an H100). The muscles use the RigidFormer, and the rest use the MLP. On the two
+- **Runs:** three to six seeds on A100 GPUs (HDMI's tasks on an H100). The muscles use the Transformer, and the rest use the MLP. On the two
   G1s, the Allegro hand, the door (SuperTrack's) and the drone, the accuracy comes from runs set up for accuracy, the time from runs set up
   for speed.
 - **Measures:** the heading frame removes the root's position and yaw. A target is return 0.88 on the two G1s, 99 % of the doors open, and
@@ -168,16 +168,18 @@ both algorithms were timed to one. HDMI's tasks show their success instead.
 
 [Every task and measure, the configurations behind them, and what the errors mean](docs/leaderboard.md)
 
-## 🧱 RigidFormer or MLP?
+<a name="-rigidformer-or-mlp"></a>
+
+## 🧱 Transformer or MLP?
 
 Both networks predict the next state from the current state and the action. The **MLP** reads all bodies as one vector, with separate
-weights for each body. The **RigidFormer** ([Dou et al., 2026](https://arxiv.org/abs/2605.09196)), a transformer, reads one token per body,
-with the same weights for every body.
+weights for each body. The **Transformer-based network structure** (i.e., RigidFormer, [Dou et al., 2026](https://arxiv.org/abs/2605.09196))
+reads one token per body, with the same weights for every body.
 
-**With many objects, the RigidFormer is clearly more accurate given enough training time. For one robot with plenty of data, the MLP is
-enough and faster.** An iteration on one G1 takes 1.4 to 2.6 times as long with the RigidFormer.
+**With many objects, the Transformer is clearly more accurate given enough training time. For one robot with plenty of data, the MLP is
+enough and faster.** An iteration on one G1 takes 1.4 to 2.6 times as long with the Transformer.
 
-| <sub>task</sub> | <sub>RigidFormer</sub> | <sub>MLP</sub> |
+| <sub>task</sub> | <sub>Transformer</sub> | <sub>MLP</sub> |
 |---|---:|---:|
 | **a scene predicted: error after 32 frames, mm&nbsp;↓** |  |  |
 | 6 elastic rods | **3.78**<br><sub>± 1.25</sub> | 29.03<br><sub>± 1.05</sub> |
@@ -193,11 +195,11 @@ enough and faster.** An iteration on one G1 takes 1.4 to 2.6 times as long with 
 | One G1, 40 clips, SuperMimic<br><sub>return after 3 h&nbsp;↑</sub> | 0.904<br><sub>± 0.002</sub> | **0.913**<br><sub>± 0.002</sub> |
 
 - **Runs:** A100 40GB GPUs. Five seeds for the dominoes and the pile, three for the muscles and the G1, six for the other scenes.
-- **Muscles:** the RigidFormer trained longer, 3 h against 0.9 to 2.0 h, and had nine tuning rounds against four.
-- **Two exceptions:** the hand with the apple has 18 bodies, yet the RigidFormer's error is only 5.5 % lower. The muscles belong to a single body
-  plan, yet the RigidFormer still leads.
+- **Muscles:** the Transformer trained longer, 3 h against 0.9 to 2.0 h, and had nine tuning rounds against four.
+- **Two exceptions:** the hand with the apple has 18 bodies, yet the Transformer's error is only 5.5 % lower. The muscles belong to a single body
+  plan, yet the Transformer still leads.
 
-Trained on 8 dominoes, the RigidFormer has an error of 28.7 mm on 32. An MLP trained on 32 has 81.4 mm
+Trained on 8 dominoes, the Transformer has an error of 28.7 mm on 32. An MLP trained on 32 has 81.4 mm
 ([multi-body contact](docs/multibody_contact.md)).
 
 [All tasks, short training times, sizes and limits](docs/rigidformer_and_mlp.md)
@@ -212,7 +214,7 @@ Each group name opens its results side by side. Each task name opens its page: d
 |---|---|
 | **[Humanoids](docs/leaderboard.md#humanoids)** | <a name="lafan1-motion-tracking"></a><a name="training-speed"></a><a name="ndms-beside-steel-the-g1"></a><a name="blinkmimics-options"></a>[LAFAN1 on a G1](docs/tasks/lafan1.md) · <a name="humanoid-motion-tracking-on-mujoco-warp-h1"></a>[LAFAN1 on an H1](docs/tasks/humanoid.md) · <a name="two-g1s-one-two-person-clip"></a>[two G1s](docs/tasks/two_g1s.md) · <a name="human-object-interaction-hdmis-tasks"></a><a name="ndms-as-simulators-hdmis-scenes"></a>[human-object interaction](docs/tasks/hoi.md)<br><sub>Isaac Lab 3 with MuJoCo Warp, Steel, MuJoCo Warp</sub> |
 | **[Muscles](docs/leaderboard.md#muscles)** | <a name="muscle-actuated-character"></a>[a character with 284 muscles](docs/tasks/muscles.md)<br><sub>Newton with MuJoCo Warp</sub> |
-| **[Hands](docs/leaderboard.md#hands)** | <a name="hand-object-tracking"></a>[hand and object](docs/tasks/hand.md) · <a name="adroit-door-tracking"></a>[Adroit Door](docs/tasks/adroit_door.md) · <a name="adroit-pen-hammer-and-relocate-tracking"></a>[Pen, Hammer, Relocate](docs/tasks/adroit_suite.md) · <a name="wuji-hand-piano-playing"></a>[piano](docs/tasks/wuji_piano.md)<br><sub>MuJoCo Warp, MuJoCo</sub> |
+| **[Hands](docs/leaderboard.md#hands)** | <a name="hand-object-tracking"></a>[hand and object](docs/tasks/hand.md) · <a name="adroit-door-tracking"></a>[Adroit Door](docs/tasks/adroit_door.md) · <a name="adroit-pen-hammer-and-relocate-tracking"></a>[Pen, Hammer, Relocate](docs/tasks/adroit_suite.md) · [cube rotation](docs/tasks/wuji_reorientation.md) · <a name="wuji-hand-piano-playing"></a>[piano](docs/tasks/wuji_piano.md)<br><sub>MuJoCo Warp, MuJoCo</sub> |
 | **[Arms](docs/leaderboard.md#arms)** | <a name="manipulation-demonstration-tracking"></a>[robomimic's Lift, Square, Transport](docs/tasks/robomimic.md) · <a name="bimanual-demonstration-tracking"></a>[ALOHA's Transfer Cube and Insertion](docs/tasks/aloha.md)<br><sub>MuJoCo Warp</sub> |
 | **[Quadrupeds and animals](docs/leaderboard.md#quadrupeds-and-animals)** | <a name="quadruped-motion-tracking"></a>[Unitree Go2](docs/tasks/quadruped.md) (no results yet) · <a name="animal-motion-tracking"></a>[stick insect](docs/tasks/animals.md)<br><sub>MuJoCo Warp</sub> |
 | **[Drones](docs/leaderboard.md#drones)** | <a name="quadrotor-trajectory-tracking"></a>[racing quadrotor](docs/tasks/quadrotor.md)<br><sub>MuJoCo Warp</sub> |
@@ -234,7 +236,8 @@ bash scripts/setup.sh                 # Isaac Lab 3, the motions and the G1
 source ~/ndm_gym/venv/bin/activate    # ndm-train and ndm-eval on PATH
 
 ndm-train --config lafan1-supertrack-fast --log_dir logs/st    # or lafan1-supermimic-fast
-ndm-eval --run_dir logs/st --watch                             # in a second terminal: every checkpoint as it is written
+# in a second terminal: every checkpoint as it is written
+ndm-eval --run_dir logs/st --watch
 ```
 
 For the lowest errors: `lafan1-supertrack-accurate` or `lafan1-supermimic-accurate`.
@@ -275,7 +278,7 @@ The library alone (world models, policies, algorithms; no simulator, no training
 - **Tasks:** results on [HDMI's 13 human-object tasks](docs/tasks/hoi.md), a [Unitree H1](docs/tasks/humanoid.md) on 34 LAFAN1 clips, and
   LAFAN1's [four accurate configurations](docs/tasks/lafan1.md) on fresh seeds.
 - **Objects, cloth, soft bodies:** [deformable interaction](docs/nedo.md), [multiphysics contact](docs/libuipc.md) and
-  [multi-body contact](docs/multibody_contact.md), the last two with the RigidFormer beside an MLP.
+  [multi-body contact](docs/multibody_contact.md), the last two with the Transformer beside an MLP.
 - **Speed:** [training on Steel](docs/tasks/lafan1_steel.md) in MuJoCo Warp's place on LAFAN1.
 - **Contributed:** NablaPO's own code timed on LAFAN1 and the hand tasks for NablaPO, by [Dechen Gao](https://github.com/gaodechen).
   [A drawer and a folding door](docs/tasks/folding_doors.md) for a Panda, by [Sakai](https://github.com/lauyihong) ([#26](https://github.com/Frank-ZY-Dou/ndm-gym/pull/26),
@@ -284,6 +287,8 @@ The library alone (world models, policies, algorithms; no simulator, no training
   [Rubbly](https://github.com/Shimingyi) ([#29](https://github.com/Frank-ZY-Dou/ndm-gym/pull/29)). [ALOHA's two arms](docs/tasks/aloha.md)
   on demonstrations of ACT's two simulated tasks, by [Jingdong Zhang](https://github.com/Evergreen0929)
   ([#16](https://github.com/Frank-ZY-Dou/ndm-gym/pull/16)).
+  [A Wuji Hand 2](docs/tasks/wuji_reorientation.md) turning a cube to successive targets, with SuperMimic, by
+  [Hangxing Zhang](https://github.com/SherlockZhang666) ([#24](https://github.com/Frank-ZY-Dou/ndm-gym/pull/24)).
 - **Corrections:** manipulation tracking reads each run at its best checkpoint up to its stop. Multi-body contact trains until the
   validation error stops falling.
 
@@ -291,7 +296,7 @@ The library alone (world models, policies, algorithms; no simulator, no training
 
 - **Tasks:** human-object interaction, muscles, two G1s, three hands with objects, a racing quadrotor, Adroit (Door, Pen, Hammer and
   Relocate), a Go2, a piano, robomimic's demonstrations and a stick insect.
-- **World models:** the small RigidFormer on LAFAN1 and on the muscles; models of MuJoCo scenes in generalized coordinates.
+- **World models:** the small Transformer on LAFAN1 and on the muscles; models of MuJoCo scenes in generalized coordinates.
 - **Simulation and planning:** [throughput against physics](docs/speed.md), and [RoboKit's](docs/tasks/robokit.md) and
   [mbrl-lib's](docs/tasks/mbrl.md) planners on a world model.
 - **Training speed:** [return 0.82 on LAFAN1](docs/tasks/lafan1_speed.md) on one and on four GPUs.
@@ -305,7 +310,7 @@ The library alone (world models, policies, algorithms; no simulator, no training
 <summary>October 2026</summary>
 
 - **First release:** a benchmark covering SuperTrack and SuperMimic on LAFAN1 with a G1, and the
-  [RigidFormer](https://frank-zy-dou.github.io/projects/RigidFormer/) world-model backbone.
+  [Transformer](https://frank-zy-dou.github.io/projects/RigidFormer/) world-model backbone.
 
 </details>
 
@@ -320,7 +325,7 @@ The site is [frank-zy-dou.github.io/ndm-gym](https://frank-zy-dou.github.io/ndm-
 | [Quickstart](docs/quickstart.md), [installation](docs/installation.md) | training, evaluation, videos, offline fits |
 | [Tasks](docs/tasks.md) | every task by group, with its page |
 | [Algorithms](docs/algorithms.md) | SuperTrack, SuperMimic, BlinkMimic, XMimic, and how they relate |
-| [World models](docs/world_models.md) | the models, the RigidFormer backbone, MuJoCo models |
+| [World models](docs/world_models.md) | the models, the Transformer backbone, MuJoCo models |
 | [Simulators](docs/simulators.md) | the physics each task runs on, and models in its place |
 | [Leaderboard](docs/leaderboard.md), [settings](docs/settings.md) | every measure, and the configuration to run for each task |
 | [Findings](docs/findings.md) | [ablations](docs/ablations.md), [drift](docs/drift.md), [ranking of policies](docs/ranking.md) |
@@ -345,12 +350,12 @@ The site is [frank-zy-dou.github.io/ndm-gym](https://frank-zy-dou.github.io/ndm-
 <td align="center" valign="top" colspan="4" width="185"> <a href="https://github.com/fangjw-0722"> <img src="https://avatars.githubusercontent.com/u/74236567?s=144" width="64" height="64" alt=""><br> <sub><b>Jiawei Fang</b></sub> </a> </td>
 </tr>
 <tr>
+<td align="center" valign="top" colspan="6" width="291"> <a href="https://github.com/SherlockZhang666"> <img src="https://avatars.githubusercontent.com/u/142213135?s=144" width="64" height="64" alt=""><br> <sub><b>Hangxing Zhang</b></sub> </a> </td>
 <td align="center" valign="top" colspan="6" width="291"> <a href="https://github.com/Shimingyi"> <img src="https://avatars.githubusercontent.com/u/7709951?s=144" width="64" height="64" alt=""><br> <sub><b>Rubbly</b></sub> </a> </td>
-<td align="center" valign="top" colspan="6" width="291"> <a href="https://github.com/Yzmblog"> <img src="https://avatars.githubusercontent.com/u/51486172?s=144" width="64" height="64" alt=""><br> <sub><b>Zhengming Yu</b></sub> </a> </td>
 </tr>
 <tr>
+<td align="center" valign="top" colspan="4" width="185"> <a href="https://github.com/Yzmblog"> <img src="https://avatars.githubusercontent.com/u/51486172?s=144" width="64" height="64" alt=""><br> <sub><b>Zhengming Yu</b></sub> </a> </td>
 <td align="center" valign="top" colspan="4" width="185"> <a href="https://github.com/annadeng8"> <img src="https://avatars.githubusercontent.com/u/109196929?s=144" width="64" height="64" alt=""><br> <sub><b>Anna Deng</b></sub> </a> </td>
-<td align="center" valign="top" colspan="4" width="185"> <a href="https://github.com/SherlockZhang666"> <img src="https://avatars.githubusercontent.com/u/142213135?s=144" width="64" height="64" alt=""><br> <sub><b>Hangxing Zhang</b></sub> </a> </td>
 <td align="center" valign="top" colspan="4" width="185"> <a href="https://github.com/TimSong412"> <img src="https://avatars.githubusercontent.com/u/58266284?s=144" width="64" height="64" alt=""><br> <sub><b>Yunzhou Song</b></sub> </a> </td>
 </tr>
 </table>
@@ -386,6 +391,8 @@ The site is [frank-zy-dou.github.io/ndm-gym](https://frank-zy-dou.github.io/ndm-
   fixtures ([#28](https://github.com/Frank-ZY-Dou/ndm-gym/pull/28)).
 - [Rubbly](https://github.com/Shimingyi) contributed PMM's real-time locomotion on the CPU, from PMM's own code
   ([#29](https://github.com/Frank-ZY-Dou/ndm-gym/pull/29)).
+- [Hangxing Zhang](https://github.com/SherlockZhang666) contributed in-hand cube reorientation: a fixed Wuji Hand 2
+  turning a cube to successive targets, trained with SuperMimic ([#24](https://github.com/Frank-ZY-Dou/ndm-gym/pull/24)).
 
 </details>
 
@@ -395,7 +402,7 @@ Everything the library covers (methods, simulators, data, robot models, tools), 
 [`docs/coverage.md`](docs/coverage.md).
 
 <details>
-<summary>61 entries: what is implemented, data, robot models, simulation and planning, tools</summary>
+<summary>63 entries: what is implemented, data, robot models, simulation and planning, tools</summary>
 
 Implemented:
 - **SuperTrack:** L. Fussell, K. Bergamin, D. Holden. *SuperTrack: Motion Tracking for Physically Simulated Characters
@@ -423,6 +430,9 @@ Implemented:
 - **MuscleVAE** (the muscle-actuated character): Y. Feng, X. Xu, L. Liu. *MuscleVAE: Model-Based Controllers of
   Muscle-Actuated Characters.* SIGGRAPH Asia 2023 Conference Papers. [DOI](https://doi.org/10.1145/3610548.3618137) ·
   [arXiv:2312.07340](https://arxiv.org/abs/2312.07340) · [code](https://github.com/wangchek/MuscleVAE_)
+- **Dex-Supermimic** (code, no paper; the cube reorientation's world model draws on its palm-frame state, contact predictions and
+  training configuration): X. Wu. *Dex-Supermimic: Reproduction of SuperMimic for Dexterous Hand Manipulation Tasks.* 2026.
+  [code](https://github.com/CumulusAlpha/Dex-Supermimic)
 - **DiffMimic** (the demonstration replay of `--st_ref_replay`): J. Ren, C. Yu, S. Chen, X. Ma, L. Pan, Z. Liu. *DiffMimic:
   Efficient Motion Mimicking with Differentiable Physics.* ICLR 2023. [arXiv:2304.03274](https://arxiv.org/abs/2304.03274)
 - **H2O** and **GMT** (they leave out motions their robot cannot perform, as the H1 task leaves out LAFAN1's
@@ -535,6 +545,8 @@ Robot models:
   Learning.* CoRL 2023. [paper](https://proceedings.mlr.press/v229/zakka23a.html) · [code](https://github.com/google-research/robopianist)
 - **Wuji Hand 2** (the piano task's hand models, Beta 2): Wuji Technology.
   [code](https://github.com/wuji-technology/wuji-description/tree/v2026.9.11/hand2/hand2_beta2) (release v2026.9.11)
+- **Wuji-MJLab** (the cube reorientation's Wuji Hand 2, cube, success test and evaluator): Wuji Technology.
+  [code](https://github.com/wuji-technology/wuji-mjlab/tree/v2026.9.27) (release v2026.9.27, Apache-2.0)
 - **ViperX 300 S** (ALOHA's arms: their meshes in ACT's scenes): Trossen Robotics.
   [interbotix_ros_manipulators](https://github.com/Interbotix/interbotix_ros_manipulators) (`interbotix_xsarm_descriptions`,
   BSD-3-Clause)
