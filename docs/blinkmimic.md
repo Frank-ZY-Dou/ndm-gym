@@ -89,7 +89,7 @@ New: added for BlinkMimic; defaults remain bit for bit unchanged
 | more of the step compiled | `--compile_more` | `--compile_eager` | present (the collection's reward, the normalizer features, the critic input) |
 | update steps as CUDA graphs | `--cuda_graph` | `--update_graphs` | new, SuperTrack and SuperMimic (the whole updates, optimizer steps and policy average included; below) |
 | no host synchronization in the update loop | `--no_sync` | `--no_sync` | new, any algorithm |
-| Muon on the hidden weight matrices of policy and world model | `--pi_opt muon --wm_opt muon` | the same | new, any algorithm (world model: MLP; LAFAN1 and muscle training also the RigidFormer, Muon on its blocks' attention and SwiGLU matrices) |
+| Muon on the hidden weight matrices of policy and world model | `--pi_opt muon --wm_opt muon` | the same | new, any algorithm (world model: MLP; LAFAN1 and muscle training also a Transformer-based network structure (i.e., RigidFormer, [Dou et al., 2026](https://arxiv.org/abs/2605.09196)), with Muon on its blocks' attention and SwiGLU matrices) |
 | action built on the next reference pose | `--pi_ref_skip` (InstantTrack: `--ref_residual 1.0`) | `--sm_residual` | present |
 | no world-model-only warm-up | `--wm_only_iters 0` | the same | present |
 | semi-implicit world model | `--wm_structured` | `--wm_structured` | new, SuperMimic (MLP) |
@@ -199,9 +199,9 @@ A100 40GB (iterations 250-450, `--wm_only_iters 100`, including policy updates):
     Semi-implicit targets integrate to the next state; the step equals SuperTrack's with 4 substeps. Also checks contact
     terms, reset statistics, learning-rate schedule and training with the full recipe.
 
-- `tests/test_wm_muon_rf.py`: `--wm_opt muon` assigns RigidFormer's stored block matrices to Muon (q/k/v and attention
-  gate in one matrix; SwiGLU value and gate in one matrix), all other parameters to Adam, with and without merged
-  tokens. One update trains both; the MLP split and `--wm_opt adam` stay unchanged.
+- `tests/test_wm_muon_rf.py`: `--wm_opt muon` assigns the Transformer's stored block matrices to Muon (q/k/v and
+  attention gate in one matrix; SwiGLU value and gate in one matrix), all other parameters to Adam, with and without
+  merged tokens. One update trains both; the MLP split and `--wm_opt adam` stay unchanged.
 
     On GPU, `--update_graphs` with `--rf_fused_train` matches the eager update bit for bit.
 
@@ -210,7 +210,7 @@ A100 40GB (iterations 250-450, `--wm_only_iters 100`, including policy updates):
   synchronization match defaults bit for bit and skip non-finite steps.
 
     Checkpoints restore optimizer state, including device learning rates with `--update_graphs`. A short GPU run with
-    fused RigidFormer and systems options captures and replays updates.
+    the fused Transformer and systems options captures and replays updates.
 
 On an A100 40GB with warm compile caches, `--algo blinkmimic` takes 20 s for the first 50 iterations, including compilation
 and graph capture. Training uses 12.5 GiB of GPU memory, the probe worker 2.2 GiB. Resuming from `last.pt` continues the run.
@@ -239,7 +239,7 @@ off by default. Each trainer rejects unsupported options; HOI training (`ndm_gym
 | `--no_sync --update_graphs --graph_early` | yes | yes (as LAFAN1) |
 | `--collect_graph --reset_masked` | yes (`train_muscles.collection_step` in `MuscleSim.capture`) | yes (`PairedTrackingSim.step_core`, `step_tail_masked`, `reset_masked`) |
 | `--ckpt_light`, `--last_every_min`, `--fused_adam`, `--elementwise_3x3`, `--combo_kernels` | yes | yes |
-| `--pi_ema`, `--pi_opt muon`, `--wm_opt muon` | yes (`--wm_opt muon`: the MLP and the RigidFormer) | yes |
+| `--pi_ema`, `--pi_opt muon`, `--wm_opt muon` | yes (`--wm_opt muon`: the MLP and the Transformer) | yes |
 | `--pi_lr_mult` with `--lr_decay_len` | ramped at `--lr_decay_by` (the log has no normalized training return) | as LAFAN1 (`--lr_decay_ret` too) |
 | `--fail_reset`, `--bin_fix` | no: MuscleSim draws its resets inside its reset graph | yes, over the pair bins (a pair bin's failures either robot's; `PairedTrackingSim.sample_frames`) |
 | `--wm_mirror` | no: no mirror map of the 284 muscles | allowed |

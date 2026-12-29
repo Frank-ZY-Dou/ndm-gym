@@ -33,10 +33,11 @@ Both backbones use the same targets, normalizers, integration and losses.
 
 - **MLP** (default): 3 × 2048 with LayerNorm and SiLU (`--wm_hidden`, `--wm_act`, `--wm_no_ln`), on heading- and
   position-invariant state features; 8.75 M parameters in SuperTrack's model, 8.82 M in SuperMimic's.
-- **RigidFormer** (`--wm_backbone rigidformer`, sizes `--rf_dim`, `--rf_layers`, `--rf_heads`, `--rf_registers`): a
-  Transformer with one token per G1 body, 3-D rotary attention on the body positions, a kinematic-tree attention bias,
-  FiLM conditioning on the context and a read-out in reduced coordinates; 0.88 M parameters at the default size.
-  Requires G1 kinematics (`ndm_gym.robots.g1.kinematics`); see [RigidFormer backbone](rigidformer_backbone.md).
+- **Transformer** (`--wm_backbone rigidformer`, sizes `--rf_dim`, `--rf_layers`, `--rf_heads`, `--rf_registers`): a
+  Transformer-based network structure (i.e., RigidFormer, [Dou et al., 2026](https://arxiv.org/abs/2605.09196)) with one
+  token per G1 body, 3-D rotary attention on the body positions, a kinematic-tree attention bias, FiLM conditioning on
+  the context and a read-out in reduced coordinates; 0.88 M parameters at the default size. Requires G1 kinematics
+  (`ndm_gym.robots.g1.kinematics`); see [Transformer backbone](rigidformer_backbone.md).
 
 Both output layers start at zero, so a new world model predicts the output normalizer's mean.
 
@@ -50,7 +51,7 @@ SuperMimic uses normalized frame-local state error. The offline benchmark `ndm_g
 ## Inference copies
 
 `ndm_gym.worldmodels.g1_infer.inference_copy(wm, dtype, attention, fused)` makes a forward-only simulation copy with
-bf16 parameters and RigidFormer's token attention kernel. `fused` adds Triton kernels for features and integration
+bf16 parameters and the Transformer's token attention kernel. `fused` adds Triton kernels for features and integration
 (CUDA). Each copy is checked against its model and rejected on a mismatch.
 
 ## The other tasks' world models
@@ -65,13 +66,13 @@ bf16 parameters and RigidFormer's token attention kernel. `fused` adds Triton ke
 - **MuJoCo models without actuator activation** (RoboKit's examples, mbrl-lib's tasks): `worldmodels.mjcf.MjcfWorldModel`, one step of a model's
   generalized coordinates (qpos, qvel) from its controls, read from the `MjModel` by `MjcfLayout` (free, ball, hinge and
   slide joints; joint and fixed-tendon actuators with a fixed gain; joint equalities kept exact); `kind` "accel"
-  (integrated as MuJoCo's semi-implicit Euler) or "increment"; MLP or a body-token RigidFormer (`MjcfRigidFormerNet`);
+  (integrated as MuJoCo's semi-implicit Euler) or "increment"; MLP or a body-token Transformer (`MjcfRigidFormerNet`);
   optional contact inputs (`contact_spheres`); `inference_copy` for bf16 throughput. RoboKit's planner runs it through
   `sim.robokit_ndm` ([task](tasks/robokit.md)), mbrl-lib's controller through `sim.mbrl_ndm` ([task](tasks/mbrl.md)).
 - **Multiphysics IPC (`libuipc`)**: `worldmodels.uipc_wm.UipcWorldModel` (elastic rods, ABD + FEM cube stack with optional
   non-affine `exp_min_y` floor-clearance channel, and 17-link robot hand grasping a free apple) and
   `worldmodels.uipc_cloth_patches.BunnyClothWorldModel` (geodesic cloth patches via `worldmodels.shell_patches`, `K=32, m=6`),
-  each supporting both flattened MLP and token-level RigidFormer backbones ([results](libuipc.md)).
+  each supporting both flattened MLP and token-level Transformer backbones ([results](libuipc.md)).
 - **Multi-body contact (`domino_cascade`, `rigid_pile`, `clutter_push_mpc`)**: `MultiBodyRigidFormer` (per-object tokens,
   `translation_mode="xy"`, `r_cut=0.55 m`) beside a flat `MultiBodyMLP` (`translation_mode="none"`) on MuJoCo
   contact scenes with 6–32 objects and closed-loop CEM MPC ([results](multibody_contact.md)).

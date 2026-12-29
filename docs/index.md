@@ -39,9 +39,10 @@ planner. On the G1 they step 16-17x faster than Steel's fastest passing setting 
 - **Algorithms:** SuperTrack, SuperMimic ([official code](https://github.com/HybridRobotics/supermimic)) and BlinkMimic's recipe (`--algo blinkmimic`), with each change
   available separately; XMimic's multi-GPU layouts and learner changes as options (`--layout`,
   [details](algorithms/xmimic.md)).
-- **World models:** acceleration (SuperTrack) and increment (SuperMimic) models, each with an MLP or a
-  [RigidFormer](rigidformer_backbone.md) backbone, and BlinkMimic's semi-implicit MLP; world models of MuJoCo models
-  in generalized coordinates (`ndm_gym/worldmodels/mjcf.py`).
+- **World models:** acceleration (SuperTrack) and increment (SuperMimic) models, each with an MLP backbone or a
+  [Transformer-based network structure](rigidformer_backbone.md) (i.e., RigidFormer,
+  [Dou et al., 2026](https://arxiv.org/abs/2605.09196)), and BlinkMimic's semi-implicit MLP; world models of MuJoCo
+  models in generalized coordinates (`ndm_gym/worldmodels/mjcf.py`).
 - **Tasks:** motion tracking on LAFAN1 (G1); two G1s in one scene tracking a two-person clip; HDMI's 13 human-object
   interaction tasks (G1, contact forces predicted by the world model); MuscleVAE's character with 284 Hill-type muscles and
   fatigue; a floating XHand, Allegro hand or Inspire hand tracking human hand-object demonstrations; a racing quadrotor tracking
@@ -68,7 +69,7 @@ planner. On the G1 they step 16-17x faster than Steel's fastest passing setting 
 - [Leaderboard](leaderboard.md): each task's fastest and most accurate configuration, and the named configurations ([all study reports](benchmarks.md)).
 - [Simulators](simulators.md): physics engines and neural solvers — Isaac Lab, MuJoCo-Warp, Newton (`SolverVBD`), Steel,
   [NeDO](nedo.md) on soft bodies and high-resolution cloth, [libuipc](libuipc.md), and NablaEngine.
-- [World models](world_models.md): acceleration and increment models, MLP and [RigidFormer](rigidformer_backbone.md)
+- [World models](world_models.md): acceleration and increment models, MLP and [Transformer](rigidformer_backbone.md)
   backbones, geodesic cloth patches, inference copies, and [policy ranking](ranking.md).
 - [Algorithms](algorithms.md): SuperTrack, SuperMimic and BlinkMimic's recipe (`--algo blinkmimic`);
   [XMimic](algorithms/xmimic.md)'s techniques as options; [NablaMimic](algorithms/nablamimic.md) and
@@ -111,7 +112,7 @@ See [installation options](installation.md) and the [Quickstart](quickstart.md) 
 | `ndm_gym/sim/` | Isaac Lab 3 + MuJoCo-Warp tracking simulator, one or two G1s (`rigid/isaaclab_mjwarp.py`); HDMI's scenes (`rigid/hdmi_sim.py`); MuscleVAE on Newton (`rigid/muscle_sim.py`); a hand and an object on MuJoCo-Warp (`rigid/hand_sim.py`); a quadrotor on MuJoCo-Warp (`rigid/quadrotor_sim.py`); the Go2 and the H1 on MuJoCo-Warp (`rigid/quadruped_sim.py`, `rigid/humanoid_sim.py`); robomimic's and ACT's ALOHA scenes on MuJoCo-Warp (`rigid/robomimic_sim.py`); MIMIC-MJX's animals on MuJoCo-Warp (`rigid/animal_sim.py`); the cube reorientation on MuJoCo-Warp (`wuji_reorientation.py`); Isaac Lab's launcher; RoboKit's simulator on a world model and its recordings (`robokit_ndm.py`, `robokit_rec.py`); mbrl-lib's environments on a world model (`mbrl_envs.py`, `mbrl_ndm.py`) |
 | `ndm_gym/tasks/` | `tracking.py` (SuperMimic's setup), `contact.py`; `hdmi.py`, `hdmi_tasks.py` (HDMI's 13 tasks); `muscle_tracking.py`; `hand_tracking.py`; `quadrotor_tracking.py`; `quadruped_tracking.py`; `robomimic_tracking.py`; `animal_tracking.py`; `humanoid_tracking.py`; `wuji_reorientation.py` |
 | `ndm_gym/worldmodels/` | `accel.py` (SuperTrack), `increment.py` (SuperMimic), `semi_implicit.py` (BlinkMimic), `rigidformer.py` (backbone), `hoi.py`, `muscle.py`, `hand.py`, `quadrotor.py`, `animal.py`, `wuji_reorientation.py`, `mjcf.py` (MuJoCo models in generalized coordinates); inference copies (`g1_infer.py`) |
-| `ndm_gym/kernels/` | fused Triton kernels: RigidFormer blocks (inference, training), muscle geometry |
+| `ndm_gym/kernels/` | fused Triton kernels: Transformer blocks (inference, training), muscle geometry |
 | `ndm_gym/policies/` | tracking policy and critic; HOI, muscle, hand, quadrotor, quadruped and manipulation policies; MuscleVAE's released policy (`musclevae_pretrained.py`) |
 | `ndm_gym/algos/` | `common.py` (world-model fitting, imagination starts), `supertrack.py`, `supermimic.py`, `blinkmimic.py`, `eprobe.py`, `xmimic.py`, `layouts.py`, `hoi_algos.py`, `muscle_algos.py`, `hand_algos.py`, `quadrotor_algos.py`, `quadruped_algos.py`, `robomimic_algos.py`, `animal_algos.py`, `humanoid_algos.py`, `wuji_reorientation_algos.py`, `wuji_reorientation_learner.py`, `ppo_hoi.py` |
 | `ndm_gym/wmbench/` | offline world-model benchmark; HOI and muscle datasets and fits; NDM throughput against physics (`speed_hoi.py`, `speed_muscles.py`, `speed_pair.py`, `speed_quadrotor.py`); RoboKit's and mbrl-lib's recordings, fits, timing and plans (`collect_robokit.py`, `fit_mjcf.py`, `speed_mjcf.py`, `plan_robokit.py`, `collect_mbrl.py`, `plan_mbrl.py`, `speed_mbrl.py`) |

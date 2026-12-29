@@ -16,8 +16,9 @@ Which configuration to run: [recommended settings](settings.md).
 
 ## Humanoids
 
-MLP world models, unless a row names the RigidFormer. The H1's runs are contributed, on an H200, not re-verified on an A100.
-Human-object interaction ran on an H100 80GB.
+MLP world models, unless a row names the Transformer: a Transformer-based network structure (i.e., RigidFormer,
+[Dou et al., 2026](https://arxiv.org/abs/2605.09196); `-rf` in configuration names). The H1's runs are contributed, on an
+H200, not re-verified on an A100. Human-object interaction ran on an H100 80GB.
 
 |  | <sub>SuperTrack</sub> | <sub>SuperMimic</sub> |
 |---|---:|---:|
@@ -27,7 +28,7 @@ Human-object interaction ran on an H100 80GB.
 | <sub>MPJPE, root-relative, mm&nbsp;↓</sub> | **10.8**<br><sub>± 0.2</sub> | 16.4<br><sub>± 0.3</sub> |
 | <sub>joint angle error, deg&nbsp;↓</sub> | **2.10**<br><sub>± 0.07</sub> | 2.93<br><sub>± 0.04</sub> |
 | <sub>return&nbsp;↑</sub> | 0.899<br><sub>± 0.003</sub> | **0.913**<br><sub>± 0.002</sub> |
-| **LAFAN1 on a G1, RigidFormer** |  |  |
+| **LAFAN1 on a G1, Transformer** |  |  |
 | <sub>MPJPE, root-relative, mm&nbsp;↓</sub> | **11.4**<br><sub>± 0.1</sub> | 17.4<br><sub>± 0.3</sub> |
 | <sub>joint angle error, deg&nbsp;↓</sub> | **2.09**<br><sub>± 0.03</sub> | 3.19<br><sub>± 0.01</sub> |
 | <sub>return&nbsp;↑</sub> | 0.890<br><sub>± 0.003</sub> | **0.904**<br><sub>± 0.002</sub> |
@@ -69,9 +70,9 @@ LAFAN1 trained on Steel instead of MuJoCo Warp: [its own page](tasks/lafan1_stee
   A100 40GB SXM4 (seeds 3-5); XMimic's own code, run here on the same GPUs with its evaluator: 1.81 ± 0.13 min (not
   ranked)
 
-**LAFAN1 tracking**, RigidFormer world model
+**LAFAN1 tracking**, Transformer world model
 
-- **🎯 lowest pose error:** `lafan1-supertrack-rf-accurate` (the small RigidFormer: one token per anatomical joint, width
+- **🎯 lowest pose error:** `lafan1-supertrack-rf-accurate` (the small Transformer: one token per anatomical joint, width
   128, 2 blocks), 3 h on an A100 40GB SXM4<br>
   root-relative MPJPE 11.4 ± 0.1 mm, joint angle 2.09 ± 0.03°, return 0.890 ± 0.003 (seeds 12-14);
   `lafan1-supermimic-rf-accurate` 17.4 ± 0.3 mm, 3.19 ± 0.01°
@@ -129,7 +130,7 @@ with its published configuration on an A100 80GB SXM4, and after 18.48 ± 1.72 m
 
 |  | <sub>SuperTrack</sub> | <sub>SuperMimic</sub> |
 |---|---:|---:|
-| **RigidFormer** |  |  |
+| **Transformer** |  |  |
 | <sub>MPJPE, root frame, mm&nbsp;↓</sub> | **34.9**<br><sub>± 0.7</sub> | 60.2<br><sub>± 2.0</sub> |
 | <sub>MPJPE, heading frame, mm&nbsp;↓</sub> | 35.1<br><sub>± 0.7</sub> | 38.5<br><sub>± 3.4</sub> |
 | <sub>joint angle error, deg&nbsp;↓</sub> | 10.1<br><sub>± 0.3</sub> | **8.7**<br><sub>± 0.4</sub> |
@@ -143,12 +144,12 @@ with its published configuration on an A100 80GB SXM4, and after 18.48 ± 1.72 m
 
 **[Muscles](tasks/muscles.md)**, MuscleVAE's character
 
-- **🎯 most accurate:** `muscles-supertrack-rf` (the body-token RigidFormer, width 128, 2 blocks), 3 h on an A100 40GB
+- **🎯 most accurate:** `muscles-supertrack-rf` (the body-token Transformer, width 128, 2 blocks), 3 h on an A100 40GB
   PCIe<br>
   MPJPE 34.9 ± 0.7 mm in the root frame, episodes ended 0.0004 ± 0.0008 (seeds 1-3); `muscles-supermimic-rf` 60.2 ± 2.0
   mm (heading frame: 35.1 ± 0.7 and 38.5 ± 3.4 mm), with the lower joint error, 8.7 ± 0.4 against 10.1 ± 0.3 deg; with
   the MLP, `muscles-supertrack` 38.1 ± 1.0 mm and `muscles-supermimic` 65.6 ± 8.1 mm, joint error 10.6 ± 1.1 and 9.7 ±
-  0.4 deg (four tuning rounds to the RigidFormer's nine)
+  0.4 deg (four tuning rounds to the Transformer's nine)
 - **🚀 fastest:** not compared yet
 
 </details>
@@ -408,9 +409,9 @@ not engineered.
 
 ## Objects, cloth, soft bodies
 
-These tasks compare world models, not policies. All of them side by side: [RigidFormer or MLP?](rigidformer_and_mlp.md)
+These tasks compare world models, not policies. All of them side by side: [Transformer or MLP?](rigidformer_and_mlp.md)
 
-|  | <sub>RigidFormer</sub> | <sub>MLP</sub> |
+|  | <sub>Transformer</sub> | <sub>MLP</sub> |
 |---|---:|---:|
 | **[8 dominoes](multibody_contact.md)** |  |  |
 | <sub>error after 32 frames, mm&nbsp;↓</sub> | **28.517**<br><sub>± 2.150</sub> | 76.989<br><sub>± 3.825</sub> |
@@ -434,27 +435,27 @@ order)
   stops falling, seeds 0–4, 1× A100 40GB SXM4<br>
   32-frame position RMSE 28.517 ± 2.150 / 59.932 ± 28.459 / 50.586 ± 7.528 mm, `MultiBodyMLP` 76.989 ± 3.825 / 75.853 ±
   2.027 / 118.650 ± 5.535 mm. On the pile 2 of 5 seeds are above the MLP. 4.50 / 4.37 / 4.41× the MLP's time per
-  training step; the MLP reaches its own final validation error before the RigidFormer does on 12 of 15 seeds (time to
+  training step; the MLP reaches its own final validation error before the Transformer does on 12 of 15 seeds (time to
   the target, not engineered).
 - **🎯 most accurate, planning success:** CEM MPC on `MultiBodyRigidFormer` trained and tested on 10 blocks, 60 episodes,
   seeds 0–4, 1× A100 40GB SXM4<br>
-  66.67 ± 6.12 %, `MultiBodyMLP` 0.33 ± 0.75 %. Trained on 6 blocks, the RigidFormer reaches 46.33 ± 10.63 % at 10 and
+  66.67 ± 6.12 %, `MultiBodyMLP` 0.33 ± 0.75 %. Trained on 6 blocks, the Transformer reaches 46.33 ± 10.63 % at 10 and
   36.00 ± 6.93 % at 14 blocks. On the same episodes CEM on MuJoCo reaches 98.33 % and the CPU heuristic 20.00 % (10
   blocks).
 
 **[Multiphysics IPC](libuipc.md)**, four `libuipc` scenes (five variants: rods, ABD+FEM stack base and
 floor channel, robot hand grasping apple, cloth draping on bunny), one A100 40GB PCIe
 
-- **🎯 most accurate:** token-level `RigidFormer` (`UipcWorldModel` and Patch-NDM `BunnyClothWorldModel`, 0.62–1.41M
+- **🎯 most accurate:** token-level Transformer (`UipcWorldModel` and Patch-NDM `BunnyClothWorldModel`, 0.62–1.41M
   params) beside flattened `MLP` (0.85–6.10M params), each run at its own stop<br>
   32-frame open-loop RMSE (`rods` / `stack base` / `stack floor` / `hand+apple` / `bunny_cloth`, seeds 10–15):
-  RigidFormer 3.78 / 39.04 / 38.73 / 61.94 / 37.97 mm beside MLP 29.03 / 71.59 / 69.56 / 65.55 / 66.71 mm (8-frame 0.79
-  / 6.10 / 6.08 / 5.57 / 14.00 beside 5.79 / 13.46 / 13.49 / 6.47 / 16.60 mm; RigidFormer lower on all 30 seed pairs
+  Transformer 3.78 / 39.04 / 38.73 / 61.94 / 37.97 mm beside MLP 29.03 / 71.59 / 69.56 / 65.55 / 66.71 mm (8-frame 0.79
+  / 6.10 / 6.08 / 5.57 / 14.00 beside 5.79 / 13.46 / 13.49 / 6.47 / 16.60 mm; the Transformer lower on all 30 seed pairs
   with 1.4–4.3× fewer parameters; [results](libuipc.md))
 - **⏱ time to the target, not engineered:** both networks, trained with `--no-sync --fused-adamw --amp bf16 --compile
   --cuda-graph`<br>
   training time to the weaker network's best validation error (the same arms and seeds): MLP 4.1 / 14.2 / 12.9 / 1.3 /
-  16.8 s, RigidFormer 3.0 / 30.5 / 25.4 / 2.2 / 2.8 s. At equal training time the RigidFormer's 32-frame error is 75.2%
+  16.8 s, Transformer 3.0 / 30.5 / 25.4 / 2.2 / 2.8 s. At equal training time the Transformer's 32-frame error is 75.2%
   lower on the rods, 21.4 / 15.5% higher on the two stacks, 5.9% lower on the hand and 43.0% lower on the cloth
   ([results](libuipc.md#equal-training-time))
 
@@ -522,9 +523,9 @@ SuperTrack and SuperMimic share each task's simulator, data, networks and evalua
 
 - **SuperTrack** and **SuperMimic** here are this library's re-implementations; their numbers may differ from the authors' code.
   SuperMimic's was written before its [official code](https://github.com/HybridRobotics/supermimic) was released.
-- **World models:** MLP for tracking and training speed, apart from the RigidFormer's tracking results on LAFAN1, the two
+- **World models:** MLP for tracking and training speed, apart from the Transformer's tracking results on LAFAN1, the two
   G1s and the muscles.
-- **Not reported here:** tracking on the Go2, SuperTrack on the cube reorientation, and the RigidFormer's time to a target return.
+- **Not reported here:** tracking on the Go2, SuperTrack on the cube reorientation, and the Transformer's time to a target return.
 - **Return:** the evaluation's undiscounted reward sum over its maximum. ↑: higher is better; ↓: lower is better.
 
 Each task's page opens with its settings table and a one-line conclusion; the results follow.

@@ -1,13 +1,16 @@
-# RigidFormer world-model backbone
+# Transformer world-model backbone
+
+<a name="rigidformer-world-model-backbone"></a>
+
 
 ## 1. What it is
 
 `ndm_gym/worldmodels/rigidformer.py` replaces the MLP and input features in SuperTrack's acceleration world model
 (`AccelWorldModel`) and SuperMimic's increment world model (`IncrementWorldModel`). Targets, output normalizer,
-integration and losses stay unchanged. The backbone follows the structure of RigidFormer [1] and is reimplemented here
-for articulated bodies: body tokens replace free-object tokens, and analytic forward kinematics replaces the point-cloud
-encoder. The reduced-coordinate read-out (root and
-joints) enforces joint constraints, the articulated counterpart of RigidFormer's Kabsch projection.
+integration and losses stay unchanged. The backbone follows a Transformer-based network structure (i.e., RigidFormer,
+[Dou et al., 2026](https://arxiv.org/abs/2605.09196)) [1], reimplemented here for articulated bodies. Body tokens
+replace free-object tokens, and analytic forward kinematics replaces the point-cloud encoder. The reduced-coordinate
+read-out (root and joints) enforces joint constraints, the articulated counterpart of the paper's Kabsch projection.
 
 ## 2. Inputs and tokens
 
@@ -46,17 +49,17 @@ y    = [root head(z_pelvis) | joint head(z_b) in G1 joint order]                
   frequencies in [1, 10] rad/m (24 of 32 channels, 4 frequencies per coordinate at the sizes below), so query-key products
   depend only on relative positions; registers sit at the origin. The tree bias is a learned, zero-initialized bias per
   head and per number of joints between two bodies (0 to 16; pairs involving a register form one more class).
-- Anchor RoPE (RigidFormer's ARoPE, off by default): `--rf_anchors K` gives every body K anchor points, the first K of
-  RigidFormer's farthest point sampling (rule `centroid_farthest`) over its visual-mesh vertices in the link frame,
-  which move with the body. `--rf_anchor_mode mean` (the default) mean-pools the anchors' rotary angles; the angles
-  being linear in the position, these are the angles of the anchors' centroid, so the inputs carry that body-fixed point
-  (3 values per body after the global context) and the blocks see one rotary point per body, as without anchors.
-  `concat` gives each of the 3K anchor coordinates its own channel pairs (K = 4 at head width 32: one frequency, 1 rad/m,
-  per coordinate; a K whose coordinates cannot share the channels equally is refused). `--rf_rope_center` measures the
-  rotary positions from their centroid over the bodies (and anchors), where the zero-angle registers then sit; the body
-  tokens' query-key products do not change. RigidFormer's v1 configuration is `--rf_anchors 4 --rf_rope_center` (mode
-  `mean`, interleaved channel pairs as here). Both modes change only the rotary tables the blocks take, so they combine
-  with every speed option of section 6.
+- Anchor RoPE (the paper's ARoPE, off by default): `--rf_anchors K` gives every body K anchor points, the first K of the
+  paper's farthest point sampling (rule `centroid_farthest`) over its visual-mesh vertices in the link frame, which move
+  with the body. `--rf_anchor_mode mean` (the default) mean-pools the anchors' rotary angles; the angles being linear in
+  the position, these are the angles of the anchors' centroid, so the inputs carry that body-fixed point (3 values per
+  body after the global context) and the blocks see one rotary point per body, as without anchors. `concat` gives each
+  of the 3K anchor coordinates its own channel pairs (K = 4 at head width 32: one frequency, 1 rad/m, per coordinate; a
+  K whose coordinates cannot share the channels equally is refused). `--rf_rope_center` measures the rotary positions
+  from their centroid over the bodies (and anchors), where the zero-angle registers then sit; the body tokens' query-key
+  products do not change. The paper's v1 configuration is `--rf_anchors 4 --rf_rope_center` (mode `mean`, interleaved
+  channel pairs as here). Both modes change only the rotary tables the blocks take, so they combine with every speed
+  option of section 6.
 - Output layout: the root components, then each joint component over the 29 joints. With both heads at zero, the first
   prediction is the output normalizer's mean, as with the MLP's zero-initialized last layer.
 - Lighter read-outs (off by default; each a different model): `--rf_readout_hidden W` gives the read-out SwiGLU the width W
@@ -69,8 +72,8 @@ y    = [root head(z_pelvis) | joint head(z_b) in G1 joint order]                
 
 ## 4. Use in SuperTrack-RF and SuperMimic-RF
 
-`--wm_backbone rigidformer` selects the backbone (default `mlp`). Both algorithms share the trunk and features; only
-their heads differ.
+`--wm_backbone rigidformer` selects the backbone (default `mlp`). The suffix -RF marks the runs that use it. Both
+algorithms share the trunk and features; only their heads differ.
 
 | run | flags | heads: root + per joint | outputs |
 |---|---|---|---|
@@ -90,11 +93,12 @@ update's gradient apart by imagined step and by rollout (`ndm_gym/algos/rollout_
 aggregations of the rollouts on the same batches. The MLP's flags `--wm_hidden`, `--wm_act` and `--wm_no_ln` must stay at
 their defaults; `rigidformer_kwargs` rejects other values. Fitting compiles one step rather than the whole k-step rollout,
 which takes about 10 min to compile as one graph (one step: about 2 min). Benchmark settings and results:
-[README](../README.md) and [the RigidFormer beside the MLP](rigidformer_and_mlp.md).
+[README](../README.md) and [the Transformer beside the MLP](rigidformer_and_mlp.md).
 
-Offline, RigidFormer has 7-16% lower open-loop error than the MLP in distribution and 11-21% out of it at a learning rate
-of 4e-4 picked on the benchmark's test sets. At the shared default 2e-4, changes are -4% / -11% (SuperTrack's model) and +8% / +0%
-(SuperMimic's). See the [offline ablation study](../benchmarks/g1_lafan1_tracking/ablations.md#summary).
+Offline, the Transformer has 7-16% lower open-loop error than the MLP in distribution and 11-21% out of it at a learning
+rate of 4e-4 picked on the benchmark's test sets. At the shared default 2e-4, changes are -4% / -11% (SuperTrack's
+model) and +8% / +0% (SuperMimic's). See the
+[offline ablation study](../benchmarks/g1_lafan1_tracking/ablations.md#summary).
 
 ## 5. Sizes
 
@@ -140,9 +144,10 @@ rollout of 2048 windows, loss, backward pass, gradient clipping, Adam step), run
 | RF-L | 254 ms, 30.1 GB | 1918 ms, 6.5 GB |
 
 SuperMimic: MLP 39 ms, 0.6 GB in (a) and 104 ms, 2.4 GB in (b); RF-S 130 ms, 11.8 GB in (a) and 780 ms, 3.2 GB in (b).
-As in training, (a) compiles the MLP's whole rollout and RigidFormer's single step. In (b), RigidFormer recomputes its
-trunk (`checkpoint="frozen"`); without recomputation, RF-XS and RF-S run out of the 40 GB. With `checkpoint="always"`,
-RF-S takes 170 ms and 1.6 GB in (a). Without the tree bias, RoPE or registers, RF-S takes 158, 149 and 140 ms in (a).
+As in training, (a) compiles the MLP's whole rollout and the Transformer's single step. In (b), the Transformer
+recomputes its trunk (`checkpoint="frozen"`); without recomputation, RF-XS and RF-S run out of the 40 GB. With
+`checkpoint="always"`, RF-S takes 170 ms and 1.6 GB in (a). Without the tree bias, RoPE or registers, RF-S takes 158,
+149 and 140 ms in (a).
 
 Speed options (`add_speed_args`, off by default):
 
@@ -175,17 +180,17 @@ Speed options (`add_speed_args`, off by default):
   backward pass: the forward recursion's reverse sweep written by hand, in place of the compiled kinematics and their
   autograd, which are hundreds of small kernels per imagined step in the policy's BPTT. The same function up to float
   rounding; on the CPU the inputs are computed as without it, and anchor points or an external wrench are refused.
-- The last two in training (the small RigidFormer of the LAFAN1 configurations, one A100 40GB SXM4 per run, seeds 0-2):
+- The last two in training (the small Transformer of the LAFAN1 configurations, one A100 40GB SXM4 per run, seeds 0-2):
   the time per iteration over iterations 200-1000 falls from 265.2 to 234.2 ms (11.7 %) for SuperTrack-RF and from 409.8
   to 372.7 ms (9.1 %) for SuperMimic-RF. Both are launched once per imagined step, where the compiled read-out and
   kinematics were many small launches, forward, again in the backward pass (the checkpoint recomputes the read-out) and
   through autograd.
 - `--combo_kernels`: inductor launches independent small kernels of a compiled graph as one
-  (`torch._inductor.config.combo_kernels`); RigidFormer's world-model step at 2048 windows: 93 forward and 307 backward
-  kernels instead of 223 and 498.
+  (`torch._inductor.config.combo_kernels`); the Transformer's world-model step at 2048 windows: 93 forward and 307
+  backward kernels instead of 223 and 498.
 - `--compile_eager` (either backbone): the forward kinematics the training otherwise runs eagerly, as compiled functions:
-  the collection's reward (`TrackingSim.reward_fn`), the world model's normalizer features (`Algo.norm_inputs`: for
-  RigidFormer its token features with their forward kinematics, for the MLP its invariant features) and SuperMimic's
+  the collection's reward (`TrackingSim.reward_fn`), the world model's normalizer features (`Algo.norm_inputs`: for the
+  Transformer its token features with their forward kinematics, for the MLP its invariant features) and SuperMimic's
   critic input in the policy loss. Eagerly each is several hundred small launches, which left the collection CPU-bound
   (SuperTrack-RF: 125 ms per iteration, 48 ms of it on the GPU; with the option 65 and 28 ms) and the GPU of
   SuperMimic's policy update partly idle (SuperMimic-RF: 496 ms per iteration, 450 ms with the option). Equal up to
@@ -209,8 +214,8 @@ Speed options (`add_speed_args`, off by default):
 
 Training iterations per second (A100-SXM4-40GB; medians of 40 iterations after compilation, from the study's
 checkpoints; "existing": `--wm_cudagraphs --pi_cudagraphs --fused_adam --elementwise_3x3`, with `--critic_cudagraphs` for
-SuperMimic and `--rf_fused_rope` for RigidFormer, which `--rf_fused_train` replaces; each column adds its option to the
-previous ones):
+SuperMimic and `--rf_fused_rope` for the Transformer, which `--rf_fused_train` replaces; each column adds its option to
+the previous ones):
 
 | | default | existing | + `--rf_fused_train` | + `--combo_kernels` | + `--rf_bptt_keep_blocks` |
 |---|---|---|---|---|---|
@@ -222,13 +227,13 @@ previous ones):
 Peak memory of SuperTrack-RF: 17.1 GB by default, 12.0 GB with `--rf_fused_train`, 26.2 GB with `--rf_bptt_keep_blocks`
 as well (SuperMimic-RF: 16.1, 11.6, 25.6 GB).
 
-Anchor RoPE in RigidFormer's v1 configuration (`--rf_anchors 4 --rf_rope_center`), with every option in the last column,
+Anchor RoPE in the paper's v1 configuration (`--rf_anchors 4 --rf_rope_center`), with every option in the last column,
 measured alongside runs without it: SuperTrack-RF 0.775 against 0.772 iterations per
 second, SuperMimic-RF 0.741 against 0.742; GPU time per iteration 1210 against 1207 ms and 1236 against 1233 ms; the same
 peak memory.
 
 `--compile_eager` and `--rf_fit_keep_ops`, measured in the same session. Columns add options cumulatively, starting from
-all applicable options above. RigidFormer was remeasured: 0.772 and 0.742 rather than 0.787 and 0.755.
+all applicable options above. The Transformer was remeasured: 0.772 and 0.742 rather than 0.787 and 0.755.
 
 | | options above | + `--compile_eager` | + `--rf_fit_keep_ops` |
 |---|---|---|---|
@@ -293,7 +298,7 @@ They need G1 assets and LAFAN1 motions in `data/` and check:
   gradients; by default only while frozen; `frozen_readout` the same bits); input noise; the training-flag mapping and
   its errors; the wrench channel;
 - anchor RoPE: the farthest point sampling (ties, order independence, duplicates, prefix) and the body anchors; the
-  rotary tables the blocks take against RigidFormer's definitions computed directly in float64 (one point per body, 4
+  rotary tables the blocks take against the paper's definitions computed directly in float64 (one point per body, 4
   anchors with `mean` and `concat`, each with and without `--rf_rope_center`); translation invariance of the query-key
   products; `--rf_anchors 1` equal to the network without anchors; both modes' inputs, invariances and refusals; the
   centring;
@@ -304,9 +309,9 @@ and every gradient (input, rotary tables, attention bias, FiLM context, paramete
 bf16-autocast block's own errors, over token counts, batch sizes, options, tile settings and frozen parameters, also
 with `--rf_fit_keep_ops` (its output the same bits as without; operands kept only while the parameters train); bitwise
 determinism; the whole network eager and compiled, trained and frozen, and with `--rf_bptt_keep_blocks` (the same
-bits), also with the anchor RoPE (RigidFormer's v1 configuration and `concat`) and `--rf_fit_keep_ops`; both world
+bits), also with the anchor RoPE (the paper's v1 configuration and `concat`) and `--rf_fit_keep_ops`; both world
 models' 4-step rollouts with the anchor RoPE and with `--rf_fit_keep_ops`, fit and BPTT; the refusals. With
-`NDM_RF_TRAIN_CKPT` (a LAFAN1 RigidFormer checkpoint) and `NDM_RF_TRAIN_DATA` (a recording of its policy,
+`NDM_RF_TRAIN_CKPT` (a LAFAN1 Transformer checkpoint) and `NDM_RF_TRAIN_DATA` (a recording of its policy,
 `python -m ndm_gym.wmbench.collect`) set, also the world-model fit on recorded windows.
 
 `python -m pytest tests/test_rf_head.py` checks `--rf_fused_readout` on a GPU: the read-out's output and both gradients
@@ -316,8 +321,8 @@ refusals. `python -m pytest tests/test_rf_inputs.py` checks `--rf_fused_inputs` 
 against autograd, for both token layouts, and the network with it in the compiled step.
 
 `tests/test_lafan1_training.py` checks `--compile_eager`: which functions it compiles (both algorithms, on CPU, with the
-same bits when the compiler is replaced by the identity) and, on a GPU, the compiled reward, normalizer features
-(RigidFormer and MLP) and SuperMimic's critic input with its gradients against the eager ones.
+same bits when the compiler is replaced by the identity) and, on a GPU, the compiled reward, normalizer features (the
+Transformer's and the MLP's) and SuperMimic's critic input with its gradients against the eager ones.
 
 ## Reference
 

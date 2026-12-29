@@ -32,7 +32,7 @@ hand-object-tracking quadrotor-trajectory-tracking adroit-door-tracking adroit-p
 quadruped-motion-tracking manipulation-demonstration-tracking bimanual-demonstration-tracking animal-motion-tracking humanoid-motion-tracking-on-mujoco-warp-h1
 blinkmimics-options human-object-interaction-hdmis-tasks ndms-as-simulators-hdmis-scenes ndms-beside-steel-the-g1 ndms-in-robokits-planner
 ndms-in-mbrl-libs-planner multiphysics-ipc-libuipc key-findings -ablations -drift-over-long-rollouts
--do-learned-simulators-rank-policies-like-the-physics -documentation -development -contributors -papers-and-repositories -citation
+-do-learned-simulators-rank-policies-like-the-physics -rigidformer-or-mlp -transformer-or-mlp -documentation -development -contributors -papers-and-repositories -citation
 -license-and-acknowledgments
 """.split()
 
@@ -134,8 +134,8 @@ RULE_OF_SEVERAL = "**Bold**: the best value, where its range (mean ± standard d
 SPREAD = re.compile(r"^(-?[\d.]+) ± ([\d.]+)(?: ?(?:mm|%|°))?$")
 PAIRS = [
     ("SuperTrack", "SuperMimic"),
-    ("RigidFormer", "MLP"),
-    ("MLP", "RigidFormer"),
+    ("Transformer", "MLP"),
+    ("MLP", "Transformer"),
     ("SuperTrack, MLP", "SuperTrack-RF"),
     ("SuperMimic, MLP", "SuperMimic-RF"),
 ]
@@ -214,7 +214,7 @@ def test_bold_beside_rwm(page, rows):
 
 
 def test_bold_of_the_pairs_without_a_printed_spread():
-    """docs/libuipc.md's cells ``MLP / RigidFormer`` are means; the ranges come from every seed's numbers on docs/libuipc_seeds.md."""
+    """docs/libuipc.md's cells ``MLP / Transformer`` are means; the ranges come from every seed's numbers on docs/libuipc_seeds.md."""
     seeds, scene, frames = {}, None, None
     for line in read("docs/libuipc_seeds.md").split("\n"):
         scene = line[3:].split(" (")[0].lower() if line.startswith("## ") else scene

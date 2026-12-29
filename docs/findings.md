@@ -35,28 +35,29 @@ Each task's results are on its page; these are the factors behind them.
     With its learned position corrections at zero, a step of BlinkMimic's model equals one of SuperTrack's with 4
     substeps ([details](blinkmimic.md#2-how-the-methods-relate)).
 
-6. **RigidFormer** (a tenth of the parameters): lower open-loop error offline, level online at equal iterations; in 3 h the
-   small RigidFormer's configurations run 70 % (SuperTrack-RF) and 39 % (SuperMimic-RF) of the MLP's iterations
+6. **Transformer-based network structure** (i.e., RigidFormer, [Dou et al., 2026](https://arxiv.org/abs/2605.09196); the
+   suffix -RF; a tenth of the parameters): lower open-loop error offline, level online at equal iterations; in 3 h the
+   small Transformer's configurations run 70 % (SuperTrack-RF) and 39 % (SuperMimic-RF) of the MLP's iterations
    ([results](../benchmarks/g1_lafan1_tracking/results.md#the-four-accurate-configurations-seeds-12-14)).
     - Offline, at a learning rate of 4e-4 picked on the benchmark's test sets: 7-16% lower open-loop error in
       distribution, 11-21% out of it; at the shared default 2e-4, -4% / -11% (SuperTrack's model) and +8% / +0%
       (SuperMimic's).
-    - Online, tuned as the MLP was (the RigidFormer after 12 tuning runs, the MLP after 12): no significant difference at
-      equal iterations. Its final configurations of that time (the RigidFormer after 21 and 19 tuning runs, SuperTrack-RF's
+    - Online, tuned as the MLP was (the Transformer after 12 tuning runs, the MLP after 12): no significant difference at
+      equal iterations. Its final configurations of that time (the Transformer after 21 and 19 tuning runs, SuperTrack-RF's
       and SuperMimic-RF's, the MLP after 12): return 0.832 / 0.804, MPJPE 21.0 / 33.1 mm.
-    - The small RigidFormer's configurations, from the rounds for the time to return 0.82, then 3 h with the cosine and their own
+    - The small Transformer's configurations, from the rounds for the time to return 0.82, then 3 h with the cosine and their own
       options: return 0.890 / 0.904, MPJPE 11.4 / 17.4 mm in about 44,260 / 26,230 iterations, the MLP's 0.899 / 0.913 and 10.8 / 16.4
       mm in about 63,320 / 66,930 (seeds 12-14, 3 h on an A100 40GB SXM4;
       [details](../benchmarks/g1_lafan1_tracking/results.md#the-four-accurate-configurations-seeds-12-14)).
-    - In 3 h with the same speed options the MLP runs about 3x more iterations than the earlier RigidFormer configurations;
+    - In 3 h with the same speed options the MLP runs about 3x more iterations than the earlier Transformer configurations;
       the MLP's 3 h configurations of that time:
       return 0.857 (SuperTrack) and 0.872 (SuperMimic, action noise 0.1 with `--sm_residual`; with 0.3 its MLP drops late,
       0.137 at about 33k iterations).
     - Before its tuning: no significant difference in 9 of 10 dynamics shifts, and not more sample-efficient by the rule
       (SuperTrack-RF fewer failed clips at iteration 6,000 only); held-out clips: none for SuperTrack-RF, a return 0.005
       lower [-0.009, -0.000] for SuperMimic-RF's final configuration.
-    - After 3 h on 33 clips, the other 7 held out: no significant difference between MLP and RigidFormer on the held-out clips
-      for either algorithm (seeds 7-9, the RigidFormers at their earlier collection noise;
+    - After 3 h on 33 clips, the other 7 held out: no significant difference between the MLP and the Transformer on the
+      held-out clips for either algorithm (seeds 7-9, the Transformer's runs at their earlier collection noise;
       [every seed](../benchmarks/g1_lafan1_tracking/results.md#unseen-motions-the-four-accurate-configurations-at-3-h)).
 7. **BlinkMimic's recipe as options:** `--algo blinkmimic` first reaches return 0.82 at iterations 1,400-1,600 (seeds
    0-2, two sets of runs); BlinkMimic's own code reaches 0.834 at iteration 1,500 (seed 0, its evaluator), on the same A100

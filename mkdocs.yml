@@ -100,7 +100,7 @@ nav:
       - Speed: speed.md
       - Leaderboard: leaderboard.md
       - Recommended settings: settings.md
-      - RigidFormer or MLP: rigidformer_and_mlp.md
+      - Transformer or MLP: rigidformer_and_mlp.md
       - Key findings: findings.md
       - Ablations on LAFAN1: ablations.md
       - Drift over long rollouts: drift.md
@@ -161,7 +161,7 @@ nav:
           - NablaPO: algorithms/nablapo.md
   - World models:
       - world_models.md
-      - RigidFormer: rigidformer_backbone.md
+      - Transformer: rigidformer_backbone.md
   - Simulators: simulators.md
   - Coverage: coverage.md
   - API:

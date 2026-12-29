@@ -17,8 +17,8 @@ The policy outputs PD offsets about the reference pose. It is trained by backpro
 ## World model
 
 The acceleration model ([`accel.py`](../../ndm_gym/worldmodels/accel.py)) predicts the root's linear and angular accelerations in its frame and the joint
-accelerations, integrated by semi-implicit Euler (paper §3.4, Eq. 8-12). It is fit with an L1 window loss on the bodies' world-space states (Alg. 1). It takes an MLP or
-a RigidFormer backbone ([World models](../world_models.md)).
+accelerations, integrated by semi-implicit Euler (paper §3.4, Eq. 8-12). It is fit with an L1 window loss on the bodies' world-space states (Alg. 1). It takes an MLP
+backbone or a Transformer-based network structure (i.e., RigidFormer, [Dou et al., 2026](https://arxiv.org/abs/2605.09196); [World models](../world_models.md)).
 
 ## Options
 

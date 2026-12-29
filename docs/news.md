@@ -15,12 +15,15 @@
   SuperMimic's reaches the target in fewer iterations on two.
 
     [LAFAN1 tracking](tasks/lafan1.md): the four accurate configurations on fresh seeds 12-14 ([every
-    seed](../benchmarks/g1_lafan1_tracking/results.md#the-four-accurate-configurations-seeds-12-14)). In the same 3 h, each
-    RigidFormer configuration scores 0.009 below its MLP in return. Under 2 m/s pushes SuperTrack-RF fails fewer clips
-    than SuperTrack's MLP (14.7 against 21.7 of 40) and is level with SuperMimic-RF.
+    seed](../benchmarks/g1_lafan1_tracking/results.md#the-four-accurate-configurations-seeds-12-14)). In the same 3 h,
+    each configuration with a Transformer-based network structure (i.e., RigidFormer,
+    [Dou et al., 2026](https://arxiv.org/abs/2605.09196); the suffix -RF) scores 0.009 below its MLP in return. Under 2
+    m/s pushes SuperTrack-RF fails fewer clips than SuperTrack's MLP (14.7 against 21.7 of 40) and is level with
+    SuperMimic-RF.
 
-    On clips not seen in training, MLP and RigidFormer show no significant difference for either algorithm (3 h, seeds
-    7-9; [every seed](../benchmarks/g1_lafan1_tracking/results.md#unseen-motions-the-four-accurate-configurations-at-3-h)).
+    On clips not seen in training, the MLP and the Transformer show no significant difference for either algorithm (3 h,
+    seeds 7-9;
+    [every seed](../benchmarks/g1_lafan1_tracking/results.md#unseen-motions-the-four-accurate-configurations-at-3-h)).
     [Humanoid motion tracking on MuJoCo-Warp](tasks/humanoid.md): one policy on a Unitree H1
     tracks 34 LAFAN1 clips. Return and success are level, 0.929 and 0.929, 0.969 and 0.975 (SuperTrack / SuperMimic,
     seeds 9-11, H200).
@@ -34,12 +37,12 @@
     13.85, 6.17 beside VBD's 11.40, 30.33, 19.15; not engineered); at equal settings VBD takes 0.57–0.91× NeDO's time.
     Neither passes the stiff 4K grasp; the stiff soft beam was not measured.
 
-    [Multiphysics IPC](libuipc.md): RigidFormer beside an MLP on four `libuipc` scenes, five variants in all (seeds
+    [Multiphysics IPC](libuipc.md): the Transformer beside an MLP on four `libuipc` scenes, five variants in all (seeds
     10-15, 1× A100 40GB PCIe). At equal steps its open-loop error is lower on all five. At equal training time it is
     lower on the rods, the hand and the cloth. On the two 128-cube stacks the MLP is ahead for the first 10-20 s of
     training.
 
-    [Multi-body contact & CEM MPC](multibody_contact.md): RigidFormer beside a flat MLP on three MuJoCo scenes,
+    [Multi-body contact & CEM MPC](multibody_contact.md): the Transformer beside a flat MLP on three MuJoCo scenes,
     both trained until their validation error stops falling (5 seeds, 1× A100 40GB SXM4). Its 32-frame error is
     0.37–0.79× the MLP's on the 8 / 8 / 6 object scenes; on the pile 2 of 5 seeds are above the MLP.
 
@@ -94,8 +97,8 @@
   (with smooth position targets, the arms' motion checked against the demonstrations),
   [animal motion tracking](tasks/animals.md): MIMIC-MJX's stick insect (with smooth targets; the rat and the fruit
   fly in progress).
-- **[2026-11] World models:** the small RigidFormer's configurations on LAFAN1, SuperTrack-RF and SuperMimic-RF on seeds
-  7-9 ([results](leaderboard.md#how-the-numbers-were-made)), with its read-out's and input features' kernels; a body-token RigidFormer on the muscle-actuated
+- **[2026-11] World models:** the small Transformer's configurations on LAFAN1, SuperTrack-RF and SuperMimic-RF on seeds
+  7-9 ([results](leaderboard.md#how-the-numbers-were-made)), with its read-out's and input features' kernels; a body-token Transformer on the muscle-actuated
   character, its most accurate configuration ([results](tasks/muscles.md)); world models of MuJoCo models in
   generalized coordinates (`ndm_gym/worldmodels/mjcf.py`).
 - **[2026-11] NDMs as simulators:** [throughput against physics](../benchmarks/ndm_speed/results.md); SuperTrack's MLP
@@ -135,6 +138,6 @@
   `pip` installation ([details](installation.md)), a [documentation site](https://frank-zy-dou.github.io/ndm-gym/).
 - **[2026-10] First release:** a benchmark covering SuperTrack and SuperMimic on G1 / LAFAN1 ([results](leaderboard.md#how-the-numbers-were-made),
   [ablations](../benchmarks/g1_lafan1_tracking/ablations.md)), equivalence-tested against an unofficial SuperMimic
-  reproduction; the [RigidFormer](https://frank-zy-dou.github.io/projects/RigidFormer/) world-model backbone
+  reproduction; the [Transformer](https://frank-zy-dou.github.io/projects/RigidFormer/) world-model backbone
   (`--wm_backbone rigidformer`). SuperMimic's authors have since released their code:
   [HybridRobotics/supermimic](https://github.com/HybridRobotics/supermimic).

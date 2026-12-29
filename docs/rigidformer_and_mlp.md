@@ -1,26 +1,29 @@
-# RigidFormer or MLP?
+# Transformer or MLP?
+
+<a name="rigidformer-or-mlp"></a>
+
 
 Both networks predict the next state from the current state and the action. The MLP reads all bodies as one vector, with separate weights
-for each body. The RigidFormer reads one token per body, with the same weights for every body. Which one fits which task, and what does it
-cost?
+for each body. The Transformer-based network structure (i.e., RigidFormer, [Dou et al., 2026](https://arxiv.org/abs/2605.09196)) reads one
+token per body, with the same weights for every body. Which one fits which task, and what does it cost?
 
-**With many objects, the RigidFormer is clearly more accurate given enough training time. For one robot with plenty of data, the MLP is
+**With many objects, the Transformer is clearly more accurate given enough training time. For one robot with plenty of data, the MLP is
 enough and faster.**
 
 Two tasks do not follow this rule:
 
-- A hand with an apple has 18 bodies, yet the RigidFormer's error is only 5.5 % lower.
-- A muscle-actuated character has a single body plan, yet the RigidFormer still leads.
+- A hand with an apple has 18 bodies, yet the Transformer's error is only 5.5 % lower.
+- A muscle-actuated character has a single body plan, yet the Transformer still leads.
 
 ## When to use which
 
-- **Many bodies that move on their own: the RigidFormer.** On rods, dominoes, pushed blocks, falling cubes and cloth, its error is 43 to
+- **Many bodies that move on their own: the Transformer.** On rods, dominoes, pushed blocks, falling cubes and cloth, its error is 43 to
   87 % lower once both have trained to their own stop, and it is lower for every seed. On the pile, its error is higher for 2 of 5 seeds.
 - **One robot and plenty of data: the MLP.** On the 40 clips, its return is 0.009 higher with both algorithms after the same 3 h. With two
   G1s, returns are within 0.002.
-- **One body plan with muscles: the RigidFormer for the lowest error, the MLP for shorter training.** The RigidFormer's error is 9 % lower
+- **One body plan with muscles: the Transformer for the lowest error, the MLP for shorter training.** The Transformer's error is 9 % lower
   with SuperTrack and 16 % lower with SuperMimic.
-- **A robot and an object: the RigidFormer to predict the object and the contact force, the MLP for speed.**
+- **A robot and an object: the Transformer to predict the object and the contact force, the MLP for speed.**
 
 ## Accuracy
 
@@ -28,7 +31,7 @@ Two tasks do not follow this rule:
 (mean ± standard deviation) do not overlap.
 A value without a spread has no bold.
 
-| <sub>task, what is measured</sub> | <sub>RigidFormer</sub> | <sub>MLP</sub> |
+| <sub>task, what is measured</sub> | <sub>Transformer</sub> | <sub>MLP</sub> |
 |---|---:|---:|
 | **Humanoids** |  |  |
 | One G1, 40 motion clips<br><sub>MPJPE after 3 h, SuperTrack, mm</sub> | 11.4<br><sub>± 0.1</sub> | **10.8**<br><sub>± 0.2</sub> |
@@ -65,10 +68,10 @@ A value without a spread has no bold.
 
 ## When training time is short
 
-The same tasks, with the clock as the limit. On the 128 cubes the MLP is ahead during the first 10-20 s of training, and the RigidFormer
+The same tasks, with the clock as the limit. On the 128 cubes the MLP is ahead during the first 10-20 s of training, and the Transformer
 from 40 s on.
 
-| <sub>task, what is measured</sub> | <sub>RigidFormer</sub> | <sub>MLP</sub> |
+| <sub>task, what is measured</sub> | <sub>Transformer</sub> | <sub>MLP</sub> |
 |---|---:|---:|
 | **Objects, cloth, soft bodies** |  |  |
 | 8 dominoes<br><sub>error at the MLP's training time, mm</sub> | 67.107<br><sub>± 15.288</sub> | 76.989<br><sub>± 3.825</sub> |
@@ -87,7 +90,7 @@ from 40 s on.
 
 ## Size and time per step
 
-Each cell reads RigidFormer / MLP. The RigidFormer has 1.4 to 4.3 times fewer parameters where both counts are reported. A training step on
+Each cell reads Transformer / MLP. The Transformer has 1.4 to 4.3 times fewer parameters where both counts are reported. A training step on
 the objects takes 2.4 to 7.9 times as long, an iteration of policy training 1.4 to 2.6 times.
 
 | <sub>task</sub> | <sub>parameters</sub> | <sub>time per training step</sub> |
@@ -112,16 +115,16 @@ parameters). One H100: a human-object scene 2.30 / 16.28 (SuperTrack).
 
 ## Does the gain grow with the number of bodies?
 
-- **Within a scene: on the dominoes only.** Both networks were trained at two counts. The RigidFormer's share of the MLP's error is 0.37 on 8
+- **Within a scene: on the dominoes only.** Both networks were trained at two counts. The Transformer's share of the MLP's error is 0.37 on 8
   dominoes and 0.26 on 14, and 0.43 and 0.41 on 6 and 10 pushed blocks. On piles of 8 and 14 objects it is 0.79 and 0.61, but two of the five
-  RigidFormer runs on 8 objects did not train (94 and 88 mm; the other three 36 to 41 mm). Without them it is 0.52 on 8 objects, so the gain
+  Transformer runs on 8 objects did not train (94 and 88 mm; the other three 36 to 41 mm). Without them it is 0.52 on 8 objects, so the gain
   is smaller on 14.
-- **Across scenes, no.** The RigidFormer gains more on 8 dominoes than on 128 cubes. The hand with the apple has 18 bodies and gains little.
+- **Across scenes, no.** The Transformer gains more on 8 dominoes than on 128 cubes. The hand with the apple has 18 bodies and gains little.
   Over the 8 object scenes, the rank correlation between the number of tokens and that share is -0.02.
 - Large gains appear where many similar parts interact: objects in contact, the nodes of a rod, the patches of a cloth. No test here
   isolates the cause.
 
-![RigidFormer's error as a share of the MLP's, over the number of bodies](https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/rf/rigidformer_and_mlp.webp)
+![The Transformer's error as a share of the MLP's, over the number of bodies](https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/rf/rigidformer_and_mlp.webp)
 
 <p align="center"><sub>Error after 32 frames or steps. Objects, hand, rods and cloth: own stop. One G1: after the same 3 h.<br>
 Object moved by a G1: equal updates, median of 13 tasks. Points of one label: two algorithms or two data sets.</sub></p>
@@ -129,14 +132,14 @@ Object moved by a G1: equal updates, median of 13 tasks. Points of one label: tw
 ## Limits
 
 - **Tuning.** Both networks had equal tuning on dominoes, blocks and the pile. Neither was tuned on rods, cubes, the hand, the cloth or the
-  human-object predictions. The RigidFormer had more tuning on one G1 (21 and 19 runs against 12, then further rounds for both), two G1s (6
+  human-object predictions. The Transformer had more tuning on one G1 (21 and 19 runs against 12, then further rounds for both), two G1s (6
   rounds of two runs against 2 rounds) and the muscles (36 runs against 32).
 - **Learning rates.** On dominoes, blocks and the pile, both networks tried 1e-3, 2e-3 and 4e-3. The lowest was the MLP's best in all three
-  scenes and the RigidFormer's on the pile; the highest was the RigidFormer's best on the blocks. Better rates may lie outside this range.
+  scenes and the Transformer's on the pile; the highest was the Transformer's best on the blocks. Better rates may lie outside this range.
 - **Size.** No row compares networks of equal size.
-- **Inputs.** On the muscles, only the RigidFormer reads the muscle force on each body. On dominoes, blocks and the pile, only the MLP reads
+- **Inputs.** On the muscles, only the Transformer reads the muscle force on each body. On dominoes, blocks and the pile, only the MLP reads
   where each object is in the room.
-- **Intervals.** Values are 95 % intervals for RigidFormer minus MLP. Return on the 40 clips: -0.009 [-0.016, -0.002] with SuperTrack and
+- **Intervals.** Values are 95 % intervals for Transformer minus MLP. Return on the 40 clips: -0.009 [-0.016, -0.002] with SuperTrack and
   -0.009 [-0.014, -0.004] with SuperMimic. Muscles, heading frame: -3.4 [-5.7, -1.1] and -7.2 [-14.2, -0.2] mm.
 - **Few runs.** The human-object predictions have one fit per model.
 - **Speed.** Only the simulator for the two G1s was engineered for speed. All other times here were not.
@@ -146,4 +149,4 @@ Object moved by a G1: equal updates, median of 13 tasks. Points of one label: tw
 [One G1](../benchmarks/g1_lafan1_tracking/results.md#the-four-accurate-configurations-seeds-12-14) ·
 [two G1s](../benchmarks/g1_boxing/results.md) · [human-object scenes](../benchmarks/ndm_speed/results.md) ·
 [muscles](../benchmarks/musclevae/results.md#the-rigidformer-against-the-mlp) · [many objects and planning](multibody_contact.md) ·
-[rods, cubes, hand and apple, cloth](libuipc.md) · [the RigidFormer's design](rigidformer_backbone.md)
+[rods, cubes, hand and apple, cloth](libuipc.md) · [the Transformer's design](rigidformer_backbone.md)

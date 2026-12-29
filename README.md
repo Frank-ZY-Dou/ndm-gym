@@ -12,7 +12,7 @@
 
 <a href="https://frank-zy-dou.github.io/projects/NDMGym/">Project page</a> · <a href="https://frank-zy-dou.github.io/ndm-gym/">Documentation</a> ·
 <a href="#-speed">Speed</a> · <a href="#-leaderboard">Leaderboard</a> · <a href="#gallery">Gallery</a><br>
-<a href="#-rigidformer-or-mlp">RigidFormer or MLP</a> · <a href="#-tasks">Tasks</a> · <a href="#-start-here">Start here</a> ·
+<a href="#-transformer-or-mlp">Transformer or MLP</a> · <a href="#-tasks">Tasks</a> · <a href="#-start-here">Start here</a> ·
 <a href="#-key-findings">Key findings</a> · <a href="#-news">News</a><br>
 <a href="#-contributors">Contributors</a> · <a href="#-papers-and-repositories">Papers</a> · <a href="#-citation">Citation</a>
 </div>
@@ -96,7 +96,7 @@ an A100 80GB, HDMI's scenes on an H100.
   random weights. A step's time depends on the sizes only. Its network predicts no horizontal position or heading for the stick insect; with
   the pose moved too, a step is 6.5 times faster than the simulator's. Its network predicts no position or heading for the drone; with the
   pose moved too, a step takes longer than the simulator's (0.67×). [Details](docs/speed.md#rwm-on-four-more-tasks).
-- **HDMI's scenes:** the table gives the MLP. The RigidFormer is 6.4 times faster than the simulator.
+- **HDMI's scenes:** the table gives the MLP. The [Transformer](#-transformer-or-mlp) is 6.4 times faster than the simulator.
 
 [Every measurement, the piano, and the gradients against MuJoCo Warp and MJX](docs/speed.md#speedup-tables)
 
@@ -159,7 +159,7 @@ both algorithms were timed to one. HDMI's tasks show their success instead.
 - **Not in the table:** SuperMimic has the lower joint angle error on the muscles and the stick insect, the lower rotation error on the
   drone and the higher return on the two G1s. On ALOHA's second task, Insertion, two of SuperTrack's three runs succeed and none of
   SuperMimic's.
-- **Runs:** three to six seeds on A100 GPUs (HDMI's tasks on an H100). The muscles use the RigidFormer, and the rest use the MLP. On the two
+- **Runs:** three to six seeds on A100 GPUs (HDMI's tasks on an H100). The muscles use the Transformer, and the rest use the MLP. On the two
   G1s, the Allegro hand, the door (SuperTrack's) and the drone, the accuracy comes from runs set up for accuracy, the time from runs set up
   for speed.
 - **Measures:** the heading frame removes the root's position and yaw. A target is return 0.88 on the two G1s, 99 % of the doors open, and
@@ -168,16 +168,18 @@ both algorithms were timed to one. HDMI's tasks show their success instead.
 
 [Every task and measure, the configurations behind them, and what the errors mean](docs/leaderboard.md)
 
-## 🧱 RigidFormer or MLP?
+<a name="-rigidformer-or-mlp"></a>
+
+## 🧱 Transformer or MLP?
 
 Both networks predict the next state from the current state and the action. The **MLP** reads all bodies as one vector, with separate
-weights for each body. The **RigidFormer** ([Dou et al., 2026](https://arxiv.org/abs/2605.09196)), a transformer, reads one token per body,
-with the same weights for every body.
+weights for each body. The **Transformer-based network structure** (i.e., RigidFormer, [Dou et al., 2026](https://arxiv.org/abs/2605.09196))
+reads one token per body, with the same weights for every body.
 
-**With many objects, the RigidFormer is clearly more accurate given enough training time. For one robot with plenty of data, the MLP is
-enough and faster.** An iteration on one G1 takes 1.4 to 2.6 times as long with the RigidFormer.
+**With many objects, the Transformer is clearly more accurate given enough training time. For one robot with plenty of data, the MLP is
+enough and faster.** An iteration on one G1 takes 1.4 to 2.6 times as long with the Transformer.
 
-| <sub>task</sub> | <sub>RigidFormer</sub> | <sub>MLP</sub> |
+| <sub>task</sub> | <sub>Transformer</sub> | <sub>MLP</sub> |
 |---|---:|---:|
 | **a scene predicted: error after 32 frames, mm&nbsp;↓** |  |  |
 | 6 elastic rods | **3.78**<br><sub>± 1.25</sub> | 29.03<br><sub>± 1.05</sub> |
@@ -193,11 +195,11 @@ enough and faster.** An iteration on one G1 takes 1.4 to 2.6 times as long with 
 | One G1, 40 clips, SuperMimic<br><sub>return after 3 h&nbsp;↑</sub> | 0.904<br><sub>± 0.002</sub> | **0.913**<br><sub>± 0.002</sub> |
 
 - **Runs:** A100 40GB GPUs. Five seeds for the dominoes and the pile, three for the muscles and the G1, six for the other scenes.
-- **Muscles:** the RigidFormer trained longer, 3 h against 0.9 to 2.0 h, and had nine tuning rounds against four.
-- **Two exceptions:** the hand with the apple has 18 bodies, yet the RigidFormer's error is only 5.5 % lower. The muscles belong to a single body
-  plan, yet the RigidFormer still leads.
+- **Muscles:** the Transformer trained longer, 3 h against 0.9 to 2.0 h, and had nine tuning rounds against four.
+- **Two exceptions:** the hand with the apple has 18 bodies, yet the Transformer's error is only 5.5 % lower. The muscles belong to a single body
+  plan, yet the Transformer still leads.
 
-Trained on 8 dominoes, the RigidFormer has an error of 28.7 mm on 32. An MLP trained on 32 has 81.4 mm
+Trained on 8 dominoes, the Transformer has an error of 28.7 mm on 32. An MLP trained on 32 has 81.4 mm
 ([multi-body contact](docs/multibody_contact.md)).
 
 [All tasks, short training times, sizes and limits](docs/rigidformer_and_mlp.md)
@@ -275,7 +277,7 @@ The library alone (world models, policies, algorithms; no simulator, no training
 - **Tasks:** results on [HDMI's 13 human-object tasks](docs/tasks/hoi.md), a [Unitree H1](docs/tasks/humanoid.md) on 34 LAFAN1 clips, and
   LAFAN1's [four accurate configurations](docs/tasks/lafan1.md) on fresh seeds.
 - **Objects, cloth, soft bodies:** [deformable interaction](docs/nedo.md), [multiphysics contact](docs/libuipc.md) and
-  [multi-body contact](docs/multibody_contact.md), the last two with the RigidFormer beside an MLP.
+  [multi-body contact](docs/multibody_contact.md), the last two with the Transformer beside an MLP.
 - **Speed:** [training on Steel](docs/tasks/lafan1_steel.md) in MuJoCo Warp's place on LAFAN1.
 - **Contributed:** NablaPO's own code timed on LAFAN1 and the hand tasks for NablaPO, by [Dechen Gao](https://github.com/gaodechen).
   [A drawer and a folding door](docs/tasks/folding_doors.md) for a Panda, by [Sakai](https://github.com/lauyihong) ([#26](https://github.com/Frank-ZY-Dou/ndm-gym/pull/26),
@@ -293,7 +295,7 @@ The library alone (world models, policies, algorithms; no simulator, no training
 
 - **Tasks:** human-object interaction, muscles, two G1s, three hands with objects, a racing quadrotor, Adroit (Door, Pen, Hammer and
   Relocate), a Go2, a piano, robomimic's demonstrations and a stick insect.
-- **World models:** the small RigidFormer on LAFAN1 and on the muscles; models of MuJoCo scenes in generalized coordinates.
+- **World models:** the small Transformer on LAFAN1 and on the muscles; models of MuJoCo scenes in generalized coordinates.
 - **Simulation and planning:** [throughput against physics](docs/speed.md), and [RoboKit's](docs/tasks/robokit.md) and
   [mbrl-lib's](docs/tasks/mbrl.md) planners on a world model.
 - **Training speed:** [return 0.82 on LAFAN1](docs/tasks/lafan1_speed.md) on one and on four GPUs.
@@ -307,7 +309,7 @@ The library alone (world models, policies, algorithms; no simulator, no training
 <summary>October 2026</summary>
 
 - **First release:** a benchmark covering SuperTrack and SuperMimic on LAFAN1 with a G1, and the
-  [RigidFormer](https://frank-zy-dou.github.io/projects/RigidFormer/) world-model backbone.
+  [Transformer](https://frank-zy-dou.github.io/projects/RigidFormer/) world-model backbone.
 
 </details>
 
@@ -322,7 +324,7 @@ The site is [frank-zy-dou.github.io/ndm-gym](https://frank-zy-dou.github.io/ndm-
 | [Quickstart](docs/quickstart.md), [installation](docs/installation.md) | training, evaluation, videos, offline fits |
 | [Tasks](docs/tasks.md) | every task by group, with its page |
 | [Algorithms](docs/algorithms.md) | SuperTrack, SuperMimic, BlinkMimic, XMimic, and how they relate |
-| [World models](docs/world_models.md) | the models, the RigidFormer backbone, MuJoCo models |
+| [World models](docs/world_models.md) | the models, the Transformer backbone, MuJoCo models |
 | [Simulators](docs/simulators.md) | the physics each task runs on, and models in its place |
 | [Leaderboard](docs/leaderboard.md), [settings](docs/settings.md) | every measure, and the configuration to run for each task |
 | [Findings](docs/findings.md) | [ablations](docs/ablations.md), [drift](docs/drift.md), [ranking of policies](docs/ranking.md) |

@@ -19,7 +19,8 @@ redistributed). One policy controls both.
 ## Results
 
 Root-relative MPJPE measures each body relative to its robot's root position. Global MPJPE is in the world frame ([all
-measures](../leaderboard.md#what-the-errors-mean)).
+measures](../leaderboard.md#what-the-errors-mean)). The world model is an MLP or a Transformer-based network structure
+(i.e., RigidFormer, [Dou et al., 2026](https://arxiv.org/abs/2605.09196); the suffix -RF).
 
 | | SuperTrack | SuperMimic |
 |---|---:|---:|
@@ -28,7 +29,7 @@ measures](../leaderboard.md#what-the-errors-mean)).
 | root-relative MPJPE, mm&nbsp;↓ | **14.1 ± 0.2** | 16.0 ± 0.7 |
 | global MPJPE, mm&nbsp;↓ | 46.2 ± 7.5 | 45.3 ± 3.3 |
 | normalized return&nbsp;↑ | 0.8925 ± 0.0011 | **0.9055 ± 0.0011** |
-| **RigidFormer** | | |
+| **Transformer** | | |
 | root-relative MPJPE, mm&nbsp;↓ | **14.7 ± 0.2** | 17.0 ± 0.7 |
 | global MPJPE, mm&nbsp;↓ | 47.2 ± 5.2 | 45.8 ± 2.5 |
 | normalized return&nbsp;↑ | 0.8938 ± 0.0016 | **0.9038 ± 0.0010** |
@@ -75,11 +76,11 @@ On three GPUs the times are level (1.63 and 1.48 min): each device's work takes 
 - **Selection:** with the MLP, two rounds with equal run counts, from LAFAN1's tuning-round selections (SuperMimic's
   with action noise 0.3; its later 3 h configuration on LAFAN1, with 0.1, was not run on the clip).
 
-    The small RigidFormer (SuperTrack-RF, SuperMimic-RF) in six further rounds of two runs per algorithm, from the first
+    The small Transformer (SuperTrack-RF, SuperMimic-RF) in six further rounds of two runs per algorithm, from the first
     round's selections, SuperTrack-RF's with LAFAN1's SuperTrack-RF balance weight of 2 in place of the clip's 4; then
     three training seeds.
 
-- **The RigidFormer pair's budget:** both train 0.5 h, in which SuperTrack-RF runs 4,373 iterations and SuperMimic-RF
+- **The Transformer pair's budget:** both train 0.5 h, in which SuperTrack-RF runs 4,373 iterations and SuperMimic-RF
   5,718: SuperMimic-RF's configuration has two world-model batches per iteration, SuperTrack-RF's five. Two batches were
   tried for SuperMimic-RF only, three for both ([each round's runs](../../benchmarks/g1_boxing/results.md#training-seeds-0-2)).
 - **Table:** mean ± standard deviation over training seeds 0-2 of each run's best checkpoint, evaluated five times.
@@ -102,7 +103,7 @@ On three GPUs the times are level (1.63 and 1.48 min): each device's work takes 
   1 and 2 on an A100 40GB SXM4, SuperMimic's seeds 0-2 on an A100 40GB SXM4 (for 0.3 h, 6,264 iterations: return
   0.9042).
 
-    The RigidFormer's seed 0 on an A100 80GB for 0.5 h, seeds 1 and 2 on an A100 40GB SXM4 to seed 0's iteration counts
+    The Transformer's seed 0 on an A100 80GB for 0.5 h, seeds 1 and 2 on an A100 40GB SXM4 to seed 0's iteration counts
     ([details](../../benchmarks/g1_boxing/results.md)).
 
 ## Commands
@@ -143,7 +144,7 @@ ndm-train --algo supermimic --reward_std_scale 0.7 --action_noise 0.3 --imag_sta
 ndm-eval --run_dir logs/box_st --ckpt <ckpt> --motions interhuman --paired --motion_dir data/interhuman/interhuman_1566.npz --record box.npz
 MUJOCO_GL=egl python tools/render.py box.npz box.mp4 --pair --seconds 11
 
-# throughput of the two-robot scene: physics, and a RigidFormer checkpoint's world model with its inference path
+# throughput of the two-robot scene: physics, and a Transformer checkpoint's world model with its inference path
 python -m ndm_gym.wmbench.speed_pair --pair data/interhuman/interhuman_1566.npz --mode physics --num_envs 4096 --out speed.csv
 python -m ndm_gym.wmbench.speed_pair --pair data/interhuman/interhuman_1566.npz --mode ndm --wm_ckpt <ckpt> \
     --inference_copy amp --fused --rf_kernels whole --num_envs 4096 --out speed.csv
@@ -153,7 +154,7 @@ python -m ndm_gym.wmbench.speed_pair --pair data/interhuman/interhuman_1566.npz 
 |---|---|---|
 | `two-g1-supertrack`, `two-g1-supermimic` | 1 | MLP; the policy's goal encoded once per update (`--goal_table --pi_encode_once`); SuperTrack's world-model loss as fused kernels (`--st_wm_fused`), SuperMimic's critic and normalizers compiled and its critic step fused (`--critic_compile --compile_norms --critic_fused`); each policy batch halved (2,048 and 1,024) |
 | `two-g1-supertrack-3gpu`, `two-g1-supermimic-3gpu` | 3 | the same, with `--layout AWL` |
-| `two-g1-supertrack-rf`, `two-g1-supermimic-rf` | 1 | the small RigidFormer; 0.5 h each, 4,373 and 5,718 iterations (five and two world-model batches per iteration) |
+| `two-g1-supertrack-rf`, `two-g1-supermimic-rf` | 1 | the small Transformer; 0.5 h each, 4,373 and 5,718 iterations (five and two world-model batches per iteration) |
 
 The two-robot scene also takes the failure resets (`--fail_reset`, `--bin_fix`, over the pair bins), the probe sweeps
 (`--eprobe_*`) and the layouts `AL` and `AWL`, each off by default ([BlinkMimic's options](../blinkmimic.md),
