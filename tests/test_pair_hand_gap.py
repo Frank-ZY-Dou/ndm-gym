@@ -225,11 +225,12 @@ def test_tool_on_a_clip(surf, tmp_path, monkeypatch, capsys):
         assert same_row(row, phg.measure(surf, pair_at(surf, d, qt[0], qt[1])))
 
 
-def write_recording(path, surf, alive_a2: int, farther_b: float) -> dict[str, list]:
+def write_recording(path, surf, up_a: int, farther_b: float, down: int = 1) -> dict[str, list]:
     """A recorded two-robot evaluation of two pairs, a and b, as ``evaluate --record`` writes it: columns a_p1, b_p1, a_p2,
     b_p2, each following its own 6-frame clip of a reference library from the clip's first frame, for 4 steps. The rollout
-    is the reference, except that a_p2 is up for its first ``alive_a2`` steps only and b_p2 stands ``farther_b`` m farther
-    from b_p1 than the reference does. Returns each pair's reference poses per step, (root_p, quat, q) per robot."""
+    is the reference, except that one of a's robots, a_p2 (``down`` 0: a_p1), is up for its first ``up_a`` steps only and
+    b_p2 stands ``farther_b`` m farther from b_p1 than the reference does. Returns each pair's reference poses per step,
+    (root_p, quat, q) per robot."""
     names, L, T = ["a_p1", "b_p1", "a_p2", "b_p2"], 6, 4
     nq = len(surf.model_order)
     base = meeting_distance(surf)
@@ -244,20 +245,22 @@ def write_recording(path, surf, alive_a2: int, farther_b: float) -> dict[str, li
     root_quat = np.where(np.arange(4)[None, :, None] >= 2, FACING, UPRIGHT) * np.ones((T, 4, 1))
     root_p[:, 3, 0] += farther_b
     alive = np.ones((T, 4), bool)
-    alive[alive_a2:, 2] = False
+    alive[up_a:, 2 * down] = False
     np.savez_compressed(path, names=np.array(names), root_p=root_p, root_quat=root_quat, q=q, f=f, alive=alive,
                         ref_root_p=ref_p, ref_root_R=ref_R, ref_q=ref_q)  # fmt: skip
     quat = [UPRIGHT, UPRIGHT, FACING, FACING]
     return {pair: [[(ref_p[f[t, c]], quat[c], ref_q[f[t, c]]) for c in cols] for t in range(T)] for pair, cols in (("a", (0, 2)), ("b", (1, 3)))}
 
 
-def test_tool_on_a_recording(surf, tmp_path, monkeypatch):
+@pytest.mark.parametrize("down", [0, 1], ids=["side_1", "side_2"])
+def test_tool_on_a_recording(surf, tmp_path, monkeypatch, down):
     """A recorded evaluation: per pair, sorted, the reference's table and the rollout's at 50 frames a second, over the
-    steps before either robot is down; the reference measured at the frames each robot was following. Where the rollout is
-    the reference, its gaps are the reference's; where p2 stands 10 cm farther off, the held hands' gap is larger, by no
-    more than that. --pair measures the pairs named, and refuses a pair not recorded."""
+    steps before either robot is down (one of a's robots, either side's, its partner staying up); the reference measured at
+    the frames each robot was following. Where the rollout is the reference, its gaps are the reference's; where p2 stands
+    10 cm farther off, the held hands' gap is larger, by no more than that. --pair measures the pairs named, and refuses a
+    pair not recorded."""
     path, out = tmp_path / "eval.npz", tmp_path / "gaps.csv"
-    ref = write_recording(path, surf, alive_a2=3, farther_b=0.1)
+    ref = write_recording(path, surf, up_a=3, farther_b=0.1, down=down)
     run_tool(monkeypatch, str(path), "--points", str(POINTS), "--csv", str(out))
     tables = read_csv(out)
     assert list(tables) == ["a, reference", "a, rollout", "b, reference", "b, rollout"]
@@ -322,7 +325,7 @@ def test_recording_is_placed_by_joint_name(surf, tmp_path, monkeypatch):
     """A recording's joints are placed by ndm_gym's G1 joint names, not by the MJCF's order: written in a permuted order,
     with the names given in that order, it gives the gaps of the same recording written in the MJCF's order."""
     a, b = tmp_path / "a.npz", tmp_path / "b.npz"
-    write_recording(a, surf, alive_a2=4, farther_b=0.1)
+    write_recording(a, surf, up_a=4, farther_b=0.1)
     with np.load(a) as f:
         d = dict(f)
     perm = np.random.default_rng(3).permutation(len(surf.model_order))
@@ -344,7 +347,7 @@ def test_g1_joint_names_are_the_mjcfs(surf):
 def test_csv_keeps_its_columns_after_an_empty_table(surf, tmp_path, monkeypatch):
     """Pair a's p2 down from the first step: its tables are empty, and the CSV still has every column, with pair b's rows."""
     path, out = tmp_path / "eval.npz", tmp_path / "gaps.csv"
-    write_recording(path, surf, alive_a2=0, farther_b=0.0)
+    write_recording(path, surf, up_a=0, farther_b=0.0)
     run_tool(monkeypatch, str(path), "--points", str(POINTS), "--csv", str(out))
     with open(out, newline="") as f:
         header = next(csv.reader(f))

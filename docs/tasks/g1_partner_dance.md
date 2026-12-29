@@ -13,9 +13,9 @@ record. The benchmark's seven clips are listed in its README.
 python tools/join_hands.py data/interhuman/interhuman_2255.npz --out data/interhuman_hold/interhuman_2255.npz
 ndm-train --config two-g1-hold-supertrack --motion_dir data/interhuman_hold/interhuman_2255.npz --seed 6 --log_dir logs/hold_st_2255_s6
 ndm-train --config two-g1-hold-supermimic --motion_dir data/interhuman_hold/interhuman_2255.npz --seed 6 --log_dir logs/hold_sm_2255_s6
-# the measures (hold share, pair offset; the grip's share, releases and force), three evaluations from the clip's first frame
-ndm-eval --run_dir logs/hold_st_2255_s6 --ckpt <ckpt> --motions interhuman --paired --grip \
-    --motion_dir data/interhuman_hold/interhuman_2255.npz --turn 3.46 --repeats 3 --out_json hold_st_2255_s6.json
+# either run's measures (hold share, pair offset; the grip's share, releases and force), three evaluations from the first frame
+ndm-eval --run_dir logs/<run> --ckpt <ckpt> --motions interhuman --paired --grip \
+    --motion_dir data/interhuman_hold/interhuman_2255.npz --turn 3.46 --repeats 3 --out_json <run>.json
 ```
 
 | configuration | from Two G1s' | the tuning round's single changes | the round's pick |
@@ -24,8 +24,8 @@ ndm-eval --run_dir logs/hold_st_2255_s6 --ckpt <ckpt> --motions interhuman --pai
 | `two-g1-hold-supermimic` | `two-g1-supermimic` with `--grip --shared_state --lr 2e-4`, to 15,000 iterations | `--reward_std_scale 0.5`, `--action_noise 0.2`, `--lr 2e-4`, `--imag_start_perturb 0` | `--lr 2e-4` |
 
 The tuning round ran each configuration as it was before its pick, and each with one change (`ndm-train --config
-two-g1-hold-supertrack --st_fail_w 10 …`), on 1995 and 2255 with seed 5
-([the round's results](../../benchmarks/g1_partner_dance/results.md)); the results use seeds 6-8
+two-g1-hold-supertrack --st_fail_w 10 …`, `ndm-train --config two-g1-hold-supermimic --reward_std_scale 0.5 …`), on 1995
+and 2255 with seed 5 ([the round's results](../../benchmarks/g1_partner_dance/results.md)); the results use seeds 6-8
 ([the rules](../../benchmarks/g1_partner_dance/README.md#rules), [the measures](../../benchmarks/g1_partner_dance/README.md#measures)).
 
 ![Two G1s holding hands on InterHuman clip 2255: a preview of the partner dance](https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/partner_dance/preview_2255.webp)

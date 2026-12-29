@@ -56,6 +56,11 @@ reference's holding the robots keep. SuperTrack and SuperMimic train the policy,
     again after any notice in the eager path: a notice rewrites both buffers from Newton's arrays, and recomputing
     MuJoCo's constants resets the second anchor to the reference pose.
 
+  A run is evaluated with the grip exactly when it trained with it: `ndm-eval` stops with an error when its `--grip`
+  differs from the run's. No network sees whether the grip holds, on purpose: the policy, the critic and the world
+  model have the same inputs with and without it (the replay keeps no flag for it), so that joined hands and hands
+  that only touch look the same to them.
+
   A capped spring force between the hands (`register_state_force_callback`) would change the physics of the hold and
   add a stiffness to tune; it is a fallback only, if the constraint proves fragile.
 - **Reference pass** (`tools/join_hands.py`), after `tools/convert_interhuman.py`, which retargets each person on
@@ -99,10 +104,10 @@ reference's holding the robots keep. SuperTrack and SuperMimic train the policy,
     and `--wm_fail_windows` and `--wm_sample prioritized`, which pick rows on their own; `--wm_smooth_w`, which calls
     the world model's network outside the pair's step; `--eprobe_share`, which builds its own policy; `--layout` other
     than `1GPU`; an odd `--pi_batch` or `--wm_batch`; every other trainer that takes `ndm-train`'s options
-    (`ndm_gym.train_hoi`, `train_hand` and the rest); `tools/wm_diagnose.py`, `tools/grad_stats.py`,
-    `ndm_gym/wmbench/fit.py` and `ndm_gym/wmbench/replay_engine.py`, which would feed the pair's world model rows that
-    are not pairs; a resumed run whose `--shared_state` differs from its checkpoint's; and, in `ndm-eval`, a checkpoint
-    with the flag evaluated without `--paired` or with `--group`.
+    (`ndm_gym.train_hoi`, `train_hand` and the rest); `tools/wm_diagnose.py`, `tools/grad_stats.py` and, in
+    `ndm_gym/wmbench/`, `fit.py`, `replay_engine.py` and `speed_pair.py`, which would feed the pair's world model rows
+    that are not pairs; a resumed run whose `--shared_state` differs from its checkpoint's; and, in `ndm-eval`, a
+    checkpoint with the flag evaluated without `--paired` or with `--group`.
   - With the flag off, the SuperTrack golden tests and the SuperMimic equivalence tests pass unchanged.
   - Its tests, `tests/test_shared_state.py`: CPU tests of the pair order, the partner terms, the world models, the
     RigidFormer's pair inputs, the policy, the replay, the mirror, the algorithms' updates, the refusals and the
@@ -172,12 +177,13 @@ Fixed before the runs, the same for both algorithms.
   "Evaluation"), and one succeeds when neither robot fails. If no candidate's six all succeed, the pick is among those
   with the most that do, in the same order.
 - **Seeds:** training seeds 6-8, which no choice has seen: the round uses seed 5, and a trial before this plan, at a
-  fixed budget, used seeds 0-2 and informed the plan (the bridging of the hold windows, for one). Per clip and
-  condition: the mean and sample SD over the seeds (each seed the mean of its three evaluations), and every seed; the
-  GPU type stated. A broken run enters the means as three failures holding nothing, and every number with one in it is
-  marked. A mean is given only when all nine evaluations have the value: a broken run has no MPJPE, and a grip that never
-  closes has no force. Every seed's values are given either way. Over the seven clips: each seed's mean over them, then
-  the mean and sample SD over the seeds.
+  fixed budget, used seeds 0-2 and informed the plan (the bridging of the hold windows, for one). Used too, for no
+  choice: seed 3 by the task page's preview, and seeds 4, 9, 10 and 16-24 by test runs of the tools and of the repairs
+  below. Per clip and condition: the mean and sample SD over the seeds (each seed the mean of its three evaluations),
+  and every seed; the GPU type stated. A broken run enters the means as three failures holding nothing, and every
+  number with one in it is marked. A mean is given only when all nine evaluations have the value: a broken run has no
+  MPJPE, and a grip that never closes has no force. Every seed's values are given either way. Over the seven clips: each
+  seed's mean over them, then the mean and sample SD over the seeds.
 - **Training:** a cap of 15,000 iterations (the configurations' own is 9,396), a checkpoint kept every 1,000.
 - **Stop rule:** each kept checkpoint is evaluated three times from the clip's first frame, as the simulation is not
   bit-reproducible. Let H(i) and E(i) be the hold share and the global MPJPE averaged over the seeds and over the
@@ -231,20 +237,21 @@ Fixed before the runs, the same for both algorithms.
   [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md), and its benchmark's rules are fixed before its runs.
 
 ```bash
+# <config>: two-g1-supertrack or two-g1-supermimic; for run.sh two-g1-hold-supertrack or two-g1-hold-supermimic
 python tools/pair_hand_gap.py data/interhuman/interhuman_2255.npz      # the reference's hand gaps, frame by frame
 python tools/join_hands.py data/interhuman/interhuman_2255.npz --out data/interhuman_hold/interhuman_2255.npz   # the pass
 python tools/join_hands.py data/interhuman/interhuman_2544.npz --frames 550 1310 \
   --out data/interhuman_hold/interhuman_2544_11to26.npz                 # the pass on 2544's stretch
 ndm-eval --run_dir logs/<run> --ckpt <ckpt> --motions interhuman --paired --motion_dir data/interhuman_hold/interhuman_2255.npz \
-  --record logs/<run>/eval.npz                                          # a recorded evaluation of both robots
+  --record logs/<run>/eval.npz                                          # a recorded evaluation of both robots (a run with the grip: add --grip)
 python tools/pair_hand_gap.py logs/<run>/eval.npz --csv logs/<run>/hand_gaps.csv   # its gaps beside its reference's
 python -m pytest tests/test_pair_hand_gap.py tests/test_join_hands.py   # the tools' CPU tests
-ndm-train --config two-g1-supertrack --motion_dir data/interhuman_hold/interhuman_2255.npz --grip \
+ndm-train --config <config> --motion_dir data/interhuman_hold/interhuman_2255.npz --grip \
   --log_dir logs/<run>                                                  # training with the grip
 ndm-eval --run_dir logs/<run> --ckpt <ckpt> --motions interhuman --paired --grip \
   --motion_dir data/interhuman_hold/interhuman_2255.npz                 # its evaluation, with the grip
 python -m pytest tests/test_grip.py   # the grip's tests: CPU, and with a GPU and Isaac Lab the scene's (marked slow)
-ndm-train --config two-g1-supertrack --motion_dir data/interhuman_hold/interhuman_2255.npz --grip --shared_state \
+ndm-train --config <config> --motion_dir data/interhuman_hold/interhuman_2255.npz --grip --shared_state \
   --log_dir logs/<run>                                                  # training with the grip and the shared state
 ndm-eval --run_dir logs/<run> --ckpt <ckpt> --motions interhuman --paired --grip \
   --motion_dir data/interhuman_hold/interhuman_2255.npz                 # its evaluation: the flag is the run's
@@ -252,9 +259,9 @@ python -m pytest tests/test_shared_state.py   # the shared state's tests: CPU, a
 ndm-eval --run_dir logs/<run> --ckpt <ckpt> --motions interhuman --paired --grip --turn 3.46 --repeats 3 \
   --motion_dir data/interhuman_hold/interhuman_2255.npz --out_json logs/<run>/eval.json   # the measures: one result per evaluation, three
 python -m pytest tests/test_pair_measures.py   # the measures' CPU tests
-bash benchmarks/g1_partner_dance/run.sh two-g1-hold-supertrack data/interhuman_hold/interhuman_2255.npz 5 \
-  logs/round/st_base_2255_s5                                            # one run: its training, then its checkpoints' evaluations
-python benchmarks/g1_partner_dance/stop_rule.py logs/round/st_base_2255_s5   # the stop rule over a group, the stop's evaluations, the records
+bash benchmarks/g1_partner_dance/run.sh <config> data/interhuman_hold/interhuman_2255.npz 5 \
+  logs/round/<run>                                                      # one run: its training, then its checkpoints' evaluations
+python benchmarks/g1_partner_dance/stop_rule.py logs/round/<run>         # the stop rule over a group, the stop's evaluations, the records
 python benchmarks/g1_partner_dance/summarize.py round                   # the round's table and picks, from a100_runs/round
 python benchmarks/g1_partner_dance/summarize.py results --commands      # the results' 108 runs, one run.sh command each
 python benchmarks/g1_partner_dance/summarize.py results                 # the results' tables, from a100_runs/results

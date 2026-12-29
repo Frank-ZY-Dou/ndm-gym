@@ -2,7 +2,7 @@
 and the hold frames from the clips' hold records (tools/join_hands.py), the switch and the release, the hands' nearest
 points, and the hands' points, which are tools/pair_hand_gap.py's. CPU, torch, numpy and MuJoCo (the G1's MJCF, data/).
 And, in a process of this file (``--worker``, marked slow, GPU and Isaac Lab), the grip in the two-robot scene: its
-CONNECT in the solver's model (guard 1)."""
+CONNECT in the solver's model, its steps, eager and captured, and its write against Newton's own switch."""
 
 import argparse
 import csv
@@ -156,8 +156,8 @@ def test_hand_points_are_the_gap_tools():
     """``hand_points`` is tools/pair_hand_gap.py's hand at POINTS vertices per mesh (the wrist yaw link's and the rubber
     hand's), fixed in the rubber hand's frame. Placed by the rubber hands' poses on two G1s facing each other, p1's right
     hand and p2's left, their nearest points give the tool's gap at those points. That gap is at most 1.7 cm over the
-    tool's 500-point gap (job 32900986's largest excess, in the joined clips' hold windows) and at most 0.5 cm under it:
-    neither point set holds the other, and the 500-point gap is over the meshes' own by up to about its spacing (0.2 cm)."""
+    tool's 500-point gap (the largest excess in the joined clips' hold windows) and at most 0.5 cm under it: neither point
+    set holds the other, and the 500-point gap is over the meshes' own by up to about its spacing (0.2 cm)."""
     s64, s500 = phg.Surface(MJCF, grip.POINTS), phg.Surface(MJCF, 500)
     X = {}
     for si, side in enumerate(grip.SIDES):
@@ -195,6 +195,41 @@ def write_hold_pair(d, T: int = 60, window=(10, 40), gap: float = 0.02) -> None:
     write(os.path.join(d, "hold.npz"), clip)
 
 
+@pytest.mark.parametrize("scene", ["with the grip", "two robots", "one robot"])
+@pytest.mark.parametrize("args", [{"grip": True}, {"grip": False}, {}], ids=["with", "without", "before the option"])
+def test_evaluation_with_another_grip_than_the_runs(args, scene):
+    """ndm-eval's scene has the grip by the command line, so evaluate goes by the checkpoint's run: trained with the grip and
+    evaluated without it, or the other way round, it is refused with a ValueError that names --grip, before the scene is used;
+    where the two agree the evaluation goes on (a run from before the option had no grip). --group's one-robot scene has none:
+    evaluate_group refuses a run with it among its checkpoints."""
+    from types import SimpleNamespace
+
+    from ndm_gym.evaluate import evaluate, evaluate_group
+
+    class Reached(Exception):
+        pass
+
+    class Scene:  # it says which scene it is; anything else read of it means that the evaluation went on
+        device = "cpu"
+
+        def __getattr__(self, name):
+            raise AttributeError(name) if name in ("grip", "instance_clip") else Reached(name)  # the one-robot scene has neither
+
+    env, there, trained = Scene(), scene == "with the grip", args.get("grip", False)
+    if scene != "one robot":
+        env.instance_clip, env.grip = torch.arange(2), object() if there else None
+    motion, mdp = SimpleNamespace(names=["a_p1", "a_p2"]), SimpleNamespace(default_q=None)
+    before = {"args": {"algo": "supertrack", "goal_frames": 10, "hist": 10, "amp": "none"}}
+    ck = {"args": {**before["args"], **args}}
+    said = "--grip: .* trained with the grip.* --paired --grip" if trained else "--grip: .* trained without the grip.* without --grip"
+    with pytest.raises(Reached) if trained == there else pytest.raises(ValueError, match=said):
+        evaluate(env, None, motion, mdp, ck)
+    if scene == "one robot":
+        for cks in ([before, ck], [ck, before]):
+            with pytest.raises(ValueError, match=said) if trained else pytest.raises(Reached):
+                evaluate_group(env, None, motion, mdp, cks, 1)
+
+
 def run(*cmd: str):
     r = subprocess.run([sys.executable, *cmd], cwd=REPO, capture_output=True, text=True, timeout=1800)
     err = r.stderr[r.stderr.find("Traceback") :] if "Traceback" in r.stderr else r.stderr
@@ -223,7 +258,7 @@ def hand_poses(env) -> list[tuple[torch.Tensor, torch.Tensor]]:
 @pytest.mark.slow
 @pytest.mark.skipif(not HAVE_SIM, reason="the scene needs a GPU and Isaac Lab")
 def test_grip_layout(tmp_path):
-    """Guard 1, the grip's layout in MuJoCo-Warp: evaluation mode, 2 envs on the hold pair at frame 12, env 1's pair moved
+    """The grip's layout in MuJoCo-Warp: evaluation mode, 2 envs on the hold pair at frame 12, env 1's pair moved
     1 m sideways, the simulator stepped directly (so the grip's own writes do not run). With the grip, one CONNECT per world
     between bodies (not sites): Robot's right rubber hand and RobotB's left one. eq_active and eq_data are per world, and
     there are 1,003 constraint rows. World w is env w: MuJoCo's hand positions are within 1 cm of the env's hand links (a
@@ -249,29 +284,29 @@ def test_grip_layout(tmp_path):
 @pytest.mark.slow
 @pytest.mark.skipif(not HAVE_SIM, reason="the scene needs a GPU and Isaac Lab")
 def test_grip_holds_in_eager_steps(tmp_path):
-    """Guard 2, eager: evaluation mode, 5 envs on the hold pair (window [10, 40), the hands 2 cm apart), 30 steps of the
+    """The grip in evaluation mode's steps, 6 envs on the hold pair (window [10, 40), the hands 2 cm apart), 30 steps of the
     reference's setpoints. Envs 0-2 from frames 0, 8 and 20 (cap 1e9): the grip is on in exactly the steps that start in
     the window, but for each env's first step (an env's first step after a reset is off); env 0 enters the window and env
-    2 leaves it. Env 3 from frame 12 with cap 0: released in every step it is gripped, and gripped at least once. Env 4
-    from frame 12: its second robot is marked done at step 10, while gripped, and its grip is off from that step's end on
-    (Review Focus 2). While on, the anchors are within 1 cm of each other in the world (95th percentile), and the
-    grip's 3 equality rows are there exactly where it is on. Then env 1 is reset while gripped (Review Focus 4): off and
+    2 leaves it. Env 3 from frame 12 with cap 0: released in every step it is gripped, and gripped at least once. Envs 4
+    and 5 from frame 12: one robot alone is marked done at step 10, while gripped, env 4's second and env 5's first, and
+    their grips are off from that step's end on. While on, the anchors are within 1 cm of each other in the world (95th
+    percentile), and the grip's 3 equality rows are there exactly where it is on. Then env 1 is reset while gripped: off and
     armed, the other envs' grips unchanged, and in the next step only env 1's grip is off among the gripped. A probe step
     is refused."""
     r = work(tmp_path, "eager", "--grip")
-    start, on, released, done = (np.array(r[k]) for k in ("start", "on", "released", "done"))  # (30 steps, 5 envs)
-    assert not done[:, :4].any() and not done[:10, 4].any(), done
+    start, on, released, done = (np.array(r[k]) for k in ("start", "on", "released", "done"))  # (30 steps, 6 envs)
+    assert not done[:, :4].any() and not done[:10].any() and done[10:, 4:].all(), done
     window = (start >= 10) & (start < 40)
     window[0] = False  # each env's first step after its reset
     assert (on[:, :3] == window[:, :3]).all(), (on[:, :3], window[:, :3])
     assert on[:, 3].any() and (released[:, 3] == on[:, 3]).all(), (on[:, 3], released[:, 3])
-    assert on[1:11, 4].all() and not on[11:, 4].any(), on[:, 4]
+    assert on[1:11, 4:].all() and not on[11:, 4:].any(), on[:, 4:]
     assert np.percentile(np.array(r["anchor_gap"])[on], 95) < 0.01, np.array(r["anchor_gap"])[on]
     assert (np.array(r["ne"]) == 3 * on).all(), (r["ne"], on)
     reset = r["reset"]
     assert reset["on"][1] is False and reset["armed"][1] is True, reset
-    assert all(reset[k][i] == r["before_reset"][k][i] for k in ("on", "armed", "anchor") for i in (0, 2, 3, 4)), (reset, r["before_reset"])
-    assert r["next"]["on"] == [True, False, False, False, False] and r["next"]["ne"] == [3, 0, 0, 0, 0], r["next"]
+    assert all(reset[k][i] == r["before_reset"][k][i] for k in ("on", "armed", "anchor") for i in (0, 2, 3, 4, 5)), (reset, r["before_reset"])
+    assert r["next"]["on"] == [True, False, False, False, False, False] and r["next"]["ne"] == [3, 0, 0, 0, 0, 0], r["next"]
     assert "probe" in r["probe"], r["probe"]
 
 
@@ -279,25 +314,29 @@ def test_grip_holds_in_eager_steps(tmp_path):
 @pytest.mark.skipif(not HAVE_SIM, reason="the scene needs a GPU and Isaac Lab")
 def test_grip_in_place_is_newtons_route(tmp_path):
     """The grip's in-place write is Newton's own route: evaluation mode, 2 envs, both pairs at their spawn state (the
-    reference pose Newton's second anchor comes from). Route A switches world 0's equality on through Newton's
-    equality_constraint_enabled and a CONSTRAINT_PROPERTIES notice; route B, from the same state, through the grip's
-    on and anchors (route A's) and write. The two leave the same eq_active and eq_data, the grip's rows in world 0
-    only, and the same states after one step."""
+    reference pose Newton's second anchor comes from). World 0's equality is switched on for a step and, once its second
+    robot has been given 0.5 m/s away from the first, off for the next: through Newton's equality_constraint_enabled and
+    a CONSTRAINT_PROPERTIES notice, and, from the same state, through the grip's flag, anchors (Newton's) and write. After each
+    step the two leave the same eq_active and eq_data, the same equality rows, world 0's 3 while it is on and none once it is off,
+    and the same states. The off step is a test of it: with the grip left on, the second robot is held back."""
     r = work(tmp_path, "route", "--grip")
-    assert r["A"]["eq_active"] == r["B"]["eq_active"] == [[True], [False]], (r["A"]["eq_active"], r["B"]["eq_active"])
-    assert r["A"]["eq_data"] == r["B"]["eq_data"], (r["A"]["eq_data"], r["B"]["eq_data"])
-    assert r["A"]["ne"] == r["B"]["ne"] == [3, 0], (r["A"]["ne"], r["B"]["ne"])
-    assert np.abs(np.array(r["A"]["state"]) - np.array(r["B"]["state"])).max() < 1e-4
+    apart = lambda a, b: np.abs(np.array(a["state"]) - np.array(b["state"])).max()  # noqa: E731
+    for newton, in_place, active, rows in zip(r["newton"], r["in_place"], ([[True], [False]], [[False], [False]]), ([3, 0], [0, 0])):
+        assert newton["eq_active"] == in_place["eq_active"] == active, (newton["eq_active"], in_place["eq_active"])
+        assert newton["eq_data"] == in_place["eq_data"], (newton["eq_data"], in_place["eq_data"])
+        assert newton["ne"] == in_place["ne"] == rows, (newton["ne"], in_place["ne"])
+        assert apart(newton, in_place) < 1e-4, apart(newton, in_place)
+    assert r["left_on"][1]["ne"] == [3, 0] and apart(r["left_on"][1], r["in_place"][1]) > 0.01, apart(r["left_on"][1], r["in_place"][1])
 
 
 @pytest.mark.slow
 @pytest.mark.skipif(not HAVE_SIM, reason="the scene needs a GPU and Isaac Lab")
 def test_grip_rewritten_after_notices(tmp_path):
-    """Guard 3, eager (Review Focus 3): evaluation mode, 2 envs from frame 12, the reference's setpoints, both gripped
-    after 2 steps. A CONSTRAINT_PROPERTIES notice (Newton rewrites eq_active and eq_data from its own arrays) and then a
-    BODY_INERTIAL_PROPERTIES one (recomputing MuJoCo's constants resets anchor 2 to the reference pose), each queued
-    before a step: after each step the solver's buffers hold the grip's flag and anchors, its rows are there, and the
-    grip's views are still the solver's buffers."""
+    """The model changes that rewrite the grip's buffers do not undo it: evaluation mode, 2 envs from frame 12, the
+    reference's setpoints, both gripped after 2 steps. A CONSTRAINT_PROPERTIES notice (Newton rewrites eq_active and eq_data
+    from its own arrays) and then a BODY_INERTIAL_PROPERTIES one (recomputing MuJoCo's constants resets anchor 2 to the
+    reference pose), each queued before a step: after each step the solver's buffers hold the grip's flag and anchors, its
+    rows are there, and the grip's views are still the solver's buffers."""
     r = work(tmp_path, "notice", "--grip")
     assert r["gripped"] == [True, True], r["gripped"]
     for case in ("constraint", "inertial"):
@@ -308,7 +347,7 @@ def test_grip_rewritten_after_notices(tmp_path):
 @pytest.mark.slow
 @pytest.mark.skipif(not HAVE_SIM, reason="the scene needs a GPU and Isaac Lab")
 def test_grip_steps_eager_and_captured(tmp_path):
-    """Guard 2, captured (Review Focuses 4 and 5): training mode, 6 envs on the hold pair, episodes of at most 12 steps,
+    """The grip in the training step, eager and captured: training mode, 6 envs on the hold pair, episodes of at most 12 steps,
     no reset noise, env e's k-th reset at frame (7e + 11k) mod 50 of its clip with fixed joint offsets, the reference's
     setpoints, cap 1e9 in envs 0-3 and 0 in envs 4-5; 30 steps by step() with its resets by index (indexed), by
     step_core and step_tail_masked (masked), and by those as one CUDA graph (graph, train.py --collect_graph
@@ -468,7 +507,7 @@ def worker(kind: str, pair: str, out: str, use_grip: bool):
                     rec["refused"] = str(e)
             torch.save(rec, out)
             return
-        env = PairedTrackingSim(sim_cfg, 10 if kind == "eager" else 4, motion, mdp, eval_mode=True, grip=use_grip)
+        env = PairedTrackingSim(sim_cfg, 12 if kind == "eager" else 4, motion, mdp, eval_mode=True, grip=use_grip)
         solver = env.sim.backend_manager._solver
         m, d, g = solver.mjw_model, solver.mjw_data, env.grip
         res.update(neq=int(m.neq), efc_force=list(d.efc.force.shape))
@@ -535,17 +574,17 @@ def worker(kind: str, pair: str, out: str, use_grip: bool):
                 dp = max(dp, float(np.linalg.norm(mjd.xpos[h] - link[:3].numpy())))
                 da = max(da, float(np.arccos(np.clip((np.trace(mjd.xmat[h].reshape(3, 3).T @ R) - 1) / 2, -1.0, 1.0))))
             res.update(mjcf_vs_sim_hand_m=dp, mjcf_vs_sim_hand_rad=da)
-        elif kind == "eager":  # 5 envs: 0-2 from frames 0, 8, 20; 3 from 12 with cap 0; 4 from 12, its second robot done at step 10
+        elif kind == "eager":  # 6 envs: 0-2 from frames 0, 8, 20; 3-5 from 12: 3 with cap 0, one robot of 4 and 5 done at step 10
             P = env.P
             ref_u = reference_setpoints(motion, mdp.default_q, env.alpha)
             clip0 = motion.clip_start[env.instance_clip]
-            env.reset(torch.arange(env.N, device=dev), clip0 + torch.tensor([0, 8, 20, 12, 12], device=dev).repeat(2))
+            env.reset(torch.arange(env.N, device=dev), clip0 + torch.tensor([0, 8, 20, 12, 12, 12], device=dev).repeat(2))
             env.refresh()
-            g.cap = torch.tensor([1e9, 1e9, 1e9, 0.0, 1e9], device=dev)
+            g.cap = torch.tensor([1e9, 1e9, 1e9, 0.0, 1e9, 1e9], device=dev)
             rec = {k: [] for k in ("start", "on", "released", "ne", "anchor_gap", "done")}
             for t in range(30):
                 if t == 10:
-                    env.done_eval[P + 4] = True
+                    env.done_eval[[P + 4, 5]] = True
                 rec["start"].append((env.f[:P] - clip0[:P]).tolist())
                 anchor = g.anchor.clone()  # the anchors this step's write puts in the solver
                 tr = env.step(ref_u[env.f + 1], env.state())
@@ -589,27 +628,33 @@ def worker(kind: str, pair: str, out: str, use_grip: bool):
                     r.set_joint_position_target_index(target=q, env_ids=ids)
                 env.refresh()
 
-            def record():
+            def newton(on):  # world 0's equality by Newton's route
+                enabled[k] = on
+                with wp.ScopedDevice(dev):  # as NewtonManager.step notifies
+                    solver.notify_model_changed(ModelFlags.CONSTRAINT_PROPERTIES)
+
+            def in_place(on):  # and by the grip's, as the env's step writes it
+                g.on[0] = on
+                flush_model_changes(env.sim)
+                g.write()
+
+            def step():
+                physics()
                 return {"eq_active": wp.to_torch(d.eq_active).tolist(), "eq_data": wp.to_torch(m.eq_data).tolist(),
                         "ne": wp.to_torch(d.ne).tolist(), "state": torch.cat([x.flatten(1) for x in env.state()], 1).tolist()}  # fmt: skip
 
             physics()  # the constructor's model changes
-            spawn()
-            enabled[k] = True
-            with wp.ScopedDevice(dev):  # as NewtonManager.step notifies
-                solver.notify_model_changed(ModelFlags.CONSTRAINT_PROPERTIES)
-            physics()
-            res["A"] = record()
-            spawn()
-            enabled[k] = False
-            with wp.ScopedDevice(dev):
-                solver.notify_model_changed(ModelFlags.CONSTRAINT_PROPERTIES)
-            g.on[0] = True
-            g.anchor.copy_(torch.tensor(res["A"]["eq_data"], device=dev)[:, 0, 0:6].reshape(P, 2, 3))
-            flush_model_changes(env.sim)
-            g.write()
-            physics()
-            res["B"] = record()
+            for route, switch, then in (("newton", newton, False), ("in_place", in_place, False), ("left_on", in_place, True)):
+                spawn()
+                switch(True)
+                res[route] = [step()]
+                if switch is newton:
+                    g.anchor.copy_(wp.to_torch(m.eq_data)[:, 0, 0:6].reshape(P, 2, 3))
+                away = torch.tensor([[0.5, 0.0, 0.0, 0.0, 0.0, 0.0]], device=dev).repeat(P, 1)
+                env.robot_b.write_root_link_velocity_to_sim_index(root_velocity=away, env_ids=ids)
+                env.refresh()
+                switch(then)
+                res[route].append(step())
         elif kind == "notice":  # both gripped, then a notice queued before each of two steps
             from newton import ModelFlags
 

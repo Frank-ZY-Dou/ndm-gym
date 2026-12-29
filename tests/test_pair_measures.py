@@ -6,6 +6,7 @@ measures in ndm_gym.evaluate (--paired, --grip, --turn), which needs Isaac Lab."
 
 import json
 import os
+import subprocess
 import sys
 
 import mujoco
@@ -13,12 +14,13 @@ import numpy as np
 import pytest
 import torch
 
-from conftest import DEV
+from conftest import DEV, REPO
 from ndm_gym.motion.library import MotionLib
 from ndm_gym.motion.sources import interhuman
 from ndm_gym.pair_measures import HAND_PAIRS, NEAR, HandGap, PairMeasures, hands_name, held_pair_of, reference_hold
 from ndm_gym.robots import g1
 from ndm_gym.sim.rigid import grip
+from ndm_gym.state import flatten_state
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
 import pair_hand_gap as phg  # noqa: E402
@@ -130,7 +132,7 @@ def test_reference_hold(tmp_path, kin, surf500):
 
 
 def test_reference_hold_refuses_another_pair(tmp_path, kin, surf500):
-    """A clip whose hold record names other hands than the reference holds is refused, naming both pairs (Review Focus 3)."""
+    """A clip whose hold record names other hands than the reference holds is refused, naming both pairs."""
     motion = measure_motion(tmp_path, kin, surf500, ("hold", GAPS, ["p1 left", "p2 right"]))
     with pytest.raises(ValueError, match=r"(?s)p1 left.*p1 right"):
         reference_hold(HandGap(kin), motion, 0, 1)
@@ -150,12 +152,13 @@ def ref_state(motion, f):
     return motion.root_p[f], motion.root_R[f], z, z.clone(), motion.q[f], torch.zeros(len(f), motion.q.shape[1])
 
 
-def play(pm, kin, motion, clip_of, T, down_from=None, move=None, outs=None, rise=0.0, poses=None):
+def play(pm, kin, motion, clip_of, T, down_from=None, move=None, outs=None, rise=0.0, poses=None, down=1):
     """Steps ``pm`` through t = 0 to T - 2 with the robots on the reference (f = clip_start[clip_of] + t, f1 = f + 1), each step
     given the tracked bodies' poses at its state ``S1``, ``kin.forward(*S1)[:2]``, as the evaluation gives the measures its
     tracking errors' (``poses(S1)`` in their place). ``move(k)``: side 2's root moves that many metres, at frame k = t + 1, along
     the horizontal unit vector from p1's reference pelvis to p2's; ``rise``: side 2's root is also raised that many metres at
-    every frame; ``down_from``: side 2 is down from that step on; ``outs(k)``: the grip outputs, (1,) each."""
+    every frame; ``down_from``: a side is down from that step on, side 2 (``down`` 0: side 1); ``outs(k)``: the grip outputs,
+    (1,) each."""
     n = len(clip_of)
     P = n // 2
     for t in range(T - 1):
@@ -170,7 +173,7 @@ def play(pm, kin, motion, clip_of, T, down_from=None, move=None, outs=None, rise
             S1[0][P:, 2] += rise
         alive = torch.ones(n, dtype=torch.bool)
         if down_from is not None and t >= down_from:
-            alive[P:] = False
+            alive[down * P : (down + 1) * P] = False
         S1 = tuple(S1)
         pm.step(S1, f1, alive, {} if outs is None else outs(t + 1), kin.forward(*S1)[:2] if poses is None else poses(S1))
 
@@ -200,17 +203,19 @@ def test_pair_measures_without_a_turn(tmp_path, kin, surf500):
     assert not any("turn" in k for k in r)
 
 
-def test_pair_measures_down(tmp_path, kin, surf500):
-    """A robot down in the middle of a hold: the later hold frames count as not held, and the offset error stops counting."""
+@pytest.mark.parametrize("side", [0, 1], ids=["side 1", "side 2"])
+def test_pair_measures_down(tmp_path, kin, surf500, side):
+    """One robot, either side's, down in the middle of a hold, its partner up: the later hold frames count as not held, and the
+    offset error stops counting."""
     motion, clip_of, pm = pair_measures(tmp_path, kin, surf500)
-    play(pm, kin, motion, clip_of, len(GAPS), down_from=20)
+    play(pm, kin, motion, clip_of, len(GAPS), down_from=20, down=side)
     (r,) = pm.results()
     assert (r["held_frames"], r["hold_frames"], r["hold_share"]) == (15, 19, 0.7895)
     assert r["offset_err"] == 0.0
     # down from step 5 and moved 1 m after it: the steps after the fall are a majority, and none counts
     (tmp_path / "late").mkdir()
     motion, clip_of, pm = pair_measures(tmp_path / "late", kin, surf500)
-    play(pm, kin, motion, clip_of, len(GAPS), down_from=5, move=lambda k: 1.0 if k > 5 else 0.0)
+    play(pm, kin, motion, clip_of, len(GAPS), down_from=5, move=lambda k: 1.0 if k > 5 else 0.0, down=side)
     assert pm.results()[0]["offset_err"] == 0.0
 
 
@@ -345,12 +350,81 @@ def test_pair_measures_turn_refusals(tmp_path, kin, surf500):
     assert len(PairMeasures(kin, motion, clip_of).results()) == 2
 
 
+class Playback:
+    """A two-robot scene for the evaluation loop: its robots play the reference back, but for ``change(S, k)``, which moves them in
+    place at their clips' frame k, and row i falls in the step ``falls[i]``, alone, as in PairedTrackingSim: its partner goes on."""
+
+    def __init__(self, motion, clip_of, change, falls: dict[int, int]):
+        n = len(clip_of)
+        self.motion, self.instance_clip, self.change, self.falls = motion, clip_of, change, falls
+        self.device, self.grip, self.alpha = "cpu", None, torch.ones(29)
+        self.a_prev, self.xi = torch.zeros(n, 29), torch.zeros(n, 33)
+        self.done_eval, self.failed_eval = torch.zeros(n, dtype=torch.bool), torch.zeros(n, dtype=torch.bool)
+
+    def reset(self, ids, frames):
+        self.f, self.t = frames.clone(), 0
+
+    def state(self):
+        S = tuple(x.clone() for x in ref_state(self.motion, self.f))
+        self.change(S, self.f - self.motion.clip_start[self.instance_clip])
+        return S
+
+    def step(self, a, S):
+        f, self.f = self.f, self.f + 1
+        fallen = torch.tensor([self.falls.get(i) == self.t for i in range(len(f))])
+        self.t += 1
+        self.failed_eval |= fallen & ~self.done_eval
+        self.done_eval |= fallen | (self.f >= self.motion.clip_end[self.instance_clip])
+        zero = torch.zeros(len(f))
+        return {"s1": flatten_state(self.state()), "f": f, "r": zero, "terms": {k: zero for k in ("track", "action_rate", "joint_limit")}}
+
+
+def test_evaluation_gives_each_pairs_measures(tmp_path, kin, surf500):
+    """evaluate() itself, on a scene that plays three hold pairs back (Playback): each pair's results are its own, from its
+    robots' poses after every step and that step's reference frame, and the run's results are the pairs' means.
+    a: side 2 stands 0.1 m farther off in the frames 5 to 9 and from 20 on, 15 of the 29 counted ones, so that a step's lag
+    would show in the held frames (1 to 4 and 15 to 19) and in the median offset error, 0.1 m; its MPJPE is 0.1 m in those 15
+    steps, and 0 relative to the root.
+    b: side 1 lifts a leg, its hip bent by 0.5 rad: held throughout, in place, and both MPJPEs half of that robot's own.
+    c: side 1 falls alone in the step to frame 6 and lies 1 m away from frame 7 on: the pair fails, only the 6 hold frames up to
+    its fall are held, and neither the offset error nor the MPJPE counts a step after it."""
+    from ndm_gym.evaluate import evaluate
+    from ndm_gym.policies.tracking_policy import TrackingPolicy
+    from ndm_gym.tasks.tracking import MDP, OBS_DIM
+
+    motion = measure_motion(tmp_path, kin, surf500, *((name, GAPS, ["p1 right", "p2 left"]) for name in "abc"))
+    hip = g1.G1_JOINT_NAMES.index("left_hip_pitch_joint")
+
+    def change(S, k):
+        S[0][3, 0] += 0.1 * (5 <= k[3] < 10 or k[3] >= 20)  # a's side 2, away from side 1: facing_clip's partners face along x
+        S[4][1, hip] += 0.5  # b's side 1
+        S[0][2, 0] -= 1.0 * (k[2] >= 7)  # c's side 1
+
+    clip_of = torch.tensor([0, 2, 4, 1, 3, 5])
+    ck = {"args": {"algo": "supertrack", "goal_frames": 10, "hist": 10, "amp": "none"}, "pi": TrackingPolicy(OBS_DIM, 730, hist=10).state_dict()}
+    mdp = MDP(kin, motion, torch.tensor(g1.default_joint_pos_list()))
+    res = evaluate(Playback(motion, clip_of, change, falls={2: 5}), kin, motion, mdp, ck)
+    a, b, c = (res["pairs"][name] for name in "abc")
+    assert [(p["success"], p["failed"]) for p in (a, b, c)] == [(True, []), (True, []), (False, ["c_p1"])]
+    assert [(p["held_frames"], p["hold_frames"], p["hold_share"]) for p in (a, b, c)] == [(9, 19, 0.4737), (19, 19, 1.0), (6, 19, 0.3158)]
+    assert [p["offset_err"] for p in (a, b, c)] == pytest.approx([0.1, 0.0, 0.0], abs=1e-5)
+    S = tuple(x.clone() for x in ref_state(motion, motion.clip_start[[2]]))
+    S[4][0, hip] += 0.5
+    bent = float((kin.forward(*S)[0] - motion.body_p[motion.clip_start[[2]]]).norm(dim=-1).mean())
+    assert bent > 0.02 and [p["mpjpe_g"] for p in (a, b, c)] == pytest.approx([0.5 * 0.1 * 15 / 29, 0.5 * bent, 0.0], abs=2e-5)
+    assert [p["mpjpe_l"] for p in (a, b, c)] == pytest.approx([0.0, 0.5 * bent, 0.0], abs=2e-5)
+    for k in ("hold_share", "offset_err"):
+        assert res[k] == pytest.approx((a[k] + b[k] + c[k]) / 3), k
+    assert res["pair_success"] == pytest.approx(2 / 3) and (res["n_failed"], res["failed"]) == (1, ["c_p1"])
+
+
 @pytest.mark.slow
 @pytest.mark.skipif(not HAVE_SIM, reason="the trainer needs a GPU and Isaac Lab")
 def test_measures_in_evaluation(tmp_path):
     """The measures in ndm_gym.evaluate (--paired): a SuperTrack run on the hold pair as test_grip's, evaluated with --grip
-    and --turn 1.0 3.0 twice: each pair's counts and shares agree, the grip keys exist exactly with --grip, and the
-    all-checkpoint mode's (also with --turn) eval.json holds the means of its evaluations."""
+    and --turn 1.0 3.0 twice: each pair's counts and shares agree, the grip's among them (a run without the grip has none:
+    test_shared_state_trains_and_evaluates), and the all-checkpoint mode's (also with --turn) eval.json holds the means of its
+    evaluations. The same checkpoint evaluated without --grip is refused, a non-zero exit that says to add it."""
     from test_paired_systems import SYSTEMS
 
     pair, log = tmp_path / "pair", tmp_path / "run"
@@ -374,11 +448,9 @@ def test_measures_in_evaluation(tmp_path):
         assert p["gripped_frames"] <= 299 and p["grip_share"] == round(p["gripped_frames"] / 299, 4) and p["grip_releases"] >= 0, p
         for k in ("grip_force_median", "grip_force_p99"):
             assert (p[k] is None) == (p["gripped_frames"] == 0), (k, p)
-    run("-m", "ndm_gym.evaluate", "--run_dir", str(log), "--ckpt", ckpt, *clips, "--paired", "--out_json", str(out))
-    res = json.load(open(out))[0]
-    grip_keys = ("gripped_frames", "grip_share", "grip_releases", "grip_force_median", "grip_force_p99")
-    assert not any(k in res["pairs"]["hold"] or k in res for k in grip_keys), res
-    assert res["pairs"]["hold"]["hold_frames"] == 299 and "hold_share" in res
+    r = subprocess.run([sys.executable, "-m", "ndm_gym.evaluate", "--run_dir", str(log), "--ckpt", ckpt, *clips, "--paired"], cwd=REPO,
+                       capture_output=True, text=True, timeout=1800)  # fmt: skip
+    assert r.returncode != 0 and "trained with the grip; evaluate it with --paired --grip" in r.stderr, (r.returncode, r.stderr[-1500:])
     run("-m", "ndm_gym.evaluate", "--run_dir", str(log), *clips, "--paired", "--grip", "--turn", "1.0", "3.0", "--repeats", "2")
     mean = json.load(open(log / "ckpt_000008_eval.json"))
     assert len(mean["repeats"]) == 2 and all(r["pairs"]["hold"]["hold_frames"] == 299 for r in mean["repeats"])
