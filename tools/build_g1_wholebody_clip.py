@@ -2,10 +2,12 @@
 pipeline (ndm_gym.train_hoi), in ndm_gym.motion.sources.hoi's format.
 
     python tools/build_g1_wholebody_clip.py --task <build_g1_hand_task.py's out dir> --name <task name> --out <dir>
-           [--rollout <ndm_gym.evaluate_hand's rollout.npz of a policy on that task>]
+           [--rollout <ndm_gym.evaluate_hand's rollout.npz of a policy on that task>] [--smooth_hz 3]
 
 With ``--rollout`` the arms, the fingers and the object from the reach on are the arms-and-hands policy's rollout (the
-hands' prior: a reference the hands can follow in simulation), the walk the demo's. Writes <out>/robot.xml (the G1 with
+hands' prior: a reference the hands can follow in simulation), the walk the demo's; ``--smooth_hz`` takes the policy's
+jitter out of the arms, the fingers and the object with one zero-phase low-pass, so that they keep their places relative to
+each other, and leaves the pelvis, the waist and the legs as they are. Writes <out>/robot.xml (the G1 with
 its hands on a free joint, nothing else; jointless bodies fused into their parents, the palms into the wrists, as the
 whole-body kinematics take only bodies with a joint), <out>/object.xml (the object on a free joint), <out>/table.xml (the
 table, fixed), and <out>/<name>.npz with its <name>.json sidecar: the pelvis's pose, the hinges in the robot's model order,
@@ -63,6 +65,38 @@ def subtree_spec(scene: str, keep: str | None, drop: tuple[str, ...]) -> mujoco.
     return spec
 
 
+def low_pass(x: np.ndarray, dt: float, cutoff_hz: float) -> np.ndarray:
+    """The columns of ``x`` (T, C) under a Gaussian kernel, zero-phase, -3 dB at ``cutoff_hz``; past its ends the signal
+    goes on as its point reflection, which keeps the end values."""
+    if not cutoff_hz > 0:
+        raise ValueError(f"the cutoff must be > 0 Hz, got {cutoff_hz}")
+    sigma = np.sqrt(np.log(2)) / (2 * np.pi * cutoff_hz * dt)  # frames
+    n = int(np.ceil(4 * sigma))
+    if n >= len(x):
+        raise ValueError(f"{len(x)} frames are too few for a cutoff of {cutoff_hz} Hz (over {n} are needed)")
+    kernel = np.exp(-0.5 * (np.arange(-n, n + 1) / sigma) ** 2)
+    padded = np.concatenate((2 * x[:1] - x[n:0:-1], x, 2 * x[-1:] - x[-2 : -n - 2 : -1]))
+    return np.stack([np.convolve(padded[:, c], kernel / kernel.sum(), "valid") for c in range(x.shape[1])], axis=1)
+
+
+def smooth_joints(model: mujoco.MjModel, qpos: np.ndarray, joints: list[str], dt: float, cutoff_hz: float) -> np.ndarray:
+    """``qpos`` (T, nq) with ``low_pass`` on the named hinges and free joints (a quaternion's signs aligned over time
+    before it, its norm restored after); every other joint unchanged."""
+    out = qpos.copy()
+    for name in joints:
+        joint = model.joint(name)
+        a = joint.qposadr[0]
+        if joint.type[0] != mujoco.mjtJoint.mjJNT_FREE:
+            out[:, a : a + 1] = low_pass(qpos[:, a : a + 1], dt, cutoff_hz)
+            continue
+        quat = qpos[:, a + 3 : a + 7].copy()
+        quat[1:] *= np.cumprod(np.where((quat[1:] * quat[:-1]).sum(-1) < 0, -1.0, 1.0))[:, None]
+        quat = low_pass(quat, dt, cutoff_hz)
+        out[:, a : a + 3] = low_pass(qpos[:, a : a + 3], dt, cutoff_hz)
+        out[:, a + 3 : a + 7] = quat / np.linalg.norm(quat, axis=-1, keepdims=True)
+    return out
+
+
 def descendants(model: mujoco.MjModel, root: int) -> list[int]:
     return [b for b in range(model.nbody) if b == root or _ancestor(model, b, root)]
 
@@ -79,15 +113,21 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--task", type=str, required=True, help="build_g1_hand_task.py's out dir, with its walk (demo/)")
     parser.add_argument("--rollout", type=str, default="", help="an arms-and-hands policy's rollout.npz on that task")
+    parser.add_argument("--smooth_hz", type=float, default=None, help="with --rollout: the low-pass's cutoff on the arms, the fingers and the object")
     parser.add_argument("--name", type=str, required=True)
     parser.add_argument("--out", type=str, required=True)
     args = parser.parse_args()
+    if args.smooth_hz is not None and not args.rollout:
+        parser.error("--smooth_hz smooths a policy's rollout: it needs --rollout")
     scene = os.path.join(args.task, "demo", "scene.xml")
     reference = np.load(os.path.join(args.task, "demo", "reference.npz"))
     qpos, dt, reach = reference["qpos"], float(reference["dt"]), int(reference["reach_starts"])
     model = mujoco.MjModel.from_xml_path(scene)
     if args.rollout:
         qpos = policy_sequence(args.task, model, qpos, reach, args.rollout)
+        if args.smooth_hz is not None:
+            played = mujoco.MjModel.from_xml_path(os.path.join(args.task, "scene.xml"))  # the arms-and-hands scene: the joints of the rollout
+            qpos = smooth_joints(model, qpos, [played.joint(j).name for j in range(played.njnt)], dt, args.smooth_hz)
     data = mujoco.MjData(model)
     objects = [model.body(model.jnt_bodyid[j]).name for j in range(1, model.njnt) if model.jnt_type[j] == mujoco.mjtJoint.mjJNT_FREE]
     if len(objects) != 1:
@@ -142,7 +182,7 @@ def main():
     np.savez(os.path.join(args.out, f"{args.name}.npz"), **arrays)
     side = {
         "source": "tools/build_g1_wholebody_clip.py", "task": args.name, "fps": fps, "frames": T, "reach_starts": reach,
-        "clip_starts": reach + CLIP_AFTER_REACH, "robot_usd": f"g1_inspire/{args.name}/robot/robot.usda",
+        "smooth_hz": args.smooth_hz, "clip_starts": reach + CLIP_AFTER_REACH, "robot_usd": f"g1_inspire/{args.name}/robot/robot.usda",
         "object_name": obj_name, "object_body_name": obj_name, "object_joint_name": None,
         "object_usd": f"g1_inspire/{args.name}/object/object.usda", "extra_objects": ["table"],
         "extra_object_usd": {"table": f"g1_inspire/{args.name}/table/table.usda"}, "usd_variants": {"Physics": "mujoco"},

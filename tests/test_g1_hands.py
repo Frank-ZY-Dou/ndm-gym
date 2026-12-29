@@ -13,6 +13,7 @@ from ndm_gym.robots.g1 import MJCF_PATH as G1_MJCF
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
 from build_g1_hand_task import WALK_FPS, resample  # noqa: E402
+from build_g1_wholebody_clip import low_pass, smooth_joints  # noqa: E402
 
 
 @pytest.mark.parametrize("side", ["left", "right"])
@@ -168,3 +169,30 @@ def test_build_and_compile(tmp_path, monkeypatch):
         np.testing.assert_allclose(keypoints[i].numpy(), data.site_xpos[sites], atol=1e-4)
     _, _, built = build(str(out / "0"), "cpu")
     assert built.ref.frames > 0 and built.kin.num_joints == 38
+
+
+def test_smooth_joints():
+    """The clip's low-pass: a line and the end values unchanged, half the power at the cutoff, jitter gone; only the named
+    joints change, and a quaternion that switches sign comes out as the same rotation with a unit norm."""
+    dt, t = 0.02, np.arange(400) * 0.02
+    line = np.stack((t, 1 - 2 * t), axis=1)
+    np.testing.assert_allclose(low_pass(line, dt, 3.0), line, atol=1e-12)
+    wave = lambda hz: np.sin(2 * np.pi * hz * t)[:, None]  # noqa: E731
+    gain = lambda hz: np.abs(low_pass(wave(hz), dt, 3.0)[100:300]).max() / np.abs(wave(hz)[100:300]).max()  # noqa: E731
+    assert gain(3.0) == pytest.approx(np.sqrt(0.5), abs=0.01) and gain(0.3) > 0.99 and gain(12.0) < 0.01
+    for cutoff in (0.0, -1.0, 0.01):  # no low-pass, and a kernel longer than the clip
+        with pytest.raises(ValueError):
+            low_pass(line, dt, cutoff)
+    geom = '<geom size="0.1"/>'
+    model = mujoco.MjModel.from_xml_string(
+        f'<mujoco><worldbody><body><joint name="leg"/>{geom}<body><joint name="finger"/>{geom}</body></body>'
+        f'<body><freejoint name="object"/>{geom}</body></worldbody></mujoco>')  # fmt: skip
+    qpos = np.zeros((len(t), model.nq))
+    qpos[:, 0] = qpos[:, 1] = wave(12.0)[:, 0]
+    qpos[:, 5], qpos[:, 8] = np.cos(t / 2), np.sin(t / 2)
+    qpos[150:, 5:9] *= -1
+    out = smooth_joints(model, qpos, ["finger", "object"], dt, 3.0)
+    np.testing.assert_array_equal(out[:, 0], qpos[:, 0])
+    assert np.abs(out[100:300, 1]).max() < 0.01
+    np.testing.assert_allclose(np.linalg.norm(out[:, 5:9], axis=1), 1, atol=1e-12)
+    assert np.abs((out[:, 5:9] * qpos[:, 5:9]).sum(1)).min() > 1 - 1e-5
