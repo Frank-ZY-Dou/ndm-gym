@@ -118,6 +118,13 @@ The simulator is MuJoCo Warp.
   machine's simulator time. Timed again beside RWM, the simulators and the other two models took from 6.1 % less to 2.1
   % more. [Every time](../benchmarks/ndm_speed/results.md#rwms-world-model-on-four-more-tasks).
 
+One command prints both steps of a task (`door`, `transport`, `stick` or `quadrotor`) on one GPU, each the median of three
+runs in one process. It takes the authors' code [as above](#rwms-step), but no data, trained weights or simulator:
+
+```bash
+python -m ndm_gym.wmbench.speed_rwm --rsl_rl_rwm rsl_rl_rwm --row transport
+```
+
 ## Gradients
 
 **Gradients** of SuperTrack's MLP world model on the G1, 4,096 worlds, one A100 40GB, each simulator in its faster setting
@@ -175,9 +182,10 @@ target, SuperTrack's has the lower error there.
 ## The chart's rows
 
 - **NDM simulation: HDMI's scenes** ([details](../benchmarks/ndm_speed/results.md)), two G1s
-  ([details](../benchmarks/g1_boxing/results.md#speed)); the RigidFormer on HDMI's scenes: time per step at 4,096 worlds
-  (two G1s: 4,096 pairs), the MLP world model's bf16 copy and the RigidFormer with fused Triton blocks; HDMI's scenes:
-  the median of three tasks<br> GPU: HDMI's scenes: one H100; two G1s: one A100 80GB
+  ([details](../benchmarks/g1_boxing/results.md#speed)); the Transformer-based network structure (i.e., RigidFormer,
+  [Dou et al., 2026](https://arxiv.org/abs/2605.09196)) on HDMI's scenes: time per step at 4,096 worlds (two G1s: 4,096
+  pairs), the MLP world model's bf16 copy and the Transformer with fused Triton blocks; HDMI's scenes: the median of
+  three tasks<br> GPU: HDMI's scenes: one H100; two G1s: one A100 80GB
 - **NDM simulation: the G1 on LAFAN1's replay windows, beside Steel** ([details](../benchmarks/steel/results.md)): control
   steps per second at 4,096 worlds: SuperTrack's acceleration MLP (`lafan1-supertrack-accurate`) and SuperMimic's
   semi-implicit MLP (`lafan1-supermimic-accurate`) as bf16 copies with the fused step, 14.87 M and 14.06 M, beside
@@ -261,8 +269,8 @@ SXM4
 **[NDM as the simulator](tasks/hoi.md#the-world-model-as-the-simulator)**, HDMI's move_suitcase, 4096 worlds on an H100
 
 - **⏱ throughput, not engineered:** the MLP world model (acceleration parameterization) as a bf16 copy<br>
-  16.28 M env-steps/s, 45.9x the physics engine's 0.35 M; RigidFormer 2.30 M, 6.5x; the increment parameterization was
-  not timed ([results](../benchmarks/ndm_speed/results.md))
+  16.28 M env-steps/s, 45.9x the physics engine's 0.35 M; the Transformer 2.30 M, 6.5x; the increment parameterization
+  was not timed ([results](../benchmarks/ndm_speed/results.md))
 
 **[NDM as the simulator](tasks/adroit_door.md)**, the Adroit door, 16,384 worlds on an A100 40GB SXM4
 

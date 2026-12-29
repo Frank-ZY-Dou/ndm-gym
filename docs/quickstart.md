@@ -8,7 +8,7 @@ With the simulator installed (`bash scripts/setup.sh`, then `source ~/ndm_gym/ve
 # train (scripts/run_train.sh adds a memory cap, CPU pinning and a GPU lock)
 ndm-train --config lafan1-supertrack-accurate --log_dir logs/st    # 3 h; --config list: every named configuration
 ndm-train --config lafan1-supermimic-accurate --log_dir logs/sm
-ndm-train --algo supertrack --wm_backbone rigidformer --max_hours 3 --log_dir logs/st_rf   # the RigidFormer world model
+ndm-train --algo supertrack --wm_backbone rigidformer --max_hours 3 --log_dir logs/st_rf   # the Transformer world model (below)
 
 # evaluate every checkpoint as it is written; push robustness of one checkpoint
 ndm-eval --run_dir logs/st --watch
@@ -63,10 +63,13 @@ normalizers `wm.in_norm` and `wm.out_norm` (`update`).
 
 Algorithms fit k-step replay windows through `ndm_gym.algos.common.Algo.wm_update`.
 
-### The RigidFormer
+<a name="the-rigidformer"></a>
 
-The RigidFormer backbone reads the G1's kinematic tree, built by MuJoCo from the G1's MJCF
-(`data/g1_description/g1_29dof.xml`, written by `tools/download_data.sh`):
+### The Transformer
+
+The Transformer-based network structure (i.e., RigidFormer, [Dou et al., 2026](https://arxiv.org/abs/2605.09196); RF in
+the names below) reads the G1's kinematic tree, built by MuJoCo from the G1's MJCF (`data/g1_description/g1_29dof.xml`,
+written by `tools/download_data.sh`):
 
 ```python
 from ndm_gym.robots import g1

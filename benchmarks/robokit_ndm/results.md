@@ -4,8 +4,9 @@
 rollouts. Here its planner's simulator is this library's world model of the same MuJoCo model
 (`ndm_gym/worldmodels/mjcf.py`), SuperTrack's acceleration model or SuperMimic's increment model, fitted alike; every plan
 still executes on MuJoCo Warp. On G1 box carrying, G1 climbing and Go2 jumping, planning is 1.8-3.0 times faster on either,
-and every plan passes the example's own check: 20 of 20 per task for each, as MuJoCo Warp's planner passes 10 of 10. One
-A100 40GB SXM4 with nothing else running.
+and every plan passes the example's own check: 20 of 20 per task for each, as MuJoCo Warp's planner passes 10 of 10. Every
+time is from an A100 40GB SXM4. The simulation steps were timed one at a time on one GPU. Each plan had a GPU to itself, with
+up to four plans at once on one machine, MuJoCo Warp's as well as the models'.
 
 <table>
 <tr>
@@ -46,12 +47,16 @@ A100 40GB SXM4 with nothing else running.
   - The network alone, SuperTrack's / SuperMimic's: 0.18 / 0.23 ms (G1 box carrying) and 0.21 / 0.17 ms (G1 climbing), at
     2,047 worlds, and 0.15 / 0.12 ms (Go2 jumping, 1,228 worlds).
 - **Planning.** The example's own planning time for its whole motion, the median over twenty plans (the planner's seeds 0-9,
-  twice; each within 1 s of it); MuJoCo Warp's planner with seeds 0-9 once. SuperTrack's model on G1 box carrying was timed
-  apart, over ten plans (seeds 0-9 once, every plan 3 s) on A100 40GB SXM4 GPUs with nothing else running; its 20 plans of
-  the table below ran on an A100 40GB SXM4 with other work beside them and are counted for their passes, not their times.
-  With a simulator whose step does nothing,
-  planning takes 2 s (G1 box carrying and G1 climbing) and 9 s (Go2 jumping), and the plans fail: the planner's own share,
-  which no simulator removes.
+  twice; each within 1 s of it); MuJoCo Warp's planner with seeds 0-9 once.
+  - Up to four plans ran at once, each on its own A100 40GB SXM4 of one machine. MuJoCo Warp's ran in one session with the
+    models', in the same way.
+  - SuperTrack's model on G1 box carrying was timed apart, in the same way, over ten plans (seeds 0-9 once, every plan 3 s). Its
+    20 plans of the table below ran on an A100 40GB SXM4 with other work beside them and are counted for their passes, not
+    their times.
+  - With a simulator whose step does nothing, planning takes 2 s (G1 box carrying and G1 climbing) and 9 s (Go2 jumping), and
+    the plans fail: the planner's own share, which no simulator removes.
+  - Corrected on 2026-12-28: this page said that the plans, too, were timed on one GPU with nothing else running. No number of
+    the table has changed.
 - **Plans that pass.** Each plan is read by the example's own check:
   - G1 box carrying: the pelvis within 10 cm of the reference on average, no fall, and the box set down within 10 cm of its
     goal;

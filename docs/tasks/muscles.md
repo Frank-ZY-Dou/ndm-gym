@@ -3,7 +3,9 @@
 MuscleVAE's character with 284 Hill-type muscles and fatigue tracks three clips on the Newton simulator. MuscleVAE's
 files and weights of policies trained on them are not redistributed.
 
-**SuperTrack has the lower position error, SuperMimic the lower joint error.**
+**SuperTrack has the lower position error, SuperMimic the lower joint error.** The world model is an MLP or a
+Transformer-based network structure (i.e., RigidFormer, [Dou et al., 2026](https://arxiv.org/abs/2605.09196); `-rf` in
+configuration names).
 
 | goal | configuration | result |
 |---|---|---|
@@ -17,7 +19,7 @@ files and weights of policies trained on them are not redistributed.
 
 | | SuperTrack | SuperMimic |
 |---|---:|---:|
-| **RigidFormer world model** | | |
+| **Transformer world model** | | |
 | MPJPE, root frame, mm&nbsp;↓ | **34.9 ± 0.7** | 60.2 ± 2.0 |
 | MPJPE, heading frame, mm&nbsp;↓ | 35.1 ± 0.7 | 38.5 ± 3.4 |
 | joint error, deg&nbsp;↓ | 10.1 ± 0.3 | **8.7 ± 0.4** |
@@ -33,17 +35,19 @@ Seeds 1, 2 and 3. **Bold**: the better value, where the two ranges (mean ± stan
 - **Root frame:** each side's bodies in its own root's frame, so a tilt of the root moves every body.
 - **Heading frame:** only the root's position and yaw removed ([all measures](../leaderboard.md#what-the-errors-mean)).
 
-### The RigidFormer beside the MLP
+<a name="the-rigidformer-beside-the-mlp"></a>
 
-RigidFormer: a token per body, width 128, 2 blocks, 4 heads, from nine rounds of 1 h runs ranked by the same rule; seeds 1-3, up to 3 h
-([details and tuning history](../../benchmarks/musclevae/results.md#rigidformer-world-model)).
+### The Transformer beside the MLP
 
-With the RigidFormer, root-frame MPJPE is 3.2 mm lower for SuperTrack (RigidFormer minus MLP, Welch 95% interval [-5.2,
+Transformer: a token per body, width 128, 2 blocks, 4 heads, from nine rounds of 1 h runs ranked by the same rule; seeds 1-3, up to 3 h
+([details and tuning history](../../benchmarks/musclevae/results.md#transformer-world-model)).
+
+With the Transformer, root-frame MPJPE is 3.2 mm lower for SuperTrack (Transformer minus MLP, Welch 95% interval [-5.2,
 -1.2]) and 5.4 mm lower for SuperMimic ([-24.1, 13.3], which includes 0).
 
-The RigidFormer runs trained to the 3 h cap, the MLP runs stopped by their progress rule after 0.9-2.0 h, and the
-RigidFormer had nine tuning rounds to the MLP's four
-([details](../../benchmarks/musclevae/results.md#the-rigidformer-against-the-mlp)).
+The Transformer runs trained to the 3 h cap, the MLP runs stopped by their progress rule after 0.9-2.0 h, and the
+Transformer had nine tuning rounds to the MLP's four
+([details](../../benchmarks/musclevae/results.md#the-transformer-against-the-mlp)).
 
 ### How the configurations were reached
 
@@ -86,8 +90,8 @@ and `muscles-supermimic-rf` have the lower joint error (9.7 and 8.7 deg against 
 bash tools/download_musclevae.sh && python tools/convert_musclevae.py   # character, muscles, motions (not redistributed)
 bash tools/download_mass_meshes.sh                                      # MASS's bone meshes, for rendering
 
-python -m ndm_gym.train_muscles --config muscles-supertrack --log_dir logs/mus_st   # the RigidFormer: muscles-supertrack-rf
-python -m ndm_gym.train_muscles --config muscles-supermimic --log_dir logs/mus_sm   # the RigidFormer: muscles-supermimic-rf
+python -m ndm_gym.train_muscles --config muscles-supertrack --log_dir logs/mus_st   # the Transformer: muscles-supertrack-rf
+python -m ndm_gym.train_muscles --config muscles-supermimic --log_dir logs/mus_sm   # the Transformer: muscles-supermimic-rf
 python tools/evaluate_muscles.py --ckpt logs/<run>/last.pt
 
 # their released tracking policy in our simulator (Newton, 120 Hz, muscle forces every substep), then a render in their look
@@ -100,7 +104,7 @@ python -m ndm_gym.wmbench.collect_muscles --out mvae/data
 python -m ndm_gym.wmbench.speed_muscles --mode physics --ball_joints euler --joint_damping ode --out speed_muscles.csv
 ```
 
-The four measured configurations with every option written out, the MLP's first, then the RigidFormer's:
+The four measured configurations with every option written out, the MLP's first, then the Transformer's:
 
 ```bash
 MUSCLE_RECIPE="--pi_ema 0.995 --lr 4e-4 --pi_opt muon --wm_opt muon --wm_only_iters 0 --pi_batch 2048 --lr_decay_len 300 \
@@ -115,7 +119,7 @@ python -m ndm_gym.train_muscles --algo supermimic --reward_std_scale 0.5 --actio
 
 ```bash
 MUSCLE_RF="--pi_ema 0.995 --lr 4e-4 --pi_opt muon --wm_only_iters 0 --pi_batch 2048 --lr_decay_len 300 --lr_decay_by 1400 --wm_backbone rigidformer \
-           --rf_muscle_tokens body --rf_dim 128 --rf_layers 2 --rf_heads 4 --rf_registers 9 --rf_fused_train --rf_fused_features"   # the recipe, the RigidFormer in place of its --wm_hidden
+           --rf_muscle_tokens body --rf_dim 128 --rf_layers 2 --rf_heads 4 --rf_registers 9 --rf_fused_train --rf_fused_features"   # the recipe, the Transformer in place of its --wm_hidden
 # $MUSCLE_SYS as above; Muon on the world model (--wm_opt muon) is SuperTrack-RF's selection, SuperMimic-RF's keeps Adam
 python -m ndm_gym.train_muscles --algo supertrack --st_fail_w 5 --st_balance_w 4 $MUSCLE_RF --wm_opt muon $MUSCLE_SYS --wm_batches 5 --pi_lr_mult 4 \
        --wm_lr 5e-3 --max_hours 3 --ckpt_every 2000 --seed 1 --log_dir logs/mus_st_rf_s1    # seeds 1-3
@@ -128,7 +132,7 @@ python -m ndm_gym.train_muscles --algo supermimic --reward_std_scale 0.5 --actio
 MuscleVAE's character: 23 bodies, 284 Hill-type muscles with fatigue, on Newton with MuJoCo-Warp directly (no Isaac Lab;
 `ndm_gym/sim/rigid/muscle_sim.py`), tracking MuscleVAE's three LAFAN1 clips.
 
-The world models predict the character's state and the muscles' fatigue; the RigidFormer has a token per body and per
+The world models predict the character's state and the muscles' fatigue; the Transformer has a token per body and per
 muscle (`--rf_muscle_tokens all`) or per body, with the muscles' wrench and pooled encodings (`--rf_muscle_tokens
 body`). SuperTrack and SuperMimic train the policy through the world model's imagined rollouts.
 

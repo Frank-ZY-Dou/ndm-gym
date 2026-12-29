@@ -1,13 +1,16 @@
 # Recommended settings
 
 Each training task's best settings, as measured here, are named configurations (on the hands, and on two human-object interaction
-tasks each, with options beside them); both methods are on offer for every task.
+tasks each, with options beside them); both methods are on offer for every task but
+the cube reorientation, which has SuperMimic.
 
 - `ndm-train --config NAME` runs one; `train_hoi`, `train_hand`, `train_muscles`, `train_quadrotor`, `train_quadruped`,
   `train_robomimic`, `train_animal` and `train_humanoid` take `--config` too;
-  `train_door_full`, `train_adroit` and the drawer and folding door's study take the options as given in their rows.
+  `train_door_full`, `train_adroit`, `train_wuji_reorientation` and the drawer and folding door's study take the options as given in their rows.
 - Options given beside it take precedence.
 - `--config list` prints the names with what each measured.
+- "Transformer" in a row: the world model is a Transformer-based network structure
+  (i.e., RigidFormer, [Dou et al., 2026](https://arxiv.org/abs/2605.09196); `-rf` in configuration names).
 
 The numbers beside the names are summaries. The full numbers with spreads are on the [leaderboard](leaderboard.md) and on each task's page.
 
@@ -18,12 +21,12 @@ The numbers beside the names are summaries. The full numbers with spreads are on
 | **LAFAN1**, MLP world model | lowest pose error, highest return | `lafan1-supertrack-accurate`: root-relative MPJPE 10.8 mm, joint angle 2.10°, return 0.899 (3 h, A100 40GB SXM4, seeds 12-14) | `lafan1-supermimic-accurate`: 16.4 mm, 2.93°, return 0.913 (the same) |
 | | fastest, one GPU | `lafan1-supertrack-fast`: return 0.82 in 4.13 min, root-relative MPJPE there 22.4 mm (A100 40GB SXM4) | `lafan1-supermimic-fast`: 3.52 min, 27.0 mm |
 | | fastest, four GPUs | `lafan1-supertrack-fast-4gpu`: 1.47 min, 21.9 mm (four A100 40GB SXM4) | `lafan1-supermimic-fast-4gpu`: 1.42 min, 26.9 mm |
-| **LAFAN1**, RigidFormer | lowest pose error, highest return | `lafan1-supertrack-rf-accurate`: root-relative MPJPE 11.4 mm, joint angle 2.09°, return 0.890 (3 h, A100 40GB SXM4, seeds 12-14) | `lafan1-supermimic-rf-accurate`: 17.4 mm, 3.19°, return 0.904 (the same) |
+| **LAFAN1**, Transformer | lowest pose error, highest return | `lafan1-supertrack-rf-accurate`: root-relative MPJPE 11.4 mm, joint angle 2.09°, return 0.890 (3 h, A100 40GB SXM4, seeds 12-14) | `lafan1-supermimic-rf-accurate`: 17.4 mm, 3.19°, return 0.904 (the same) |
 | **H1**, 34 LAFAN1 clips (`train_humanoid`; contributed runs on an H200, not re-verified on an A100) | 16,000 iterations | `h1-supertrack`: return 0.929, success 0.969, MPJPE about the pelvis 16.0 mm; 42.8 min (H200) | `h1-supermimic`: 0.929, 0.975, 22.9 mm; 47.8 min |
 | **Two G1s**, MLP world model (add `--motion_dir`) | lowest pose error, highest return | `two-g1-supertrack`: MPJPE 46.2 / 14.1 mm, return 0.8925 (seeds 0-2, 9,396 iterations) | `two-g1-supermimic`: 45.3 / 16.0 mm, return 0.9055 (the same) |
 | | fastest, one GPU | `two-g1-supertrack`: return 0.88 in 3.48 ± 0.49 min, root-relative MPJPE there 16.8 mm (seeds 0-3, A100 40GB SXM4) | `two-g1-supermimic`: 2.70 ± 0.27 min, 20.5 mm |
 | | fastest, three GPUs (`--layout AWL`) | `two-g1-supertrack-3gpu`: 1.63 ± 0.15 min, 16.1 mm (seeds 0-2, three A100 40GB SXM4) | `two-g1-supermimic-3gpu`: 1.48 ± 0.16 min, 20.6 mm |
-| **Two G1s**, RigidFormer | | `two-g1-supertrack-rf`: 0.894 ± 0.002, 47.2 / 14.7 mm (0.5 h, 4,373 iterations) | `two-g1-supermimic-rf`: 0.904 ± 0.001, 45.8 / 17.0 mm (0.5 h, 5,718 iterations) |
+| **Two G1s**, Transformer | | `two-g1-supertrack-rf`: 0.894 ± 0.002, 47.2 / 14.7 mm (0.5 h, 4,373 iterations) | `two-g1-supermimic-rf`: 0.904 ± 0.001, 45.8 / 17.0 mm (0.5 h, 5,718 iterations) |
 | **Human-object interaction**, HDMI's 13 tasks (`train_hoi`, add `--task`; two tasks each take [more options](../benchmarks/hdmi_hoi/results.md#configurations)) | most accurate | `hoi-supertrack`: keypoint error 26.8-87.0 mm, mean success 0.9984 on the twelve tasks that can succeed (seeds 6-8, H100 80GB) | `hoi-supermimic`: 67.5-152.1 mm, 0.9977 (the same) |
 
 ## Muscles
@@ -31,7 +34,7 @@ The numbers beside the names are summaries. The full numbers with spreads are on
 | Task | Goal | SuperTrack | SuperMimic |
 |---|---|---|---|
 | **Muscles**, MLP world model (`train_muscles`) | | `muscles-supertrack`: MPJPE 38.1 mm | `muscles-supermimic`: 65.6 mm |
-| **Muscles**, RigidFormer | | `muscles-supertrack-rf`: MPJPE 34.9 mm | `muscles-supermimic-rf`: 60.2 mm |
+| **Muscles**, Transformer | | `muscles-supertrack-rf`: MPJPE 34.9 mm | `muscles-supermimic-rf`: 60.2 mm |
 
 ## Hands
 
@@ -51,6 +54,7 @@ The numbers beside the names are summaries. The full numbers with spreads are on
 | **Adroit Pen, Hammer, Relocate** (`train_adroit`; contributed runs on an L40S, not re-verified on an A100) | most accurate, Pen | `--method supertrack`: native final success 96.7 %, normalized tracking RMSE 0.0519 | `--method supermimic`: 79.4 %, 0.2380 |
 | | most accurate, Hammer | `--method supertrack`: 100.0 %, 0.0485 | `--method supermimic --nail-tracking-std .001`: 73.0 %, 0.0762 |
 | | most accurate, Relocate | `--method supertrack`: 100.0 %, 0.0508 | `--method supermimic`: 100.0 %, 0.2059 |
+| **Wuji Hand 2 cube reorientation** (`train_wuji_reorientation`; contributed runs on an RTX 6000D, not re-verified on an A100) | most accurate | not measured | the defaults: five targets without a reset 96.83 %, official success 98.17 % |
 | **Wuji piano** (`benchmarks/wuji_piano/run.sh`) | most accurate, horizon 3 | `supertrack --horizon 3 --st-reg 0.01`: Eden F1 0.903 (A100 40GB) | `supermimic --horizon 3 --gamma 0.95 --bptt-decay 0.95`: 0.833 |
 | | horizon 8 | `supertrack --horizon 8 --st-imag-noise 0.1 --st-reg 0.01`: 0.801 | `supermimic --horizon 8 --gamma 0.95 --bptt-decay 0.95 --critic-epochs 10`: 0.820 |
 

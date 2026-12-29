@@ -61,7 +61,7 @@ ROWS = [
     ("G1 rollout gradient", "32 steps", 3.42, "vs NablaEngine"),
     ("G1 rollout gradient", "32 steps", 32.0, "vs MuJoCo Warp (PR #1535)"),
     ("G1 rollout gradient", "32 steps", 183.0, "vs MJX (solver as a fixed scan)"),
-    ("RigidFormer NDM", "HDMI's scenes", 6.4, "vs Isaac Lab + MuJoCo-Warp"),
+    ("Transformer NDM", "HDMI's scenes", 6.4, "vs Isaac Lab + MuJoCo-Warp"),
 ]
 S = 2  # drawing scale
 W, ROW_H, PAD = 860 * S, 86 * S, 18 * S

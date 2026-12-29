@@ -4,19 +4,20 @@ Incremental Potential Contact (IPC) couples rigid affine bodies (ABD), Neo-Hooke
 thin cloth shells, and Kirchhoff elastic rods inside one intersection-free contact step.
 
 On multi-body scenes with strong contact or elastic coupling, a flattened MLP mixes all coordinates into one dense
-vector, whereas a token-level attention backbone (**RigidFormer**) represents each physical unit (rod vertex, rigid/soft
-cube, hand link, or geodesic cloth patch) as a token with shared pairwise interaction weights.
+vector. A **Transformer-based network structure** (i.e., RigidFormer,
+[Dou et al., 2026](https://arxiv.org/abs/2605.09196)) represents each physical unit (rod vertex, rigid/soft cube, hand
+link, or geodesic cloth patch) as a token, using token-level attention with shared pairwise interaction weights.
 
 Here NDM Gym compares both backbones side by side on four randomized [`libuipc`](https://github.com/spiriMirror/libuipc) (`pyuipc==0.0.30`)
 scenes (five variants, called arms below; seeds 10–15, 1× A100 40GB PCIe).
 
 | goal | configuration | result |
 |---|---|---|
-| most accurate | token-level `RigidFormer` (`UipcWorldModel` and Patch-NDM `BunnyClothWorldModel`, 0.62–1.41M params) | 32-frame open-loop RMSE at each run's own stop lower on 30 of 30 seed pairs (−5.5% to −87.0% relative to the flattened MLP) with 1.4–4.3× fewer parameters; seeds 10–15, 1× A100 40GB PCIe |
-| time to the target, not engineered | both networks, trained with `--no-sync --fused-adamw --amp bf16 --compile --cuda-graph` | training time to the weaker network's best validation error, MLP / RigidFormer: rods 4.1 / 3.0 s, stack base 14.2 / 30.5 s, stack floor 12.9 / 25.4 s, hand 1.3 / 2.2 s, cloth 16.8 / 2.8 s; seeds 10–15, 1× A100 40GB PCIe |
+| most accurate | token-level Transformer (`UipcWorldModel` and Patch-NDM `BunnyClothWorldModel`, 0.62–1.41M params) | 32-frame open-loop RMSE at each run's own stop lower on 30 of 30 seed pairs (−5.5% to −87.0% relative to the flattened MLP) with 1.4–4.3× fewer parameters; seeds 10–15, 1× A100 40GB PCIe |
+| time to the target, not engineered | both networks, trained with `--no-sync --fused-adamw --amp bf16 --compile --cuda-graph` | training time to the weaker network's best validation error, MLP / Transformer: rods 4.1 / 3.0 s, stack base 14.2 / 30.5 s, stack floor 12.9 / 25.4 s, hand 1.3 / 2.2 s, cloth 16.8 / 2.8 s; seeds 10–15, 1× A100 40GB PCIe |
 
-**In short:** at equal steps the RigidFormer is lower on all five arms. At equal training time it is lower on the rods, the
-hand and the cloth. On the two 128-cube stacks the MLP is ahead during the first 10–20 s of training, and the RigidFormer
+**In short:** at equal steps the Transformer is lower on all five arms. At equal training time it is lower on the rods, the
+hand and the cloth. On the two 128-cube stacks the MLP is ahead during the first 10–20 s of training, and the Transformer
 from 40 s on.
 
 | `kirchhoff_rod_bending` (6 elastic rods) | `abd_fem_cube_stack` (64 ABD + 64 FEM cubes) |
@@ -29,7 +30,7 @@ from 40 s on.
 
 ## In one table
 
-Open-loop position RMSE in mm, MLP / RigidFormer (mean over seeds 10–15, 1× A100 40GB PCIe). Each pair of runs is read at the
+Open-loop position RMSE in mm, MLP / Transformer (mean over seeds 10–15, 1× A100 40GB PCIe). Each pair of runs is read at the
 step, and at the training time, at which the first of the two stops:
 
 | scene arm | 8 frames, equal steps | 8 frames, equal training time |
@@ -42,7 +43,7 @@ step, and at the training time, at which the first of the two stops:
 
 Over 32 frames, and the cost of a step:
 
-| scene arm | 32 frames, equal steps | 32 frames, equal training time | one RigidFormer step, in MLP steps |
+| scene arm | 32 frames, equal steps | 32 frames, equal training time | one Transformer step, in MLP steps |
 | --- | ---: | ---: | ---: |
 | `kirchhoff_rod_bending` (6 rods) | 29.02 / **4.02** −86.2% | 29.03 / **7.20** −75.2% | 6.7 |
 | `abd_fem_cube_stack` base (128 cubes) | 71.59 / **43.07** −39.8% | **71.59** / 86.87 +21.4% | 7.9 |
@@ -52,18 +53,18 @@ Over 32 frames, and the cost of a step:
 
 *Bold: the better value, where the two ranges (mean ± standard deviation over the six seeds) do not overlap. A cell without a word: the
 means differ by more than 5%, and the same network is lower in all six pairs. Level: the means are within 5%. Mixed: more than 5% apart, but
-the pairs disagree. 1:5: the RigidFormer is lower in one pair, the MLP in five.*
+the pairs disagree. 1:5: the Transformer is lower in one pair, the MLP in five.*
 
-- **Why the two readings differ:** one RigidFormer step takes as long as 2.4–7.9 MLP steps. On the stacks the MLP's run ends
-  after 9–25 s, when the RigidFormer has made 230–611 of its 5,750–8,500 steps.
-- **One-time work:** compiling and recording the training step takes the RigidFormer 10–12 s longer
+- **Why the two readings differ:** one Transformer step takes as long as 2.4–7.9 MLP steps. On the stacks the MLP's run ends
+  after 9–25 s, when the Transformer has made 230–611 of its 5,750–8,500 steps.
+- **One-time work:** compiling and recording the training step takes the Transformer 10–12 s longer
   ([with this added](#equal-training-time)).
 - **Equal setup:** same trajectories, rollout windows, AdamW + cosine schedule, plateau stopping and training step. In the
-  earlier runs with a plain 32-bit step (seeds 7–9, two budgets) the RigidFormer is lower on all 15 pairs too
+  earlier runs with a plain 32-bit step (seeds 7–9, two budgets) the Transformer is lower on all 15 pairs too
   ([every run](#earlier-runs-with-the-plain-32-bit-step)).
 - **Disclosures:** † the base and floor-clearance arms use separately collected datasets (compare only within an arm); ‡ the
   17 driven hand links are teacher-forced, only the apple is stepped; § `K=32, m=6` geodesic patches, encoding floor
-  10.42 mm; 32-frame edge strain p99 0.83 (MLP) and 0.50 (RigidFormer).
+  10.42 mm; 32-frame edge strain p99 0.83 (MLP) and 0.50 (Transformer).
 
 ## Architecture and code
 
@@ -71,14 +72,14 @@ Incremental Potential Contact (IPC) couples affine rigid bodies (ABD), Neo-Hooke
 thin cloth shells, and Kirchhoff elastic rods inside one implicit barrier-potential step, guaranteeing intersection-free
 frictional contact.
 
-When learning a neural dynamics model (NDM) of these multi-body scenes, the architecture faces a structural trade-off: a
-flattened multilayer perceptron (MLP) mixes all bodies into one dense vector, whereas a token-level attention backbone
-(**RigidFormer**) represents each physical unit (rod node, rigid/soft cube, hand link, or geodesic cloth patch) as a
-token with pairwise interaction attention and updates dynamics through semi-implicit acceleration integration.
+Learning a neural dynamics model (NDM) of these multi-body scenes poses a structural trade-off. A flattened multilayer
+perceptron (MLP) mixes all bodies into one dense vector. The **Transformer-based model** represents each physical unit
+(rod node, rigid/soft cube, hand link, or geodesic cloth patch) as a token with pairwise interaction attention. It
+updates dynamics through semi-implicit acceleration integration.
 
 NDM Gym wraps [`spiriMirror/libuipc`](https://github.com/spiriMirror/libuipc) (`pyuipc==0.0.30`, Apache-2.0) and
 [`spiriMirror/libuipc-samples`](https://github.com/spiriMirror/libuipc-samples) @ `6f53ba00b4` (Apache-2.0) through
-`ndm_gym.sim.uipc` and evaluates the flattened MLP and token-level RigidFormer backbones side by side across four
+`ndm_gym.sim.uipc` and evaluates the flattened MLP and token-level Transformer backbones side by side across four
 multiphysics IPC workloads (five benchmark arms, six seeds each, 1× A100-PCIE-40GB;
 [earlier runs](#earlier-runs-with-the-plain-32-bit-step) with three seeds each, 1× A100-SXM4-40GB).
 
@@ -96,23 +97,23 @@ local PCA modes; encoding reconstruction floor 10.42 mm).*
 
 | goal | configuration | result |
 |---|---|---|
-| `kirchhoff_rod_bending`: most accurate | `UipcWorldModel` RigidFormer (`dim=128, layers=3, heads=4`, 0.62M params) | 8f 0.79 ± 0.26 mm, 32f 3.78 ± 1.25 mm (−87.0% relative to MLP 29.03 mm); seeds 10–15, 1× A100-PCIE-40GB |
-| `abd_fem_cube_stack` (base): most accurate | `UipcWorldModel` RigidFormer (`dim=192, layers=3, heads=6`, 1.41M params) | 8f 6.10 ± 0.12 mm, 32f 39.04 ± 0.55 mm (−45.5% relative to MLP 71.59 mm); seeds 10–15, 1× A100-PCIE-40GB |
-| `abd_fem_cube_stack` (floor channel): most accurate | `UipcWorldModel` RigidFormer + `exp_min_y` clearance (1.41M params) | 8f 6.08 ± 0.12 mm, 32f 38.73 ± 0.59 mm (−44.3% relative to MLP 69.56 mm); seeds 10–15, 1× A100-PCIE-40GB |
-| `robot_hand_grasp_apple`: most accurate | `UipcWorldModel` RigidFormer (`dim=128, layers=3, heads=4`, 0.63M params) | 8f 5.57 ± 0.14 mm, 32f 61.94 ± 1.12 mm (−5.5% relative to MLP 65.55 mm); seeds 10–15, 1× A100-PCIE-40GB |
-| `bunny_cloth`: most accurate | `BunnyClothWorldModel` Patch-NDM RigidFormer (`K=32, m=6`, 0.63M params) | 8f 14.00 ± 0.13 mm, 32f 37.97 ± 0.59 mm (−43.1% relative to MLP 66.71 mm); seeds 10–15, 1× A100-PCIE-40GB |
-| all five arms: time to the target, not engineered | both networks, trained with `--no-sync --fused-adamw --amp bf16 --compile --cuda-graph` | training time to the weaker network's best validation error, MLP / RigidFormer: rods 4.1 / 3.0 s, stack (base) 14.2 / 30.5 s, stack (floor) 12.9 / 25.4 s, hand 1.3 / 2.2 s, cloth 16.8 / 2.8 s; seeds 10–15, 1× A100-PCIE-40GB |
+| `kirchhoff_rod_bending`: most accurate | `UipcWorldModel` Transformer (`dim=128, layers=3, heads=4`, 0.62M params) | 8f 0.79 ± 0.26 mm, 32f 3.78 ± 1.25 mm (−87.0% relative to MLP 29.03 mm); seeds 10–15, 1× A100-PCIE-40GB |
+| `abd_fem_cube_stack` (base): most accurate | `UipcWorldModel` Transformer (`dim=192, layers=3, heads=6`, 1.41M params) | 8f 6.10 ± 0.12 mm, 32f 39.04 ± 0.55 mm (−45.5% relative to MLP 71.59 mm); seeds 10–15, 1× A100-PCIE-40GB |
+| `abd_fem_cube_stack` (floor channel): most accurate | `UipcWorldModel` Transformer + `exp_min_y` clearance (1.41M params) | 8f 6.08 ± 0.12 mm, 32f 38.73 ± 0.59 mm (−44.3% relative to MLP 69.56 mm); seeds 10–15, 1× A100-PCIE-40GB |
+| `robot_hand_grasp_apple`: most accurate | `UipcWorldModel` Transformer (`dim=128, layers=3, heads=4`, 0.63M params) | 8f 5.57 ± 0.14 mm, 32f 61.94 ± 1.12 mm (−5.5% relative to MLP 65.55 mm); seeds 10–15, 1× A100-PCIE-40GB |
+| `bunny_cloth`: most accurate | `BunnyClothWorldModel` Patch-NDM Transformer (`K=32, m=6`, 0.63M params) | 8f 14.00 ± 0.13 mm, 32f 37.97 ± 0.59 mm (−43.1% relative to MLP 66.71 mm); seeds 10–15, 1× A100-PCIE-40GB |
+| all five arms: time to the target, not engineered | both networks, trained with `--no-sync --fused-adamw --amp bf16 --compile --cuda-graph` | training time to the weaker network's best validation error, MLP / Transformer: rods 4.1 / 3.0 s, stack (base) 14.2 / 30.5 s, stack (floor) 12.9 / 25.4 s, hand 1.3 / 2.2 s, cloth 16.8 / 2.8 s; seeds 10–15, 1× A100-PCIE-40GB |
 
-**At equal steps the RigidFormer is lower on all five arms at 8, 16 and 32 frames. At equal training time it is lower on the
+**At equal steps the Transformer is lower on all five arms at 8, 16 and 32 frames. At equal training time it is lower on the
 rods, the hand and the cloth. On the two 128-cube stacks the MLP is ahead during the first 10–20 s of training, and the
-RigidFormer from 40 s on.**
+Transformer from 40 s on.**
 
-- **Equal steps:** the RigidFormer's error is lower in all six pairs of every arm and horizon, with 1.4–4.3× fewer
+- **Equal steps:** the Transformer's error is lower in all six pairs of every arm and horizon, with 1.4–4.3× fewer
   parameters: by 11.8–85.4% at 8 frames and by 5.7–86.2% at 32 frames.
-- **Equal training time:** one RigidFormer step takes 6.7 (rods), 7.9 (base stack), 7.6 (floor stack), 4.9 (hand) and 2.4
+- **Equal training time:** one Transformer step takes 6.7 (rods), 7.9 (base stack), 7.6 (floor stack), 4.9 (hand) and 2.4
   (cloth) times an MLP step. On the stacks its error is therefore still 21.4% (base) and 15.5% (floor) higher at 32 frames
   when the MLP's run ends, after 9–25 s.
-- **One-time work:** compiling and recording the training step takes the RigidFormer 10–12 s longer. With this added, it
+- **One-time work:** compiling and recording the training step takes the Transformer 10–12 s longer. With this added, it
   has nothing yet on the rods and the hand when the MLP's run ends.
 
 | `kirchhoff_rod_bending` (6 elastic rods) | `abd_fem_cube_stack` (64 ABD + 64 FEM cubes) |
@@ -127,10 +128,10 @@ RigidFormer from 40 s on.**
 
 | `kirchhoff_rod_bending`, predicted | `abd_fem_cube_stack` (base), predicted | `bunny_cloth`, predicted |
 |---|---|---|
-| ![Kirchhoff rod bending, predicted by RigidFormer](https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/libuipc/kirchhoff_rod_bending_rigidformer.webp) | ![ABD-FEM cube stack, predicted by RigidFormer](https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/libuipc/abd_fem_cube_stack_rigidformer.webp) | ![Cloth draping on Stanford Bunny, predicted by RigidFormer](https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/libuipc/bunny_cloth_rigidformer.webp) |
+| ![Kirchhoff rod bending, predicted by the Transformer](https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/libuipc/kirchhoff_rod_bending_rigidformer.webp) | ![ABD-FEM cube stack, predicted by the Transformer](https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/libuipc/abd_fem_cube_stack_rigidformer.webp) | ![Cloth draping on Stanford Bunny, predicted by the Transformer](https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/libuipc/bunny_cloth_rigidformer.webp) |
 
-*RigidFormer's open-loop predictions (seed 7 of the earlier runs) of each scene's first test episode, from its first two
-recorded frames, with no later correction.*
+*The Transformer's open-loop predictions (seed 7 of the earlier runs) of each scene's first test episode, from its first
+two recorded frames, with no later correction.*
 
 Each clip runs past the 32 frames of the tables below, and its error ends higher. The model learns contact from data and
 has no barrier against penetration: small spots of the bunny show through the cloth from about frame 34, cubes overlap
@@ -138,13 +139,13 @@ from about frame 45, and the bunny's ears come through the cloth from about fram
 
 `robot_hand_grasp_apple` has no predicted clip, because the predicted apple does not stay in the hand: rolled out from
 the grasp (frame 149) to the end of the 8 test episodes, it ends on average 739.7 ± 77.8 mm from its recorded position
-with RigidFormer and 1,153.0 ± 439.2 mm with the MLP (earlier runs, seeds 7–9, 1× A100-SXM4-40GB).
+with the Transformer and 1,153.0 ± 439.2 mm with the MLP (earlier runs, seeds 7–9, 1× A100-SXM4-40GB).
 
 ## Equal steps and equal training time
 
 ### How a pair is compared
 
-A pair is an MLP run and a RigidFormer run with the same seed, data, rollout window, learning rate and stopping rule.
+A pair is an MLP run and a Transformer run with the same seed, data, rollout window, learning rate and stopping rule.
 Each run is evaluated every 250 steps, and once more at the times of the tables below.
 
 It keeps the checkpoint with the lowest 32-frame validation error and stops when that error no longer falls
@@ -156,12 +157,12 @@ It keeps the checkpoint with the lowest 32-frame validation error and stops when
   with each run's own one-time work added.
 - **A reading** at a step or a time takes each network's best checkpoint on the validation set up to there. A run that has
   stopped keeps its last best. "none yet" means that the network has no evaluated checkpoint at that time.
-- **Cells** read MLP / RigidFormer: open-loop position RMSE on the test episodes in mm, the mean over six seeds. The
-  percentage is the RigidFormer's error relative to the MLP's.
+- **Cells** read MLP / Transformer: open-loop position RMSE on the test episodes in mm, the mean over six seeds. The
+  percentage is the Transformer's error relative to the MLP's.
 - **Bold**: the better value, where the two ranges (mean ± standard deviation over the six seeds) do not overlap.
 - **Lower** (a cell without a word): the means differ by more than 5%, and the same network is lower in all six pairs. **Level**: the
   means differ by at most 5%. **Mixed**: they differ by more than 5%, but the six pairs do not all agree. "1:5" means that
-  the RigidFormer is lower in one pair and the MLP in five.
+  the Transformer is lower in one pair and the MLP in five.
 
 Short names: **rods** is `kirchhoff_rod_bending`; **stack, base** and **stack, floor** are `abd_fem_cube_stack` (128 cubes)
 without and with the floor-clearance channel; **hand and apple** is `robot_hand_grasp_apple`; **cloth** is `bunny_cloth`.
@@ -181,7 +182,7 @@ Both runs of a pair are read at the step at which the first of the two stops.
 | hand and apple | 1,250 | 6.31 / 5.57 −11.8% | 20.38 / **19.02** −6.7% | 65.67 / **61.94** −5.7% |
 | cloth | 2,000–2,750 | 16.60 / **14.00** −15.7% | 31.83 / **22.31** −29.9% | 68.46 / **37.97** −44.5% |
 
-**The RigidFormer is lower on all five arms at all three horizons, in all six pairs each.**
+**The Transformer is lower on all five arms at all three horizons, in all six pairs each.**
 
 ### Equal training time
 
@@ -196,11 +197,11 @@ run.
 | hand and apple | 2.2–4.0 | 6.47 / 5.54 −14.3% | 20.51 / 18.95 −7.6% | 65.55 / **61.71** −5.9% |
 | cloth | 17.7–20.1 | 16.60 / **13.98** −15.8% | 31.44 / **22.29** −29.1% | 66.71 / **38.01** −43.0% |
 
-- **Rods, hand and cloth:** the RigidFormer is lower at every horizon.
-- **Stacks:** the MLP is lower at 32 frames, in all six pairs. At 8 and 16 frames the RigidFormer's mean is 4.7–11.2%
+- **Rods, hand and cloth:** the Transformer is lower at every horizon.
+- **Stacks:** the MLP is lower at 32 frames, in all six pairs. At 8 and 16 frames the Transformer's mean is 4.7–11.2%
   higher, and one or two of the six pairs go the other way.
-- **Why the stacks differ:** one RigidFormer step takes 7.6–7.9 times an MLP step there. When the MLP's run ends after
-  1,750–4,750 steps, the RigidFormer has made 230–611.
+- **Why the stacks differ:** one Transformer step takes 7.6–7.9 times an MLP step there. When the MLP's run ends after
+  1,750–4,750 steps, the Transformer has made 230–611.
 
 With each run's one-time work added:
 
@@ -212,11 +213,11 @@ With each run's one-time work added:
 | hand and apple | 11.3–14.4 | 6.47 / none yet | 20.51 / none yet | 65.55 / none yet |
 | cloth | 34.3–37.0 | 16.60 / **14.16** −14.7% | 31.44 / **22.55** −28.3% | 66.71 / **39.49** −40.8% |
 
-*¹ Means over the five seeds in which the RigidFormer has an evaluated checkpoint by then. The MLP is lower in all five.*
+*¹ Means over the five seeds in which the Transformer has an evaluated checkpoint by then. The MLP is lower in all five.*
 
-- **The RigidFormer's one-time work takes longer**, by 9.9–11.7 s on average (8.5–13.8 s in single pairs).
-- **Rods and hand:** the RigidFormer has nothing yet when the MLP's run ends.
-- **Stacks and cloth:** the MLP is lower on the stacks, the RigidFormer on the cloth.
+- **The Transformer's one-time work takes longer**, by 9.9–11.7 s on average (8.5–13.8 s in single pairs).
+- **Rods and hand:** the Transformer has nothing yet when the MLP's run ends.
+- **Stacks and cloth:** the MLP is lower on the stacks, the Transformer on the cloth.
 
 ### Fixed training times
 
@@ -250,10 +251,10 @@ Training time alone, 8 frames:
 | hand and apple | 65.55 / **61.92**<br>−5.5% | 65.55 / **61.94**<br>−5.5% | 65.55 / **61.94**<br>−5.5% | 65.55 / **61.94**<br>−5.5% | 65.55 / **61.94**<br>−5.5% | 65.55 / **61.94**<br>−5.5% |
 | cloth | 69.05 / **39.57**<br>−42.7% | 66.76 / **38.07**<br>−43.0% | 66.71 / **37.97**<br>−43.1% | 66.71 / **37.97**<br>−43.1% | 66.71 / **37.97**<br>−43.1% | 66.71 / **37.97**<br>−43.1% |
 
-- **Rods, hand and cloth:** the RigidFormer is lower from 10 s on, the first time in the tables.
-- **Stacks, first 10–20 s:** the MLP is ahead. At 8 frames the RigidFormer's error is 30.0% (base) and 28.9% (floor)
+- **Rods, hand and cloth:** the Transformer is lower from 10 s on, the first time in the tables.
+- **Stacks, first 10–20 s:** the MLP is ahead. At 8 frames the Transformer's error is 30.0% (base) and 28.9% (floor)
   higher at 10 s and level at 20 s. At 32 frames it is 42.7% and 39.0% higher at 10 s, 16.8% and 11.2% (mixed) at 20 s.
-- **Stacks, from 40 s on:** the RigidFormer is lower at every horizon. The MLP has stopped improving by then: its last run
+- **Stacks, from 40 s on:** the Transformer is lower at every horizon. The MLP has stopped improving by then: its last run
   ends after 24.9 s.
 
 With each run's one-time work added, 8 frames:
@@ -286,7 +287,7 @@ With each run's one-time work added, 8 frames:
 | hand and apple | none yet in 2 of 6 / none yet | 65.55 / none yet | 65.55 / **61.94**<br>−5.5% | 65.55 / **61.94**<br>−5.5% | 65.55 / **61.94**<br>−5.5% | 65.55 / **61.94**<br>−5.5% |
 | cloth | none yet / none yet | 76.45 / none yet | 66.71 / **38.87**<br>−41.7% | 66.71 / **37.97**<br>−43.1% | 66.71 / **37.97**<br>−43.1% | 66.71 / **37.97**<br>−43.1% |
 
-With the one-time work added, the RigidFormer is lower on the stacks from 80 s on, and on the other arms from 40 s on.
+With the one-time work added, the Transformer is lower on the stacks from 80 s on, and on the other arms from 40 s on.
 
 ### Time to the weaker network's best validation error
 
@@ -294,72 +295,72 @@ The error to reach is the weaker network's best 32-frame validation error. This 
 time is that of its first regular evaluation (every 250 steps) at or below this error. Ranges and means over the six
 seeds:
 
-| scene | error to reach (mm) | MLP (s) | RigidFormer (s) | first |
+| scene | error to reach (mm) | MLP (s) | Transformer (s) | first |
 | --- | ---: | ---: | ---: | --- |
-| rods | 25.77–28.41 | 0.4–10.4 (mean 4.1) | 2.9–3.0 (mean 3.0) | RigidFormer in 4 of 6 |
+| rods | 25.77–28.41 | 0.4–10.4 (mean 4.1) | 2.9–3.0 (mean 3.0) | Transformer in 4 of 6 |
 | stack, base | 58.04–63.08 | 4.0–19.7 (mean 14.2) | 30.4–30.6 (mean 30.5) | MLP in 6 of 6 |
 | stack, floor | 58.47–66.38 | 5.6–19.0 (mean 12.9) | 20.1–30.7 (mean 25.4) | MLP in 6 of 6 |
 | hand and apple | 63.71–65.06 | 0.4–4.0 (mean 1.3) | 2.2 (mean 2.2) | MLP in 5 of 6 |
-| cloth | 65.49–67.00 | 14.3–17.8 (mean 16.8) | 2.8–3.0 (mean 2.8) | RigidFormer in 6 of 6 |
+| cloth | 65.49–67.00 | 14.3–17.8 (mean 16.8) | 2.8–3.0 (mean 2.8) | Transformer in 6 of 6 |
 
 The same with each run's one-time work added:
 
-| scene | MLP, one-time work added (s) | RigidFormer, one-time work added (s) | first |
+| scene | MLP, one-time work added (s) | Transformer, one-time work added (s) | first |
 | --- | ---: | ---: | --- |
 | rods | 12.1–21.2 (mean 15.9) | 23.9–26.9 (mean 24.6) | MLP in 6 of 6 |
 | stack, base | 13.6–30.4 (mean 25.1) | 50.4–57.6 (mean 52.2) | MLP in 6 of 6 |
 | stack, floor | 20.5–33.6 (mean 26.0) | 43.0–57.6 (mean 50.1) | MLP in 6 of 6 |
 | hand and apple | 9.6–14.4 (mean 10.8) | 22.4–24.9 (mean 23.1) | MLP in 6 of 6 |
-| cloth | 30.0–34.7 (mean 33.1) | 29.2–32.0 (mean 30.8) | RigidFormer in 5 of 6 |
+| cloth | 30.0–34.7 (mean 33.1) | 29.2–32.0 (mean 30.8) | Transformer in 5 of 6 |
 
-- **Rods, hand and cloth:** the RigidFormer is there at its first evaluation, after 250 steps, in every seed.
-- **Stacks:** the RigidFormer needs 500 or 750 steps, the MLP 750–3,750. The MLP is there first, because its steps are
+- **Rods, hand and cloth:** the Transformer is there at its first evaluation, after 250 steps, in every seed.
+- **Stacks:** the Transformer needs 500 or 750 steps, the MLP 750–3,750. The MLP is there first, because its steps are
   shorter.
 
 ### Each run at its own stop
 
 Steps and times are ranges with their means. The ms per step are the six runs' training time divided by their steps, and the
-factor beside a RigidFormer step is its length in MLP steps. Errors are means ± sample standard deviations over the six
+factor beside a Transformer step is its length in MLP steps. Errors are means ± sample standard deviations over the six
 seeds, in mm.
 
 | scene | network | steps | training time (s) | one-time work (s) |
 | --- | --- | ---: | ---: | ---: |
 | rods | MLP | 1,250–6,000 (mean 2,875) | 2.1–10.4 (mean 5.0) | 10.9–12.9 (mean 11.8) |
-| rods | RigidFormer | 2,250–10,250 (mean 4,208) | 26.4–120.8 (mean 49.6) | 21.0–23.8 (mean 21.7) |
+| rods | Transformer | 2,250–10,250 (mean 4,208) | 26.4–120.8 (mean 49.6) | 21.0–23.8 (mean 21.7) |
 | stack, base | MLP | 1,750–4,750 (mean 3,542) | 9.3–24.9 (mean 18.6) | 9.6–14.6 (mean 10.8) |
-| stack, base | RigidFormer | 7,250–8,500 (mean 7,792) | 298.6–354.2 (mean 324.2) | 19.9–27.2 (mean 21.6) |
+| stack, base | Transformer | 7,250–8,500 (mean 7,792) | 298.6–354.2 (mean 324.2) | 19.9–27.2 (mean 21.6) |
 | stack, floor | MLP | 2,000–4,500 (mean 3,375) | 11.1–24.4 (mean 18.3) | 11.9–14.9 (mean 13.1) |
-| stack, floor | RigidFormer | 5,750–8,000 (mean 6,833) | 235.3–326.6 (mean 281.0) | 22.5–28.7 (mean 24.7) |
+| stack, floor | Transformer | 5,750–8,000 (mean 6,833) | 235.3–326.6 (mean 281.0) | 22.5–28.7 (mean 24.7) |
 | hand and apple | MLP | 1,250–2,250 (mean 1,417) | 2.2–4.0 (mean 2.5) | 9.1–10.4 (mean 9.5) |
-| hand and apple | RigidFormer | 1,250–1,750 (mean 1,333) | 10.8–15.3 (mean 11.6) | 20.2–22.6 (mean 20.9) |
+| hand and apple | Transformer | 1,250–1,750 (mean 1,333) | 10.8–15.3 (mean 11.6) | 20.2–22.6 (mean 20.9) |
 | cloth | MLP | 3,750–4,250 (mean 4,083) | 17.7–20.1 (mean 19.4) | 15.7–17.2 (mean 16.3) |
-| cloth | RigidFormer | 2,000–2,750 (mean 2,458) | 22.3–31.6 (mean 27.7) | 26.4–29.2 (mean 28.0) |
+| cloth | Transformer | 2,000–2,750 (mean 2,458) | 22.3–31.6 (mean 27.7) | 26.4–29.2 (mean 28.0) |
 
 The time a step takes, and the error at the run's own stop:
 
 | scene | network | ms per step | 8 frames | 16 frames | 32 frames |
 | --- | --- | ---: | ---: | ---: | ---: |
 | rods | MLP | 1.76 | 5.79 ± 0.26 | 15.15 ± 0.56 | 29.03 ± 1.05 |
-| rods | RigidFormer | 11.78 (6.7×) | **0.79 ± 0.26** | **1.96 ± 0.68** | **3.78 ± 1.25** |
+| rods | Transformer | 11.78 (6.7×) | **0.79 ± 0.26** | **1.96 ± 0.68** | **3.78 ± 1.25** |
 | stack, base | MLP | 5.25 | 13.46 ± 0.58 | 30.05 ± 1.33 | 71.59 ± 3.98 |
-| stack, base | RigidFormer | 41.61 (7.9×) | **6.10 ± 0.12** | **14.38 ± 0.21** | **39.04 ± 0.55** |
+| stack, base | Transformer | 41.61 (7.9×) | **6.10 ± 0.12** | **14.38 ± 0.21** | **39.04 ± 0.55** |
 | stack, floor | MLP | 5.43 | 13.49 ± 0.53 | 29.89 ± 1.29 | 69.56 ± 2.88 |
-| stack, floor | RigidFormer | 41.12 (7.6×) | **6.08 ± 0.12** | **14.32 ± 0.27** | **38.73 ± 0.59** |
+| stack, floor | Transformer | 41.12 (7.6×) | **6.08 ± 0.12** | **14.32 ± 0.27** | **38.73 ± 0.59** |
 | hand and apple | MLP | 1.77 | 6.47 ± 1.06 | 20.51 ± 1.25 | 65.55 ± 0.81 |
-| hand and apple | RigidFormer | 8.72 (4.9×) | 5.57 ± 0.14 | 19.02 ± 0.34 | **61.94 ± 1.12** |
+| hand and apple | Transformer | 8.72 (4.9×) | 5.57 ± 0.14 | 19.02 ± 0.34 | **61.94 ± 1.12** |
 | cloth | MLP | 4.74 | 16.60 ± 0.10 | 31.44 ± 0.39 | 66.71 ± 1.16 |
-| cloth | RigidFormer | 11.25 (2.4×) | **14.00 ± 0.13** | **22.31 ± 0.34** | **37.97 ± 0.59** |
+| cloth | Transformer | 11.25 (2.4×) | **14.00 ± 0.13** | **22.31 ± 0.34** | **37.97 ± 0.59** |
 
-At its own stop the RigidFormer is lower in all six pairs on every arm and at every horizon. At 32 frames its mean is 87.0%
+At its own stop the Transformer is lower in all six pairs on every arm and at every horizon. At 32 frames its mean is 87.0%
 (rods), 45.5% (stack, base), 44.3% (stack, floor), 5.5% (hand) and 43.1% (cloth) lower.
 
 ## Why the training step got faster, for both networks
 
 A training step rolls the model out over 8 or 16 frames, forward and back. Python launches 1,200–2,800 small GPU kernels
-for it with the MLP and 4,600–9,700 with the RigidFormer. At any moment the GPU either computes or waits for the next
+for it with the MLP and 4,600–9,700 with the Transformer. At any moment the GPU either computes or waits for the next
 launch. Most of the MLP's step was waiting.
 
-On the stacks, nine tenths of the RigidFormer's step was computing.
+On the stacks, nine tenths of the Transformer's step was computing.
 
 | scene | plain 32-bit step (ms) | of it waiting | with the five options (ms) | shorter by |
 |---|---:|---:|---:|---:|
@@ -369,21 +370,21 @@ On the stacks, nine tenths of the RigidFormer's step was computing.
 | hand and apple | 21.7 / 65.8 | 77% / 51% | 1.73 / 8.71 | 12.5× / 7.6× |
 | cloth | 38.9 / 83.5 | 70% / 46% | 4.71 / 11.04 | 8.3× / 7.6× |
 
-*MLP / RigidFormer, 1× A100-SXM4-40GB. Plain step: one profiled run. With the options: median of three full-length runs.*
+*MLP / Transformer, 1× A100-SXM4-40GB. Plain step: one profiled run. With the options: median of three full-length runs.*
 
 Both networks train with the same five options. Each takes something different out of the step, so the gains add up:
 
 | option | what it takes out of the step | why this is faster | what it does to the numbers |
 |---|---|---|---|
 | `--no-sync` | the places where Python waits for a result from the GPU: 49 per step at a window of 8 frames, 97 at 16, 1 on the cloth | little by itself; `--compile` needs its fixed shapes, `--cuda-graph` its freedom from waits | nothing, the same bits |
-| `--fused-adamw` | AdamW's many passes over the parameters: 46 kernels (MLP) or 102–108 (RigidFormer) become 2 or 3 | [one pass](https://docs.pytorch.org/docs/2.11/generated/torch.optim.AdamW.html) updates all moments and weights: 0.06–0.14 ms instead of 0.29–0.55 ms | equal up to float rounding |
+| `--fused-adamw` | AdamW's many passes over the parameters: 46 kernels (MLP) or 102–108 (Transformer) become 2 or 3 | [one pass](https://docs.pytorch.org/docs/2.11/generated/torch.optim.AdamW.html) updates all moments and weights: 0.06–0.14 ms instead of 0.29–0.55 ms | equal up to float rounding |
 | `--amp bf16` | matrix products and attention in 32 bits | bf16 products run on the A100's tensor cores, with a peak of [312 instead of 19.5 TFLOPS](https://www.nvidia.com/en-us/data-center/a100/) | weights, states, integration and loss stay in 32 bits; the loss of one step changes by 2e-5 to 3e-4 (relative), its gradient by 0.3–3.7% |
 | `--compile` | chains of small kernels, each reading its inputs from memory and writing its result back | a chain becomes [one kernel with one pass over the memory](https://docs.pytorch.org/docs/2.11/user_guide/torch_compiler/torch.compiler_faq.html), with half the launches | loss within 2e-7, gradient within 1.3e-6 (relative) |
 | `--cuda-graph` | Python and the driver between the kernels | the whole step is [recorded once and replayed with one launch](https://docs.pytorch.org/docs/2.11/notes/cuda.html) | equal up to float rounding |
 
 What each is worth on the base stack, in ms per training step:
 
-| options | MLP | RigidFormer |
+| options | MLP | Transformer |
 |---|---:|---:|
 | none | 36.5 | 215 |
 | `--no-sync` | 35.1 | 201 |
@@ -394,15 +395,15 @@ What each is worth on the base stack, in ms per training step:
 
 *One run of 500 steps per cell, seed 7, 1× A100-SXM4-40GB.*
 
-- **Where the gain is largest:** for the MLP, which waits, it is the recorded step. For the RigidFormer, which computes, it
+- **Where the gain is largest:** for the MLP, which waits, it is the recorded step. For the Transformer, which computes, it
   is the compiled kernels and bf16.
-- **Why the ratio rose although both got faster:** the MLP's step had more waiting to lose, so on this GPU one RigidFormer
+- **Why the ratio rose although both got faster:** the MLP's step had more waiting to lose, so on this GPU one Transformer
   step now takes 2.3–7.6 MLP steps instead of 2.1–5.8, close to the ratio of the two networks' own work.
 - **Errors after the same 1,000 steps:** on the rods, the base stack and the cloth, every change of a test error lies inside
-  the range of the three seeds. A second check with six seeds shows that bf16 costs the RigidFormer 0.5% (0.03 mm) on the rods
+  the range of the three seeds. A second check with six seeds shows that bf16 costs the Transformer 0.5% (0.03 mm) on the rods
   at 32 frames, in all six; its error there is 82% below the MLP's.
 - **Errors at full length:** with 3 to 12 seeds per scene and network, no effect of the options was shown on any scene.
-  Small effects are not excluded: the standard error of a change is up to 3.2%, and 7.0–8.4% for the RigidFormer on the rods.
+  Small effects are not excluded: the standard error of a change is up to 3.2%, and 7.0–8.4% for the Transformer on the rods.
 
 ## Earlier runs with the plain 32-bit step
 
@@ -411,11 +412,11 @@ Scenes, data, networks, batch, window, learning rate, schedule and stopping rule
 page averages over both sets of runs.
 
 A repeat of these runs with the test error logged at every evaluation (seeds 7–9, 1× A100 40GB PCIe) was read in the same
-two ways: at equal steps the RigidFormer is lower in every pair. At equal training time (32 frames) it is lower in three of
+two ways: at equal steps the Transformer is lower in every pair. At equal training time (32 frames) it is lower in three of
 three pairs on the rods and the cloth, two of three on the hand, and one of three on each stack. The runs above replace
 them.
 
-**Across all five benchmark arms and all 15 seed pairs in both training budgets, the token-level RigidFormer reduces
+**Across all five benchmark arms and all 15 seed pairs in both training budgets, the token-level Transformer reduces
 8-, 16-, and 32-frame open-loop position RMSE below the flattened MLP while using 1.4–4.3× fewer parameters.**
 
 ### Converged 12,000-step budget
@@ -424,7 +425,7 @@ Every run stopped by itself on the validation plateau criterion (`patience=4`, `
 cosine schedule `T_max=12,000`). Parameter counts are unmatched (neither backbone was tuned; the MLP carries 1.4–4.3×
 more parameters). Compare architectures only within the same training budget.
 
-| benchmark arm | params (MLP → RigidFormer) | 8f RMSE (MLP → RF, mm) | 16f RMSE (MLP → RF, mm) |
+| benchmark arm | params (MLP → Transformer) | 8f RMSE (MLP → Transformer, mm) | 16f RMSE (MLP → Transformer, mm) |
 | --- | --- | ---: | ---: |
 | `kirchhoff_rod_bending` (6 rods, 48 nodes) | 0.85M → 0.62M | 5.60 → 0.74 | 14.70 → 1.88 |
 | `abd_fem_cube_stack` base (128 cubes) | 6.04M → 1.41M | 13.13 → 6.22 | 28.92 → 14.60 |
@@ -434,7 +435,7 @@ more parameters). Compare architectures only within the same training budget.
 
 Over 32 frames:
 
-| benchmark arm | 32f RMSE (MLP → RF, mm) | 32f change |
+| benchmark arm | 32f RMSE (MLP → Transformer, mm) | 32f change |
 | --- | ---: | ---: |
 | `kirchhoff_rod_bending` (6 rods, 48 nodes) | 28.58 → 3.72 | −87.0% |
 | `abd_fem_cube_stack` base (128 cubes) | 68.42 → 39.53 | −42.2% |
@@ -447,45 +448,46 @@ Full per-backbone metrics, parameter counts, and stopping steps:
 | benchmark arm (episodes × frames, window) | backbone | params | stop steps (s7 / s8 / s9) |
 | --- | --- | ---: | --- |
 | `kirchhoff_rod_bending` (60 × 150, W=8) | MLP | 848,528 | 2,250 / 4,250 / 3,250 |
-| `kirchhoff_rod_bending` (60 × 150, W=8) | RigidFormer | 621,763 | 5,000 / 2,500 / 6,500 |
+| `kirchhoff_rod_bending` (60 × 150, W=8) | Transformer | 621,763 | 5,000 / 2,500 / 6,500 |
 | `abd_fem_cube_stack` base (60 × 100, W=16) | MLP | 6,037,376 | 3,500 / 3,750 / 3,000 |
-| `abd_fem_cube_stack` base (60 × 100, W=16) | RigidFormer | 1,407,003 | 8,000 / 7,750 / 5,500 |
+| `abd_fem_cube_stack` base (60 × 100, W=16) | Transformer | 1,407,003 | 8,000 / 7,750 / 5,500 |
 | `abd_fem_cube_stack` floor† (60 × 100, W=16) | MLP | 6,102,912 | 3,750 / 2,250 / 3,000 |
-| `abd_fem_cube_stack` floor† (60 × 100, W=16) | RigidFormer | 1,407,195 | 7,000 / 6,500 / 6,750 |
+| `abd_fem_cube_stack` floor† (60 × 100, W=16) | Transformer | 1,407,195 | 7,000 / 6,500 / 6,750 |
 | `robot_hand_grasp_apple`‡ (50 × 499, W=8) | MLP | 1,118,936 | 1,250 / 1,250 / 1,250 |
-| `robot_hand_grasp_apple`‡ (50 × 499, W=8) | RigidFormer | 630,604 | 1,250 / 1,250 / 1,500 |
+| `robot_hand_grasp_apple`‡ (50 × 499, W=8) | Transformer | 630,604 | 1,250 / 1,250 / 1,500 |
 | `bunny_cloth`§ (40 × 200, W=8) | MLP | 1,269,632 | 4,000 / 3,750 / 4,250 |
-| `bunny_cloth`§ (40 × 200, W=8) | RigidFormer | 630,860 | 2,750 / 1,750 / 2,250 |
+| `bunny_cloth`§ (40 × 200, W=8) | Transformer | 630,860 | 2,750 / 1,750 / 2,250 |
 
 The errors:
 
 | benchmark arm (episodes × frames, window) | backbone | 8f RMSE (mm) | 16f RMSE (mm) | 32f RMSE (mm) | 32f p95 (mm) |
 | --- | --- | ---: | ---: | ---: | ---: |
 | `kirchhoff_rod_bending` (60 × 150, W=8) | MLP | 5.60 ± 0.03 | 14.70 ± 0.10 | 28.58 ± 0.55 | 54.23 |
-| `kirchhoff_rod_bending` (60 × 150, W=8) | RigidFormer | **0.74 ± 0.20** | **1.88 ± 0.45** | **3.72 ± 0.73** | 6.42 |
+| `kirchhoff_rod_bending` (60 × 150, W=8) | Transformer | **0.74 ± 0.20** | **1.88 ± 0.45** | **3.72 ± 0.73** | 6.42 |
 | `abd_fem_cube_stack` base (60 × 100, W=16) | MLP | 13.13 ± 0.30 | 28.92 ± 0.46 | 68.42 ± 1.51 | 102.11 |
-| `abd_fem_cube_stack` base (60 × 100, W=16) | RigidFormer | **6.22 ± 0.19** | **14.60 ± 0.29** | **39.53 ± 0.62** | 59.51 |
+| `abd_fem_cube_stack` base (60 × 100, W=16) | Transformer | **6.22 ± 0.19** | **14.60 ± 0.29** | **39.53 ± 0.62** | 59.51 |
 | `abd_fem_cube_stack` floor† (60 × 100, W=16) | MLP | 13.32 ± 0.44 | 29.58 ± 0.80 | 69.30 ± 1.05 | 105.81 |
-| `abd_fem_cube_stack` floor† (60 × 100, W=16) | RigidFormer | **6.18 ± 0.17** | **14.46 ± 0.32** | **38.82 ± 0.94** | 58.12 |
+| `abd_fem_cube_stack` floor† (60 × 100, W=16) | Transformer | **6.18 ± 0.17** | **14.46 ± 0.32** | **38.82 ± 0.94** | 58.12 |
 | `robot_hand_grasp_apple`‡ (50 × 499, W=8) | MLP | 6.41 ± 0.77 | 20.35 ± 0.79 | 65.25 ± 0.20 | 47.17 |
-| `robot_hand_grasp_apple`‡ (50 × 499, W=8) | RigidFormer | 5.59 ± 0.09 | **19.15 ± 0.24** | **62.66 ± 0.66** | 44.89 |
+| `robot_hand_grasp_apple`‡ (50 × 499, W=8) | Transformer | 5.59 ± 0.09 | **19.15 ± 0.24** | **62.66 ± 0.66** | 44.89 |
 | `bunny_cloth`§ (40 × 200, W=8) | MLP | 16.62 ± 0.08 | 31.40 ± 0.34 | 66.37 ± 0.79 | 118.24 |
-| `bunny_cloth`§ (40 × 200, W=8) | RigidFormer | **14.03 ± 0.09** | **22.43 ± 0.22** | **38.70 ± 1.01** | 77.34 |
+| `bunny_cloth`§ (40 × 200, W=8) | Transformer | **14.03 ± 0.09** | **22.43 ± 0.22** | **38.70 ± 1.01** | 77.34 |
 
 *Mean ± sample standard deviation across seeds 7, 8, 9 on 1× A100-SXM4-40GB. Per-seed 8f / 32f test RMSE (mm):*
 
-- `kirchhoff_rod_bending`: MLP `5.58, 5.58, 5.63` / `29.07, 27.98, 28.68`; RigidFormer `0.64, 0.98, 0.62` / `3.13, 4.54, 3.48`.
-- `abd_fem_cube_stack` base: MLP `13.33, 12.78, 13.28` / `68.00, 67.17, 70.09`; RigidFormer `6.12, 6.09, 6.43` / `39.87, 38.82, 39.92`.
-- `abd_fem_cube_stack` floor: MLP `12.82, 13.64, 13.51` / `68.61, 70.51, 68.77`; RigidFormer `6.10, 6.38, 6.08` / `37.85, 39.72, 38.88`.
-- `robot_hand_grasp_apple`: MLP `5.97, 7.30, 5.95` / `65.45, 65.23, 65.06`; RigidFormer `5.57, 5.52, 5.70` / `62.43, 62.14, 63.41`.
-- `bunny_cloth`: MLP `16.56, 16.59, 16.72` / `66.38, 65.57, 67.16` (edge strain p99 `0.823, 0.861, 0.867`); RigidFormer
+- `kirchhoff_rod_bending`: MLP `5.58, 5.58, 5.63` / `29.07, 27.98, 28.68`; Transformer `0.64, 0.98, 0.62` / `3.13, 4.54, 3.48`.
+- `abd_fem_cube_stack` base: MLP `13.33, 12.78, 13.28` / `68.00, 67.17, 70.09`; Transformer `6.12, 6.09, 6.43` / `39.87, 38.82, 39.92`.
+- `abd_fem_cube_stack` floor: MLP `12.82, 13.64, 13.51` / `68.61, 70.51, 68.77`; Transformer `6.10, 6.38, 6.08` / `37.85, 39.72, 38.88`.
+- `robot_hand_grasp_apple`: MLP `5.97, 7.30, 5.95` / `65.45, 65.23, 65.06`; Transformer `5.57, 5.52, 5.70` / `62.43, 62.14, 63.41`.
+- `bunny_cloth`: MLP `16.56, 16.59, 16.72` / `66.38, 65.57, 67.16` (edge strain p99 `0.823, 0.861, 0.867`); Transformer
   `14.07, 14.08, 13.93` / `37.99, 39.85, 38.26` (edge strain p99 `0.484, 0.486, 0.503`).
 
 *† `abd_fem_cube_stack` base and floor-clearance arms were generated in separate CUDA `libuipc` sessions; CUDA parallel
 reductions are not bitwise identical across sessions (median 19.1 mm test-trajectory difference between the two
 datasets).*
 
-*MLP and RigidFormer share identical data within each arm, so cross-arm absolute differences are not compared directly.*
+*The MLP and the Transformer share identical data within each arm, so cross-arm absolute differences are not compared
+directly.*
 
 *‡ On `robot_hand_grasp_apple`, the 17 driven hand links are teacher-forced from the recorded trajectory during open-loop
 rollout; only the free apple's 12-DoF affine state is stepped autoregressively.*
@@ -496,10 +498,10 @@ giving a test-set encoding floor of 10.42 mm before dynamics prediction.*
 ### Short-budget comparison (4,000 max steps)
 
 An earlier 30-run sweep with `max_steps=4,000` (`T_max=4,000`) shows the same ordering on every arm; in that shorter
-budget all 15 MLP runs stopped early on the plateau rule while 10 of 15 RigidFormer runs hit the 4,000-step ceiling
+budget all 15 MLP runs stopped early on the plateau rule while 10 of 15 Transformer runs hit the 4,000-step ceiling
 while still improving, motivating the converged 12,000-step sweep above.
 
-| benchmark arm | MLP 8f / 16f / 32f (mm) | RigidFormer 8f / 16f / 32f (mm) |
+| benchmark arm | MLP 8f / 16f / 32f (mm) | Transformer 8f / 16f / 32f (mm) |
 |---|---|---|
 | `kirchhoff_rod_bending` | 5.63 / 14.63 / 28.00 | 0.64 / 1.57 / 2.95 |
 | `abd_fem_cube_stack` base | 13.00 / 28.69 / 66.72 | 7.24 / 16.54 / 43.54 |
@@ -518,7 +520,7 @@ models of the earlier runs on the same 1× A100-SXM4-40GB. Neither path is engin
 
 The five options of the new runs shorten the training step only and are not used here.
 
-| benchmark arm | `libuipc` 1-world (w/s; ms/f) | MLP 512-world (w/s) | RigidFormer 512-world (w/s) |
+| benchmark arm | `libuipc` 1-world (w/s; ms/f) | MLP 512-world (w/s) | Transformer 512-world (w/s) |
 |---|---:|---:|---:|
 | `kirchhoff_rod_bending` | 383.3 (2.61 ms/f) | 1,628,717 | 90,690 |
 | `abd_fem_cube_stack` base | 116.8 (8.56 ms/f) | 699,054 | 19,498 |
@@ -529,14 +531,16 @@ The five options of the new runs shorten the training step only and are not used
 *Mean throughput across seeds 7–9 from the converged 12,000-step runs (`bunny_cloth` timed `libuipc` data collection
 only; batched Patch-NDM rollout throughput was not logged in that script).*
 
-## Why RigidFormer helps here
+<a name="why-rigidformer-helps-here"></a>
+
+## Why the Transformer helps here
 
 - **Permutation-structured multi-body coupling:** on `kirchhoff_rod_bending` (48 rod vertices, 36 dynamic) and
   `abd_fem_cube_stack` (128 cubes in 8 alternating rigid/soft layers), each token carries the same local state schema
   and interacts through shared attention weights rather than memorizing fixed index-to-index couplings across a wide
   flattened input vector (`128 × 27 = 3,456` state coordinates for the cube stack).
 - **Local patch dynamics on thin cloth:** on `bunny_cloth`, compressing the 400-vertex mesh into 32 geodesic patches
-  (`shell_patches.py`) gives a 32-frame vertex RMSE of 37.97 mm for RigidFormer and 66.71 mm for the flat MLP.
+  (`shell_patches.py`) gives a 32-frame vertex RMSE of 37.97 mm for the Transformer and 66.71 mm for the flat MLP.
   The 99th percentile of edge strain is 0.50 and 0.83, respectively (seeds 10–15, each run at its own stop).
 - **Small gain when only one free body moves:** on `robot_hand_grasp_apple`, 17 of 18 bodies are teacher-forced hand
   links and only one rigid apple is integrated, so the open-loop gap narrows to −14.0% at 8 frames and −5.5% at 32
@@ -560,7 +564,7 @@ python benchmarks/libuipc/step1_data.py \
     --out-dir logs/libuipc/data/kirchhoff_rod_bending
 ```
 
-**2. Train an MLP and a RigidFormer with the same training step:**
+**2. Train an MLP and a Transformer with the same training step:**
 
 ```bash
 train_flags=(--steps 12000 --batch 128 --window 8 --seed 10
@@ -572,7 +576,7 @@ python benchmarks/libuipc/step1_train.py \
     --out-dir logs/libuipc/equal_time/kirchhoff_rod_bending/mlp_s10 \
     --net mlp --size 512 "${train_flags[@]}"
 
-# The RigidFormer is also evaluated at the time at which its MLP stopped:
+# The Transformer is also evaluated at the time at which its MLP stopped:
 python benchmarks/libuipc/step1_train.py \
     --data-dir logs/libuipc/data/kirchhoff_rod_bending \
     --out-dir logs/libuipc/equal_time/kirchhoff_rod_bending/rf_s10 \
@@ -589,7 +593,7 @@ python benchmarks/libuipc/step1_train.py \
 The MLP has `--size 512` on every scene. The other flags change with the scene. `bunny_cloth` has its own script,
 `step1_bunny_train.py`, in which `--max-steps 12000` takes the place of `--steps 12000`.
 
-| scene | both networks | RigidFormer |
+| scene | both networks | Transformer |
 |---|---|---|
 | `kirchhoff_rod_bending` | `--batch 128 --window 8` | `--size 128 --layers 3 --heads 4` |
 | `abd_fem_cube_stack`, base | `--batch 64 --window 16` | `--size 192 --layers 3 --heads 6` |

@@ -3,7 +3,8 @@
 The numbers behind the means of [Multiphysics contact world models (libuipc)](libuipc.md#equal-steps-and-equal-training-time):
 five scenes, seeds 10–15, 1× A100-PCIE-40GB per run. That page defines the readings, the training time and the one-time work.
 
-- Cells read MLP / RigidFormer. Errors are the open-loop position RMSE on the test episodes in mm.
+- Cells read MLP / Transformer; the latter is a Transformer-based network structure (i.e., RigidFormer,
+  [Dou et al., 2026](https://arxiv.org/abs/2605.09196)). Errors are the open-loop position RMSE on the test episodes in mm.
 - "none yet" means that the network has no evaluated checkpoint at that time.
 - The error to reach is the best 32-frame validation error of the pair's weaker network.
 

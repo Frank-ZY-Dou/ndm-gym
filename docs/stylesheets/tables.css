@@ -26,3 +26,178 @@
     padding: 0.5em 0.4em;
   }
 }
+
+/* On a narrow screen a table of short texts stays a table (docs/hooks.py marks it data-narrow="table"). Where such a
+   table needs it, docs/hooks.py gives the names in its headings a place to break (<wbr>), which counts on a narrow
+   screen only, so that a column of numbers need not be as wide as the name above it; a value stays on one line with
+   its spread (the marked <span>, further down). On the narrowest phones its cells have less space at their sides. */
+@media not screen and (max-width: 37.484375em) {
+  .md-typeset table[data-narrow="table"] th wbr {
+    display: none;
+  }
+}
+
+@media screen and (max-width: 21.234375em) {
+  .md-typeset table[data-narrow="table"]:not([class]) th,
+  .md-typeset table[data-narrow="table"]:not([class]) td {
+    padding: 0.5em 0.3em;
+  }
+}
+
+/* A table whose values stand apart from their spreads only because the narrowest phones need it: from the width that
+   docs/hooks.py names (data-whole-from, in px) a value stays on one line with its spread again. */
+@media screen and (min-width: 22.5em) and (max-width: 37.484375em) {
+  .md-typeset table[data-whole-from="360"]:not([class]) span[data-narrow="value"] {
+    white-space: nowrap;
+  }
+}
+
+@media screen and (min-width: 24.375em) and (max-width: 37.484375em) {
+  .md-typeset table[data-whole-from="390"]:not([class]) span[data-narrow="value"] {
+    white-space: nowrap;
+  }
+}
+
+/* Every other table (data-narrow="blocks") is shown there as blocks, one a row: the row's first cell, then every other
+   cell with its column's heading (data-label, from docs/hooks.py), at the size of the page's text. A column looks the
+   same in every block: its values stand under their heading, or, where docs/hooks.py finds the heading and all the
+   column's values short (data-narrow="beside"), beside it, behind a heading column of one width, so that these values
+   start at one place; there a heading that needs a second line takes it inside the heading column, and a value keeps
+   the lines it has. A column of numbers (data-narrow="line") has its heading at the left of a line and its number at
+   the line's right edge, or under the heading where the screen is too narrow for both. In both kinds of table a code
+   chip stays in one piece with the bracket or comma that touches it;
+   a long chip breaks where docs/hooks.py lets it (<wbr>, data-narrow).
+   (!important: the API pages' style sheet sets the display of its tables that way.) */
+@media screen and (max-width: 37.484375em) {
+  .md-typeset__table:has(> table[data-narrow="blocks"]) {
+    display: block !important;
+  }
+
+  .md-typeset table[data-narrow="blocks"]:not([class]) {
+    display: block !important;
+    overflow: visible;
+    font-size: 0.8rem;
+    border-width: 0 0 0.05rem;
+    border-radius: 0;
+  }
+
+  .md-typeset table[data-narrow="blocks"]:not([class]) thead,
+  .md-typeset table[data-narrow="blocks"]:not([class]) tbody,
+  .md-typeset table[data-narrow="blocks"]:not([class]) tr,
+  .md-typeset table[data-narrow="blocks"]:not([class]) td {
+    display: block;
+  }
+
+  /* the first column's heading stands once above the blocks; the other headings stand before their cells */
+  .md-typeset table[data-narrow="blocks"]:not([class]) th {
+    display: none;
+  }
+
+  .md-typeset table[data-narrow="blocks"]:not([class]) th:first-child:not(:empty) {
+    display: block;
+    padding: 0 0 0.5em;
+    color: var(--md-default-fg-color--light);
+    font-size: 0.7rem;
+    font-weight: 400;
+  }
+
+  .md-typeset table[data-narrow="blocks"]:not([class]) tbody tr {
+    padding: 0.7em 0 0.8em;
+    border-top: 0.05rem solid var(--md-typeset-table-color);
+  }
+
+  /* a row with nothing but its first cell is a heading among the blocks */
+  .md-typeset table[data-narrow="blocks"]:not([class]) tbody tr:not(:has(> td:not(:first-child):not(:empty))) {
+    padding-top: 1.6em;
+    font-size: 1.1em;
+  }
+
+  .md-typeset table[data-narrow="blocks"]:not([class]) td {
+    padding: 0;
+    border: 0;
+    text-align: left !important;
+  }
+
+  .md-typeset table[data-narrow="blocks"]:not([class]) td:empty {
+    display: none;
+  }
+
+  .md-typeset table[data-narrow="blocks"]:not([class]) td:first-child {
+    font-weight: 700;
+  }
+
+  /* a cell with its column's heading over the value: at most 24rem wide, so that on the wider of these screens a number
+     at the right edge stays near its heading */
+  .md-typeset table[data-narrow="blocks"]:not([class]) td[data-label] {
+    max-width: 24rem;
+    margin-top: 0.3em;
+  }
+
+  .md-typeset table[data-narrow="blocks"]:not([class]) td[data-label]::before {
+    display: block;
+    color: var(--md-default-fg-color--light);
+    font-size: 0.7rem;
+    content: attr(data-label);
+  }
+
+  /* a column of short values under a short heading: each value stands beside its heading; the headings' column is
+     6.2rem wide in every block of every table, so these values start at one place */
+  .md-typeset table[data-narrow="blocks"]:not([class]) td[data-label][data-narrow="beside"],
+  .md-typeset table[data-narrow="blocks"]:not([class]) td[data-label][data-narrow="line"] {
+    display: flex;
+    align-items: baseline;
+    column-gap: 0.8em;
+  }
+
+  .md-typeset table[data-narrow="blocks"]:not([class]) td[data-label][data-narrow="beside"]::before {
+    flex: 0 0 6.2rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .md-typeset table[data-narrow="blocks"]:not([class]) td[data-label][data-narrow="beside"] > div {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  /* a column of numbers: the heading at the left of a line and the number at its right edge where the block's line is
+     at least as wide as the column needs (--narrow-line, from docs/hooks.py: the heading, the gap and the column's
+     widest value); where the line is shorter, the number stands under its heading, at the same edge. One width decides
+     for a column, so it changes its form in all blocks at once, and with it the columns that share its width. For
+     that the number's flex basis is nothing on the wider line and a whole line on the shorter one (the factor: the
+     step between the two takes a twentieth of a pixel). The number's box is never narrower than its text
+     (fit-content), so with a type wider than the pages' the number goes under its heading and never over it */
+  .md-typeset table[data-narrow="blocks"]:not([class]) td[data-label][data-narrow="line"] {
+    flex-wrap: wrap;
+  }
+
+  .md-typeset table[data-narrow="blocks"]:not([class]) td[data-label][data-narrow="line"]::before {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .md-typeset table[data-narrow="blocks"]:not([class]) td[data-label][data-narrow="line"] > div {
+    flex: 1 0 clamp(0px, (var(--narrow-line, 0px) - 100%) * 9999, 100%);
+    min-width: fit-content;
+    max-width: 100%;
+    text-align: right;
+  }
+
+  /* a column set to the right (numbers) keeps its values at the right edge, beside its heading or under it */
+  .md-typeset table[data-narrow="blocks"]:not([class]) td[data-label][style*="right"] > div {
+    text-align: right;
+  }
+
+  .md-typeset table[data-narrow="blocks"]:not([class]) sub {
+    font-size: 0.7rem;
+  }
+
+  .md-typeset table[data-narrow]:not([class]) :not(pre) > code:not([data-narrow]):not([class]) {
+    white-space: nowrap;
+  }
+
+  .md-typeset table[data-narrow="table"]:not([class]) span[data-narrow="whole"] {
+    white-space: nowrap;
+  }
+}

@@ -20,8 +20,8 @@ MLP = _seeds((0.80, 0.81, 0.82), (2, 3, 4), (0.020, 0.021, 0.022))
 @pytest.mark.parametrize(
     "rf, verdict, better",
     [
-        (_seeds((0.90, 0.91, 0.92), (2, 3, 4), (0.020, 0.021, 0.022)), "RigidFormer better (return)", True),
-        (_seeds((0.80, 0.81, 0.82), (2, 3, 4), (0.030, 0.031, 0.032)), "RigidFormer worse (MPJPE-local (mm))", False),
+        (_seeds((0.90, 0.91, 0.92), (2, 3, 4), (0.020, 0.021, 0.022)), "Transformer better (return)", True),
+        (_seeds((0.80, 0.81, 0.82), (2, 3, 4), (0.030, 0.031, 0.032)), "Transformer worse (MPJPE-local (mm))", False),
         (_seeds((0.90, 0.91, 0.92), (2, 3, 4), (0.030, 0.031, 0.032)), "mixed", False),
         (_seeds((0.80, 0.82, 0.81), (3, 2, 4), (0.021, 0.020, 0.022)), "no significant difference", False),
     ],

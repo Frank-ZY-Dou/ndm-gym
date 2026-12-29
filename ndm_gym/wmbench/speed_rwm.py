@@ -31,8 +31,17 @@ holds the windows, whose states give the range of the check. Beside its time a r
 views included (counted in one more step after the timing), and how many of them this library's code asks for. In the authors' step that is
 one, which takes the step's setpoint.
 
-Run: ``python -m ndm_gym.wmbench.speed_rwm --rsl_rl_rwm rsl_rl_rwm --fresh --out speed_rwm.csv`` (their code also needs
-``pip install tensordict tensorboard``)
+--row times the same step at the sizes of another task (``ROWS``) and prints what docs/speed.md's table "RWM on four more tasks" holds: the
+milliseconds, their median, least and most, and the operators. Weights, states and actions are drawn: it needs no recording, no trained weights
+and no simulator. The second step that it times also moves, by the predicted velocities, what a policy needs in the room, with the operators of
+the step behind the table:
+
+- ``door``, ``transport``: the network predicts every position. The places in the room, the arm's slide and the six objects, are set by their
+  velocities (``move_places``);
+- ``stick``, ``quadrotor``: the network predicts no horizontal position and no heading. The pose lies beside it and is moved (``PoseBeside``).
+
+Run: ``python -m ndm_gym.wmbench.speed_rwm --rsl_rl_rwm rsl_rl_rwm --fresh --out speed_rwm.csv``; another task:
+``python -m ndm_gym.wmbench.speed_rwm --rsl_rl_rwm rsl_rl_rwm --row transport`` (their code also needs ``pip install tensordict tensorboard``)
 """
 
 from __future__ import annotations
@@ -40,9 +49,12 @@ from __future__ import annotations
 import argparse
 import hashlib
 import inspect
+import itertools
 import os
+import statistics
 import subprocess
 import sys
+from typing import NamedTuple
 
 import torch
 import torch.nn.functional as F
@@ -71,7 +83,9 @@ def parse_args(argv=None):
     p.add_argument("--replay", type=str, default=None, help="the recorded windows, as speed_pair's --replay")
     p.add_argument("--fresh", action="store_true", help="new weights instead of --checkpoint's and, without --replay, drawn states and setpoints")
     p.add_argument("--members", type=int, default=None, help="--fresh: ensemble members (default 5; a checkpoint has its own)")
-    p.add_argument("--num_envs", type=int, default=4096, help="imagined robots")
+    p.add_argument("--row", type=str, default=None, choices=ROWS, help="time another task's sizes instead, with drawn weights and states")
+    p.add_argument("--num_envs", type=int, default=None, help="imagined robots (default 4096); --row: worlds (default the table's)")
+    p.add_argument("--repeats", type=int, default=None, help="--row: timed runs (default 3); the median, the least and the most are printed")
     p.add_argument("--steps", type=int, default=200)
     p.add_argument("--warmup", type=int, default=20)
     p.add_argument("--warm_seconds", type=float, default=1.0, help="after --warmup, keep stepping this many seconds (wmbench/warm.py)")
@@ -79,10 +93,17 @@ def parse_args(argv=None):
     p.add_argument("--replay_len", type=int, default=32)
     p.add_argument("--replay_seed", type=int, default=0)
     p.add_argument("--device", type=str, default="cuda:0", help="cpu: for tests; its rows name no GPU")
-    p.add_argument("--out", type=str, required=True)
+    p.add_argument("--out", type=str, default=None, help="the file to which the G1's two rows are added; --row only prints")
     args = p.parse_args(argv)
-    if min(args.num_envs, args.steps, args.replay_windows, args.replay_len) < 1 or min(args.warmup, args.warm_seconds) < 0:
-        p.error("--num_envs, --steps, --replay_windows and --replay_len are positive, --warmup and --warm_seconds not negative")
+    if args.row is None and (args.out is None or args.repeats is not None):
+        p.error("without --row: --out is needed, and --repeats has no meaning (each of the two rows is one timed run)")
+    if args.row is not None and any(x is not None for x in (args.checkpoint, args.replay, args.out)):
+        p.error("--row draws its weights and states and only prints: not with --checkpoint, --replay or --out")
+    args.fresh, args.repeats = args.fresh or args.row is not None, 3 if args.repeats is None else args.repeats
+    if args.num_envs is None:
+        args.num_envs = 4096 if args.row is None else ROWS[args.row].worlds
+    if min(args.num_envs, args.steps, args.repeats, args.replay_windows, args.replay_len) < 1 or min(args.warmup, args.warm_seconds) < 0:
+        p.error("--num_envs, --steps, --repeats, --replay_windows and --replay_len are positive, --warmup and --warm_seconds not negative")
     if args.fresh == (args.checkpoint is not None):
         p.error("give --checkpoint (with --replay) or --fresh")
     if args.checkpoint is not None and (args.replay is None or args.members is not None):
@@ -176,17 +197,18 @@ def turn_between(a: torch.Tensor, b: torch.Tensor) -> torch.Tensor:
     return torch.eye(3, device=a.device, dtype=a.dtype) + K + K @ K / (1 + (a * b).sum(-1))[..., None, None]
 
 
-def advance_pose(p, R, v, w, down1, v1, w1) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+def advance_pose(p, R, v, w, down1, v1, w1, dt: float = CONTROL_DT, new: float = NEW) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
     """The root's position, rotation and linear velocity in the room after a control step. Before it: ``p``, ``R``, ``v`` in the room, the angular
-    velocity ``w`` seen from the root. After it, all seen from the root: gravity's direction, the linear and the angular velocity.
+    velocity ``w`` seen from the root. After it, all seen from the root: gravity's direction, the linear and the angular velocity. The step takes
+    ``dt`` seconds; ``new``: the new velocity's share.
 
     The angular velocities turn R; the smallest turn then gives it the predicted direction of gravity. So the tilt is the network's own prediction,
     and the velocities give only the heading. The position follows the linear velocities at the step's two ends."""
-    turned = R @ so3_exp(CONTROL_DT * (NEW * w1 + (1 - NEW) * w))
+    turned = R @ so3_exp(dt * (new * w1 + (1 - new) * w))
     up1 = -down1 / down1.norm(dim=-1, keepdim=True)
     R1 = turned @ turn_between(up1, turned[..., 2, :])  # the third row: the up axis seen from the root before the correction
     v1 = in_room(R1, v1)
-    return p + CONTROL_DT * (NEW * v1 + (1 - NEW) * v), R1, v1
+    return p + dt * (new * v1 + (1 - new) * v), R1, v1
 
 
 def placed(flat: torch.Tensor, context: torch.Tensor) -> tuple[torch.Tensor, ...]:
@@ -256,9 +278,9 @@ def state_only_task(robots: int, device: str, pose: bool = False):
     return PoseTask() if pose else StateOnlyTask()
 
 
-def build_dynamics(task, states: torch.Tensor, actions: torch.Tensor, members: int, weights: dict | None, device: str):
+def build_dynamics(task, states: torch.Tensor, actions: torch.Tensor, members: int, weights: dict | None, device: str, margin: float = MARGIN):
     """The authors' ``RecurrentDynamics`` with ``weights`` (None: new ones). Its replay holds the windows, one a column, written through its own
-    ``observe``: the step reads the states' range from it."""
+    ``observe``: the step reads the states' range from it, which it widens by ``margin`` for its check."""
     from rsl_rl.extensions.recurrent_dynamics import RecurrentDynamics, RecurrentWorldModel
     from tensordict import TensorDict
 
@@ -267,7 +289,7 @@ def build_dynamics(task, states: torch.Tensor, actions: torch.Tensor, members: i
     model = {"class_name": RecurrentWorldModel, "ensemble_size": members, **NETWORK}
     capacity = n * max(length, HISTORY + WINDOW)  # the smallest it takes
     dynamics = RecurrentDynamics(task, groups, states[:, 0], actions.shape[-1], model, history_length=HISTORY, window_length=WINDOW,
-                                 state_bound_margin=MARGIN, replay_buffer_capacity=capacity, device=device)  # fmt: skip
+                                 state_bound_margin=margin, replay_buffer_capacity=capacity, device=device)  # fmt: skip
     if weights is not None:
         dynamics.world_model.load_state_dict(weights, strict=True)
     dynamics.world_model.train()  # as MBPOPPO.train_mode leaves it for the updates and the imagination
@@ -281,11 +303,13 @@ def build_dynamics(task, states: torch.Tensor, actions: torch.Tensor, members: i
 
 
 class ImaginedSegments:
-    """The timed calls: ``restart(k)`` sets the start of segment k, ``step(j)`` is the authors' step with the window's setpoint j."""
+    """The timed calls: ``restart(k)`` sets the start of segment k, ``step(j)`` is the authors' step with the window's setpoint j. ``beside``: a
+    second part of the windows' first states, which the network does not read."""
 
-    def __init__(self, dynamics, states: torch.Tensor, actions: torch.Tensor, context: torch.Tensor, schedule: torch.Tensor) -> None:
+    def __init__(self, dynamics, states: torch.Tensor, actions: torch.Tensor, context: torch.Tensor, schedule: torch.Tensor,
+                 beside: torch.Tensor | None = None) -> None:  # fmt: skip
         self.dynamics, self.states, self.windows, self.context, self.schedule = dynamics, states[:, 0], actions, context, schedule
-        self.rollout = self.actions = None
+        self.beside, self.rollout, self.actions = beside, None, None
 
     def restart(self, k: int) -> None:
         from rsl_rl.extensions.recurrent_dynamics import RecurrentRolloutState
@@ -294,8 +318,9 @@ class ImaginedSegments:
         robots, model = len(sel), d.world_model
         self.actions = self.windows[sel].transpose(0, 1).contiguous()
         none = self.actions.new_zeros(robots, 0, 1)
+        beside = () if self.beside is None else (self.beside[sel],)
         self.rollout = RecurrentRolloutState(
-            state=tuple(part.contiguous() for part in d.task.representation.unflatten(self.states[sel])),
+            state=(*(part.contiguous() for part in d.task.representation.unflatten(self.states[sel])), *beside),
             goal=self.actions.new_zeros(robots, 1),
             context=self.context[sel],
             action_history=self.actions.new_zeros(robots, d.task.action_history_length, d.num_actions),
@@ -345,12 +370,165 @@ def describe(dynamics) -> str:
     w, heads, labels = dynamics.world_model, *("x".join(map(str, NETWORK[key])) for key in ("hidden_dims", "label_hidden_dims"))
     return (f"{sum(p.numel() for p in w.parameters()) / 1e6:.2f} M parameters state {len(w.state_mean)} actions {dynamics.num_actions} "
             f"labels {dynamics.task.num_labels} {NETWORK['rnn_type']} {w.rnn.num_layers}x{w.rnn.hidden_size} members {w.ensemble_size} "
-            f"heads {heads} label heads {labels} history {dynamics.history_length} margin {dynamics.state_bound_margin}")  # fmt: skip
+            f"heads {heads} label heads {labels if dynamics.task.num_labels else 'none'} history {dynamics.history_length} "
+            f"margin {dynamics.state_bound_margin}")  # fmt: skip
 
 
 def processor() -> str:
     with open("/proc/cpuinfo") as f:
         return next((ln.split(":", 1)[1].strip() for ln in f if ln.startswith("model name")), "unknown")
+
+
+class Row(NamedTuple):
+    """A task of --row: the sizes at which RWM was fitted to it.
+
+    Its state in the room is a vector: per free body the place (3) and the first two columns of the rotation, row by row (6); the joints'
+    positions; the velocities, a free body's six being its linear velocity in the room and its angular velocity seen from the body."""
+
+    worlds: int  # the table's
+    actions: int
+    bodies: int  # free ones
+    joints: int  # hinges and slides
+    dt: float  # a step, in seconds
+    substeps: int  # the simulator's steps in it
+    # Either the network predicts this vector, and the places in it are each a first column, their velocities' first column and how many;
+    places: tuple[tuple[int, int, int], ...] = ()
+    # or it predicts what is seen from the one free body: the parts and their widths.
+    seen: dict[str, int] | None = None
+
+    @property
+    def velocities(self) -> int:
+        """The first velocity's column."""
+        return 9 * self.bodies + self.joints
+
+    @property
+    def room(self) -> int:
+        """The numbers of the state in the room."""
+        return self.velocities + 6 * self.bodies + self.joints
+
+    @property
+    def state(self) -> int:
+        """The numbers of the network's state."""
+        return sum(self.seen.values()) if self.seen else self.room
+
+    @property
+    def new(self) -> float:
+        """The new velocity's share in a step's motion, by ``NEW``'s rule."""
+        return (self.substeps + 1) / (2 * self.substeps)
+
+
+ROWS = {
+    # an arm with a hand, a door and its latch: 30 joints, of which the first is the arm's slide on the world
+    "door": Row(worlds=16384, actions=28, bodies=0, joints=30, dt=0.01, substeps=5, places=((0, 30, 1),)),
+    # two arms with grippers and six objects; of the velocities the 18 joints' come first
+    "transport": Row(worlds=4096, actions=18, bodies=6, joints=18, dt=0.05, substeps=25, places=tuple((9 * i, 90 + 6 * i, 3) for i in range(6))),
+    # one free body, whose velocities come first
+    "stick": Row(worlds=4096, actions=41, bodies=1, joints=41, dt=0.01, substeps=5,
+                 seen={"height": 1, "down": 3, "joints": 41, "velocity": 3, "rates": 3, "joint_velocities": 41}),
+    "quadrotor": Row(worlds=4096, actions=4, bodies=1, joints=0, dt=0.01, substeps=4,
+                     seen={"down": 3, "joints": 0, "velocity": 3, "rates": 3, "joint_velocities": 0}),
+}  # fmt: skip
+ROW_MARGIN = 0.5  # the check's margin in these fits: the authors' offline G1 example's
+
+
+def move_places(row: Row, old: torch.Tensor, new: torch.Tensor) -> torch.Tensor:
+    """The predicted state ``new``, each of its places in the room set by its velocities at the step's two ends; ``old``: the state before."""
+    state, dt, share = new.clone(), row.dt, row.new
+    for place, velocity, n in row.places:
+        p, v = slice(place, place + n), slice(velocity, velocity + n)
+        state[..., p] = old[..., p] + dt * (share * new[..., v] + (1 - share) * old[..., v])
+    return state
+
+
+def mat_from_columns(x: torch.Tensor) -> torch.Tensor:
+    """``mat_from_6d`` by plain divisions, as in the table's step: the guard against a column of zeros would add four operators."""
+    columns = x.unflatten(-1, (3, 2))
+    a, b = columns[..., 0], columns[..., 1]
+    a = a / a.norm(dim=-1, keepdim=True)
+    b = b - (a * b).sum(-1, keepdim=True) * a
+    b = b / b.norm(dim=-1, keepdim=True)
+    return torch.stack((a, b, torch.cross(a, b, dim=-1)), -1)
+
+
+class PoseBeside:
+    """A row whose network reads and predicts what is seen from the free body: gravity's direction (``down``), the body's linear velocity and its
+    ``rates``, the joints and, over a floor, the height. The body's pose is in the state in the room, which lies beside these numbers."""
+
+    def __init__(self, row: Row, device: str) -> None:
+        ends = itertools.accumulate(row.seen.values())
+        self.row, self.at = row, {name: slice(end - n, end) for (name, n), end in zip(row.seen.items(), ends)}
+        self.joints = torch.arange(row.velocities + 6, row.room, device=device)  # the joints' velocities in the state in the room
+
+    def body(self, room: torch.Tensor) -> tuple[torch.Tensor, ...]:
+        """The body's place, rotation, linear velocity in the room and rates."""
+        v = self.row.velocities
+        return room[..., :3], mat_from_columns(room[..., 3:9]), room[..., v : v + 3], room[..., v + 3 : v + 6]
+
+    def read(self, room: torch.Tensor) -> torch.Tensor:
+        """The network's numbers of a state in the room."""
+        p, R, v, w = self.body(room)
+        parts = {"height": p[..., 2:], "down": -R[..., 2, :], "joints": room[..., 9 : self.row.velocities], "velocity": in_room(R.mT, v), "rates": w,
+                 "joint_velocities": room[..., self.joints]}  # fmt: skip
+        return torch.cat([parts[name] for name in self.at], -1)
+
+    def move(self, room: torch.Tensor, new: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        """One step on from ``room`` by the network's prediction ``new``: the numbers with which the network goes on, its own but for the height,
+        which is the moved place's; and the state in the room."""
+        got, v = {name: new[..., columns] for name, columns in self.at.items()}, self.row.velocities
+        p, R, linear = advance_pose(*self.body(room), got["down"], got["velocity"], got["rates"], self.row.dt, self.row.new)
+        pose = {"place": p[..., :2], "height": p[..., 2:], "heading": R[..., 0, :]}  # the table's step takes all three; at most the height is read
+        fed = got | {name: x for name, x in pose.items() if name in got}
+        turn, velocities = R[..., :2].flatten(-2), torch.cat((linear, got["rates"]), -1)
+        after = torch.cat((p, turn, got["joints"], new.new_empty(*new.shape[:-1], 6 + len(self.joints))), -1)
+        after[..., v : v + 6] = velocities
+        after[..., self.joints] = got["joint_velocities"]
+        return torch.cat([fed[name] for name in self.at], -1), after
+
+
+def draw_windows(row: Row, args) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    """``load_windows`` for a row, always drawn: the network's states, the actions and, in place of the context, the first states in the room."""
+    n, length, g = args.replay_windows, args.replay_len, torch.Generator().manual_seed(args.replay_seed)
+    room, actions = (torch.randn(size, generator=g).to(args.device) for size in ((n, length + 1, row.room), (n, length, row.actions)))
+    return PoseBeside(row, args.device).read(room) if row.seen else room, actions, room[:, 0]
+
+
+def row_task(row: Row, worlds: int, device: str, moved: bool):
+    """``state_only_task`` at a row's sizes and without a label. ``moved``: the places or the pose are moved too. The pose is handed on in a second
+    part of the state, which the network does not read."""
+    from rsl_rl.env.differentiable_task import EuclideanStateRepresentation
+
+    task = state_only_task(worlds, device)
+    task.representation, task.num_labels = EuclideanStateRepresentation(row.state), 0
+    if moved and row.seen:
+        beside = PoseBeside(row, device)
+        task.post_dynamics = lambda state, new, labels, actions, context: beside.move(state[1], new[0])
+    elif moved:
+        task.post_dynamics = lambda state, new, labels, actions, context: (move_places(row, state[0], new[0]),)
+    return task
+
+
+def time_row(args, code: str) -> None:
+    """--row: prints both steps of a task, each with its milliseconds and its operators, and then what was timed. Every timed run has a warm-up of
+    its own."""
+    row, dev, cuda = ROWS[args.row], args.device, args.device.startswith("cuda")
+    states, actions, room = draw_windows(row, args)
+    lengths = segment_lengths(args.steps, args.replay_len)
+    schedule = replay_schedule(args.replay_windows, args.num_envs, len(lengths), dev)
+    sync = torch.cuda.synchronize if cuda else lambda: None
+    for moved in (False, True):
+        torch.manual_seed(0)  # for both steps the same new weights and the same choice of members
+        dynamics = build_dynamics(row_task(row, args.num_envs, dev, moved), states, actions, args.members, None, dev, ROW_MARGIN)
+        calls = ImaginedSegments(dynamics, states, actions, actions.new_zeros(len(actions), 0), schedule, room if moved and row.seen else None)
+        ms = [1e3 * time_segments(calls, lengths, args.warmup, args.warm_seconds, sync) / args.steps for _ in range(args.repeats)]
+        operators, ours = count_operators(calls)
+        what = "the authors' step" if not moved else "the pose moved too" if row.seen else "the places moved too"
+        print(f"[speed_rwm] {args.row}, {args.num_envs} worlds, {what}: {statistics.median(ms):.3f} ms per step ({min(ms):.3f} to {max(ms):.3f}), "
+              f"{operators} PyTorch operations, {ours} of them this library's", flush=True)  # fmt: skip
+    b, gpu = torch.backends, torch.cuda.get_device_name() if cuda else "none"
+    print(f"[speed_rwm] median (least to most) of {args.repeats} timed runs of {args.steps} steps | RWM v2.0 {describe(dynamics)} | authors' step "
+          f"{code} eager tf32 matmul {b.cuda.matmul.allow_tf32} cudnn {b.cudnn.allow_tf32} | new weights (seed 0) | windows drawn: "
+          f"{args.replay_windows} of {args.replay_len} steps (seed {args.replay_seed}), segments {lengths}, restarts untimed | warm "
+          f"{args.warm_seconds:g} s | GPU {gpu} | torch {torch.__version__} | {processor()}", flush=True)  # fmt: skip
 
 
 def main(argv=None):
@@ -359,6 +537,8 @@ def main(argv=None):
     if cuda and torch.device(dev).index is not None:
         torch.cuda.set_device(dev)  # the waits, the peak of the memory, the card's name and its driver are those of the current device
     code = authors_code(args.rsl_rl_rwm)
+    if args.row is not None:
+        return time_row(args, code)
     weights, members, source = None, args.members, "new weights (seed 0)"
     if args.checkpoint is not None:
         weights, members, digest = load_weights(args.checkpoint)

@@ -16,8 +16,9 @@ over `--horizon` imagined steps (paper §3, Eq. 1-3).
 ## World model
 
 The increment model ([`increment.py`](../../ndm_gym/worldmodels/increment.py)) predicts frame-local increments of every state component, the positions directly, without
-integrating velocities. It is fit on a normalized frame-local state error. It takes an MLP or a RigidFormer backbone ([World models](../world_models.md)).
-BlinkMimic's semi-implicit variant is `--wm_structured` ([BlinkMimic](../blinkmimic.md#2-how-the-methods-relate)).
+integrating velocities. It is fit on a normalized frame-local state error. It takes an MLP backbone or a Transformer-based network structure (i.e., RigidFormer,
+[Dou et al., 2026](https://arxiv.org/abs/2605.09196); [World models](../world_models.md)). BlinkMimic's semi-implicit variant is `--wm_structured`
+([BlinkMimic](../blinkmimic.md#2-how-the-methods-relate)).
 
 ## Options
 

@@ -2,15 +2,17 @@
 
 One policy on the G1 tracks all 40 LAFAN1 clips, retargeted to the robot; training and evaluation use all 40.
 
-**SuperTrack has the lower pose error and SuperMimic the higher return, with either world model.**
+**SuperTrack has the lower pose error and SuperMimic the higher return, with either world model.** The two world models
+are an MLP and a Transformer-based network structure (i.e., RigidFormer,
+[Dou et al., 2026](https://arxiv.org/abs/2605.09196); the suffix -RF).
 
 | goal | configuration | result |
 |---|---|---|
 | lowest pose error | `lafan1-supertrack-accurate` | 10.8 ± 0.2 mm |
 | highest return | `lafan1-supermimic-accurate` | 0.913 ± 0.002 |
-| lowest pose error, RigidFormer | `lafan1-supertrack-rf-accurate` | 11.4 ± 0.1 mm |
-| highest return, RigidFormer | `lafan1-supermimic-rf-accurate` | 0.904 ± 0.002 |
-| fewest failed clips under pushes, RigidFormer | `lafan1-supermimic-rf-accurate` | 3.0 and 12.3 of 40 |
+| lowest pose error, Transformer | `lafan1-supertrack-rf-accurate` | 11.4 ± 0.1 mm |
+| highest return, Transformer | `lafan1-supermimic-rf-accurate` | 0.904 ± 0.002 |
+| fewest failed clips under pushes, Transformer | `lafan1-supermimic-rf-accurate` | 3.0 and 12.3 of 40 |
 | fastest, one GPU | `lafan1-supertrack-fast`, `lafan1-supermimic-fast` | 4.13 ± 0.18 and 3.52 ± 0.30 min |
 | fastest, four GPUs | `lafan1-supertrack-fast-4gpu`, `lafan1-supermimic-fast-4gpu` | 1.47 ± 0.05 and 1.42 ± 0.09 min |
 
@@ -30,7 +32,7 @@ MPJPE-local.
 **In short:** SuperTrack has the lower pose error (10.8 against 16.4 mm) and SuperMimic the higher return (0.913 against
 0.899), both with the MLP.
 
-With the RigidFormer the order is the same (11.4 against 17.4 mm, 0.904 against 0.890); in the same 3 h it runs 70 and
+With the Transformer the order is the same (11.4 against 17.4 mm, 0.904 against 0.890); in the same 3 h it runs 70 and
 39 % of the MLP's iterations and scores 0.009 below it in return (the table below). Under 2 m/s pushes SuperTrack-RF
 fails fewer clips than SuperTrack's MLP (14.7 against 21.7 of 40) and is level with SuperMimic-RF.
 
@@ -101,12 +103,14 @@ range (mean ± standard deviation) overlaps no other.
 - **What the numbers say:** they describe these implementations at these budgets on the training clips. They do not rank the
   algorithms. A failed clip's pose and joint-angle errors are means up to the failure.
 
-### The RigidFormer beside the MLP
+<a name="the-rigidformer-beside-the-mlp"></a>
 
-RigidFormer: the small RigidFormer's configurations, 3 h each on one A100 40GB SXM4, seeds 12-14, beside the MLP's; the four
+### The Transformer beside the MLP
+
+Transformer: the small Transformer's configurations, 3 h each on one A100 40GB SXM4, seeds 12-14, beside the MLP's; the four
 ran at once on one node ([how they were chosen](../../benchmarks/g1_lafan1_tracking/results.md#the-four-accurate-configurations-seeds-12-14)).
 
-Each algorithm's MLP stands beside its RigidFormer. **Bold**: the better value, where the two ranges
+Each algorithm's MLP stands beside its Transformer. **Bold**: the better value, where the two ranges
 (mean ± standard deviation) do not overlap.
 
 | 3 h, seeds 12-14 | SuperTrack, MLP | SuperTrack-RF | SuperMimic, MLP | SuperMimic-RF |
@@ -119,7 +123,7 @@ Each algorithm's MLP stands beside its RigidFormer. **Bold**: the better value, 
 | failed clips under root pushes of 2 m/s every 2 s | 21.7 ± 0.6 | **14.7 ± 2.3** | 11.7 ± 1.5 | 12.3 ± 2.9 |
 | iterations in 3 h | 63,284-63,381 | 44,142-44,346 | 66,912-66,946 | 26,168-26,282 |
 
-RigidFormer minus MLP (Welch 95% intervals): return -0.009 [-0.016, -0.002] (SuperTrack) and -0.009 [-0.014, -0.004]
+Transformer minus MLP (Welch 95% intervals): return -0.009 [-0.016, -0.002] (SuperTrack) and -0.009 [-0.014, -0.004]
 (SuperMimic); MPJPE +0.6 mm [+0.2, +0.9] and +1.0 mm [+0.4, +1.6]. SuperTrack-RF's joint angle is level with its MLP's
 (-0.01° [-0.15, +0.13]).
 
@@ -154,8 +158,8 @@ LAFAN1).
 ## Clips
 
 <!-- videos:begin -->
-<p align="center"><img src="https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/final/grid.webp" alt="SuperTrack tracking six LAFAN1 clips, with the MLP world model and with the RigidFormer" width="773"/></p>
-<p align="center"><i>SuperTrack: MLP, the tuning rounds' configuration, seed 2; RigidFormer, every speed option, seed 8 (12,677 iterations).<br>3 h checkpoints on an A100; one clip per motion category, its 10 s with the most motion. Blue ghost: the reference.</i></p>
+<p align="center"><img src="https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/final/grid.webp" alt="SuperTrack tracking six LAFAN1 clips, with the MLP world model and with the Transformer" width="773"/></p>
+<p align="center"><i>SuperTrack: MLP, the tuning rounds' configuration, seed 2; Transformer, every speed option, seed 8 (12,677 iterations).<br>3 h checkpoints on an A100; one clip per motion category, its 10 s with the most motion. Blue ghost: the reference.</i></p>
 <!-- videos:end -->
 <p align="center"><sub>Renders of LAFAN1 motions (© 2018 Ubisoft Entertainment; CC BY-NC-ND 4.0; <a href="https://github.com/ubisoft/ubisoft-laforge-animation-dataset">https://github.com/ubisoft/ubisoft-laforge-animation-dataset</a>), retargeted to the G1 (LAFAN1 Retargeting Dataset), resampled, cut to 10 s and rendered. For non-commercial illustration only; not covered by this repository's MIT license (see <a href="https://github.com/Frank-ZY-Dou/ndm-gym/blob/main/NOTICE">NOTICE</a>).</sub></p>
 
@@ -173,7 +177,7 @@ ndm-eval --run_dir logs/st --watch
 H3="--max_hours 3 --iterations 1000000 --ckpt_every 2000 --lr_decay_hours 3"
 ndm-train --config lafan1-supertrack-fast $H3                      # --config lafan1-supertrack-accurate, about 63,320 iterations in 3 h
 ndm-train --config lafan1-supermimic-fast --action_noise 0.1 $H3   # --config lafan1-supermimic-accurate, about 66,930
-# the RigidFormer world model: the small RigidFormer's configurations, 3 h with the cosine over the 3 h (ndm-train --config list prints them)
+# the Transformer world model: the small Transformer's configurations, 3 h with the cosine over the 3 h (ndm-train --config list prints them)
 ndm-train --config lafan1-supertrack-rf-accurate                  # about 44,260 iterations in 3 h
 ndm-train --config lafan1-supermimic-rf-accurate                  # about 26,230
 ```
@@ -192,6 +196,6 @@ file (one name per line); `--motion_dir` reads another directory of retargeted C
 Records: [`results.md`](../../benchmarks/g1_lafan1_tracking/results.md),
 [ablations](../../benchmarks/g1_lafan1_tracking/ablations.md). The world models as the simulator, timed beside Steel and
 MuJoCo Warp: [results](../../benchmarks/steel/results.md). Training on Steel in MuJoCo Warp's place:
-[results](../../benchmarks/steel/results.md#training-on-steel). On clips not seen in training, MLP and RigidFormer show no
-significant difference for either algorithm (3 h, seeds 7-9):
+[results](../../benchmarks/steel/results.md#training-on-steel). On clips not seen in training, the MLP and the
+Transformer show no significant difference for either algorithm (3 h, seeds 7-9):
 [every seed](../../benchmarks/g1_lafan1_tracking/results.md#unseen-motions-the-four-accurate-configurations-at-3-h).

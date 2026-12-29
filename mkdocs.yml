@@ -13,6 +13,7 @@ docs_dir: docs
 # not pages of the site: the README's media, the docs' build files
 exclude_docs: |
   media/
+  !media/wuji_reorientation/reorientation.webp
   requirements.txt
   hooks.py
   __pycache__/
@@ -99,7 +100,7 @@ nav:
       - Speed: speed.md
       - Leaderboard: leaderboard.md
       - Recommended settings: settings.md
-      - RigidFormer or MLP: rigidformer_and_mlp.md
+      - Transformer or MLP: rigidformer_and_mlp.md
       - Key findings: findings.md
       - Ablations on LAFAN1: ablations.md
       - Drift over long rollouts: drift.md
@@ -128,6 +129,7 @@ nav:
           - Hand-object tracking: tasks/hand.md
           - Adroit Door: tasks/adroit_door.md
           - Adroit Pen, Hammer, Relocate: tasks/adroit_suite.md
+          - Wuji Hand 2 cube reorientation: tasks/wuji_reorientation.md
           - Wuji Hand piano: tasks/wuji_piano.md
       - Arms:
           - robomimic's demonstrations: tasks/robomimic.md
@@ -160,7 +162,7 @@ nav:
           - NablaPO: algorithms/nablapo.md
   - World models:
       - world_models.md
-      - RigidFormer: rigidformer_backbone.md
+      - Transformer: rigidformer_backbone.md
   - Simulators: simulators.md
   - Coverage: coverage.md
   - API:

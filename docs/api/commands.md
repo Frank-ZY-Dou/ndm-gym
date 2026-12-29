@@ -78,3 +78,11 @@ definitions import without it.
 ::: ndm_gym.evaluate_humanoid
     options:
       members: [main]
+
+::: ndm_gym.train_wuji_reorientation
+    options:
+      members: [main, parse_args]
+
+::: ndm_gym.evaluate_wuji_reorientation
+    options:
+      members: [main, parse_args, score]

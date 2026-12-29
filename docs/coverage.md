@@ -10,6 +10,7 @@ this repository yet.
 |---|---|---|
 | SuperTrack | [paper](https://doi.org/10.1145/3478513.3480527) | implemented |
 | SuperMimic | [HybridRobotics/supermimic](https://github.com/HybridRobotics/supermimic) | implemented |
+| Dex-Supermimic | [CumulusAlpha/Dex-Supermimic](https://github.com/CumulusAlpha/Dex-Supermimic) | its palm-frame state, contact predictions and training configuration, on which the cube reorientation's world model draws ([contributed](https://github.com/Frank-ZY-Dou/ndm-gym/pull/24)) |
 | BlinkMimic | [fuyichen0725/blinkmimic](https://github.com/fuyichen0725/blinkmimic) | its recipe as options |
 | InstantTrack | [Huy-Quang-Dao/instantTrack](https://github.com/Huy-Quang-Dao/instantTrack) | BlinkMimic's base |
 | XMimic | [nico-bohlinger/xmimic](https://github.com/nico-bohlinger/xmimic) | its changes as options; its own code timed |
@@ -52,6 +53,7 @@ this repository yet.
 | NablaEngine | [sailab-ai/NablaEngine](https://github.com/sailab-ai/NablaEngine) | differentiable simulator in the speed comparison |
 | Genesis | [Genesis-Embodied-AI/genesis-world](https://github.com/Genesis-Embodied-AI/genesis-world) | timed beside the differentiable simulators; Eden's simulator *(ongoing)* |
 | SPlisHSPlasH | [InteractiveComputerGraphics/SPlisHSPlasH](https://github.com/InteractiveComputerGraphics/SPlisHSPlasH) | fluid ground truth for CFC *(ongoing)* |
+| Wuji-MJLab | [wuji-technology/wuji-mjlab](https://github.com/wuji-technology/wuji-mjlab/tree/v2026.9.27), release v2026.9.27 | the scene, success test and official evaluator of the cube reorientation ([contributed](https://github.com/Frank-ZY-Dou/ndm-gym/pull/24)) |
 | robosuite | [ARISE-Initiative/robosuite](https://github.com/ARISE-Initiative/robosuite), [paper](https://arxiv.org/abs/2009.12293) | the scenes, assets and success tests of robomimic's tasks (v1.5.0; robosuite itself not imported) |
 
 ## Data
@@ -91,6 +93,7 @@ this repository yet.
 | Inspire hand | dexterous hand | [facebookresearch/spider](https://github.com/facebookresearch/spider) | hand-object tracking |
 | Wuji Hand 1, Wuji Hand 2.2 | dexterous hands | [openrobokit/robokit](https://github.com/openrobokit/robokit) | hand-object tracking with our own retargets, RoboKit's cube *(ongoing)* |
 | Wuji Hand 2 (Beta 2) | dexterous hand, two floating | [wuji-technology/wuji-description](https://github.com/wuji-technology/wuji-description/tree/v2026.9.11/hand2/hand2_beta2), release v2026.9.11 | piano playing, Eden's *Ode to Joy* ([contributed](https://github.com/Frank-ZY-Dou/ndm-gym/pull/9)) |
+| Wuji Hand 2 (right) | dexterous hand, 20 joints, fixed wrist | [wuji-technology/wuji-mjlab](https://github.com/wuji-technology/wuji-mjlab/tree/v2026.9.27), release v2026.9.27 | in-hand cube reorientation ([contributed](https://github.com/Frank-ZY-Dou/ndm-gym/pull/24)) |
 | RoboPianist's keyboard | 88 passive keys | [google-research/robopianist](https://github.com/google-research/robopianist), through [Eden's assets](https://huggingface.co/datasets/Kashu7100/eden_assets) | piano playing |
 | Sharpa hand | dexterous hand | [openrobokit/robokit](https://github.com/openrobokit/robokit) | RoboKit's pen *(ongoing)* |
 | Adroit hand | dexterous hand, 24-30 actuators by task | [Farama-Foundation/Gymnasium-Robotics](https://github.com/Farama-Foundation/Gymnasium-Robotics) | door opening ([contributed](https://github.com/Frank-ZY-Dou/ndm-gym/pull/3)); pen turning, hammering and ball relocation ([contributed](https://github.com/Frank-ZY-Dou/ndm-gym/pull/11)); from DAPG demonstrations |
