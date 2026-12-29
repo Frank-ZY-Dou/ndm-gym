@@ -317,7 +317,9 @@ def narrow_tables(html: str) -> str:
     match of a pattern of ``ALIKE`` is replaced by that pattern's mark (``family``) are a family: columns that differ
     in a run of digits ("8 frames", "16 frames"), in a method's name (the two algorithms' columns) or in a network's
     name. A family shares one width, that of its widest heading and its widest value, so its numbers stand on their
-    headings' lines together or under them together. Of the other columns, one whose heading
+    headings' lines together or under them together. A table's two columns of numbers, where it has no third, share
+    the larger of their two widths in the same way, family or not: a reader sets them against each other in every
+    block. Of the other columns, one whose heading
     fits the heading column (``heading_fits``: at most ``BLOCK_LINES`` lines of ``BLOCK_LABEL`` characters) and whose
     every value is short (``stands_beside``: its own lines, at most ``BLOCK_LINES``, of at most ``BLOCK_VALUE``
     characters, ``BLOCK_BOX`` less inside a folded section) gets ``data-narrow="beside"`` on its cells, and each value
@@ -369,6 +371,9 @@ def narrow_tables(html: str) -> str:
                 head, value = widest.get(kin[k], (0.0, 0.0))
                 widest[kin[k]] = max(head, BLOCK_SMALL * advance(unescape(label))), max([value, *sum(widths[k], [])])
         need = [math.ceil((sum(widest[kin[k]]) + BLOCK_GAP) * 100 - 1e-7) / 100 if line[k] else 0.0 for k in range(len(labels))]  # rounded up
+        pair = [k for k in range(len(labels)) if line[k]]
+        if len(pair) == 2:  # the table's only two columns of numbers: the larger of their two widths for both
+            need[pair[0]] = need[pair[1]] = max(need[pair[0]], need[pair[1]])
         beside = [not line[k] and heading_fits(unescape(label)) and short[k] for k, label in enumerate(labels)]
         labels = [AFTER.sub(JOINER, label) if beside[k] else label for k, label in enumerate(labels)]
 

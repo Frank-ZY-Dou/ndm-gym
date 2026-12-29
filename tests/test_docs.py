@@ -743,7 +743,8 @@ def test_a_number_stands_on_its_headings_line_where_the_screen_is_wide_enough():
     heading's line, the heading at the left and the number at the right edge: docs/hooks.py writes it on every cell of the column,
     and the style sheet puts the number under its heading where a block's line is shorter. So a column changes in all its blocks at
     one width of the screen. Columns of one family (their headings differ in a run of digits, in a method's name or in a network's)
-    share one width and change together. Any other column follows the rule of the test before. The numbers are worked by hand. A
+    share one width and change together, and so do a table's two columns of numbers where it has no third: both carry the larger
+    of their two widths. Any other column follows the rule of the test before. The numbers are worked by hand. A
     width is the sum of its characters' advances in the pages' type (ROBOTO above; a character not listed there counts a whole em).
     On a phone the blocks' type is 0.8 rem and the headings' 0.7 rem, 0.875 of it, as is a value's small type (<sub>); the gap
     between a heading and its number is 0.8 em of the blocks' type; bold type counts 1.05 times as wide. A column needs its
@@ -816,9 +817,10 @@ def test_a_number_stands_on_its_headings_line_where_the_screen_is_wide_enough():
     # its own width ("time", 0.33 + 0.25 + 0.88 + 0.53 = 1.99 em, and two digits: 1.74125 + 0.8 + 1.14 = 3.68125)
     frames = cells(["a", "time", "8 frames", "16 frames", "32 frames"], ["x", "22", "1", "22", "1"], ["y", "1", "22", "1", "333"], right=(1, 2, 3, 4))
     assert frames == [(h, "line", w) for _ in "xy" for h, w in (("time", "3.69"), ("8 frames", "6.50"), ("16 frames", "6.50"), ("32 frames", "6.50"))]
-    # alone, "8 frames" would need 3.49125 + 0.8 + two digits (1.14) = 5.43125
+    # alone, "8 frames" would need 3.49125 + 0.8 + two digits (1.14) = 5.43125; "time" beside it is then the table's only other
+    # column of numbers and carries the same width (see below)
     alone = cells(["a", "time", "8 frames", "d", "e"], ["x", "22", "1", "2", "3"], ["y", "1", "22", "1", "333"], right=(1, 2))
-    assert alone[1] == ("8 frames", "line", "5.44") and len(alone) == 8
+    assert alone[:2] == [("time", "line", "5.44"), ("8 frames", "line", "5.44")] and len(alone) == 8
     # a method's name: "SuperTrack" is 5.13 em and "SuperMimic" 5.39, which is 4.71625 of the blocks'; with the wider value, 0.25
     # (1.98), both need 4.71625 + 0.8 + 1.98 = 7.49625. A third method beside the two ("RWM", 2.39 em) joins them; a column that
     # names no method ("b") does not
@@ -839,8 +841,8 @@ def test_a_number_stands_on_its_headings_line_where_the_screen_is_wide_enough():
     # a heading's text counts, not its source: a long dash and a short one, written as entities, differ ("x" and a space, 0.75 em,
     # with the long dash, 0.79, are 1.54 em and need 1.3475 + 0.8 + 0.57 = 2.7175; with the short one, 0.66, and two digits
     # 1.23375 + 0.8 + 1.14 = 3.17375)
-    dashes = cells(["a", "x &#8212;", "x &#8211;", "d", "e"], ["x", "1", "22", "3", "4"], right=(1, 2))
-    assert dashes[:2] == [("x &#8212;", "line", "2.72"), ("x &#8211;", "line", "3.18")]
+    dashes = cells(["a", "x &#8212;", "x &#8211;", "b", "e"], ["x", "1", "22", "2", "4"], right=(1, 2, 3))
+    assert dashes[:3] == [("x &#8212;", "line", "2.72"), ("x &#8211;", "line", "3.18"), ("b", "line", "1.87")]
     # only columns of numbers are of a family: a sibling set to the left or holding a chip follows the other rule, and the others
     # share without it (the heading "16 frames", 3.99, and one digit: 5.36)
     mixed = cells(["a", "8 frames", "16 frames", "32 frames", "e"], ["x", "1", "2", "<code>333</code>", "4"], right=(1, 2, 3))
@@ -853,6 +855,21 @@ def test_a_number_stands_on_its_headings_line_where_the_screen_is_wide_enough():
     one += "<td>1</td>\n<td>2</td>\n<td>3</td>\n</tr>\n</tbody>\n</table>"
     both = hooks.narrow_tables(one.format(style, "8 frames", "1") + one.format(style, "16 frames", "333"))
     assert re.findall(r"--narrow-line: ([\d.]+)em", both) == ["4.87", "6.50"]  # 3.49125 + 0.8 + 0.57; 3.99 + 0.8 + 1.71
+
+    # a table's two columns of numbers, where it has no third, carry the larger of their two widths, family or not. A long heading
+    # over a short value (8.75 + 0.8 + one digit, 0.57 = 10.12) beside a short heading over a long value (0.49875 + 0.8 + 11 digits,
+    # 6.27 = 7.56875): 10.12 for both, whichever stands first. It is the larger of the two and not, as in a family, the widest
+    # heading with the widest value (8.75 + 0.8 + 6.27 = 15.82)
+    two = cells(["a", twenty, "b", "d", "e"], ["x", "2", "0" * 11, "3", "4"], right=(1, 2))
+    assert two == [(twenty, "line", "10.12"), ("b", "line", "10.12"), ("d", "beside", ""), ("e", "beside", "")]
+    turned = cells(["a", "b", twenty, "d", "e"], ["x", "0" * 11, "2", "3", "4"], right=(1, 2))
+    assert turned[:2] == [("b", "line", "10.12"), (twenty, "line", "10.12")]
+    # with a third column of numbers each keeps its own (16 letters m over 5 digits: 15.97, as above)
+    three = cells(["a", twenty, "b", "m" * 16, "e"], ["x", "2", "0" * 11, "0" * 5, "4"], right=(1, 2, 3))
+    assert three[:3] == [(twenty, "line", "10.12"), ("b", "line", "7.57"), ("m" * 16, "line", "15.97")]
+    # columns of numbers are counted, not columns set to the right: a third one that holds a chip is none, and the two share
+    chip = cells(["a", twenty, "b", "d", "e"], ["x", "2", "0" * 11, "<code>3</code>", "4"], right=(1, 2, 3))
+    assert chip == [(twenty, "line", "10.12"), ("b", "line", "10.12"), ("d", "beside", ""), ("e", "beside", "")]
 
     # the cells as they are marked: a number keeps its style and its heading's text (it needs no word joiner), and its content
     # stands in the <div> that carries the width; an empty cell stays as it is and counts nothing
