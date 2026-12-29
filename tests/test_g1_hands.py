@@ -46,6 +46,43 @@ def test_soften():
     assert np.abs(np.diff(out[:20], axis=0)).mean() < 0.5 * np.abs(np.diff(solutions[:20], axis=0)).mean()
 
 
+def test_solid_hands():
+    """A hand's links collide as their meshes' convex hulls: one shape per meshed link in place of the clip's own, a contact
+    pair with each of the object's shapes with the clip's parameters (the link's, or its palm's where it had none), no pair
+    between two links, and unchanged masses."""
+    cube = "-1 -1 -1 1 -1 -1 1 1 -1 -1 1 -1 -1 -1 1 1 -1 1 1 1 1 -1 1 1"
+    spec = mujoco.MjSpec.from_string(f"""<mujoco><asset><mesh name="palm" vertex="{cube}" scale="0.03 0.04 0.07"/>
+      <mesh name="link" vertex="{cube}" scale="0.008 0.01 0.02"/></asset><worldbody>
+      <body name="right_hand_base"><inertial pos="0 0 0" mass="0.5" diaginertia="0.01 0.01 0.01"/><freejoint/>
+        <geom type="mesh" mesh="palm" group="1" contype="0" conaffinity="0"/>
+        <geom name="collision_hand_right_palm_0" type="box" size="0.01 0.04 0.04" group="3" contype="0" conaffinity="0"/>
+        <body name="right_thumb_intermediate" pos="0 0 0.1"><inertial pos="0 0 0" mass="0.1" diaginertia="0.001 0.001 0.001"/><joint/>
+          <geom type="mesh" mesh="link" pos="0 0 0.02" group="1" contype="0" conaffinity="0"/>
+          <body name="right_thumb_distal" pos="0 0 0.04"><inertial pos="0 0 0" mass="0.1" diaginertia="0.001 0.001 0.001"/><joint/>
+            <geom type="mesh" mesh="link" group="1" contype="0" conaffinity="0"/>
+            <geom name="collision_hand_right_thumb_0" type="capsule" size="0.005 0.02" group="3" contype="0" conaffinity="0"/></body></body></body>
+      <body name="right_object" pos="0.045 0 0"><freejoint/><geom name="right_object_0" type="box" size="0.02 0.02 0.02" contype="0" conaffinity="0"/></body>
+      </worldbody><contact><pair name="a" geom1="collision_hand_right_palm_0" geom2="right_object_0" condim="3"/>
+      <pair name="b" geom1="collision_hand_right_thumb_0" geom2="right_object_0" condim="4"/>
+      <pair name="c" geom1="collision_hand_right_palm_0" geom2="collision_hand_right_thumb_0"/></contact></mujoco>""")
+    before = spec.compile()
+    assert g1_hands.solid_hands(spec) == 3
+    model = mujoco.MjModel.from_xml_string(spec.compile() and spec.to_xml())
+    np.testing.assert_allclose(model.body_mass, before.body_mass)
+    np.testing.assert_allclose(model.body_inertia, before.body_inertia)
+    shapes = {model.geom(g).name: model.body(model.geom_bodyid[g]).name for g in range(model.ngeom) if model.geom(g).name.startswith("collision_hand_")}
+    assert sorted(shapes.values()) == ["right_hand_base", "right_thumb_distal", "right_thumb_intermediate"]
+    pairs = {model.body(model.geom_bodyid[a]).name: int(dim) for a, dim in zip(model.pair_geom1, model.pair_dim)}
+    assert model.npair == 3 and pairs == {"right_hand_base": 3, "right_thumb_intermediate": 3, "right_thumb_distal": 4}
+    # the object 25 mm off the palm's box is 5 mm inside the palm as it looks
+    depth = []
+    for m in (before, model):
+        data = mujoco.MjData(m)
+        mujoco.mj_forward(m, data)
+        depth.append(max((-float(c.dist) for c in data.contact), default=0.0))
+    assert depth[0] == 0.0 and depth[1] == pytest.approx(0.005, abs=1e-6)
+
+
 def test_freeze():
     """A frozen hinge leaves its body where the joint at that angle put it."""
     quat = np.array([0.9, 0.1, 0.2, 0.3]) / np.linalg.norm([0.9, 0.1, 0.2, 0.3])  # unit, as the models' body orientations are

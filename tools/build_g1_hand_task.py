@@ -28,8 +28,9 @@ import mujoco
 import numpy as np
 
 from ndm_gym.robots.g1 import MJCF_PATH
-from ndm_gym.robots.g1_hands import (ARM, OBJECT, SIDES, STANCE, ArmSolver, absolute_assets, build, freeze, hand_mounts, hand_targets, lift_frame, mesh_points,
-                                     pelvis_quat, place, placement_frames, placement_guess, quat_yaw, rest_area, soften, yaw_quat)  # fmt: skip
+from ndm_gym.robots.g1_hands import (ARM, OBJECT, SIDES, STANCE, ArmSolver, absolute_assets, build, freeze, hand_mounts, hand_targets, lift_frame,
+                                     mesh_points, pelvis_quat, place, placement_frames, placement_guess, quat_yaw, rest_area, soften, solid_hands,
+                                     yaw_quat)  # fmt: skip
 
 WALK_FPS = 30.0  # LAFAN1's
 ARM_PARTS = ("shoulder", "elbow", "wrist")
