@@ -66,20 +66,20 @@ and 40.2 times faster than MuJoCo Warp in Isaac Lab. All results here are in sim
 **How many times faster a step of the world model is than the simulator's on the same task**, for the models of SuperTrack, SuperMimic and
 RWM. A step is one control step, covering several physics steps. For RoboKit and mbrl-lib it is the planning time.
 
-| <sub>task and simulator</sub> | <sub>Super<wbr>Track</sub> | <sub>Super<wbr>Mimic</sub> | <sub>RWM</sub> |
+| <sub>task and simulator</sub> | <sub>Super&#8203;Track</sub> | <sub>Super&#8203;Mimic</sub> | <sub>RWM</sub> |
 |---|---:|---:|---:|
 | [G1 on LAFAN1 motions](benchmarks/steel/results.md)<br><sub>Steel</sub> | 17.0× | 16.1× | 3.7×† |
-| [G1, another scene](benchmarks/ndm_speed/results.md)<br><sub>Nabla<wbr>Engine</sub> | 6.2× | <sub>not timed yet</sub> | <sub>not timed yet</sub> |
-| <sub>gradient of a 32-step rollout, Nabla<wbr>Engine</sub> | 3.42× | <sub>not timed yet</sub> | <sub>not applic<wbr>able</sub> |
+| [G1, another scene](benchmarks/ndm_speed/results.md)<br><sub>Nabla&#8203;Engine</sub> | 6.2× | <sub>not timed yet</sub> | <sub>not timed yet</sub> |
+| <sub>gradient of a 32-step rollout, Nabla&#8203;Engine</sub> | 3.42× | <sub>not timed yet</sub> | <sub>not applic&shy;able</sub> |
 | [Two G1s](benchmarks/g1_boxing/results.md#speed)<br><sub>MuJoCo Warp in Isaac Lab</sub> | 27.0× | <sub>not timed yet</sub> | <sub>not timed yet</sub> |
 | [G1 with an object, HDMI's scenes](benchmarks/ndm_speed/results.md) †<br><sub>MuJoCo Warp in Isaac Lab</sub> | 45.3× | <sub>not timed yet</sub> | <sub>not timed yet</sub> |
-| [Adroit hand, a door](benchmarks/adroit_door/results_a100.md#the-world-model-as-the-simulator)<br><sub>MuJoCo Warp</sub> | 69.7× | 64.3× | 13.2×<wbr>† |
-| [Two Pandas, Trans<wbr>port](benchmarks/robomimic_manipulation_tracking/results.md#the-world-model-as-the-simulator) †<br><sub>MuJoCo Warp</sub> | 765× | 757× | 235× |
+| [Adroit hand, a door](benchmarks/adroit_door/results_a100.md#the-world-model-as-the-simulator)<br><sub>MuJoCo Warp</sub> | 69.7× | 64.3× | 13.2×&#8203;† |
+| [Two Pandas, Trans&shy;port](benchmarks/robomimic_manipulation_tracking/results.md#the-world-model-as-the-simulator) †<br><sub>MuJoCo Warp</sub> | 765× | 757× | 235× |
 | [Two ALOHA arms, Transfer Cube](benchmarks/aloha_bimanual_tracking/results.md#the-world-model-as-the-simulator)&nbsp;†<br><sub>MuJoCo Warp</sub> | 126× | 135× | <sub>not timed yet</sub> |
 | [Stick insect](benchmarks/mimic_mjx_animal_tracking/results.md#the-world-model-as-the-simulator)&nbsp;†<br><sub>MuJoCo Warp</sub> | 46.0× | 46.1× | 11.1× |
 | [Racing drone](benchmarks/quadrotor_racing_tracking/results_a100.md#the-world-model-as-the-simulator)&nbsp;†<br><sub>MuJoCo Warp</sub> | 22.8× | 22.6× | 1.3× |
-| [RoboKit](benchmarks/robokit_ndm/results.md), plan<wbr>ning three tasks&nbsp;†<br><sub>the same planner on MuJoCo Warp</sub> | 1.8 to 3.0× | 1.8 to 3.0× | <sub>not timed yet</sub> |
-| [mbrl-lib](benchmarks/mbrl_lib/results.md), plan<wbr>ning two tasks&nbsp;†<br><sub>the same planner on MuJoCo Warp</sub> | 9.9 and 20.8× | 10.5 and 20.9× | <sub>not timed yet</sub> |
+| [RoboKit](benchmarks/robokit_ndm/results.md), plan&shy;ning three tasks&nbsp;†<br><sub>the same planner on MuJoCo Warp</sub> | 1.8 to 3.0× | 1.8 to 3.0× | <sub>not timed yet</sub> |
+| [mbrl-lib](benchmarks/mbrl_lib/results.md), plan&shy;ning two tasks&nbsp;†<br><sub>the same planner on MuJoCo Warp</sub> | 9.9 and 20.8× | 10.5 and 20.9× | <sub>not timed yet</sub> |
 
 † Speed not yet optimized. Each step runs 4,096 parallel worlds on one A100 40GB. The Adroit door runs 16,384. Two G1s and mbrl-lib ran on
 an A100 80GB, HDMI's scenes on an H100.
@@ -112,18 +112,18 @@ library's re-implementations; their numbers may differ from the authors' own cod
 of what is possible. RWM, the Robotic World Model ([Li et al., 2025](https://arxiv.org/abs/2501.10100)), runs its authors' code,
 unmodified. Its policy training takes no gradient through the world model.
 
-|  | <sub>Super<wbr>Track</sub> | <sub>Super<wbr>Mimic</sub> | <sub>RWM</sub> |
+|  | <sub>Super&#8203;Track</sub> | <sub>Super&#8203;Mimic</sub> | <sub>RWM</sub> |
 |---|---:|---:|---:|
 | **fast (to return 0.82)** |  |  |  |
-| [minutes](docs/tasks/lafan1_speed.md) on one GPU&nbsp;↓ | 4.13<br><sub>± 0.18</sub> | **3.52**<br><sub>± 0.30</sub> | <sub>not reach<wbr>ed</sub> |
+| [minutes](docs/tasks/lafan1_speed.md) on one GPU&nbsp;↓ | 4.13<br><sub>± 0.18</sub> | **3.52**<br><sub>± 0.30</sub> | <sub>not reach&shy;ed</sub> |
 | minutes on four GPUs&nbsp;↓ | 1.47<br><sub>± 0.05</sub> | 1.42<br><sub>± 0.09</sub> | – |
-| pose error there, one GPU, mm&nbsp;↓ | **22.4**<br><sub>± 0.7</sub> | 27.0<br><sub>± 1.0</sub> | <sub>not reach<wbr>ed</sub> |
-| **accu<wbr>rate (3 h)** |  |  |  |
+| pose error&nbsp;↓<br><sub>there, one GPU, mm</sub> | **22.4**<br><sub>± 0.7</sub> | 27.0<br><sub>± 1.0</sub> | <sub>not reach&shy;ed</sub> |
+| **accu&shy;rate (3 h)** |  |  |  |
 | [pose error](docs/tasks/lafan1.md), mm&nbsp;↓ | **10.8**<br><sub>± 0.2</sub> | 16.4<br><sub>± 0.3</sub> | 52.0<br><sub>± 2.4</sub> |
 | joint angle error, deg&nbsp;↓ | **2.10**<br><sub>± 0.07</sub> | 2.93<br><sub>± 0.04</sub> | 7.33<br><sub>± 0.11</sub> |
 | return&nbsp;↑ | 0.899<br><sub>± 0.003</sub> | **0.913**<br><sub>± 0.002</sub> | 0.578<br><sub>± 0.001</sub> |
 | failed clips of 40&nbsp;↓ | 0.0<br><sub>± 0.0</sub> | 0.0<br><sub>± 0.0</sub> | 16.0<br><sub>± 0.6</sub> |
-| failed clips, pushed at 2 m/s&nbsp;↓ | 21.7<br><sub>± 0.6</sub> | **11.7**<br><sub>± 1.5</sub> | – |
+| failed clips&nbsp;↓<br><sub>pushed at 2 m/s</sub> | 21.7<br><sub>± 0.6</sub> | **11.7**<br><sub>± 1.5</sub> | – |
 
 ↓: lower is better, ↑: higher, –: not measured. Pose error: the bodies' mean distance to the reference with the root's position removed
 (root-relative MPJPE). SuperTrack's and SuperMimic's world models are MLPs, RWM's is a recurrent network with an ensemble of five
@@ -236,7 +236,8 @@ bash scripts/setup.sh                 # Isaac Lab 3, the motions and the G1
 source ~/ndm_gym/venv/bin/activate    # ndm-train and ndm-eval on PATH
 
 ndm-train --config lafan1-supertrack-fast --log_dir logs/st    # or lafan1-supermimic-fast
-ndm-eval --run_dir logs/st --watch                             # in a second terminal: every checkpoint as it is written
+# in a second terminal: every checkpoint as it is written
+ndm-eval --run_dir logs/st --watch
 ```
 
 For the lowest errors: `lafan1-supertrack-accurate` or `lafan1-supermimic-accurate`.

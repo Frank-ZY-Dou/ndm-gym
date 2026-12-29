@@ -58,9 +58,9 @@ def without_code(text):
 
 
 def visible(cell):
-    """A cell's words as the page shows them."""
+    """A cell's words as the page shows them; a place to break inside a word (a zero-width space, a soft hyphen) is not shown."""
     cell = re.sub(r"\[((?:[^\[\]]|\[[^\[\]]*\])*)\]\([^)]*\)", r"\1", re.sub(r"<[^>]+>", "", re.sub(r"<br\s*/?>", " ", cell)))
-    return re.sub(r"\*\*|(?<!\w)\*|\*(?!\w)|`", "", cell).replace("&nbsp;", " ").strip()
+    return re.sub(r"\*\*|(?<!\w)\*|\*(?!\w)|`|&#8203;|&shy;", "", cell).replace("&nbsp;", " ").strip()
 
 
 def tables(text):
@@ -107,11 +107,13 @@ BOLD = """60 63 51 63 59 39 63 66 30 30 62 30 98 66 62 63 63 45 50 43 66 57 86 5
 
 
 def least_width(cell, bold=False):
-    """The px a cell needs: its longest word. A line may break at a space, after a hyphen, at <br> and <wbr>; <sub> is 12 px, the rest 16."""
+    """The px a cell needs: its longest word. A line may break at a space, after a hyphen, at <br>, at a zero-width space
+    (&#8203;) and at a soft hyphen (&shy;), which shows as a hyphen there; <sub> is 12 px, the rest 16. GitHub removes <wbr>
+    from a page, so it is no place to break."""
     cell, least = re.sub(r"\[((?:[^\[\]]|\[[^\[\]]*\])*)\]\([^)]*\)", r"\1", cell), 0
     for k, part in enumerate(re.split(r"<sub>(.*?)</sub>", cell)):
         width = dict(zip(LETTERS + "\u00a0", map(int, (BOLD if bold or "**" in part else REGULAR).split() + ["26"])))
-        part = re.sub(r"\*\*|<[^>]+>", "", re.sub(r"<w?br\s*/?>", " ", part)).replace("&nbsp;", "\u00a0")
+        part = re.sub(r"\*\*|<[^>]+>", "", re.sub(r"<br\s*/?>|&#8203;", " ", part)).replace("&shy;", "-").replace("&nbsp;", "\u00a0")
         for word in re.split(r"[ \n]+|(?<=-)", part):
             least = max(least, sum(width.get(c, 60) for c in word) * (12 if k % 2 else 16) / 100)
     return least
@@ -120,9 +122,24 @@ def least_width(cell, bold=False):
 def test_the_front_page_fits_a_phone():
     """GitHub leaves a table 294 px on a screen of 360 px, and lets a wider one scroll sideways. A cell's padding is 26 px, a line 1 px."""
     assert round(least_width("**[pose error](a.md)**, mm&nbsp;↓<br><sub>± 0.003</sub>")) == 45
+    # a head in bold small type: "Super" 288 and "Mimic" 303 hundredths of 12 px; the two in one piece 591
+    assert round(least_width("<sub>Super&#8203;Mimic</sub>", bold=True), 2) == 36.36
+    assert round(least_width("<sub>Super<wbr>Mimic</sub>", bold=True), 2) == round(least_width("<sub>SuperMimic</sub>", bold=True), 2) == 70.92
+    # a soft hyphen: "applic" 280 and the hyphen 32 before the break, "able" 200 after it; without it the word is 480
+    assert round(least_width("<sub>not applic&shy;able</sub>"), 2) == 37.44 and round(least_width("<sub>not applicable</sub>"), 2) == 57.6
+    assert visible("<sub>Super&#8203;Track</sub>") == "SuperTrack" and visible("[Two Pandas, Trans&shy;port](a.md) †") == "Two Pandas, Transport †"
+    assert "<wbr>" not in read("README.md")
     for rows in tables(read("README.md")):
         columns = [max(least_width(row[k], bold=row is rows[0]) for row in rows[:1] + rows[2:]) for k in range(len(rows[0]))]
         assert sum(columns) + 27 * len(columns) + 1 < 295, (rows[0], columns)
+
+
+def test_the_front_page_commands_fit_a_desktop():
+    """On a desktop of 1440 px GitHub shows a code block 794 px wide, with 16 px of padding on each side and letters of 8.16 px
+    (type of 13.6 px in a face 0.6 em wide): 93 characters of a line. A longer line is cut there and scrolls sideways."""
+    assert int((794 - 2 * 16) / (0.6 * 13.6)) == 93
+    blocks = re.findall(r"^```[^\n]*\n(.*?)^```\s*$", read("README.md"), re.M | re.S)
+    assert len(blocks) == 2 and max(len(line) for block in blocks for line in block.split("\n")) <= 93
 
 
 def test_the_front_page_is_neutral():
