@@ -380,7 +380,7 @@ def test_pair_network_matches_reference(compiled, frozen, options):
     does, on 334 rows (167 pairs): the output and the gradients of the input and (trained) of every parameter, eager and compiled.
     Three option sets, as the -rf configurations use the kernels: none; --rf_fit_keep_ops with --rf_bptt_keep_blocks
     (checkpoint="frozen_readout": the pairs' features kept, split after the checkpoint); and with --rf_fused_readout. Frozen
-    parameters as in the policy's BPTT; the factor is 1.5 on the relative error (Review Focus 4)."""
+    parameters as in the policy's BPTT; the factor is 1.5 on the relative error."""
     ref, fused = _net(False, pair=True, merge="joints"), _net(True, pair=True, merge="joints", **options)
     fused.load_state_dict(ref.state_dict())
     n = 334

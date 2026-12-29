@@ -124,7 +124,8 @@ def parse_args():
 
 def build_world_model(args, dev: str):
     """The world model that --mode ndm times, on ``dev``: from a training checkpoint's arguments and weights (--wm_ckpt),
-    or untrained from training arguments (--wm_args). Returns the model, its arguments and the source's description."""
+    or untrained from training arguments (--wm_args). Returns the model, its arguments and the source's description. A
+    run with --shared_state is refused (ValueError), here and in replay_engine.py, which takes its model from this function."""
     from ndm_gym.algos import ALGOS
     from ndm_gym.train import add_speed_args, add_train_args
 
@@ -142,6 +143,8 @@ def build_world_model(args, dev: str):
         ta = tp.parse_args(shlex.split(wm_args))
         wm = ALGOS[ta.algo].world_model_cls(vars(ta)).to(dev)
         source = f"wm_args {wm_args}"
+    if getattr(ta, "shared_state", False):  # the pair world model joins rows j and j + n/2: an env's two robots, which repeated rows are not
+        raise ValueError(f"--shared_state: {source}: its world model steps an env's two robots together, and the rows here are not such pairs")
     if getattr(ta, "elementwise_3x3", False):  # the run's compiled functions as its training compiled them
         from ndm_gym.train import elementwise_3x3_products
 

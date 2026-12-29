@@ -119,6 +119,16 @@ def _loop_graph(env, kin, motion, mdp, pi, K: int, Hh: int, residual: bool, ref_
 PAIR_MEANS = ("pair_success", "hold_share", "hold_share_turn", "offset_err", "grip_share", "grip_releases", "grip_force_median", "grip_force_p99")
 
 
+def check_grip(a: dict, env) -> None:
+    """Refuses (ValueError, naming --grip) a checkpoint whose run, of the arguments ``a``, trained with the partner dance's grip
+    where the scene ``env`` has none, or without it (as every run from before the option) where the scene has it: the two are
+    different tasks. The grip is in the scene's model, which the command line builds, a watcher's before its run has a checkpoint."""
+    trained = a.get("grip", False)
+    if trained != (getattr(env, "grip", None) is not None):
+        raise ValueError("--grip: the checkpoint's run trained with the grip; evaluate it with --paired --grip" if trained else
+                         "--grip: the checkpoint's run trained without the grip; evaluate it without --grip")  # fmt: skip
+
+
 def evaluate(
     env,
     kin,
@@ -137,7 +147,8 @@ def evaluate(
     holds their means over its pairs, ``PAIR_MEANS``). ``turn``: (FROM, TO or None) seconds, a span of the clip whose hold
     share is also reported (the two-robot scene; ValueError elsewhere). A checkpoint of a
     --shared_state run (its policy a PairTrackingPolicy) is evaluated on the pairs' task (PairMDP) in place of ``mdp``, and
-    needs the two-robot scene (ValueError elsewhere)."""
+    needs the two-robot scene (ValueError elsewhere). The scene has the grip exactly when the checkpoint's run had it
+    (``check_grip``)."""
     import numpy as np
     import torch
 
@@ -159,6 +170,7 @@ def evaluate(
     shared = a_.get("shared_state", False)  # --shared_state: the policy reads an env's two robots, with the partner terms
     if shared and getattr(env, "instance_clip", None) is None:
         raise ValueError("--shared_state: the checkpoint's policy reads an env's two robots; evaluate it in the two-robot scene (--paired)")
+    check_grip(a_, env)
     if shared:
         mdp = PairMDP(kin, motion, mdp.default_q, mdp.cfg)
     K, Hh = a_["goal_frames"], a_["hist"]
@@ -269,7 +281,7 @@ def evaluate_group(env, kin, motion, mdp, cks: list[dict], repeats: int, graph: 
     C * len(cks) * repeats worlds, world (m * repeats + r) * C + c playing clip c under checkpoint m. The evaluation is
     latency-bound at C worlds, so a group costs about one evaluation's wall-clock. The checkpoints share their policies'
     layout and inputs. Returns each checkpoint's ``repeats`` results, as evaluate's (one-robot scene, no pushes). Checkpoints
-    of a --shared_state run, whose policies read an env's two robots, are refused (ValueError)."""
+    of a --shared_state run, whose policies read an env's two robots, and of a --grip run are refused (ValueError)."""
     import torch
 
     import ndm_gym.core.nets as nets
@@ -282,6 +294,8 @@ def evaluate_group(env, kin, motion, mdp, cks: list[dict], repeats: int, graph: 
     if any(ck["args"].get("shared_state", False) for ck in cks):
         raise ValueError("--shared_state: the checkpoint's policy reads an env's two robots, and --group plays one robot per world; "
                          "evaluate it alone in the two-robot scene (--paired)")  # fmt: skip
+    for ck in cks:
+        check_grip(ck["args"], env)
     dev, C, M = env.device, len(motion.names), len(cks)
     N, rows = env.N, C * repeats
     if N != C * M * repeats or getattr(env, "instance_clip", None) is not None:
@@ -383,7 +397,8 @@ def parse_args():
     parser.add_argument("--motions", type=str, default="lafan1", choices=["lafan1", "interhuman"], help="the clips' source, as train.py's")
     parser.add_argument("--paired", action="store_true", help="the two-robot scene, as train.py's (two-person clips, both sides at once)")
     parser.add_argument("--grip", action="store_true",
-                        help="the partner dance's grip, as train.py's (--paired; tools/join_hands.py's clips)")  # fmt: skip
+                        help="the partner dance's grip, as train.py's (--paired; tools/join_hands.py's clips): needed for a run trained "
+                             "with it, refused for one trained without it")  # fmt: skip
     parser.add_argument("--turn", type=float, nargs="+", default=None, metavar=("FROM", "TO"),
                         help="--paired: the hold share over the clip's seconds FROM to TO (to its end without TO), as well as over the clip")  # fmt: skip
     parser.add_argument("--every", type=int, default=1, help="evaluate every n-th checkpoint")

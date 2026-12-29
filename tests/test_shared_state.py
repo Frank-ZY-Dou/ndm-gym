@@ -262,7 +262,7 @@ def _turned_pair(S1, a1, xi1):
 
 
 def test_rigidformer_pair_inputs(kin, tmp_path):
-    """Side 2 turned to face its partner 1 m ahead (Review Focus 2). The inputs (one token per body): side 2's token features
+    """Side 2 turned to face its partner 1 m ahead. The inputs (one token per body): side 2's token features
     are side 1's (a robot moved as a whole), each side's partner is 1 m ahead, side 1's rotary points are its token positions
     and side 2's are side 1's turned by a half turn, 1 m ahead (in side 1's frame). The positions the blocks rotate by (joint
     tokens; the rotary embedding's input): each pair's tokens, row j's then row j + 3's, a robot's merged tokens at the rotary
@@ -293,7 +293,7 @@ def test_rigidformer_pair_inputs(kin, tmp_path):
 
 
 def test_rigidformer_pair_invariance(kin, tmp_path):
-    """A pair moved or turned as a whole (Review Focus 1), both robots turned by 0.7 rad about the world's vertical axis and
+    """A pair moved or turned as a whole, both robots turned by 0.7 rad about the world's vertical axis and
     moved by (1, -2, 0): the same inputs, and the same outputs through the input norm fit on the unmoved inputs; one token per
     body and joint tokens."""
     from ndm_gym.core.rotations import axis_angle_to_mat
@@ -388,7 +388,7 @@ def test_rigidformer_pair_layout(kin):
 
 
 def test_rigidformer_pair_refusals(kin):
-    """Refused with the pair when the network is built (Review Focus 3), naming --shared_state and the option: the fused inputs,
+    """Refused with the pair when the network is built, naming --shared_state and the option: the fused inputs,
     anchors, rope_center and FiLM off; and, with the fused training kernel, a pair whose 2T tokens are not 16 or 32 (the
     kernel's default tiles): one token per body (64), distal merging (52), joint tokens without registers (28). Joint tokens
     with 2 registers (32) build (on CPU, where no kernel runs)."""
@@ -407,9 +407,9 @@ def test_rigidformer_pair_refusals(kin):
 def test_pair_readout_checkpoint_is_kept_when_fused(kin, monkeypatch):
     """With checkpoint="frozen_readout", frozen parameters and gradients on, the pair network's read-out stays checkpointed
     whether or not the fused read-out is on: the fused read-out would save the split copies of the pairs' features, a second
-    copy of what the blocks keep (design, builder call 6). The unpaired network's read-out is checkpointed only when it is not
-    fused (the fused one saves the blocks' own features). The fused read-out runs on a GPU only, so its decision is stubbed: true
-    where forward asks, false for the read-out's own question, which keeps the CPU read-out."""
+    copy of what the blocks keep. The unpaired network's read-out is checkpointed only when it is not fused (the fused one saves
+    the blocks' own features). The fused read-out runs on a GPU only, so its decision is stubbed: true where forward asks, false
+    for the read-out's own question, which keeps the CPU read-out."""
     from ndm_gym.worldmodels.rigidformer import RigidFormerNet
 
     pair = _pair_net(kin, merge="joints", checkpoint="frozen_readout")
@@ -454,6 +454,24 @@ def test_rigidformer_side_embedding_reaches_every_token(kin):
     assert with_side.shape == (2, 2 * T, 32) and T == 16
     for rows, row in ((slice(0, T), side[0]), (slice(T, 2 * T), side[1])):
         assert torch.allclose(with_side[:, rows] - without[:, rows], row.expand(2, T, -1), atol=1e-6)
+
+
+@pytest.mark.parametrize("kw", [{"merge": "none"}, {"merge": "joints"}, {"merge": "joints", "readout_fold_heads": True},
+                                {"merge": "joints", "readout_per_token": True},
+                                {"merge": "joints", "readout_per_token": True, "readout_fold_heads": True}],
+                         ids=["body_tokens", "joint_tokens", "folded_heads", "per_token", "per_token_folded"])  # fmt: skip
+def test_rigidformer_pair_readout_rows(kin, kw):
+    """Each robot's outputs are read out of its own tokens: row j of the output from the first T of pair j's 2T, row j + N/2 from
+    its last T, in both layers the read-out takes (the embedding and the last block). Every row equals the same network's
+    read-out of those T tokens alone, as it reads one robot (``pair`` off)."""
+    net = _pair_net(kin, **kw)
+    P, T, g = 3, net.n_tok + net.n_reg, torch.Generator().manual_seed(8)
+    hs = [torch.randn(P, 2 * T, 32, generator=g) for _ in net.head_layers]
+    y = net._readout(*hs)
+    assert len(hs) == 2 and y.shape == (2 * P, net.out_dim) and torch.pdist(y).min() > 0.1  # no two rows are alike
+    net.pair = False
+    alone = [net._readout(*(h[[j], side * T : (side + 1) * T] for h in hs)) for side in (0, 1) for j in range(P)]
+    assert (y - torch.cat(alone)).abs().max() < 1e-5
 
 
 @pytest.mark.skipif(not torch.cuda.is_available(), reason="the fused blocks need a CUDA GPU")
@@ -776,7 +794,7 @@ def test_encode_goals_pairs(eager, kin, tmp_path, name):
 
 
 def test_rollout_critic_inputs(eager, kin, tmp_path):
-    """SuperMimic's critic inputs of the imagined transitions, (H + 1, B, D) (Review Focus 3): with --shared_state the states,
+    """SuperMimic's critic inputs of the imagined transitions, (H + 1, B, D): with --shared_state the states,
     frames, goals and contexts keep their (H + 1, B) dims and the partner terms look up rows along dim 1, equal to
     ``_critic_input`` at each step (rows along dim 0), stacked; without the flag, today's computation (time and rows flattened)
     bit for bit. The flag's critic reads the 18 partner terms too."""
@@ -859,7 +877,7 @@ def test_updates_with_shared_state(eager, kin, tmp_path, name, graphable, backbo
 
 
 def test_inference_paths_refuse_pairs(kin):
-    """A --shared_state checkpoint in an inference path is refused, naming the flag (Review Focus 5): the G1 inference copy of
+    """A --shared_state checkpoint in an inference path is refused, naming the flag: the G1 inference copy of
     either backbone's pair model (the whole-network kernel's refusal is the next test's, which needs Triton). The models are
     built first, so that a refusal when building can't pass for the copy's."""
     from ndm_gym.worldmodels.g1_infer import inference_copy
@@ -872,7 +890,7 @@ def test_inference_paths_refuse_pairs(kin):
 
 
 def test_whole_network_kernel_refuses_pairs(kin):
-    """The whole-network inference kernel of a pair network is refused, naming the flag (Review Focus 5; needs Triton)."""
+    """The whole-network inference kernel of a pair network is refused, naming the flag (needs Triton)."""
     pytest.importorskip("triton")
     from ndm_gym.kernels.rf_block import FusedG1RigidFormerNet
 
@@ -883,8 +901,8 @@ def test_whole_network_kernel_refuses_pairs(kin):
 
 def test_shared_state_refusals(eager, kin, tmp_path):
     """check_shared_state refuses, naming --shared_state and the option, what does not keep the pair order or has not been
-    checked with it, and an odd batch (Review Focus 1); an algorithm checks its arguments with the flag, and its updates refuse
-    a replay whose pairs differs from the flag, both ways (a partial object reads the class's default: no flag)."""
+    checked with it, and an odd batch; an algorithm checks its arguments with the flag, and its updates refuse a replay whose
+    pairs differs from the flag, both ways (a partial object reads the class's default: no flag)."""
     from types import SimpleNamespace
 
     from test_algo_equivalence import _fill
@@ -928,8 +946,8 @@ def test_shared_state_refusals(eager, kin, tmp_path):
 @pytest.mark.skipif(not HAVE_ISAACLAB, reason="ndm_gym.train imports Isaac Lab's launcher")
 def test_shared_state_options(capsys):
     """--shared_state on train.py's command line: with two-g1-supertrack's options the run has it (and not without it), and
-    parse_args refuses with exit 2, naming the flag, what check_shared_state refuses: an odd --pi_batch (Review Focus 1),
-    which the run takes without the flag."""
+    parse_args refuses with exit 2, naming the flag, what check_shared_state refuses: an odd --pi_batch, which the run takes
+    without the flag."""
     from test_configs import parse
 
     two_g1 = ["--config", "two-g1-supertrack", "--motion_dir", "clip.npz"]
@@ -942,7 +960,7 @@ def test_shared_state_options(capsys):
 
 
 def test_shared_state_checkpoints(kin, synthetic_mdp, tmp_path):
-    """A checkpoint's --shared_state must be the run's (Review Focus 2). check_resume refuses a checkpoint without the flag (or
+    """A checkpoint's --shared_state must be the run's. check_resume refuses a checkpoint without the flag (or
     from before it) resumed with it, and one with it resumed without it. evaluate_group refuses a checkpoint whose run had it
     (its policy reads an env's two robots; --group plays one robot per world) before it touches the scene. evaluate refuses it
     outside the two-robot scene (without --paired)."""
@@ -1019,10 +1037,10 @@ def test_shared_state_trains_and_evaluates(tmp_path, config, grip):
     """--shared_state in train.py and ndm_gym.evaluate: a run of the configuration on the hold pair (test_grip.write_hold_pair,
     300 frames) with its systems options (two-g1-supertrack's --st_wm_fused, two-g1-supermimic's --critic_fused, both
     --fused_adam; the -rf configurations' --rf_fused_train --rf_bptt_keep_blocks --rf_fit_keep_ops), with the grip for the
-    SuperTrack configurations (two-g1-supertrack and two-g1-supertrack-rf), 64 robots, 8 iterations, a checkpoint every 4: the three graphs
-    captured, no row non-finite, --shared_state in args.json; the last checkpoint evaluated with --paired (and the run's grip),
-    both sides' results finite. Refused, a non-zero exit naming the flag: the checkpoint evaluated without --paired (Review
-    Focus 2)."""
+    SuperTrack configurations (two-g1-supertrack and two-g1-supertrack-rf), 64 robots, 8 iterations, a checkpoint every 4: the
+    three graphs captured, no row non-finite, --shared_state in args.json; the last checkpoint evaluated with --paired (and the
+    run's grip), both sides' results finite, with the pair's measures, the grip's among them where the run had it. Refused, a
+    non-zero exit naming the flag: the checkpoint evaluated without --paired."""
     from test_grip import write_hold_pair
 
     pair, log = tmp_path / "pair", tmp_path / "run"
@@ -1041,6 +1059,10 @@ def test_shared_state_trains_and_evaluates(tmp_path, config, grip):
     res = json.load(open(out))
     assert len(res) == 1 and set(res[0]["per_clip"]) == {"hold_p1", "hold_p2"}, res
     assert all(math.isfinite(v) for v in res[0]["per_clip"].values()), res[0]["per_clip"]
+    p = res[0]["pairs"]["hold"]
+    assert p["hold_frames"] == 299 and res[0]["hold_share"] == p["hold_share"], p
+    for k in ("gripped_frames", "grip_share", "grip_releases", "grip_force_median", "grip_force_p99"):
+        assert (k in p) == grip, (k, p)
     r = subprocess.run([sys.executable, "-m", "ndm_gym.evaluate", "--run_dir", str(log), "--ckpt", str(ck), *clips], cwd=REPO,
                        capture_output=True, text=True, timeout=1800)  # fmt: skip
     assert r.returncode != 0 and "--shared_state" in r.stderr and "two-robot scene (--paired)" in r.stderr, (r.returncode, r.stderr[-1500:])
@@ -1134,7 +1156,7 @@ def test_a_short_clip_trains(tmp_path):
 @pytest.mark.slow
 @pytest.mark.skipif(not HAVE_SIM, reason="the scene needs a GPU and Isaac Lab")
 def test_scene_rows_are_pairs(tmp_path):
-    """The collector's rows are in the order the networks assume (Review Focus 4): the two-robot scene in evaluation mode, the
+    """The collector's rows are in the order the networks assume: the two-robot scene in evaluation mode, the
     three synthetic pairs 1.0 m apart (test_paired_tracking.write_pairs) in 6 envs, every env reset to its pair's first frame.
     Each robot's actual partner terms (PairMDP.partner_terms of the scene's state: row j's partner is row j + n/2) equal its
     reference ones (its frame's and its partner row's), within 1 cm and 0.01, the partner 1 m ahead. And each row is the robot
@@ -1270,36 +1292,50 @@ def test_grad_stats_run_arguments_refuse_shared_state():
         tool.run_arguments(ck_args, ["shared_state=1"], set())
 
 
-def test_replay_engine_refuses_shared_state(tmp_path, monkeypatch):
-    """ndm_gym.wmbench.replay_engine steps a checkpoint's world model over recorded windows of one robot each, so a --shared_state
-    checkpoint's pair world model (rows j and j + n/2 are an env's two robots) would join unrelated windows as pairs. It is refused
-    with an error naming the flag, after the model is built (its arguments say) and before any window is stepped; a checkpoint
-    without the flag is stepped as before. The builder itself, which the speed benchmark times on the pair scene, does not refuse."""
+def write_wm_checkpoint(path, shared: bool) -> str:
+    """A checkpoint of a SuperTrack run with its untrained MLP world model, with --shared_state (the pairs' model) if ``shared``."""
     from types import SimpleNamespace
 
-    import ndm_gym.wmbench.speed_pair as speed_pair
+    from ndm_gym.algos import ALGOS
+    from ndm_gym.wmbench.speed_pair import build_world_model
+
+    _, args, _ = build_world_model(SimpleNamespace(wm_ckpt=None, wm_args="--algo supertrack --amp none"), "cpu")
+    args = {**vars(args), "shared_state": shared}
+    torch.save({"args": args, "wm": ALGOS["supertrack"].world_model_cls(args).state_dict(), "iteration": 4}, path)
+    return str(path)
+
+
+def test_speed_pair_refuses_shared_state(tmp_path):
+    """ndm_gym.wmbench.speed_pair repeats the start states of at most 512 envs, or one robot's windows, over the rows it times, so
+    rows j and j + n/2 are no longer an env's two robots (at its default 1,024 envs they are the same robot): the builder of its
+    world model refuses a run with --shared_state, from the training arguments and from a checkpoint, with an error that names
+    the flag and the run. Without the flag it builds the model."""
+    from types import SimpleNamespace
+
+    from ndm_gym.wmbench.speed_pair import build_world_model
+
+    for shared in (False, True):
+        wm_args, ck = "--algo supertrack" + " --shared_state" * shared, write_wm_checkpoint(tmp_path / f"{shared}.pt", shared)
+        for args, said in ((SimpleNamespace(wm_ckpt=None, wm_args=wm_args), wm_args), (SimpleNamespace(wm_ckpt=ck, wm_args=None), ck)):
+            if shared:
+                with pytest.raises(ValueError, match="--shared_state: .*") as e:
+                    build_world_model(args, "cpu")
+                assert said in str(e.value), (said, str(e.value))
+            else:
+                wm, ta, source = build_world_model(args, "cpu")
+                assert not wm.pair and not ta.shared_state and said in source
+
+
+def test_replay_engine_refuses_shared_state(tmp_path):
+    """ndm_gym.wmbench.replay_engine steps a checkpoint's world model over recorded windows of one robot each, which a --shared_state
+    checkpoint's world model would join as pairs: refused with an error that names the flag and the checkpoint (speed_pair's
+    builder, which it takes its model from). A checkpoint without the flag is stepped over the windows."""
     from ndm_gym.wmbench.replay_engine import world_model_states
 
-    stepped = []
-
-    class Model:
-        def eval(self):
-            return self
-
-        def step(self, S, a, xi):
-            stepped.append(len(a))
-            return S
-
-    ck = str(tmp_path / "last.pt")
-    for shared in (True, False):
-        monkeypatch.setattr(speed_pair, "build_world_model", lambda args, dev, s=shared: (Model(), SimpleNamespace(shared_state=s), "stub"))
-        stepped.clear()
-        win = {"s0": torch.zeros(2, 71), "a": torch.zeros(2, 3, 29), "xi": torch.zeros(2, 33)}
-        if shared:
-            with pytest.raises(ValueError, match=r"--shared_state.*last\.pt"):
-                world_model_states(ck, win, "cpu")
-            assert not stepped
-        else:
-            monkeypatch.setattr("ndm_gym.state.flatten_state", lambda S: torch.zeros(2, 71))
-            monkeypatch.setattr("ndm_gym.state.unflatten_state", lambda x: x)
-            assert world_model_states(ck, win, "cpu").shape == (2, 3, 71) and stepped == [2, 2, 2]
+    s0 = torch.zeros(2, 71)
+    s0[:, 2], s0[:, 3] = 0.8, 1.0  # standing: the root's height, and w of its rotation
+    win = {"s0": s0, "a": torch.zeros(2, 3, 29), "xi": torch.zeros(2, 33)}
+    out = world_model_states(write_wm_checkpoint(tmp_path / "one.pt", False), win, "cpu")
+    assert out.shape == (2, 3, 71) and torch.isfinite(out).all()
+    with pytest.raises(ValueError, match=r"--shared_state: .*pair\.pt"):
+        world_model_states(write_wm_checkpoint(tmp_path / "pair.pt", True), win, "cpu")
