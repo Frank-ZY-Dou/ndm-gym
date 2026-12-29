@@ -17,7 +17,7 @@ Setup:
   resets and ends together; each robot's world model sees only its own state. 4096 robots in 2048 environments.
 - Configurations: the rounds use seed 0 and MLP world models. LAFAN1's selections, with every speed option: SuperTrack `--algo
   supertrack --st_fail_w 5 --st_balance_w 4`; SuperMimic `--algo supermimic --reward_std_scale 0.7 --action_noise 0.3
-  --imag_start_perturb 0.3`. The selections on the clip are below ([commands](../../README.md#two-g1s-one-two-person-clip)); they and
+  --imag_start_perturb 0.3`. The selections on the clip are below ([commands](../../docs/tasks/two_g1s.md)); they and
   their RigidFormer counterparts then train with [three seeds](#training-seeds-0-2). The speed
   tables' RigidFormer is SuperTrack-RigidFormer's (`--algo supertrack --st_fail_w 5 --st_balance_w 2 --wm_backbone rigidformer
   --wm_lr 4e-4 --wm_batches 5`).

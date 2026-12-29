@@ -9,14 +9,14 @@ A100 40GB SXM4 with nothing else running.
 
 <table>
 <tr>
-<td align="center" width="33%"><img src="../../docs/media/robokit/g1_carry.webp" alt="A G1 carrying a box, planned on the world model" width="100%"><br><sub>G1 box carrying</sub></td>
-<td align="center" width="33%"><img src="../../docs/media/robokit/g1_climb.webp" alt="A G1 climbing a box, planned on the world model" width="100%"><br><sub>G1 climbing</sub></td>
-<td align="center" width="33%"><img src="../../docs/media/robokit/go2_jump.webp" alt="A Go2 jumping between targets, planned on the world model" width="100%"><br><sub>Go2 jumping</sub></td>
+<td align="center" width="33%"><img src="https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/robokit/g1_carry.webp" alt="A G1 carrying a box, planned on the world model" width="100%"><br><sub>G1 box carrying</sub></td>
+<td align="center" width="33%"><img src="https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/robokit/g1_climb.webp" alt="A G1 climbing a box, planned on the world model" width="100%"><br><sub>G1 climbing</sub></td>
+<td align="center" width="33%"><img src="https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/robokit/go2_jump.webp" alt="A Go2 jumping between targets, planned on the world model" width="100%"><br><sub>Go2 jumping</sub></td>
 </tr>
 </table>
-<p align="center"><sub>The world model in the planner, MuJoCo Warp executing; planner seed 0; in translucent blue, the example's reference and Go2's foot targets.<br>G1 box carrying tracks an OMOMO clip: for non-commercial illustration only (<a href="../../NOTICE">see NOTICE</a>).</sub></p>
+<p align="center"><sub>The world model in the planner, MuJoCo Warp executing; planner seed 0; in translucent blue, the example's reference and Go2's foot targets.<br>G1 box carrying tracks an OMOMO clip: for non-commercial illustration only (<a href="https://github.com/Frank-ZY-Dou/ndm-gym/blob/main/NOTICE">see NOTICE</a>).</sub></p>
 
-<p align="center"><img src="../../docs/media/robokit_speedups.webp" alt="The world model's simulation step and planning time against MuJoCo Warp's" width="760"/></p>
+<p align="center"><img src="https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/robokit_speedups.webp" alt="The world model's simulation step and planning time against MuJoCo Warp's" width="760"/></p>
 <p align="center"><sub>Bars: SuperTrack's model's time against MuJoCo Warp's at full width, at the planner's own worlds (SuperMimic's in the table). Made by <code>tools/make_robokit_chart.py --tasks g1_carry g1_climb go2_jump --no_outcomes</code> from <code>benchmarks/robokit_ndm/summarize.py</code>'s json.</sub></p>
 
 | Task | Simulation step, MuJoCo Warp → SuperTrack's / SuperMimic's model | Planning time, MuJoCo Warp → SuperTrack's / SuperMimic's model | Plans that pass, SuperTrack's / SuperMimic's model (MuJoCo Warp) |

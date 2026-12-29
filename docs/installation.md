@@ -43,7 +43,7 @@ Optional dependencies:
 
 | extra | installs | for |
 |---|---|---|
-| `ndm_gym[hand]` | MuJoCo-Warp, Warp and MuJoCo at the tested versions, h5py | the hand-object task's simulator (`train_hand`); the manipulation task's simulator and its demonstration files (`train_robomimic`) |
+| `ndm_gym[hand]` | MuJoCo-Warp, Warp and MuJoCo at the tested versions, h5py | the hand-object task's simulator (`train_hand`); the manipulation and bimanual tasks' simulator and their demonstration files (`train_robomimic`) |
 | `ndm_gym[render]` | Pillow, matplotlib | the rendering and plotting scripts in `tools/` (they also call ffmpeg) |
 | `ndm_gym[sim]` | MuJoCo-Warp, Warp, Newton and MuJoCo at the versions of Isaac Lab's lock | the simulator's packages that pip can install; Isaac Lab 3 itself comes from `scripts/setup.sh` |
 | `ndm_gym[contacts]` | SciPy | the MuJoCo world models' contact inputs (`fit_mjcf --contacts`) |
@@ -95,4 +95,8 @@ The script stops at the first failure and can be rerun. See [Tasks](tasks.md) fo
 make lint         # ruff, as in CI
 make test-fast    # the tests without those marked slow; they read data/, the simulator's tests need a GPU and Isaac Lab
 make docs         # this site, into site/ (pip install -r docs/requirements.txt)
+```
+
+```bash
+python -m pytest tests          # CPU; the equivalence tests compare against third_party/supermimic
 ```

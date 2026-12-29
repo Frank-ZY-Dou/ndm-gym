@@ -8,7 +8,7 @@ Dependency layers: `core` → `robots` → `motion` → `sim` → `tasks` → `w
 | | |
 |---|---|
 | [Core](core.md) | rotations, differentiable kinematics, networks, normalizers, Muon |
-| [Robots and state](robots.md) | the G1's specification; the Go2; robomimic's scenes; MIMIC-MJX's animals; the H1; the state layout |
+| [Robots and state](robots.md) | the G1's specification; the Go2; robomimic's and ACT's ALOHA scenes; MIMIC-MJX's animals; the H1; the state layout |
 | [Motion](motion.md) | the motion library and its sources |
 | [Tasks](tasks.md) | LAFAN1 tracking, hand-object tracking, HDMI's tasks, the muscle-actuated character, quadrotor, quadruped, manipulation, animal and H1 tracking: observations, rewards, terminations |
 | [World models](worldmodels.md) | SuperTrack's, SuperMimic's, BlinkMimic's; the RigidFormer; inference copies; HOI, muscles, the hand, the quadrotor, the animals and MuJoCo models (`mjcf`) |

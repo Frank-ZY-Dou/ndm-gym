@@ -22,7 +22,7 @@ MUJOCO_GL=egl python tools/compare_videos.py st.npz sm.npz --labels SuperTrack S
 
 Each task's best settings are named configurations (`ndm_gym/configs.py`): `--config NAME` runs one, options given
 beside it take precedence, and `--config list` prints the names with what each measured
-([Recommended settings](leaderboard.md#recommended-settings)).
+([Recommended settings](settings.md)).
 
 ```bash
 ndm-train --config lafan1-supertrack-fast --log_dir logs/st_fast
@@ -57,10 +57,11 @@ S1 = wm.step(S, a, normalize_xi(xi))     # the next state, same layout
 S1[0].square().sum().backward()          # into a.grad, through the world model
 ```
 
-A new model's output layer is zero, so these gradients are zero until it is fit or loaded.
-`wm.inputs(S, a, xi_n)` (`xi_n = normalize_xi(xi)`) and `wm.targets(S, S1)` give the network's raw inputs and
-regression targets for fitting the normalizers `wm.in_norm` and `wm.out_norm` (`update`). Algorithms fit k-step replay
-windows through `ndm_gym.algos.common.Algo.wm_update`.
+A new model's output layer is zero, so these gradients are zero until it is fit or loaded. `wm.inputs(S, a, xi_n)`
+(`xi_n = normalize_xi(xi)`) and `wm.targets(S, S1)` give the network's raw inputs and regression targets for fitting the
+normalizers `wm.in_norm` and `wm.out_norm` (`update`).
+
+Algorithms fit k-step replay windows through `ndm_gym.algos.common.Algo.wm_update`.
 
 ### The RigidFormer
 

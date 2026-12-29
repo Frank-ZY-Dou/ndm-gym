@@ -19,6 +19,8 @@ through unchanged while still serving as attention keys/context for all dynamic 
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 import torch
 import torch.nn as nn
@@ -32,6 +34,7 @@ from ..sim.uipc.specs import (
     encode_robot_hand_episode,
 )
 from .rigidformer import Block, Rope3d
+from .uipc_accel import run_net
 
 
 class UipcMLP(nn.Module):
@@ -95,7 +98,7 @@ class UipcRigidFormer(nn.Module):
 
     def forward(self, tok_x: torch.Tensor, pos: torch.Tensor) -> torch.Tensor:
         lead = tok_x.shape[:-2]
-        batch = int(np.prod(lead)) if lead else 1
+        batch = math.prod(lead)
         h = self.embed(tok_x)
         if self.token_id is not None:
             h = h + self.token_id
@@ -173,6 +176,18 @@ class UipcWorldModel(nn.Module):
             h = q[..., 1:2] - self.floor_y
         return torch.exp(-torch.clamp(h, min=0.0) / self.floor_delta)
 
+    def features(self, q: torch.Tensor, v: torch.Tensor, cond: torch.Tensor) -> torch.Tensor:
+        """The network's input per token, before the normalizer."""
+        if self.floor_y is not None:
+            # Dynamically recomputed non-affine floor-contact proximity at every rollout step.
+            return torch.cat((q, v, cond, self.floor_feature(q)), dim=-1)
+        return torch.cat((q, v, cond), dim=-1)
+
+    def update_norms(self, q: torch.Tensor, v: torch.Tensor, cond: torch.Tensor) -> None:
+        """The normalizer's update that ``step(..., update_norms=True)`` makes from the same arguments, on its own."""
+        x = self.features(q, v, cond)
+        self.in_norm.update(x.reshape(-1, x.shape[-1]))
+
     def step(
         self,
         q: torch.Tensor,
@@ -183,19 +198,15 @@ class UipcWorldModel(nn.Module):
         v_next_driven: torch.Tensor | None = None,
         *,
         update_norms: bool = False,
+        amp: torch.dtype | None = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
-        """Advance ``(q, v)`` by one semi-implicit step ``v' = v + a * dt, q' = q + v' * dt``."""
-        if self.floor_y is not None:
-            # Dynamically recomputed non-affine floor-contact proximity at every rollout step.
-            floor_prox = self.floor_feature(q)
-            x = torch.cat((q, v, cond, floor_prox), dim=-1)
-        else:
-            x = torch.cat((q, v, cond), dim=-1)
+        """Advance ``(q, v)`` by one semi-implicit step ``v' = v + a * dt, q' = q + v' * dt``. ``amp``: the network alone under autocast."""
+        x = self.features(q, v, cond)
         if update_norms:
             self.in_norm.update(x.reshape(-1, x.shape[-1]))
         x_n = self.in_norm(x)
         pos = q[..., :3]
-        acc = self.net(x_n, pos) * self.acc_scale
+        acc = run_net(self.net, amp, x_n, pos) * self.acc_scale
         v_pred = v + acc * self.dt
         q_pred = q + v_pred * self.dt
 

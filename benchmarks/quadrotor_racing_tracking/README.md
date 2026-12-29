@@ -14,8 +14,8 @@ A racing quadrotor tracks flown trajectories of [Race Against the Machine](https
 
 ## Rules, fixed before the runs
 
-The contributed study's ([results](results.md#the-contributed-study-on-an-h200)); the named configurations' selection is in
-[the README](../../README.md#quadrotor-trajectory-tracking).
+The contributed study's ([results](results.md#the-contributed-study-on-an-h200)); the named configurations' selection is on
+[the task's page](../../docs/tasks/quadrotor.md).
 
 - **Tasks:** one flight of each shape, the first autonomous flight of the ellipse, of the lemniscate and of the race track;
   then one policy on all 18 autonomous flights; then the first piloted flight of each shape (added after the autonomous

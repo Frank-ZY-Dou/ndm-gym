@@ -1,6 +1,7 @@
 # Drawer and folding door checks
 
-Contributed by [Sakai](https://github.com/lauyihong) ([#26](https://github.com/Frank-ZY-Dou/ndm-gym/pull/26)).
+Contributed by [Sakai](https://github.com/lauyihong) ([#26](https://github.com/Frank-ZY-Dou/ndm-gym/pull/26),
+[#28](https://github.com/Frank-ZY-Dou/ndm-gym/pull/28)).
 
 A fixed-base Franka Panda starts with both fingers on the handle. Contact alone moves the passive fixture.
 Scripted motions in MuJoCo isolate the opening mechanics from reaching and learning a grasp.
@@ -92,3 +93,105 @@ The servo corrects for slip using the difference between hand and carriage trave
 the Panda. At 50 Hz the test checks two-finger contact, absence of other contacts, fold direction,
 pin error below 0.1 mm and return to within 1 mm of closed. A second pass with the fingers open leaves
 the door closed.
+
+## Reproduce both pilots
+
+With the Panda assets installed, run from the repository root in a fresh Linux environment.
+The recorded CPU runs used Python 3.13.13, torch 2.15.0+cpu, NumPy 2.5.5 and MuJoCo 3.15.0.
+Only `cpu_pilot` checks MuJoCo's version. The other commands on this page use the installed version.
+Use a new output directory. The runner uses one torch thread and deterministic algorithms.
+
+```sh
+OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 python -m benchmarks.folding_doors.cpu_pilot logs/cpu315
+diff -u benchmarks/folding_doors/episodes.csv logs/cpu315/episodes.csv
+```
+
+[episodes.csv](episodes.csv) contains 72 policy episodes and two scripted references.
+Filter by fixture, method, stage, seed and setting (drawer friction loss in N or door damping
+in N·s/m). For scripts, only contact and command statistics are recorded. The nominal settings
+are 1 N and 2 N·s/m respectively. Each run saves both checkpoints and the nominal final
+trajectory. Floating-point differences across systems can affect contact and subsequent motion.
+
+## Drawer training pilot
+
+See [pilot results by seed](drawer_pilot.md) for the physical evaluations and contact checks.
+
+Run on Linux with the Panda assets above. The default device is CPU. For CUDA training add
+`--device cuda` to each training command and to the evaluator for CUDA inference. Each output directory must be new.
+
+```sh
+mkdir -p logs
+python -m benchmarks.folding_doors.prepare_drawer logs/drawer.pt
+for method in supertrack supermimic; do
+    python -m benchmarks.folding_doors.train_drawer --method "$method" --seed 0 \
+        --data logs/drawer.pt --output "logs/$method-0"
+    python -m benchmarks.folding_doors.eval_drawer "logs/$method-0"
+done
+python -m pytest -q tests/test_drawer_training.py
+```
+
+The export contains one physical pull (positions, velocities, controls, initial setpoint and MJCF
+layout). Omit `--data` to regenerate it during training. The same transitions are reused offline.
+This checks the training pipeline at a fixed update budget. It does not measure online sample efficiency.
+
+Both methods use the repository's Door algorithms and MJCF world models. The policy sees the current
+ten joint positions and the next ten reference positions, including drawer travel. After the last
+reference frame the target stays fixed. The action prior is zero throughout. Network outputs are
+offsets from the stationary grasp with arm scales (0.02, 0.85, 0.02, 0.95, 0.02, 0.30, 0.02) rad
+and a gripper range of 0 to 10 on the 0 to 255 command scale. These limits specialize the policy
+to pulling from a pre-grasp. It cannot learn a full release and regrasp.
+
+1. Fit each world model for 300 updates on batches of 64 four-step windows. SuperTrack predicts
+   accelerations and SuperMimic predicts increments.
+2. Fit the policy to the demonstrated controls for 1,600 full-batch updates at learning rate 0.001.
+3. Start a fresh policy optimizer at 0.00001 and take 100 four-step imagined updates. SuperTrack
+   balances arm and drawer position errors. SuperMimic uses exponential rewards with widths
+   0.04 rad and 0.01 m and a learned critic.
+
+The evaluator reloads `final.pt` in CPU MuJoCo, compares it with `imitation.pt` and checks the
+zero-output policy. Use `--final-only` for a standalone final checkpoint. Report time in simulated
+seconds, drawer travel, tracking RMSE over the episode and whether either finger lost contact at
+a control sample. The nominal slide friction loss is 1 N. The 0.5 and 2 N runs are sensitivity
+checks from the same start. No reference actions, IK controller or post-reset state assignments
+are used for evaluation. A successful imitation baseline already opens the drawer, so final success
+alone cannot establish a benefit from the world-model updates.
+
+## Three-panel opening pilot
+
+The [three-panel results](trifold_pilot.md) report measured clearance, contact loss and the
+limitations of the reduced world model. The trainer shares one opening demonstration across
+both methods and all seeds. Use a fresh output directory. The default device is CPU.
+
+```sh
+python -m benchmarks.folding_doors.train_trifold --seeds 0 1 2 --output logs/trifold
+python -m benchmarks.folding_doors.eval_trifold logs/trifold/supertrack-0/final.pt
+python -m benchmarks.folding_doors.eval_trifold logs/trifold/supermimic-0/final.pt
+python -m pytest -q tests/test_trifold_training.py
+```
+
+Add `--device cuda` to the training command to train on a GPU. Add it to the replay commands for GPU
+inference. Add `--record path.npy` to save the nominal rollout's 13 physical joint positions at each
+50 Hz control sample.
+
+## Online comparison
+
+Both methods continue from the pilot's training in simulated episodes. The measure is the number of online transitions until a
+policy opens at least 18 of 20 validation conditions. **[Results and all settings](online.md)**. On Linux with the Panda assets above:
+
+```sh
+python -m benchmarks.folding_doors.online_study run logs/online --workers 8
+python -m benchmarks.folding_doors.online_study test logs/online
+python -m pytest -q tests/test_folding_doors_online.py tests/test_folding_doors_results.py
+```
+
+Every run uses one CPU thread and about 1 GB. Networks and physics both run on CPU. `run` keeps finished runs when restarted.
+`test` starts only after all runs end. It evaluates their last checkpoints once. Both commands take two options, each with its own
+folder under `logs/online`:
+
+- `--end-on-failure`: repeats the runs without imitation. Training episodes end once the hand or the fixture is more than 15 cm
+  from its reference.
+- `--velocity mean`: repeats the comparison. Recorded velocity is the step's change of position over its length. Without it, the
+  state holds the simulator's velocity at the end of each control step, as in the pilot.
+
+[conditions.json](conditions.json) holds the 20 validation and 20 test conditions of each fixture.
+`python -m benchmarks.folding_doors.conditions OUT.json` draws them with seed 28.

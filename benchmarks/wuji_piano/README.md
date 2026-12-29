@@ -37,9 +37,9 @@ critic overpredicts the return on every seed (mean bias +11.0, +14.5 and +60.5;
 The settings both algorithms share were set in that study, where a pilot run of SuperTrack preceded its runs and
 SuperMimic's followed them; the screen on the A100 page varied the horizon and three settings of each algorithm's own.
 
-![SuperTrack's horizon-3 policy, seed 0, playing the arrangement from the nominal start](../../docs/media/wuji_piano/ode.webp)
+![SuperTrack's horizon-3 policy, seed 0, playing the arrangement from the nominal start](https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/wuji_piano/ode.webp)
 
-![Target notes and the measured presses of that episode](../../docs/media/wuji_piano/ode-roll.webp)
+![Target notes and the measured presses of that episode](https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/wuji_piano/ode-roll.webp)
 
 ## Task and scoring
 

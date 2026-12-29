@@ -1,14 +1,14 @@
 """The manipulation tracking task's world model as the simulator: its throughput beside the training's MuJoCo-Warp scene, for a
 checkpoint of train_robomimic (a kept checkpoint or last.pt).
 
-Throughput in world-steps per second, one step being one 50 ms control step: ``physics``, RobomimicSim's control step (the
-scene's physics steps with the checkpoint's solver settings, as the training runs them, one CUDA graph); ``ndm_fp32``, the
-checkpoint's world model (algos.robomimic_algos.world_model), its step one CUDA graph; ``ndm_bf16``, its inference copy in
-bf16 (worldmodels.mjcf.inference_copy, checked there against the fp32 network), compiled (``--compile``) and one CUDA graph.
-Every world starts from a frame of a rollout (``--rollout``: evaluate_robomimic's rollout_<demo>.npz of the checkpoint's
-demonstration, a frame drawn per world) and holds the reference's targets of that frame. Each number is the median of
-``--repeats`` runs of ``--steps`` steps after ``--warmup`` steps and ``--warm_seconds`` of calls (wmbench.speed_mjcf.timed). A
-count of worlds that does not fit is written with its error.
+Throughput in world-steps per second, one step being one control step of the scene (50 ms; 20 ms in ALOHA's): ``physics``,
+RobomimicSim's control step (the scene's physics steps with the checkpoint's solver settings, as the training runs them, one
+CUDA graph); ``ndm_fp32``, the checkpoint's world model (algos.robomimic_algos.world_model), its step one CUDA graph;
+``ndm_bf16``, its inference copy in bf16 (worldmodels.mjcf.inference_copy, checked there against the fp32 network), compiled
+(``--compile``) and one CUDA graph. Every world starts from a frame of a rollout (``--rollout``: evaluate_robomimic's
+rollout_<demo>.npz of the checkpoint's demonstration, a frame drawn per world) and holds the reference's targets of that
+frame. Each number is the median of ``--repeats`` runs of ``--steps`` steps after ``--warmup`` steps and ``--warm_seconds``
+of calls (wmbench.speed_mjcf.timed). A count of worlds that does not fit is written with its error.
 
 Run: ``python -m ndm_gym.wmbench.speed_robomimic --ckpt RUN/ckpt_002500.pt --rollout RUN/final/rollout_0.npz --out speed.json``
 """
@@ -43,7 +43,6 @@ def main():
 
     from ndm_gym.algos.robomimic_algos import world_model
     from ndm_gym.sim.rigid.robomimic_sim import RobomimicSim
-    from ndm_gym.tasks.robomimic_tracking import CONTROL_DT
     from ndm_gym.train_robomimic import build
     from ndm_gym.wmbench.speed_mjcf import timed
     from ndm_gym.worldmodels.mjcf import fused_compile, inference_copy
@@ -56,8 +55,8 @@ def main():
         raise ValueError("one demonstration's checkpoint: its rollout's frames are that demonstration's")
     model, task, (nconmax, njmax) = build(t.task, demos, a.data_dir or t.data_dir, dev, solver_iterations=t.solver_iterations,
                                           solver_ls_iterations=t.solver_ls_iterations)  # fmt: skip
-    substeps = round(CONTROL_DT / model.opt.timestep)
-    wm = world_model(model, t, "accel" if t.algo == "supertrack" else "increment", substeps).to(dev)
+    substeps = round(task.control_dt / model.opt.timestep)
+    wm = world_model(model, t, "accel" if t.algo == "supertrack" else "increment", substeps, task.control_dt).to(dev)
     wm.load_state_dict(ck["wm"])
     wm = wm.eval().requires_grad_(False)
     states = np.load(a.rollout)["state"]  # (frames, nq + nv), frame f of the demonstration at row f
@@ -70,7 +69,7 @@ def main():
         f = rng.integers(0, len(states) - 1, n)
         q0, v0 = (torch.tensor(x, dtype=torch.float32, device=dev) for x in (states[f, : task.nq], states[f, task.nq :]))
         frames = torch.tensor(f, device=dev)
-        u = task.setpoint(torch.zeros(n, task.nu, device=dev), frames)  # the reference's targets of each world's frame
+        u = task.setpoint(torch.zeros(n, task.na, device=dev), frames)  # the reference's targets of each world's frame
         for what in a.what:
             row = {"what": what, "nworld": n}
             try:

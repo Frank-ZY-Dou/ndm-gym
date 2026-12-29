@@ -19,7 +19,7 @@ SuperTrack and SuperMimic, with MLP and RigidFormer world models, track MuscleVA
 ## Results
 
 MLP world model: round 4's selections, seeds 1-3, mean ± std over seeds. Commands:
-[README](../../README.md#muscle-actuated-character).
+[muscle-actuated character](../../docs/tasks/muscles.md).
 
 | | SuperTrack | SuperMimic |
 |---|---|---|
@@ -119,7 +119,7 @@ so its selections are the ones reported; at 3 h their means are about 2 mm above
 
 The RigidFormer with a token per body ([design](../../docs/musclevae_design.md#body-tokens---rf_muscle_tokens-body)) replaces the MLP: width 128, 2 blocks,
 4 heads. Character, task, budget, stopping, evaluation and measures are [as above](#how-the-numbers-were-obtained). Round 9's selections, seeds 1-3, mean ±
-std over seeds. Commands: [README](../../README.md#muscle-actuated-character).
+std over seeds. Commands: [muscle-actuated character](../../docs/tasks/muscles.md).
 
 | | SuperTrack-RF | SuperMimic-RF |
 |---|---|---|

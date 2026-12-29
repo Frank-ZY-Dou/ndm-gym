@@ -1,6 +1,6 @@
 # Results in detail
 
-The [README](../../README.md#-results) reports the main A100 results. Tables here come from run files: `tools/ablations.py`
+The [task's page](../../docs/tasks/lafan1.md) reports the main A100 results. Tables here come from run files: `tools/ablations.py`
 generates the H100 tables, `tools/rf_checks.py` the RigidFormer checks, `tools/grad_diag_report.py` the policy-gradient
 diagnostic and `nablamimic/nm_table.py` NablaMimic's; the other tables come from the same run files.
 
@@ -80,6 +80,53 @@ What the RigidFormer configurations carry beyond [their starting point](#the-rig
   read-out's.
 - **The read-out.** Both RigidFormer configurations were screened with the same lighter read-outs. SuperMimic-RF keeps its own,
   which scored higher than each lighter one.
+
+## RWM beside SuperTrack and SuperMimic
+
+One policy for the 40 clips, with the simulator, the data and the scoring of the other sections. RWM is the Robotic World
+Model ([Li et al., 2025](https://arxiv.org/abs/2501.10100)). It runs its authors' code,
+[leggedrobotics/rsl_rl_rwm](https://github.com/leggedrobotics/rsl_rl_rwm/tree/5d9688892099b10b30a2860e2179d5b74f867a8a) v2.0,
+unmodified; this library adds the task through that code's own extension points. Each run on one A100 40GB SXM4; mean ± sd
+over the seeds, 12-14 for SuperTrack and SuperMimic (the MLP configurations of the section above) and 6-8 for RWM. **Bold**:
+the best value, where its range (mean ± standard deviation) overlaps no other.
+
+| | SuperTrack | SuperMimic | RWM | RWM, trained on |
+|---|---|---|---|---|
+| training time | 3 h | 3 h | 3 h | 7.7 ± 0.5 h |
+| return | 0.899 ± 0.003 | **0.913 ± 0.002** | 0.578 ± 0.001 | 0.607 ± 0.007 |
+| failed clips (of 40) | 0.0 ± 0.0 | 0.0 ± 0.0 | 16.0 ± 0.6 | 14.4 ± 0.8 |
+| MPJPE-local (mm) | **10.8 ± 0.2** | 16.4 ± 0.3 | 52.0 ± 2.4 | 54.9 ± 3.1 |
+| joint angle (deg) | **2.10 ± 0.07** | 2.93 ± 0.04 | 7.33 ± 0.11 | 7.91 ± 0.14 |
+
+| RWM, seeds 6 / 7 / 8 | training time (h) | return | failed clips | MPJPE-local (mm) | joint angle (deg) |
+|---|---|---|---|---|---|
+| after 3 h | 3 | 0.577 / 0.577 / 0.579 | 16.1 / 16.5 / 15.4 | 49.3 / 53.4 / 53.4 | 7.23 / 7.30 / 7.46 |
+| trained on | 7.97 / 7.14 / 7.96 | 0.607 / 0.600 / 0.613 | 15.25 / 14.25 / 13.75 | 55.7 / 51.5 / 57.5 | 8.07 / 7.83 / 7.85 |
+
+- **How the numbers are read:** SuperTrack's and SuperMimic's are the mean of three evaluations of each run's last
+  checkpoint. RWM's checkpoints, one every 500 iterations of the second part, are evaluated four times each. Its numbers
+  after 3 h lie on the straight line between the checkpoints before and after that time; where its runs stop, they are the
+  mean of the last checkpoint's four evaluations. Means and standard deviations are of the unrounded values. The best
+  checkpoints of the three seeds have 0.619, 0.600 and 0.613.
+- **RWM's two columns** are the same three runs and belong together. Its setting was chosen at 6.2 h of training, not at 3 h.
+  In the last column it had more time than the other two methods.
+- **Where RWM's runs stop:** at the first checkpoint, from iteration 3,500 of the second part on, at which the best return so
+  far had gained less than 0.01 in the last 1,500 iterations. The rule was fixed beforehand.
+- **From 3 h on** RWM's return rises and fewer clips fail, but the mean pose error grows from 52.0 to 54.9 mm. None of its
+  three runs reaches return 0.82; the best checkpoint has 0.619.
+- **Tuning:** SuperTrack had 17 long runs and SuperMimic 18, of 3 h or a little less. RWM had 21 of about 6.2 h, four of them
+  with the state it reports, and a shorter one. In the other 17 its network also read the robot's position and heading, which
+  its authors' examples leave out. SuperTrack and SuperMimic also had 64 and 63 short runs, tests with several seeds, a new
+  start from BlinkMimic's released recipe, and faster code: their 3 h hold about five times the iterations of their own
+  earlier code.
+- **How RWM's setting was chosen:** among four runs of about 6.2 h with seed 0, by the rule of SuperTrack's and SuperMimic's
+  tuning rounds: within 0.01 of the highest return the fewest failed clips decide. The chosen run had return 0.600, 14.5
+  failed clips and the largest pose error of the four, 55.7 mm. The run with the highest return had 0.610, 16.0 and 43.6 mm.
+- **The setting:** 4,096 simulated robots in both parts, an initial action noise of 0.4. In the second part also 8,192
+  imagined robots, rollouts of 24 steps and 40 updates of the world model an iteration. The [network and its
+  state](../../docs/speed.md#rwms-step) are those of the speed table.
+- **What the numbers say:** they describe these implementations at these budgets on the training clips. They do not rank the
+  algorithms. A failed clip's pose and joint-angle errors are means up to the failure.
 
 ## The most accurate configurations
 
@@ -204,7 +251,7 @@ SuperTrack's configuration scored 0.861 ± 0.003 and 14.5 ± 0.2 mm in its earli
 ## Training speed
 
 Minutes to return 0.82 with MLP world models, BlinkMimic's recipe and systems options, and each algorithm's fastest
-configuration ([commands](../../README.md#training-speed)), one run at a time on A100 40GB SXM4 GPUs. Every run trained
+configuration ([commands](../../docs/tasks/lafan1_speed.md)), one run at a time on A100 40GB SXM4 GPUs. Every run trained
 3,000 iterations with a checkpoint every 100, evaluated after training (`ndm-eval --group 18 --repeats 4 --graph`); time
 starts at iteration 50, after compilation and graph capture, and ends at the first checkpoint whose four evaluations on all
 40 clips average at least 0.82. Means and standard deviations use unrounded times.
@@ -227,10 +274,11 @@ Four GPUs, seeds 3-5: the two configurations in one session with nothing else ru
 | `lafan1-supermimic-fast-4gpu` | 1.42 / 1.34 / 1.51 | 1.42 ± 0.09 | 1700, 1600, 1800 | 0.826 ± 0.002 | 26.9 ± 0.4 | 51.6 / 51.7 |
 
 The return and MPJPE-local are those of the checkpoint where the time is read (its four evaluations' means). There
-SuperTrack's MPJPE-local is lower, on one GPU and on four (22.4 against 27.0 mm, 21.9 against 26.9 mm); the times are level
-within the seeds' spread (one GPU: SuperTrack's minus SuperMimic's +0.61 [-0.01, 1.24] min, Welch 95 %). In an earlier
-one-GPU session and on four GPUs the global MPJPE at that point is above 1 m for both, the roots having drifted on the long
-clips (SuperTrack 1.25 and 1.23 m, SuperMimic 1.11 and 1.06 m).
+SuperTrack's MPJPE-local is lower, on one GPU and on four (22.4 against 27.0 mm, 21.9 against 26.9 mm). On one GPU,
+SuperMimic reaches return 0.82 sooner on average (the difference is 0.61 [-0.01, 1.24] min, Welch 95 %). On four GPUs, the
+times are level within the seeds' spread. In an earlier one-GPU session and on four GPUs the global MPJPE at
+that point is above 1 m for both, the roots having drifted on the long clips (SuperTrack 1.25 and 1.23 m,
+SuperMimic 1.11 and 1.06 m).
 
 **The rule for an option that keeps the computation:** it is adopted when every run with it is faster per iteration than
 every run without, by more than the two arms' standard deviations together, over iterations 200-1000 and over 1000-1500.
@@ -715,6 +763,60 @@ at two of the three checkpoints. Generated by `tools/rf_checks.py 2`.
 |  |  | MPJPE-local (mm) | 33.1 | 32.8 | -0.3 [-3.0, +2.4] |  |
 | SuperMimic | hypothesis (2 of 3 checkpoints) | | | | | does not hold (0 of 3) |
 <!-- rfcheck2:end -->
+
+## Unseen motions: the four accurate configurations at 3 h
+
+LAFAN1's own split: subject 5's 7 clips held out, training on the other 33. The
+[four accurate configurations](#the-four-accurate-configurations-seeds-12-14), seeds 7-9, 3 h of training each on one A100
+40GB SXM4. Each run's last checkpoint got three standard evaluations on all 40 clips. The held-out and the training clips'
+values come from their per-clip results.
+
+Rule, as in the next check: on the held-out clips the RigidFormer counts as generalizing better when at least one of return,
+failed clips and MPJPE-local is significantly better (Welch 95% interval) and none is significantly worse, and as generalizing
+worse in the mirror case. The training clips and the held-out minus training gap are context, without a verdict.
+
+The RigidFormer configurations were earlier ones. SuperTrack-RF collected with action noise 0.1 (now 0.035), SuperMimic-RF with
+0.3 (now 0.1) and without `--eprobe_lean --gc_freeze`, which only shorten an iteration.
+
+| algorithm | case | metric | MLP | RigidFormer | RF - MLP [95% CI] | verdict |
+|---|---|---|---|---|---|---|
+| SuperTrack | held-out clips, 3 h | return | 0.703 | 0.700 | -0.003 [-0.010, +0.004] | no significant difference |
+|  |  | failed clips | 1.00 | 1.00 | +0.00 [+0.00, +0.00] |  |
+|  |  | MPJPE-local (mm) | 25.78 | 26.68 | +0.91 [-1.93, +3.74] |  |
+| SuperTrack | training clips, 3 h (context) | return | 0.899 | 0.889 | -0.010 [-0.015, -0.005] | context, no verdict |
+|  |  | failed clips | 0.00 | 0.00 | +0.00 [+0.00, +0.00] |  |
+|  |  | MPJPE-local (mm) | 10.89 | 11.51 | +0.62 [+0.36, +0.88] |  |
+| SuperTrack | held-out minus training (context) | return | -0.196 | -0.189 | +0.007 [-0.002, +0.017] | context, no verdict |
+|  |  | failed clips | 1.00 | 1.00 | +0.00 [+0.00, +0.00] |  |
+|  |  | MPJPE-local (mm) | 14.88 | 15.17 | +0.29 [-2.35, +2.93] |  |
+| SuperMimic | held-out clips, 3 h | return | 0.752 | 0.747 | -0.005 [-0.047, +0.037] | no significant difference |
+|  |  | failed clips | 1.00 | 1.00 | +0.00 [+0.00, +0.00] |  |
+|  |  | MPJPE-local (mm) | 27.80 | 27.15 | -0.65 [-2.86, +1.57] |  |
+| SuperMimic | training clips, 3 h (context) | return | 0.916 | 0.889 | -0.027 [-0.050, -0.004] | context, no verdict |
+|  |  | failed clips | 0.00 | 0.00 | +0.00 [+0.00, +0.00] |  |
+|  |  | MPJPE-local (mm) | 16.31 | 19.00 | +2.68 [+0.21, +5.15] |  |
+| SuperMimic | held-out minus training (context) | return | -0.164 | -0.142 | +0.022 [-0.019, +0.064] | context, no verdict |
+|  |  | failed clips | 1.00 | 1.00 | +0.00 [+0.00, +0.00] |  |
+|  |  | MPJPE-local (mm) | 11.48 | 8.16 | -3.33 [-5.22, -1.44] |  |
+
+**On the held-out clips there is no significant difference between the RigidFormer and the MLP, for either algorithm.**
+
+- **Training clips:** the RigidFormer is behind. MPJPE-local is 10.89 mm (MLP) and 11.51 mm (RigidFormer) for SuperTrack, 16.31
+  and 19.00 mm for SuperMimic. In the same 3 h it runs 69% (SuperTrack) and 37% (SuperMimic) of the MLP's iterations.
+- **The gap between the two sets of clips** is 3.33 mm smaller for SuperMimic-RF than for SuperMimic's MLP, mostly because its
+  error on the training clips is 2.68 mm higher.
+- **One clip fails in every run:** the held-out fallAndGetUp1_subject5, in all three evaluations. No run fails a training clip.
+- **At equal iterations** the next check finds no significant difference either, with the configurations of that time. With
+  [later ones](#rigidformers-final-configurations), SuperMimic-RF's held-out return is 0.005 lower [-0.009, -0.000].
+
+| per seed (7 / 8 / 9) | iterations in 3 h | held-out clips: return | held-out clips: MPJPE-local (mm) | training clips: return | training clips: MPJPE-local (mm) | failed at 1 m/s pushes | failed at 2 m/s pushes |
+|---|---|---|---|---|---|---|---|
+| SuperTrack, MLP | 64,492, 64,400, 64,425 | 0.7052 / 0.6995 / 0.7041 | 26.11 / 25.46 / 25.76 | 0.8995 / 0.8982 / 0.8998 | 10.91 / 10.82 / 10.96 | 4 / 1 / 1 | 17 / 18 / 19 |
+| SuperMimic, MLP | 68,029, 68,164, 68,160 | 0.7632 / 0.7641 / 0.7281 | 27.21 / 27.18 / 29.00 | 0.9201 / 0.9132 / 0.9156 | 16.49 / 15.96 / 16.49 | 3 / 4 / 5 | 13 / 12 / 12 |
+| SuperTrack-RF | 44,700, 44,759, 44,879 | 0.6988 / 0.7037 / 0.6981 | 26.19 / 28.09 / 25.77 | 0.8874 / 0.8880 / 0.8915 | 11.57 / 11.60 / 11.37 | 3 / 1 / 5 | 17 / 18 / 16 |
+| SuperMimic-RF | 25,312, 25,359, 25,281 | 0.7574 / 0.7300 / 0.7537 | 26.25 / 27.18 / 28.02 | 0.9013 / 0.8826 / 0.8835 | 17.75 / 19.75 / 19.49 | 3 / 2 / 3 | 13 / 12 / 13 |
+
+*Pushes: failed clips of all 40.*
 
 ## RigidFormer check 3: unseen motions
 

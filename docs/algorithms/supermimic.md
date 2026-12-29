@@ -42,11 +42,11 @@ Options of both algorithms: [Algorithms](../algorithms.md#options). HOI training
 
 | task | configuration |
 |---|---|
-| LAFAN1 motion tracking | its fastest configuration with action noise 0.1 in place of 0.3, trained 3 h with the learning rate's cosine over the 3 h (`--config lafan1-supermimic-accurate`; [results](../../README.md#lafan1-motion-tracking)); [the fastest](../../README.md#training-speed) |
-| Two G1s | [README](../../README.md#two-g1s-one-two-person-clip) |
+| LAFAN1 motion tracking | its fastest configuration with action noise 0.1 in place of 0.3, trained 3 h with the learning rate's cosine over the 3 h (`--config lafan1-supermimic-accurate`; [results](../tasks/lafan1.md)); [the fastest](../tasks/lafan1_speed.md) |
+| Two G1s | [two G1s](../tasks/two_g1s.md) |
 | Human-object interaction | [commands](../tasks/hoi.md) |
-| Muscle-actuated character | [README](../../README.md#muscle-actuated-character) |
-| Hand-object tracking | `ndm_gym.train_hand`'s defaults ([README](../../README.md#hand-object-tracking)) |
+| Muscle-actuated character | [muscle-actuated character](../tasks/muscles.md) |
+| Hand-object tracking | `ndm_gym.train_hand`'s defaults ([hand-object tracking](../tasks/hand.md)) |
 
 ## Paper
 
