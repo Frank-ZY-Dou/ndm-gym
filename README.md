@@ -212,7 +212,7 @@ Each group name opens its results side by side. Each task name opens its page: d
 |---|---|
 | **[Humanoids](docs/leaderboard.md#humanoids)** | <a name="lafan1-motion-tracking"></a><a name="training-speed"></a><a name="ndms-beside-steel-the-g1"></a><a name="blinkmimics-options"></a>[LAFAN1 on a G1](docs/tasks/lafan1.md) · <a name="humanoid-motion-tracking-on-mujoco-warp-h1"></a>[LAFAN1 on an H1](docs/tasks/humanoid.md) · <a name="two-g1s-one-two-person-clip"></a>[two G1s](docs/tasks/two_g1s.md) · <a name="human-object-interaction-hdmis-tasks"></a><a name="ndms-as-simulators-hdmis-scenes"></a>[human-object interaction](docs/tasks/hoi.md)<br><sub>Isaac Lab 3 with MuJoCo Warp, Steel, MuJoCo Warp</sub> |
 | **[Muscles](docs/leaderboard.md#muscles)** | <a name="muscle-actuated-character"></a>[a character with 284 muscles](docs/tasks/muscles.md)<br><sub>Newton with MuJoCo Warp</sub> |
-| **[Hands](docs/leaderboard.md#hands)** | <a name="hand-object-tracking"></a>[hand and object](docs/tasks/hand.md) · <a name="adroit-door-tracking"></a>[Adroit Door](docs/tasks/adroit_door.md) · <a name="adroit-pen-hammer-and-relocate-tracking"></a>[Pen, Hammer, Relocate](docs/tasks/adroit_suite.md) · <a name="wuji-hand-piano-playing"></a>[piano](docs/tasks/wuji_piano.md)<br><sub>MuJoCo Warp, MuJoCo</sub> |
+| **[Hands](docs/leaderboard.md#hands)** | <a name="hand-object-tracking"></a>[hand and object](docs/tasks/hand.md) · <a name="adroit-door-tracking"></a>[Adroit Door](docs/tasks/adroit_door.md) · <a name="adroit-pen-hammer-and-relocate-tracking"></a>[Pen, Hammer, Relocate](docs/tasks/adroit_suite.md) · [cube rotation](docs/tasks/wuji_reorientation.md) · <a name="wuji-hand-piano-playing"></a>[piano](docs/tasks/wuji_piano.md)<br><sub>MuJoCo Warp, MuJoCo</sub> |
 | **[Arms](docs/leaderboard.md#arms)** | <a name="manipulation-demonstration-tracking"></a>[robomimic's Lift, Square, Transport](docs/tasks/robomimic.md) · <a name="bimanual-demonstration-tracking"></a>[ALOHA's Transfer Cube and Insertion](docs/tasks/aloha.md)<br><sub>MuJoCo Warp</sub> |
 | **[Quadrupeds and animals](docs/leaderboard.md#quadrupeds-and-animals)** | <a name="quadruped-motion-tracking"></a>[Unitree Go2](docs/tasks/quadruped.md) (no results yet) · <a name="animal-motion-tracking"></a>[stick insect](docs/tasks/animals.md)<br><sub>MuJoCo Warp</sub> |
 | **[Drones](docs/leaderboard.md#drones)** | <a name="quadrotor-trajectory-tracking"></a>[racing quadrotor](docs/tasks/quadrotor.md)<br><sub>MuJoCo Warp</sub> |
@@ -284,6 +284,8 @@ The library alone (world models, policies, algorithms; no simulator, no training
   [Rubbly](https://github.com/Shimingyi) ([#29](https://github.com/Frank-ZY-Dou/ndm-gym/pull/29)). [ALOHA's two arms](docs/tasks/aloha.md)
   on demonstrations of ACT's two simulated tasks, by [Jingdong Zhang](https://github.com/Evergreen0929)
   ([#16](https://github.com/Frank-ZY-Dou/ndm-gym/pull/16)).
+  [A Wuji Hand 2](docs/tasks/wuji_reorientation.md) turning a cube to successive targets, with SuperMimic, by
+  [Hangxing Zhang](https://github.com/SherlockZhang666) ([#24](https://github.com/Frank-ZY-Dou/ndm-gym/pull/24)).
 - **Corrections:** manipulation tracking reads each run at its best checkpoint up to its stop. Multi-body contact trains until the
   validation error stops falling.
 
@@ -345,12 +347,12 @@ The site is [frank-zy-dou.github.io/ndm-gym](https://frank-zy-dou.github.io/ndm-
 <td align="center" valign="top" colspan="4" width="185"> <a href="https://github.com/fangjw-0722"> <img src="https://avatars.githubusercontent.com/u/74236567?s=144" width="64" height="64" alt=""><br> <sub><b>Jiawei Fang</b></sub> </a> </td>
 </tr>
 <tr>
+<td align="center" valign="top" colspan="6" width="291"> <a href="https://github.com/SherlockZhang666"> <img src="https://avatars.githubusercontent.com/u/142213135?s=144" width="64" height="64" alt=""><br> <sub><b>Hangxing Zhang</b></sub> </a> </td>
 <td align="center" valign="top" colspan="6" width="291"> <a href="https://github.com/Shimingyi"> <img src="https://avatars.githubusercontent.com/u/7709951?s=144" width="64" height="64" alt=""><br> <sub><b>Rubbly</b></sub> </a> </td>
-<td align="center" valign="top" colspan="6" width="291"> <a href="https://github.com/Yzmblog"> <img src="https://avatars.githubusercontent.com/u/51486172?s=144" width="64" height="64" alt=""><br> <sub><b>Zhengming Yu</b></sub> </a> </td>
 </tr>
 <tr>
+<td align="center" valign="top" colspan="4" width="185"> <a href="https://github.com/Yzmblog"> <img src="https://avatars.githubusercontent.com/u/51486172?s=144" width="64" height="64" alt=""><br> <sub><b>Zhengming Yu</b></sub> </a> </td>
 <td align="center" valign="top" colspan="4" width="185"> <a href="https://github.com/annadeng8"> <img src="https://avatars.githubusercontent.com/u/109196929?s=144" width="64" height="64" alt=""><br> <sub><b>Anna Deng</b></sub> </a> </td>
-<td align="center" valign="top" colspan="4" width="185"> <a href="https://github.com/SherlockZhang666"> <img src="https://avatars.githubusercontent.com/u/142213135?s=144" width="64" height="64" alt=""><br> <sub><b>Hangxing Zhang</b></sub> </a> </td>
 <td align="center" valign="top" colspan="4" width="185"> <a href="https://github.com/TimSong412"> <img src="https://avatars.githubusercontent.com/u/58266284?s=144" width="64" height="64" alt=""><br> <sub><b>Yunzhou Song</b></sub> </a> </td>
 </tr>
 </table>
@@ -386,6 +388,8 @@ The site is [frank-zy-dou.github.io/ndm-gym](https://frank-zy-dou.github.io/ndm-
   fixtures ([#28](https://github.com/Frank-ZY-Dou/ndm-gym/pull/28)).
 - [Rubbly](https://github.com/Shimingyi) contributed PMM's real-time locomotion on the CPU, from PMM's own code
   ([#29](https://github.com/Frank-ZY-Dou/ndm-gym/pull/29)).
+- [Hangxing Zhang](https://github.com/SherlockZhang666) contributed in-hand cube reorientation: a fixed Wuji Hand 2
+  turning a cube to successive targets, trained with SuperMimic ([#24](https://github.com/Frank-ZY-Dou/ndm-gym/pull/24)).
 
 </details>
 
@@ -395,7 +399,7 @@ Everything the library covers (methods, simulators, data, robot models, tools), 
 [`docs/coverage.md`](docs/coverage.md).
 
 <details>
-<summary>61 entries: what is implemented, data, robot models, simulation and planning, tools</summary>
+<summary>63 entries: what is implemented, data, robot models, simulation and planning, tools</summary>
 
 Implemented:
 - **SuperTrack:** L. Fussell, K. Bergamin, D. Holden. *SuperTrack: Motion Tracking for Physically Simulated Characters
@@ -423,6 +427,9 @@ Implemented:
 - **MuscleVAE** (the muscle-actuated character): Y. Feng, X. Xu, L. Liu. *MuscleVAE: Model-Based Controllers of
   Muscle-Actuated Characters.* SIGGRAPH Asia 2023 Conference Papers. [DOI](https://doi.org/10.1145/3610548.3618137) ·
   [arXiv:2312.07340](https://arxiv.org/abs/2312.07340) · [code](https://github.com/wangchek/MuscleVAE_)
+- **Dex-Supermimic** (code, no paper; the cube reorientation's world model draws on its palm-frame state, contact predictions and
+  training configuration): X. Wu. *Dex-Supermimic: Reproduction of SuperMimic for Dexterous Hand Manipulation Tasks.* 2026.
+  [code](https://github.com/CumulusAlpha/Dex-Supermimic)
 - **DiffMimic** (the demonstration replay of `--st_ref_replay`): J. Ren, C. Yu, S. Chen, X. Ma, L. Pan, Z. Liu. *DiffMimic:
   Efficient Motion Mimicking with Differentiable Physics.* ICLR 2023. [arXiv:2304.03274](https://arxiv.org/abs/2304.03274)
 - **H2O** and **GMT** (they leave out motions their robot cannot perform, as the H1 task leaves out LAFAN1's
@@ -535,6 +542,8 @@ Robot models:
   Learning.* CoRL 2023. [paper](https://proceedings.mlr.press/v229/zakka23a.html) · [code](https://github.com/google-research/robopianist)
 - **Wuji Hand 2** (the piano task's hand models, Beta 2): Wuji Technology.
   [code](https://github.com/wuji-technology/wuji-description/tree/v2026.9.11/hand2/hand2_beta2) (release v2026.9.11)
+- **Wuji-MJLab** (the cube reorientation's Wuji Hand 2, cube, success test and evaluator): Wuji Technology.
+  [code](https://github.com/wuji-technology/wuji-mjlab/tree/v2026.9.27) (release v2026.9.27, Apache-2.0)
 - **ViperX 300 S** (ALOHA's arms: their meshes in ACT's scenes): Trossen Robotics.
   [interbotix_ros_manipulators](https://github.com/Interbotix/interbotix_ros_manipulators) (`interbotix_xsarm_descriptions`,
   BSD-3-Clause)

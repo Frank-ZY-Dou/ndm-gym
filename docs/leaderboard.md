@@ -177,7 +177,9 @@ mm.
 and 2.03 times on three. The bound is 2.<br>
 ‡ 8 of 9 runs; the ninth does not reach the target and counts at its whole training time.
 
-**Adroit's tasks and the piano.** Pen, Hammer and Relocate are contributed runs on an L40S, not re-verified on an A100.
+**Adroit and Wuji hands.** Pen, Hammer and Relocate are contributed runs on an L40S, not re-verified on an A100. Cube reorientation is
+contributed too, on an RTX 6000D, not re-verified on an A100. It uses HandSuperMimic with a task-specific model. The dash marks an
+unmeasured configuration.
 
 |  | <sub>SuperTrack</sub> | <sub>SuperMimic</sub> |
 |---|---:|---:|
@@ -195,6 +197,9 @@ and 2.03 times on three. The bound is 2.<br>
 | **Adroit Relocate** |  |  |
 | <sub>tracking error, normalized&nbsp;↓</sub> | **0.0508**<br><sub>± 0.0027</sub> | 0.2059<br><sub>± 0.0255</sub> |
 | <sub>final success, %&nbsp;↑</sub> | 100.0<br><sub>± 0.0</sub> | 100.0<br><sub>± 0.0</sub> |
+| **[Wuji Hand 2, cube rotation](tasks/wuji_reorientation.md)** |  |  |
+| <sub>five goals without a reset, %&nbsp;↑</sub> | – | 96.83<br><sub>± 3.01</sub> |
+| <sub>official success, %&nbsp;↑</sub> | – | 98.17<br><sub>± 2.02</sub> |
 | **[Two Wuji hands, piano](tasks/wuji_piano.md)** |  |  |
 | <sub>Eden F1 of the notes&nbsp;↑</sub> | 0.903<br><sub>± 0.015</sub> | 0.833<br><sub>± 0.079</sub> |
 
@@ -270,6 +275,14 @@ contributed runs on an L40S, not re-verified on an A100
 - **🎯 most accurate, Relocate:** `train_adroit --method supertrack`<br>
   100.0 ± 0.0 %, 0.0508 ± 0.0027; `--method supermimic` 100.0 ± 0.0 %, 0.2059 ± 0.0255; the demonstration's controls
   alone 100.0 %, 0.0316 (seeds 0-2, L40S)
+
+**[Wuji Hand 2 cube reorientation](tasks/wuji_reorientation.md)**, one cube, successive targets;
+contributed runs on an RTX 6000D, not re-verified on an A100
+
+- HandSuperMimic with 32 imagined steps, training seeds 42–44, one RTX 6000D per seed.
+  The last checkpoints at 20,545,536 transitions completed 581/600 five-goal sequences in Warp and
+  589/600 targets in official Wuji evaluation. Evaluation seeds 43100 and 43200.
+  [All seeds and checkpoints](../benchmarks/wuji_reorientation/README.md#three-training-seeds).
 
 **[Wuji Hand piano](tasks/wuji_piano.md)**, two hands, Eden's *Ode to Joy*
 
@@ -479,6 +492,8 @@ within 10 mm.
 Quadrotor: ellipse / lemniscate / race track; the target is a success rate of 0.99 with the position within 20 mm.
 Adroit Pen, Hammer and Relocate: native final success and normalized tracking RMSE over 256 starts, from contributed
 runs on an L40S, not re-verified on an A100.
+Cube reorientation: per training seed 1,000 targets in MuJoCo Warp and 200 in Wuji's own evaluation, from contributed runs on an
+RTX 6000D, not re-verified on an A100.
 
 Manipulation: Lift / Square / Transport; the target is the hand task's, a success rate of 0.99 (robosuite's test at the
 last frame, a tracking proxy) with the object within 10 mm. Bimanual manipulation: Transfer Cube / Insertion, smooth
@@ -509,7 +524,7 @@ SuperTrack and SuperMimic share each task's simulator, data, networks and evalua
   SuperMimic's was written before its [official code](https://github.com/HybridRobotics/supermimic) was released.
 - **World models:** MLP for tracking and training speed, apart from the RigidFormer's tracking results on LAFAN1, the two
   G1s and the muscles.
-- **Not reported here:** tracking on the Go2, and the RigidFormer's time to a target return.
+- **Not reported here:** tracking on the Go2, SuperTrack on the cube reorientation, and the RigidFormer's time to a target return.
 - **Return:** the evaluation's undiscounted reward sum over its maximum. ↑: higher is better; ↓: lower is better.
 
 Each task's page opens with its settings table and a one-line conclusion; the results follow.

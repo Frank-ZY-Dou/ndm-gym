@@ -1,11 +1,12 @@
 # Recommended settings
 
 Each training task's best settings, as measured here, are named configurations (on the hands, and on two human-object interaction
-tasks each, with options beside them); both methods are on offer for every task.
+tasks each, with options beside them); both methods are on offer for every task but
+the cube reorientation, which has SuperMimic.
 
 - `ndm-train --config NAME` runs one; `train_hoi`, `train_hand`, `train_muscles`, `train_quadrotor`, `train_quadruped`,
   `train_robomimic`, `train_animal` and `train_humanoid` take `--config` too;
-  `train_door_full`, `train_adroit` and the drawer and folding door's study take the options as given in their rows.
+  `train_door_full`, `train_adroit`, `train_wuji_reorientation` and the drawer and folding door's study take the options as given in their rows.
 - Options given beside it take precedence.
 - `--config list` prints the names with what each measured.
 
@@ -51,6 +52,7 @@ The numbers beside the names are summaries. The full numbers with spreads are on
 | **Adroit Pen, Hammer, Relocate** (`train_adroit`; contributed runs on an L40S, not re-verified on an A100) | most accurate, Pen | `--method supertrack`: native final success 96.7 %, normalized tracking RMSE 0.0519 | `--method supermimic`: 79.4 %, 0.2380 |
 | | most accurate, Hammer | `--method supertrack`: 100.0 %, 0.0485 | `--method supermimic --nail-tracking-std .001`: 73.0 %, 0.0762 |
 | | most accurate, Relocate | `--method supertrack`: 100.0 %, 0.0508 | `--method supermimic`: 100.0 %, 0.2059 |
+| **Wuji Hand 2 cube reorientation** (`train_wuji_reorientation`; contributed runs on an RTX 6000D, not re-verified on an A100) | most accurate | not measured | the defaults: five targets without a reset 96.83 %, official success 98.17 % |
 | **Wuji piano** (`benchmarks/wuji_piano/run.sh`) | most accurate, horizon 3 | `supertrack --horizon 3 --st-reg 0.01`: Eden F1 0.903 (A100 40GB) | `supermimic --horizon 3 --gamma 0.95 --bptt-decay 0.95`: 0.833 |
 | | horizon 8 | `supertrack --horizon 8 --st-imag-noise 0.1 --st-reg 0.01`: 0.801 | `supermimic --horizon 8 --gamma 0.95 --bptt-decay 0.95 --critic-epochs 10`: 0.820 |
 

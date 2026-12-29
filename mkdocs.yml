@@ -13,6 +13,7 @@ docs_dir: docs
 # not pages of the site: the README's media, the docs' build files
 exclude_docs: |
   media/
+  !media/wuji_reorientation/reorientation.webp
   requirements.txt
   hooks.py
   __pycache__/
@@ -127,6 +128,7 @@ nav:
           - Hand-object tracking: tasks/hand.md
           - Adroit Door: tasks/adroit_door.md
           - Adroit Pen, Hammer, Relocate: tasks/adroit_suite.md
+          - Wuji Hand 2 cube reorientation: tasks/wuji_reorientation.md
           - Wuji Hand piano: tasks/wuji_piano.md
       - Arms:
           - robomimic's demonstrations: tasks/robomimic.md

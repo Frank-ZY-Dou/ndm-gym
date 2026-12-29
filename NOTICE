@@ -74,6 +74,11 @@ assets (from RoboPianist, Copyright 2023 The RoboPianist Authors, Apache-2.0) wi
 (https://github.com/wuji-technology/wuji-description; MIT), and the piano roll of that episode. The sources' notices and
 terms, listed in THIRD_PARTY_NOTICES.md, are not replaced by this repository's LICENSE.
 
+docs/media/wuji_reorientation holds a render of a policy trained here turning a cube with Wuji Technology's Wuji Hand 2, the
+hand and the textured cube from Wuji-MJLab (https://github.com/wuji-technology/wuji-mjlab; Copyright 2026 Wuji Technology
+Co., Ltd., Apache-2.0). The source's notices and terms, listed in THIRD_PARTY_NOTICES.md, are not replaced by this
+repository's LICENSE.
+
 docs/media/nedo holds renders of Newton's grasp_soft and grasp_cloth scenes (https://github.com/newton-physics/newton-neural,
 Apache-2.0) and of standalone zhojyu/nedo (https://github.com/zhojyu/nedo, Apache-2.0) rollouts on its franka (Newton asset,
 Apache-2.0) and two-layers (D-LAYERS asset, https://github.com/ftbabi/D-LAYERS_ICCV2023) examples. The upstream assets are not

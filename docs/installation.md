@@ -43,7 +43,7 @@ Optional dependencies:
 
 | extra | installs | for |
 |---|---|---|
-| `ndm_gym[hand]` | MuJoCo-Warp, Warp and MuJoCo at the tested versions, h5py | the hand-object task's simulator (`train_hand`); the manipulation and bimanual tasks' simulator and their demonstration files (`train_robomimic`) |
+| `ndm_gym[hand]` | MuJoCo-Warp, Warp and MuJoCo at the tested versions, h5py | the hand-object task's simulator (`train_hand`); the cube reorientation's (`train_wuji_reorientation`); the manipulation and bimanual tasks' simulator and their demonstration files (`train_robomimic`) |
 | `ndm_gym[render]` | Pillow, matplotlib | the rendering and plotting scripts in `tools/` (they also call ffmpeg) |
 | `ndm_gym[sim]` | MuJoCo-Warp, Warp, Newton and MuJoCo at the versions of Isaac Lab's lock | the simulator's packages that pip can install; Isaac Lab 3 itself comes from `scripts/setup.sh` |
 | `ndm_gym[contacts]` | SciPy | the MuJoCo world models' contact inputs (`fit_mjcf --contacts`) |

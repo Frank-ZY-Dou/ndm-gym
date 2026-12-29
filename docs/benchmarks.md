@@ -21,6 +21,7 @@ pages for the deformable backends).
 | Study | Scope | Report |
 |---|---|---|
 | **Dexterous hand-object tracking** | XHand, Allegro and Inspire hands, 1-GPU & 3-GPU speed, NablaPO on NablaEngine | [results](../benchmarks/xhand_tracking/results.md) |
+| **Wuji Hand 2 cube reorientation** | A fixed hand turning a cube to successive targets, SuperMimic, three training seeds | [results (RTX 6000D)](../benchmarks/wuji_reorientation/README.md#three-training-seeds) |
 | **Wuji Hand piano** | Two floating Wuji Hand 2 hands playing Eden's *Ode to Joy* | [results (A100)](../benchmarks/wuji_piano/results_a100.md) |
 | **Adroit Door** | Native MuJoCo door opening from DAPG demonstrations | [results (A100)](../benchmarks/adroit_door/results_a100.md) |
 | **Adroit suite** | Native Pen, Hammer and Relocate demonstration tracking | [results](../benchmarks/adroit_suite/v2/results.md), [historical single-seed results](../benchmarks/adroit_suite/results_v1.md) |

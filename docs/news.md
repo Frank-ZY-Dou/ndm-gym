@@ -67,6 +67,9 @@
 - **[2026-12] Contributed** by [Jingdong Zhang](https://github.com/Evergreen0929) ([#16](https://github.com/Frank-ZY-Dou/ndm-gym/pull/16)).
   ALOHA's two arms [track demonstrations of ACT's simulated tasks](tasks/aloha.md), a cube hand-over and
   a peg insertion.
+- **[2026-12] Contributed** by [Hangxing Zhang](https://github.com/SherlockZhang666) ([#24](https://github.com/Frank-ZY-Dou/ndm-gym/pull/24)).
+  A fixed Wuji Hand 2 [turns a cube to successive targets](tasks/wuji_reorientation.md) with SuperMimic. It reached five targets
+  without a reset in 581 of 600 sequences (training seeds 42-44, RTX 6000D).
 
 ## October and November 2026
 

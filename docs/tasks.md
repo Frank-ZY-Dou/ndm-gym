@@ -24,6 +24,7 @@ These tasks share the pipeline. Scripts in `tools/` prepare the data; none of th
 | [Hand-object tracking](tasks/hand.md), SPIDER's clips<br><sub>XHand, Allegro hand or Inspire hand on a floating palm</sub> | MuJoCo-Warp |
 | [Adroit Door tracking](tasks/adroit_door.md), a DAPG door-opening demonstration<br><sub>the Adroit hand, a passive door and latch</sub> | MuJoCo on the CPU |
 | [Adroit Pen, Hammer and Relocate](tasks/adroit_suite.md)<br><sub>native Adroit hand, passive manipulated objects</sub> | native MuJoCo CPU collection, CUDA learning |
+| [Wuji Hand 2 cube reorientation](tasks/wuji_reorientation.md)<br><sub>fixed right hand, one cube</sub> | MuJoCo Warp, MuJoCo |
 | [Wuji Hand piano playing](tasks/wuji_piano.md), Eden's *Ode to Joy*<br><sub>two floating Wuji Hand 2 hands, 88 passive keys</sub> | MuJoCo-Warp |
 
 ### Arms
@@ -97,6 +98,8 @@ The script that prepares each task's data, and the command that runs the task.
   data: `tools/replay_adroit_door.py`, `tools/prepare_adroit_door.py`; command: `python -m ndm_gym.train_door_full`
 - [Adroit Pen, Hammer and Relocate](tasks/adroit_suite.md)<br>
   data: `tools/replay_adroit.py`, `tools/prepare_adroit.py`; command: `python -m ndm_gym.train_adroit`
+- [Wuji Hand 2 cube reorientation](tasks/wuji_reorientation.md)<br>
+  data: [the exported scene](../benchmarks/wuji_reorientation/README.md#export-the-scene-once); command: `python -m ndm_gym.train_wuji_reorientation`
 - [Wuji Hand piano playing](tasks/wuji_piano.md)<br>
   data: `benchmarks/wuji_piano/download_assets.py`; command: `benchmarks/wuji_piano/run.sh`
 - [Manipulation demonstration tracking](tasks/robomimic.md)<br>
@@ -128,6 +131,8 @@ Where both algorithms are available, SuperTrack and SuperMimic share the trainin
 - **Adroit hand:** [Door](tasks/adroit_door.md), [Pen, Hammer and Relocate](tasks/adroit_suite.md) tracking of DAPG demonstrations, with each task's native actuators
   (MuJoCo CPU physics and CUDA learning).
 - **Quadruped:** a Unitree Go2 [tracking a Labrador's motion capture](tasks/quadruped.md), one clip or all 65 (MuJoCo-Warp).
+- **Cube reorientation:** a fixed Wuji Hand 2 [turning a cube to successive targets](tasks/wuji_reorientation.md), trained with SuperMimic
+  (MuJoCo-Warp; also scored by Wuji's evaluator in MuJoCo on the CPU).
 - **Piano:** two floating Wuji Hand 2 hands [playing Eden's *Ode to Joy*](tasks/wuji_piano.md) on 88 passive keys, with no fingering given
   (MuJoCo-Warp).
 - **Manipulation:** one or two Franka Pandas [tracking robomimic's human demonstrations](tasks/robomimic.md) of Lift, Square and Transport, the
