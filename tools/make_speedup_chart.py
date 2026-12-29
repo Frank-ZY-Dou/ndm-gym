@@ -1,4 +1,4 @@
-"""The README's speed chart: one row per measurement, our time per step as a bar against the baseline's at full width, and
+"""The speed chart of the README and docs/speed.md: one row per measurement, our time per step as a bar against the baseline's at full width, and
 the speedup with its baseline on the right. Drawn at twice the display size for sharp text.
 
 Usage: python tools/make_speedup_chart.py docs/media/speedups.webp
@@ -11,7 +11,7 @@ from PIL import Image, ImageDraw, ImageFont
 FONT_DIR = "/usr/share/fonts/truetype/dejavu/"
 # (label, second line, speedup, baseline): 4,096 parallel worlds in every row (benchmarks/ndm_speed/results.md, benchmarks/g1_boxing/results.md;
 # the G1 on LAFAN1's replay windows: SuperTrack's acceleration MLP and SuperMimic's semi-implicit MLP as bf16 copies with the fused step
-# beside Steel's fastest setting that passes the accuracy criteria, medians of three runs, benchmarks/steel/results.md)
+# beside Steel's fastest setting that passes the accuracy criteria, medians of three processes, the run beside RWM's step in docs/speed.md)
 # but the Adroit door's, at 16,384 worlds, SuperTrack's model as a bf16 copy against MuJoCo Warp (benchmarks/adroit_door/results_a100.md),
 # the racing quadrotor's: the fused step in fp32 with the network as one kernel, on the acceleration and on the increment model, against MuJoCo Warp
 # (benchmarks/quadrotor_racing_tracking/results_a100.md),
@@ -20,6 +20,8 @@ FONT_DIR = "/usr/share/fonts/truetype/dejavu/"
 # robomimic's Transport: the acceleration and the increment model of the configurations' seed-0 runs without the smoothness term as bf16
 # copies (compiled, one CUDA graph) against MuJoCo Warp's control step of the training's scene
 # (benchmarks/robomimic_manipulation_tracking/results.md),
+# ALOHA's Transfer Cube: the same for its two configurations, also of their seed-0 runs without the smoothness term
+# (benchmarks/aloha_bimanual_tracking/results.md),
 # MIMIC-MJX's stick insect: the acceleration and the increment model of the configurations' seed-13 runs as bf16 copies (compiled, one CUDA
 # graph) against MuJoCo Warp's control step of the training's body (benchmarks/mimic_mjx_animal_tracking/results.md),
 # RoboKit's, whose bars are its examples' whole planning time at the planner's own worlds on the acceleration and on the
@@ -31,7 +33,7 @@ FONT_DIR = "/usr/share/fonts/truetype/dejavu/"
 ROWS = [
     ("NDM simulation", "HDMI's scenes", 45.3, "vs Isaac Lab + MuJoCo-Warp"),
     ("NDM simulation", "two G1s", 27.0, "vs Isaac Lab + MuJoCo-Warp"),
-    ("NDM simulation", "G1, LAFAN1 windows\nacceleration model", 16.9, "vs Steel, fastest passing setting"),
+    ("NDM simulation", "G1, LAFAN1 windows\nacceleration model", 17.0, "vs Steel, fastest passing setting"),
     ("NDM simulation", "G1, LAFAN1 windows\nsemi-implicit model", 16.1, "vs Steel, fastest passing setting"),
     ("NDM simulation", "Adroit door", 69.7, "vs MuJoCo Warp"),
     ("NDM simulation", "racing quadrotor\nacceleration model", 22.8, "vs MuJoCo Warp"),
@@ -39,6 +41,8 @@ ROWS = [
     ("NDM simulation", "Wuji piano", 1530.5, "vs MuJoCo Warp"),
     ("NDM simulation", "robomimic's Transport\nacceleration model", 765.1, "vs MuJoCo Warp"),
     ("NDM simulation", "robomimic's Transport\nincrement model", 756.9, "vs MuJoCo Warp"),
+    ("NDM simulation", "ALOHA's Transfer Cube\nacceleration model", 126.3, "vs MuJoCo Warp"),
+    ("NDM simulation", "ALOHA's Transfer Cube\nincrement model", 134.8, "vs MuJoCo Warp"),
     ("NDM simulation", "MIMIC-MJX's stick insect\nacceleration model", 46.0, "vs MuJoCo Warp"),
     ("NDM simulation", "MIMIC-MJX's stick insect\nincrement model", 46.1, "vs MuJoCo Warp"),
     ("RoboKit planning", "G1 carrying; step 10.0×\nacceleration model", 3.0, "vs MuJoCo Warp"),

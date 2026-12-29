@@ -29,6 +29,7 @@ IsaacLab v2.2 / IsaacSim 4.5 (README.md:26-51), not in this repo: it is stated f
 The env class actually used is `SimpleEnv` (LOC:9, envs/\_\_init\_\_.py:2, HLP:115-130).
 
 **Notation.**
+
 * Quaternions are (w,x,y,z). R(q) is the rotation matrix with v_world = R(q)·v_body. q* is the conjugate and ⊗ the Hamilton product.
 * yaw(q) = (cos ψ/2, 0, 0, sin ψ/2) with ψ = atan2(2(wz+xy), 1−2(y²+z²)) [IL yaw_quat].
 * ang(q) = ‖axis_angle(q)‖ ∈ [0,π], after canonicalizing w ≥ 0 [IL].
@@ -58,21 +59,23 @@ The env class actually used is `SimpleEnv` (LOC:9, envs/\_\_init\_\_.py:2, HLP:1
 | door/foldchair articulation | solver iterations pos 4 / vel 0, self-collision off | OBJ:47-51, OBJ:309-314 |
 
 **One env step** (ENV:470-519):
+
 1. For each substep i = 0..3 (ENV:472-485):
-   * The action manager writes PD targets (ACT:97-119).
-   * `scene.write_data_to_sim`, which includes the hinge torque of the door/foldchair (OBJ:33-40).
-   * One physics step, then `scene.update`.
-   * post_step hooks: joint_pos_history (OC:101-102), joint_vel_l2 (RC:131-132), root_linvel_b EMA (OP:140-141).
+    * The action manager writes PD targets (ACT:97-119).
+    * `scene.write_data_to_sim`, which includes the hinge torque of the door/foldchair (OBJ:33-40).
+    * One physics step, then `scene.update`.
+    * post_step hooks: joint_pos_history (OC:101-102), joint_vel_l2 (RC:131-132), root_linvel_b EMA (OP:140-141).
 2. `_update()` (ENV:444-468) runs the update hooks in registration order: randomizations (no-ops here), every observation term's `update()`, reward `update()`, termination `update()` (ENV:219-244, 259-315). Then episode_length += 1 (ENV:465).
 3. Rewards (ENV:406-427).
 4. Command update **CU** (ENV:494-499). The code comment says it must run after the rewards.
 5. Observations (ENV:501). A term returns the value it stored in `update()` (stage 2) or computes it now in `compute()`.
 6. Termination and truncation:
-   * terminated = OR of all termination terms (ENV:429-442, 502).
-   * truncated = (episode_length ≥ max_episode_length) OR (t ≥ L) (ENV:503-505, CMD:229-233).
-   * done = terminated OR truncated.
+    * terminated = OR of all termination terms (ENV:429-442, 502).
+    * truncated = (episode_length ≥ max_episode_length) OR (t ≥ L) (ENV:503-505, CMD:229-233).
+    * done = terminated OR truncated.
 
 **Reset** (ENV:371-389, LOC:243-250):
+
 1. `CMD.sample_init` (§2).
 2. `scene.reset` [IL: clears contact-sensor force history and air/contact times].
 3. episode_length = 0.
@@ -81,14 +84,15 @@ The env class actually used is `SimpleEnv` (LOC:9, envs/\_\_init\_\_.py:2, HLP:1
 CU is **not** run at reset. The reset returns **all-zero tensors for every observation group** (ENV:385-386), so the first action of each episode is computed from zeros (after observation normalization).
 
 **CU** (CMD:235-290, 536-584), with t = counter before the increment:
+
 1. Pose/joint/object references are loaded for frames t+F (CMD:247, MOT:336), so reference index 0 is frame t+1.
 2. t ← t+1 (CMD:290).
 3. Contact flags are loaded for frames t+F using the **incremented** t (CMD:565-568). Contact flags therefore lead the pose references by one frame.
 4. Sim state is snapshotted into command buffers:
-   * robot keypoint pose/velocity and joints (CMD:263-268, copies);
-   * robot root pose (CMD:269-270);
-   * object root pose (CMD:554-555) and object joint (CMD:562-563);
-   * contact target points, end-effector points and filtered contact forces (CMD:571-584).
+    * robot keypoint pose/velocity and joints (CMD:263-268, copies);
+    * robot root pose (CMD:269-270);
+    * object root pose (CMD:554-555) and object joint (CMD:562-563);
+    * contact target points, end-effector points and filtered contact forces (CMD:571-584).
 
 **Timing table.** s = start frame, n = steps since reset (n ≥ 1), f_n = s+n. f_n is the reference frame the robot should match after n steps; CU(n) sets index-0 reference = f_n.
 
@@ -125,12 +129,12 @@ PPO drops the first two transitions of every episode from the policy and value l
 * `data_path` is a regex, fullmatched against the parent directory of each `motion.npz`, relative to the repo root (MOT:206-217).
 * All matched `meta.json` files must be identical (MOT:224-235). `RobotObjectTracking` requires exactly 1 clip (CMD:442-443).
 * Resampling, only when fps ≠ 50 (MOT:103-121):
-  * The target grid is arange(0, T/fps, 1/50); a last sample beyond the source end is dropped.
-  * `np.interp` linear interpolation for positions, velocities and joints; scipy slerp for quaternions.
-  * Any extra npz key (e.g. `object_contact`) raises NotImplementedError (MOT:106-108). HOI clips therefore must already be 50 fps (all 13 are).
+    * The target grid is arange(0, T/fps, 1/50); a last sample beyond the source end is dropped.
+    * `np.interp` linear interpolation for positions, velocities and joints; scipy slerp for quaternions.
+    * Any extra npz key (e.g. `object_contact`) raises NotImplementedError (MOT:106-108). HOI clips therefore must already be 50 fps (all 13 are).
 * Joint remap (MOT:247-267):
-  * Output joints = the 29 simulator joints in simulator order, followed by clip-only joints (`door_joint`, `foldchair_joint`).
-  * Simulator joints absent from the clip get pos = vel = 0.
+    * Output joints = the 29 simulator joints in simulator order, followed by clip-only joints (`door_joint`, `foldchair_joint`).
+    * Simulator joints absent from the clip get pos = vel = 0.
 * Bodies are kept in meta order and looked up by name (CMD:62, 75, 370, 383).
 * Clips are concatenated (MOT:280-300). `get_slice(id, t, steps)` uses idx = start + t + steps, clamped to end−1 (MOT:333-338), so references past the last frame **hold the last frame**.
 * `object_contact` is read separately from the same npz, not resampled, and cast to bool (CMD:441-446). It is indexed with motion_start + t + F and the same clamp (CMD:565-567).
@@ -165,6 +169,7 @@ PPO drops the first two transitions of every episode from the policy and value l
 | eval | robot pose/velocity noise set to 0 (CMD:169-170, 177-178); object and joint noise not zeroed | |
 
 Defaults:
+
 * `pose_range` = x,y ±0.05 m; z ±0.01; roll,pitch ±0.1 rad; yaw ±0.2 (Y:74-80).
 * `velocity_range` = lin ±0.2 m/s, ang ±0.5 rad/s (Y:82-88).
 * `object_pose_range` = x,y ±0.05; z ±0.01; roll,pitch,yaw ±0.1 (Y:100-106).
@@ -180,14 +185,14 @@ Defaults:
 * **Actuated joints**: the keys of `action_scaling` = 23 joints, i.e. all joints except the 6 wrist joints (Y:27-43).
 * **Action order**: action index i = i-th matched joint in simulator order (ACT:48-52 [IL `resolve_matching_names_values` keeps target order]). In the simulator order of REC:3-31 these are exactly simulator joints 0–22 (table §3.3).
 * **PD target**, per physics substep (ACT:117-119):
-  * action joints: q*_j = q0_j + o_j + scale_j·ã_j;
-  * wrist joints: q*_j = q0_j + o_j.
-  * q0 = default joint pose (§3.3), o = random joint offset (§7).
+    * action joints: q*_j = q0_j + o_j + scale_j·ã_j;
+    * wrist joints: q*_j = q0_j + o_j.
+    * q0 = default joint pose (§3.3), o = random joint offset (§7).
 * **No clipping** of the policy output anywhere (ACT:97-119). The policy samples an unbounded Gaussian (learning/modules/distributions.py:139-158).
 * **Buffer**: history length H = max((6−1)//4+1, 3) = 3 (ACT:71-74). At substep 0 of step k: buf[:,:,1:] ← buf[:,:,:−1], buf[:,:,0] ← a_k (ACT:98-102).
 * **Delay**: d ~ randint{2,…,6} per env per reset (ACT:90-91, Y:44-45). Units are **physics substeps (5 ms)**, so 10–30 ms.
-  * At substep i: idx = (d − i + 4 − 1)//4 = ⌈(d−i)/4⌉ and a_used = buf[:,:,idx] = a_{k−idx} (ACT:113-114).
-  * This is exactly a pure transport delay of d substeps with zero-order hold.
+    * At substep i: idx = (d − i + 4 − 1)//4 = ⌈(d−i)/4⌉ and a_used = buf[:,:,idx] = a_{k−idx} (ACT:113-114).
+    * This is exactly a pure transport delay of d substeps with zero-order hold.
 * **Filter** (first-order low-pass, applied **every substep**, 4×/step): ã ← ã + α(a_used − ã) (ACT:115). α ~ U[0.8,1.0] per env per reset (ACT:92-95, Y:46).
 * **Reset**: buf = 0, ã = 0 (ACT:87-88).
 * **Teacher residual**: the ROA teacher's action mean is loc = (q_ref(f_n) − q0)/scale + MLP(·) (PPO:223-236, OBS:37-50). See §11.
@@ -231,6 +236,7 @@ Robot config overrides are merged recursively into the defaults; they do not rep
 | 27,28 | L/R wrist_yaw | — | 0 (−0.4 / +0.4 in 6 tasks†) | 4010 (kp 4.0*) | 5 | 22 | [−1.6144, 1.6144] |
 
 Table notes:
+
 * q0 comes from G1:69-77; joints not listed there default to 0 [IL].
 * (*) Wrist kp = 4.0 for roll, pitch and yaw (kd and armature unchanged) in carry_and_place_bread_box, carry_box_over_shoulder, move_foam and topple_wood_board_and_cross (e.g. T:carry_and_place_bread_box:31-36).
 * (†) Default wrist yaw L −0.4 / R +0.4 in those four tasks plus move_stool-climb and move_suitcase (e.g. T:move_suitcase:27-30).
@@ -250,15 +256,16 @@ Tracking joints (Y:63-70) are the same 23 joints in the same order. Their refere
   right_wrist_yaw_link, left_rubber_hand, right_rubber_hand.
 
   The `nohand` USD has the same bodies minus the two rubber hands (37 bodies).
+
 * **Tracking keypoints** K = 16 (Y:52-61), in simulator order: pelvis, L/R hip_pitch, L/R hip_yaw, torso, L/R knee, L/R shoulder_pitch, L/R ankle_roll, L/R elbow, L/R wrist_yaw (CMD:61-63).
 * **Mass** (USD `physics:mass`): total 33.341 kg.
-  * pelvis 3.813, torso 6.78, head 1.036.
-  * hip_pitch 1.35, hip_roll 1.52, hip_yaw 1.702, knee 1.932, ankle_pitch 0.074, ankle_roll 0.608.
-  * shoulder pitch 0.718 / roll 0.643 / yaw 0.734, elbow 0.600.
-  * wrist roll 0.0854 / pitch 0.484 / yaw 0.0846, rubber_hand 0.17.
-  * waist_yaw 0.214, waist_roll 0.086.
-  * sensors and logo ≈0.
-  * The rubber hand is fixed to wrist_yaw_link at (0.0415, 0.003, 0) (⟨left_hand_palm_joint⟩).
+    * pelvis 3.813, torso 6.78, head 1.036.
+    * hip_pitch 1.35, hip_roll 1.52, hip_yaw 1.702, knee 1.932, ankle_pitch 0.074, ankle_roll 0.608.
+    * shoulder pitch 0.718 / roll 0.643 / yaw 0.734, elbow 0.600.
+    * wrist roll 0.0854 / pitch 0.484 / yaw 0.0846, rubber_hand 0.17.
+    * waist_yaw 0.214, waist_roll 0.086.
+    * sensors and logo ≈0.
+    * The rubber hand is fixed to wrist_yaw_link at (0.0415, 0.003, 0) (⟨left_hand_palm_joint⟩).
 * **Collision shapes** (USD `*/collisions*` prims, link frame). Every link not listed has none. Self-collisions are off.
 
 | link | shape (USD) |
@@ -277,6 +284,7 @@ Tracking joints (Y:63-70) are the same 23 joints in the same order. Their refere
 Robot types: `g1_29dof_rubberhand-feet_sphere-eef_box-body_capsule` (spheres) and `…-feet_box-…` (box feet) differ **only** in the ankle collision.
 
 Other robot details:
+
 * Contact sensor `contact_forces` on `.*(ankle_roll|wrist_.*)_link` (8 bodies), history 3 physics steps, air time tracked (LOC:113-117). Contact threshold [IL] 1.0 N.
 * No physics material is authored on the robot. Non-randomized shapes use the scene default material [IL default μs=μd=0.5, restitution 0].
 
@@ -295,6 +303,7 @@ Each term is a separate instance with its own buffers, noise and history.
 **Timing column.** `U` = computed in `update()` from CU(n−1) command buffers; `C` = computed at observation time from CU(n); `S` = direct read of the simulator (time n). See §0.
 
 **Symbols.**
+
 * r0 = reference pelvis at index 0 (CMD:280-281).
 * `snap` = robot root pose from the command snapshot (CMD:269-270).
 * p_obj, q_obj = object **root link** pose read from the sim (OBS:344, 374, 396, 414, 469, 472, 488). This is door_frame for the door and base_link for the foldchair.
@@ -355,6 +364,7 @@ History buffers are filled with the post-reset value at reset (OC:24-29, 51-57, 
 | object_joint_pos, object_joint_vel, object_joint_torque (door ×3 tasks, foldchair) | 1+1+1 | hinge q, q̇ (CU(n)), hinge torque actually applied (§9) | C | OBS:426-445, T:open_door-feet:42-46 |
 
 Priv dimensions per task:
+
 * 1714: all tasks with E=2, C=1; also open_door-feet and push_door-hand (E=1, C=1, +3 joint terms).
 * 1717: open_foldchair-sit.
 * 1719: truman (C=2).
@@ -401,15 +411,16 @@ The `*_product` suffix is only a name: these terms are summed (5.1). Group range
 ### 5.3 Object-tracking group (Y:216-220)
 
 Contact geometry, computed in CU (CMD:571-584):
+
 * **Contact target** c_e = p_ob + R(q_ob)·(o_e ⊙ s) (CMD:418, 439, 571-573).
-  * p_ob, q_ob = object **contact body** link (`object_body_name`, e.g. door_panel).
-  * o_e = `contact_target_pos_offset[e]`.
-  * s = per-env per-axis object scale from `body_scale` (§7); env 0 has s = 1.
+    * p_ob, q_ob = object **contact body** link (`object_body_name`, e.g. door_panel).
+    * o_e = `contact_target_pos_offset[e]`.
+    * s = per-env per-axis object scale from `body_scale` (§7); env 0 has s = 1.
 * **End-effector point** e_e = p_eef + R(q_eef)·`contact_eef_pos_offset[e]` (CMD:419, 575-577). The eef link comes from `contact_eef_body_name` (default L/R wrist_yaw_link, Y:109).
 * **Contact force** F_e:
-  * One ContactSensor per eef link, filtered on the object contact body prim `{env}/{asset}/{object_body_name}` (LOC:89-100).
-  * F_e,w = force_matrix_w[eef, filter 0] [IL: contact force on the eef link from that body, world frame, latest physics substep] (CMD:401-415, 579-582).
-  * Expressed in the object contact-body frame: F_e = R(q_ob)ᵀ F_e,w (CMD:584).
+    * One ContactSensor per eef link, filtered on the object contact body prim `{env}/{asset}/{object_body_name}` (LOC:89-100).
+    * F_e,w = force_matrix_w[eef, filter 0] [IL: contact force on the eef link from that body, world frame, latest physics substep] (CMD:401-415, 579-582).
+    * Expressed in the object contact-body frame: F_e = R(q_ob)ᵀ F_e,w (CMD:584).
 * **Reference flag** g_e = object_contact at index 0 (CMD:568), broadcast as in §1.1.
 
 All quantities in this group are CU(n−1) snapshots: object/eef at time n−1, flag at frame f_n (REW:390-397).
@@ -423,6 +434,7 @@ All quantities in this group are CU(n−1) snapshots: object/eef at time n−1, 
 | eef_contact_exp_max (roll_ball only) | 1.0; pos_σ=0.3, pos_tol=0.4, frc_σ=40, frc_thres=10 (**int**) | see below | REW:410-449, T:roll_ball-hand:42 |
 
 **eef_contact_exp** (REW:396-408):
+
 * d_e = max(‖e_e − c_e‖ − pos_tol, 0).
 * φ_e = min(‖F_e‖ − 10, 0) when frc_thres is a float; otherwise the mean over axes of min(\|F_e,axis\| − thres_axis, 0).
 * r_e = exp(−d_e/0.3)·exp(φ_e/40).
@@ -460,6 +472,7 @@ All terms are `enabled: false`, so this channel is constantly 0 (ENV:617-618, 64
 ## 6. Terminations (TRM; Y:259-269)
 
 **Counter rule** (TRM:12-32):
+
 * exceeded = (error ≥ threshold); cnt ← cnt+1 if exceeded, else cnt ← 0. The counter counts **consecutive** steps over threshold.
 * terminate when cnt ≥ min_steps; cnt = 0 at reset.
 * Counters update in `_update()` (before CU) and are read at stage 6.
@@ -478,6 +491,7 @@ All terms are `enabled: false`, so this channel is constantly 0 (ENV:617-618, 64
 | cum_body_z_error (stool, truman) | \|z_ref,b − z_b\| | torso_link | 0.3 (stool) / 0.2 (truman) | 25 | TRM:50-63 |
 
 Per-task overrides (merged into the base):
+
 * object pos/ori min_steps 5000 (never reached) for open_door-feet, push_door-hand, traverse_door, open_foldchair-sit;
 * lost-contact min_steps 200 (foldchair), 500 with pos 0.4 / frc 2.0 (roll_ball), 1000 (truman);
 * object_ori threshold 5.0 (roll_ball; never, since ang ≤ π).
@@ -508,6 +522,7 @@ Object default (pre-randomization) masses are listed in §9. They only set the i
 ### 8.1 Data, objects, robot
 
 Column notes:
+
 * robot: `sph` = rubberhand-feet_sphere, `box` = rubberhand-feet_box, `L` = nohand-feet_sphere-eef_L.
 * L = clip length in frames at 50 fps; C and contact segments are [start,end) in frames, from motion.npz.
 * `wrist*` = wrist_yaw default ∓0.4 / wrist kp 4.0.
@@ -529,6 +544,7 @@ Column notes:
 | truman (G1Truman) | data/motion/data_for_sim/combo-2 | 3352 | stair⟨stair⟩ | — | box | L/R wrist | 2: [850,1130) / [800,900)∪[1100,1130) | no/no |
 
 Notes:
+
 * YAML refs: name/robot/data/object lines are T:<task>:6-44 (exact lines per file: e.g. carry_and_place_bread_box 6, 25, 39, 42-44; truman 6, 20, 26, 34-35).
 * Clips lacking wrist pitch/yaw joints (zero-filled): open_chair_and_sit_amass, roll_ball_amass, push_box.
 * Door clips have 30 joints (+door_joint); foldchair has 26 (25 + foldchair_joint).
@@ -614,6 +630,7 @@ Unlisted = base. `0` means the range is set to [−0, 0].
 | foldchair | Articulation (`CustomArticulation`), fixed base (`fix_root_link=True`, OBJ:313, plus USD FixedJoint) | base_link (0.01 kg, root); backrest_panel_link (1.5 kg, fixed joint, link rotated (0.99499,0,−0.09998,0) ≈ −11.5° about y); seat_link (1.0 kg); revolute `foldchair_joint` axis y at base origin, localRot0 = −90° about y, limits [−5.73°, 89.95°] = [−0.1, 1.570] rad | backrest 0.04×0.3×0.6 at (−0.05,0,0.3); seat 0.3×0.3×0.04 at (0.13,0,0) | no override | | OBJ:303-327; USD:o/foldchair/foldchair.usd |
 
 **Hinge model (door, foldchair).**
+
 * USD drives (door kp 1e7, kd 2; chair kd 0.1, joint friction 0.01) are **not** used.
 * `IdealPDActuatorCfg` has stiffness 0, damping 0/1, effort limit 100, velocity limit 20 (OBJ:53-63, 316-326).
 * `_initialize_impl` writes 0 stiffness, damping and friction to the sim and zeroes the actuator gains (OBJ:19-31).
@@ -621,11 +638,13 @@ Unlisted = base. `0` means the range is set to [−0, 0].
 * `object_joint_torque` observes this applied torque.
 
 **Object pose used by observations and rewards.**
+
 * Object state for tracking and observations = the **root link**. For the door and foldchair the root link is fixed, which is why object pos/ori tracking is disabled for them.
 * Contact targets use the `object_body_name` link (door_panel, seat_link).
 * Reference object pose = motion body named after the asset (CMD:383, 550-551).
 
 **Materials.**
+
 * Only box.usd authors a physics material: μs = μd = 1.0, restitution 0.1, combine multiply (`⟨/box/PhysicsMaterial⟩`). Whether it is bound is UNKNOWN.
 * All main-object materials are overwritten at startup (HRN:70-83).
 * Kinematic extra objects keep the default material [IL default 0.5/0.5/0].
@@ -660,15 +679,16 @@ Unlisted = base. `0` means the range is set to [−0, 0].
 ## 12. UNKNOWN / not determinable from the repo
 
 * All `[IL]` items:
-  * implicit-PD integration inside PhysX;
-  * the `applied_torque` estimate for implicit actuators;
-  * contact-sensor force definitions (`force_matrix_w`, `net_forces_w_history`, contact threshold, air/contact time bookkeeping, `compute_first_contact`);
-  * the default PhysX material;
-  * soft-limit formula;
-  * `quat_from_euler_xyz` convention;
-  * whether command snapshots of the root pose (views of IsaacLab buffers) are overwritten in place by reset writes.
+    * implicit-PD integration inside PhysX;
+    * the `applied_torque` estimate for implicit actuators;
+    * contact-sensor force definitions (`force_matrix_w`, `net_forces_w_history`, contact threshold, air/contact time bookkeeping, `compute_first_contact`);
+    * the default PhysX material;
+    * soft-limit formula;
+    * `quat_from_euler_xyz` convention;
+    * whether command snapshots of the root pose (views of IsaacLab buffers) are overwritten in place by reset writes.
 
-  These live in IsaacLab v2.2 source, which is not vendored here.
+      These live in IsaacLab v2.2 source, which is not vendored here.
+
 * Simulator joint/body order for the `nohand` robot type (push_box). REC was recorded with a rubberhand robot. The nohand USD has the same kinematic tree minus the rubber hands, so the same 29-joint order is likely but not verified.
 * Effect of truman's `spawn.enabled_self_collisions` (§8.3): most likely none.
 * How the reference velocities were produced (smoothed? which differencing?). They match finite differences only approximately.
@@ -681,46 +701,46 @@ Unlisted = base. `0` means the range is set to [−0, 0].
 ## 13. Ten facts a reimplementation must get right
 
 1. **Reference timing.**
-   * Each control step advances the reference by exactly one 50-fps frame (CMD:290).
-   * Rewards and terminations at step n compare the post-physics state (time n) against the reference loaded by the *previous* command update (frame s+n−1). The command update (t+=1, new snapshots) runs after the rewards and before observations (ENV:489-502).
-   * Observation terms computed in `update()` use the previous command buffers. `ref_joint_pos_future`, `ref_motion_phase`, contact-flag and object-joint observations use the new ones.
-   * Contact flags are indexed one frame ahead of pose references (CMD:565-567).
+    * Each control step advances the reference by exactly one 50-fps frame (CMD:290).
+    * Rewards and terminations at step n compare the post-physics state (time n) against the reference loaded by the *previous* command update (frame s+n−1). The command update (t+=1, new snapshots) runs after the rewards and before observations (ENV:489-502).
+    * Observation terms computed in `update()` use the previous command buffers. `ref_joint_pos_future`, `ref_motion_phase`, contact-flag and object-joint observations use the new ones.
+    * Contact flags are indexed one frame ahead of pose references (CMD:565-567).
 2. **Episode start and end.**
-   * Start frame s ~ uniform over [0, L−33] (CMD:137-140).
-   * Robot reset to reference frame s plus noise: pose ±5 cm / ±0.1 rad / yaw ±0.2 (doors ±0.2 m), velocity ±0.2 m/s / ±0.5 rad/s, joints ±0.1 (CMD:154-198).
-   * Object reset to its reference pose plus noise with **zero velocity**; extra objects share the object's noise draw (CMD:460-490).
-   * Truncation at the clip end (t ≥ L) or the time limit; references past the end are clamped (CMD:233, MOT:337).
-   * The first observation of every episode is all zeros (ENV:385-386).
+    * Start frame s ~ uniform over [0, L−33] (CMD:137-140).
+    * Robot reset to reference frame s plus noise: pose ±5 cm / ±0.1 rad / yaw ±0.2 (doors ±0.2 m), velocity ±0.2 m/s / ±0.5 rad/s, joints ±0.1 (CMD:154-198).
+    * Object reset to its reference pose plus noise with **zero velocity**; extra objects share the object's noise draw (CMD:460-490).
+    * Truncation at the clip end (t ≥ L) or the time limit; references past the end are clamped (CMD:233, MOT:337).
+    * The first observation of every episode is all zeros (ENV:385-386).
 3. **Action.**
-   * 23 non-wrist joints, target = q0 + offset + scale·ã, with scale 0.55 / 0.35 / 0.44 per joint (Y:27-40); wrists are held at q0 + offset.
-   * ã is a per-substep EMA (α ~ U[0.8,1]) of the action delayed by d ~ {2..6} **physics substeps** (5 ms each); no clipping (ACT:90-119).
-   * The teacher outputs a residual on (q_ref − q0)/scale (PPO:223-236).
+    * 23 non-wrist joints, target = q0 + offset + scale·ã, with scale 0.55 / 0.35 / 0.44 per joint (Y:27-40); wrists are held at q0 + offset.
+    * ã is a per-substep EMA (α ~ U[0.8,1]) of the action delayed by d ~ {2..6} **physics substeps** (5 ms each); no clipping (ACT:90-119).
+    * The teacher outputs a residual on (q_ref − q0)/scale (PPO:223-236).
 4. **Actuators and simulation.**
-   * Implicit PD with kp = I_a(20π)² and kd = 4·I_a(20π), using the G1 motor armatures, effort limits 88/139/50/25/5 and velocity limits 32/20/37/22 (G1:10-199).
-   * Wrist kp 4.0 and wrist-yaw default ∓0.4 in specific tasks.
-   * 0.005 s physics, 4 substeps per 0.02 s control step (Y:17-18, ENV:139).
+    * Implicit PD with kp = I_a(20π)² and kd = 4·I_a(20π), using the G1 motor armatures, effort limits 88/139/50/25/5 and velocity limits 32/20/37/22 (G1:10-199).
+    * Wrist kp 4.0 and wrist-yaw default ∓0.4 in specific tasks.
+    * 0.005 s physics, 4 substeps per 0.02 s control step (Y:17-18, ENV:139).
 5. **Tracking rewards.**
-   * Exponentials of the *mean unsquared* error: exp(−mean‖·‖/σ).
-   * Upper/lower-body pos/ori use heading-aligned (yaw-only, z-zeroed root) frames; root pos/ori and body velocities use the world frame.
-   * σ: pos 0.5, body ori 1.0, root ori 0.5, lin vel 0.5, ang vel 2.5, joint pos 0.25, joint vel 2.5; every weight 0.5 (Y:171-215, REW:52-322).
+    * Exponentials of the *mean unsquared* error: exp(−mean‖·‖/σ).
+    * Upper/lower-body pos/ori use heading-aligned (yaw-only, z-zeroed root) frames; root pos/ori and body velocities use the world frame.
+    * σ: pos 0.5, body ori 1.0, root ori 0.5, lin vel 0.5, ang vel 2.5, joint pos 0.25, joint vel 2.5; every weight 0.5 (Y:171-215, REW:52-322).
 6. **Contact reward.**
-   * Target point = object contact body pose ⊕ (offset ⊙ per-env object scale); eef point = wrist/ankle link ⊕ offset.
-   * Force = filtered eef↔object contact force.
-   * Reward = mean over eefs of 5·exp(−d/0.3)·exp(min(‖F‖−10,0)/40) during annotated contact frames, else 1 (REW:367-408, CMD:571-584).
-   * roll_ball uses the max-over-hands variant with 0.4 m tolerance and the per-axis force branch (integer `frc_thres`).
+    * Target point = object contact body pose ⊕ (offset ⊙ per-env object scale); eef point = wrist/ankle link ⊕ offset.
+    * Force = filtered eef↔object contact force.
+    * Reward = mean over eefs of 5·exp(−d/0.3)·exp(min(‖F‖−10,0)/40) during annotated contact frames, else 1 (REW:367-408, CMD:571-584).
+    * roll_ball uses the max-over-hands variant with 0.4 m tolerance and the per-axis force branch (integer `frc_thres`).
 7. **Reward bookkeeping.** Five groups (tracking, object_tracking, loco, feet, debug=0), each a **sum** of weight×term multiplied by dt=0.02, critic head per group, advantages summed (ENV:252-289, 412-416, PPO:633-639). Regularizers: action rate 0.1, joint vel 5e-4 (q̇² clamped at 5), joint pos limits 10 (90% soft range), torque limits 0.01 (60% of effort), impact 1.0, slip 0.5, air time 5.0 (penalty below 0.5 s), survival 1.0 in both loco and feet.
 8. **Terminations** are *consecutive-step* counters (25 steps = 0.5 s; any good step resets them):
-   * torso world pos 0.5 m / ori 1.2 rad;
-   * max over all 16 keypoints in heading-aligned frames: 0.5 m / 1.2 rad;
-   * object root pos 0.5 m / ori 0.8 rad;
-   * lost contact while flagged: pos 0.2 m, force 1 N;
-   * per-task disabling for hinged objects (TRM:12-190, Y:259-269).
+    * torso world pos 0.5 m / ori 1.2 rad;
+    * max over all 16 keypoints in heading-aligned frames: 0.5 m / 1.2 rad;
+    * object root pos 0.5 m / ori 0.8 rad;
+    * lost contact while flagged: pos 0.2 m, force 1 N;
+    * per-task disabling for hinged objects (TRM:12-190, Y:259-269).
 9. **Observations** (actor-side):
-   * command: future keypoints in the reference heading frame, future joint positions and phase, at future steps (1,2,8,16,32);
-   * proprioception with Gaussian (±3σ-clipped) noise and histories; joint positions minus the calibration offset;
-   * object: object xy/heading and contact targets in the robot heading frame, with step and episodic noise.
-   * priv: diffs to the future reference, object pose, contact flags.
-   * Every float group except `ref_joint_pos_` is running-normalized (Y:119-167, OBS, OC, HLP:138-146).
+    * command: future keypoints in the reference heading frame, future joint positions and phase, at future steps (1,2,8,16,32);
+    * proprioception with Gaussian (±3σ-clipped) noise and histories; joint positions minus the calibration offset;
+    * object: object xy/heading and contact targets in the robot heading frame, with step and episodic noise.
+    * priv: diffs to the future reference, object pose, contact flags.
+    * Every float group except `ref_joint_pos_` is running-normalized (Y:119-167, OBS, OC, HLP:138-146).
 10. **Objects and randomization.**
     * USD collision geometry and masses per §9.
     * Hinged doors and chair are fixed-base articulations whose only joint torque is randomized Coulomb + viscous friction (OBJ:10-40, HRN:85-112).

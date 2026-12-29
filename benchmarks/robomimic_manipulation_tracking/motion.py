@@ -2,7 +2,8 @@
 
     python benchmarks/robomimic_manipulation_tracking/motion.py <name>=<rollout_0.npz> [...] [--data_dir data/robomimic] [--json out.jsonl]
 
-A rollout is ``evaluate_robomimic``'s ``rollout_<demo>.npz``: the scene's state at every 50 ms control step from the
+``--data_dir``: data/robomimic for robomimic's tasks, data/aloha for ALOHA's (``aloha_*``). A rollout is
+``evaluate_robomimic``'s ``rollout_<demo>.npz``: the scene's state at every control step (50 ms; ALOHA's 20 ms) from the
 unperturbed start, beside the demonstration's qpos. Its frames up to a termination are read (all of them if it does not
 terminate), and beside them the demonstration's same frames. Several rollouts may share a name (a configuration's seeds, in
 the order given). Per rollout and for the demonstration:
@@ -10,9 +11,10 @@ the order given). Per rollout and for the demonstration:
 - acceleration and jerk: the RMS over the steps of the second and third differences of each arm joint's position, over dt^2
   and dt^3, then the mean over the arms' joints (rad/s^2, rad/s^3);
 - high-frequency share: per arm joint the share of its velocity's spectral power above 5 Hz (its mean removed; samples at
-  20 Hz hold up to 10 Hz; the one-sided spectrum, in which a bin counts twice, for itself and its mirror, but 0 Hz and an even
-  length's last bin, 10 Hz, once), then the mean over the joints; and power over power (``hf_share_power``): the arms' joints' power above
-  5 Hz summed over the joints, over their total power, so that a joint that barely moves weighs as little as its power;
+  20 Hz hold up to 10 Hz, ALOHA's at 50 Hz up to 25 Hz; the one-sided spectrum, in which a bin counts twice, for itself and
+  its mirror, but 0 Hz and an even length's last bin, the highest frequency, once), then the mean over the joints; and power
+  over power (``hf_share_power``): the arms' joints' power above 5 Hz summed over the joints, over their total power, so that a
+  joint that barely moves weighs as little as its power;
 - limit hits: the share of step and joint pairs within 1 % of the joint's range from a limit, for the arms' joints and,
   apart, for the grippers' fingers (an open gripper rests on its limit);
 - slip: over successive steps at which both fingers of one gripper touch a tracked object (MuJoCo's contacts at each
@@ -73,10 +75,12 @@ class Scene:
     objects' bodies."""
 
     def __init__(self, model: mujoco.MjModel, task: str):
-        from ndm_gym.robots.robomimic_scenes import TASKS, RobomimicScene
+        from ndm_gym.robots import aloha_scenes, robomimic_scenes
 
         self.model, self.data = model, mujoco.MjData(model)
-        sc = RobomimicScene.from_model(model, task)
+        aloha = task in aloha_scenes.TASKS
+        sc = aloha_scenes.aloha_scene(model, task) if aloha else robomimic_scenes.RobomimicScene.from_model(model, task)
+        objects = (aloha_scenes if aloha else robomimic_scenes).TASKS[task]["objects"]
         arm = np.array(sc.arm)
         q, lo, hi = np.array(sc.act_q), np.array(sc.act_lo), np.array(sc.act_hi)
         self.act_q, self.arm, self.arm_q, self.arm_lo, self.arm_hi = q, arm, q[arm], lo[arm], hi[arm]
@@ -87,7 +91,7 @@ class Scene:
         for g, (_, left, right) in enumerate(bodies):
             for side, root in enumerate((left, right)):
                 self.finger[below(model, int(root))] = 2 * g + side
-        self.objects = [int(model.jnt_bodyid[mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, j)]) for j in TASKS[task]["objects"]]
+        self.objects = [int(model.jnt_bodyid[mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, j)]) for j in objects]
         self.object = -np.ones(model.nbody, int)  # each body's tracked object, -1: none
         for k, root in enumerate(self.objects):
             self.object[below(model, root)] = k
@@ -139,10 +143,13 @@ def measures(sc: Scene, qpos: np.ndarray, dt: float, grasps: tuple, targets: np.
 
 
 def scene_of(data_dir: str, task: str, demo: int) -> Scene:
-    """The scene of a task's demonstration, from tools/download_robomimic.py's output."""
+    """The scene of a task's demonstration, from the output of tools/download_robomimic.py or tools/make_aloha_demos.py."""
     from ndm_gym.motion.sources.robomimic import demo_path, load_demo
+    from ndm_gym.robots import aloha_scenes
     from ndm_gym.robots.robomimic_scenes import load_scene
 
+    if task in aloha_scenes.TASKS:  # one scene for all of a task's demonstrations
+        return Scene(aloha_scenes.load_scene(os.path.abspath(os.path.join(data_dir, "act_assets")), task), task)
     xml = load_demo(demo_path(data_dir, task), demo)["xml"]
     return Scene(load_scene(xml, os.path.abspath(os.path.join(data_dir, "robosuite_assets"))), task)
 
@@ -200,7 +207,8 @@ def table(rows: list) -> str:
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("rollouts", nargs="+", help="<name>=<rollout_0.npz>; rollouts of one name are listed together")
-    ap.add_argument("--data_dir", default=os.path.join(ROOT, "data", "robomimic"), help="tools/download_robomimic.py's output")
+    ap.add_argument("--data_dir", default=os.path.join(ROOT, "data", "robomimic"),
+                    help="the output of tools/download_robomimic.py, or of tools/make_aloha_demos.py")  # fmt: skip
     ap.add_argument("--json", default=None, help="one JSON line per rollout")
     a = ap.parse_args()
     sys.path.insert(0, ROOT)

@@ -3,12 +3,16 @@
 Consumes ``step1_data.py --scene bunny_cloth`` episodes, builds geodesic patches and PCA modes via
 :mod:`ndm_gym.worldmodels.uipc_cloth_patches` (reusing ``ndm_gym.worldmodels.shell_patches``), trains MLP and
 RigidFormer under identical open-loop windows and plateau convergence stopping, and evaluates decoded 400-vertex
-open-loop RMSE/p95 (mm) and edge strain on the held-out test split.
+open-loop RMSE/p95 (mm) and edge strain on the held-out test split. ``--log-test-every-eval`` also records, at every evaluation,
+the test metrics and the clocks ``train_s``, ``val_s`` and ``test_s``; ``--eval-at-seconds`` and ``--eval-at-pair`` add evaluations at given
+times of ``train_s``. ``--no-sync``, ``--fused-adamw``, ``--amp``, ``--compile`` and ``--cuda-graph`` make the training step faster
+(``ndm_gym/worldmodels/uipc_accel.py``).
 """
 
 from __future__ import annotations
 
 import argparse
+from collections.abc import Sequence
 import json
 from pathlib import Path
 import time
@@ -16,8 +20,22 @@ import time
 import numpy as np
 import torch
 
+from ndm_gym.core.normalizer import RunningNorm
 from ndm_gym.sim.uipc.scenes import require_single_cuda_device
 from ndm_gym.worldmodels.shell_patches import PatchState
+from ndm_gym.worldmodels.uipc_accel import (
+    ClockMarks,
+    GraphedStep,
+    StepOptions,
+    add_mark_arguments,
+    add_step_arguments,
+    compiled,
+    make_optimizer,
+    read_pair,
+    step_options,
+    synced_clock,
+    warm_up,
+)
 from ndm_gym.worldmodels.uipc_cloth_patches import (
     BunnyClothWorldModel,
     build_bunny_patch_encoding,
@@ -140,10 +158,16 @@ def train_bunny_patch_ndm(
     eval_every: int = 250,
     layers: int = 3,
     heads: int = 4,
+    log_test_every_eval: bool = False,
+    eval_at_seconds: Sequence[float] = (),
+    eval_at_pair: Path | None = None,
+    opts: StepOptions = StepOptions(),
     device_str: str = "cuda",
 ) -> dict:
     if out_dir.exists() and any(out_dir.iterdir()):
         raise FileExistsError(f"Output directory {out_dir} already exists and is non-empty; refusing to overwrite.")
+    if (eval_at_seconds or eval_at_pair) and not log_test_every_eval:
+        raise ValueError("--eval-at-seconds and --eval-at-pair need --log-test-every-eval, which keeps the training clock")
     cuda_card = None
     if device_str.startswith("cuda"):
         cuda_card = require_single_cuda_device("step1_bunny_train.py --device cuda")
@@ -151,11 +175,14 @@ def train_bunny_patch_ndm(
     torch.manual_seed(seed)
     np.random.seed(seed)
     device = torch.device(device_str)
+    opts.check(device)
+    RunningNorm.no_sync = opts.no_sync
     if device.type == "cuda":
         torch.cuda.reset_peak_memory_stats(device)
     tr_eps, manifest = _load_split(data_dir, "train")
     va_eps, _ = _load_split(data_dir, "val")
     te_eps, _ = _load_split(data_dir, "test")
+    pair = read_pair(eval_at_pair, net, {"scene": "bunny_cloth", "seed": seed, "max_steps": max_steps}, opts) if eval_at_pair else None
     dt = float(manifest["dt"])
 
     rest_np = np.asarray(tr_eps[0]["cloth_rest"], dtype=np.float64)
@@ -181,8 +208,7 @@ def train_bunny_patch_ndm(
 
     kw = {"hidden": (size, size, size)} if net == "mlp" else {"dim": size, "layers": layers, "heads": heads}
     model = BunnyClothWorldModel(layout, basis, bunny_pts, dt, out_scale, net=net, **kw).to(device)
-    opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=1e-4)
-    sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=max(max_steps, 1), eta_min=lr * 0.05)
+    opt, sched = make_optimizer(model.parameters(), lr, max_steps, opts, device)
 
     out_dir.mkdir(parents=True, exist_ok=True)
     n_ep, t_len = tr_s.c.shape[:2]
@@ -192,6 +218,46 @@ def train_bunny_patch_ndm(
     select_h = min(32, va_s.c.shape[1] - 2)
     select_key = f"vertex_rmse_mm_{select_h}" if select_h in (8, 16, 32) else "vertex_rmse_mm_8"
 
+    def rollout_step(s, m_b, loss_total, e_idx, t_next, update_norms):
+        """One step of the training rollout: the patch states (their six tensors) after it and the loss with this step's term added."""
+        s = model.step(PatchState(*s), m_b, update_norms=update_norms, amp=opts.amp_dtype)
+        xd = model.decode_vertices(s)
+        return (s.c, s.r, s.v, s.w, s.q, s.qd), loss_total + (xd - tr_x[e_idx, t_next]).pow(2).mean()
+
+    t_once = time.perf_counter()
+    advance = rollout_step
+    if opts.compile:
+        model.decode_vertices(_index_patch(tr_s, 0, 0))  # finds the layout's scatter index, which is kept: its size is data
+        advance = compiled(rollout_step, model)
+
+    def train_step(e_idx, t_idx):
+        """One training step on the windows that start at frames ``t_idx`` of episodes ``e_idx``; returns its loss."""
+        s = _index_patch(tr_s, e_idx, t_idx)
+        s = (s.c, s.r, s.v, s.w, s.q, s.qd)
+        m_b = tr_m[e_idx]
+        loss_total = torch.zeros((), device=device)
+        if opts.compile:  # one graph for all rollout steps: the first differs in the normalizer's update and in inputs without gradients
+            model.update_norms(PatchState(*s), m_b)
+            for x in (*s, loss_total):
+                x.requires_grad_()
+        for k_step in range(1, window + 1):
+            s, loss_total = advance(s, m_b, loss_total, e_idx, t_idx + k_step, k_step == 1 and not opts.compile)
+        loss = loss_total / window
+
+        opt.zero_grad(set_to_none=True)
+        loss.backward()
+        torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+        opt.step()
+        return loss
+
+    if opts.cuda_graph:
+        train_step = GraphedStep(train_step)
+    one_time_s = 0.0
+    if opts.prepare_steps:
+        warm_up(train_step, model, opt, opts.prepare_steps, batch)
+        one_time_s = synced_clock(device) - t_once
+    marks = ClockMarks(eval_at_seconds, pair, one_time_s, device)
+
     best_val = float("inf")
     best_step = 0
     best_state = None
@@ -199,31 +265,41 @@ def train_bunny_patch_ndm(
     history = []
     stop_reason = "max_steps"
     t0 = time.perf_counter()
+    val_s = test_s = 0.0
 
     for step in range(1, max_steps + 1):
         model.train()
         e_idx = torch.randint(0, n_ep, (batch,), device=device)
         t_idx = torch.randint(1, max_start + 1, (batch,), device=device)
-        s = _index_patch(tr_s, e_idx, t_idx)
-        m_b = tr_m[e_idx]
-        loss_total = torch.zeros((), device=device)
-        for k_step in range(1, window + 1):
-            s = model.step(s, m_b, update_norms=(k_step == 1))
-            xd = model.decode_vertices(s)
-            loss_total = loss_total + (xd - tr_x[e_idx, t_idx + k_step]).pow(2).mean()
-        loss = loss_total / window
-
-        opt.zero_grad(set_to_none=True)
-        loss.backward()
-        torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
-        opt.step()
+        loss = train_step(e_idx, t_idx)
         sched.step()
+        marks.after_step(
+            step,
+            t0 + val_s + test_s,
+            lambda: {
+                "val": eval_bunny_open_loop(model, va_s, va_x, va_m, rest_np, faces_np),
+                "test": eval_bunny_open_loop(model, te_s, te_x, te_m, rest_np, faces_np),
+            },
+        )
 
         if step % eval_every == 0 or step == max_steps:
+            if log_test_every_eval:
+                t_eval = synced_clock(device)
+                train_s = t_eval - t0 - val_s - test_s - marks.seconds
             val_m = eval_bunny_open_loop(model, va_s, va_x, va_m, rest_np, faces_np)
             metric_val = val_m[select_key]
             val_curve.append(metric_val)
             history.append({"step": step, "train_loss": round(float(loss.item()), 8), "val": val_m})
+            if log_test_every_eval:
+                # Test metrics at every evaluation, for equal-steps readings; never used for selection or stopping. Clocks: train_s,
+                # the seconds of training before this evaluation (evaluations excluded; bookkeeping between evaluations counts as
+                # training); val_s and test_s, the seconds of validation and test evaluations so far, this one included. A run
+                # without the flag has spent about train_s + val_s at this point.
+                t_test = synced_clock(device)
+                val_s += t_test - t_eval
+                history[-1]["test"] = eval_bunny_open_loop(model, te_s, te_x, te_m, rest_np, faces_np)
+                test_s += synced_clock(device) - t_test
+                history[-1].update(train_s=round(train_s, 3), val_s=round(val_s, 3), test_s=round(test_s, 3))
             if metric_val < best_val:
                 best_val = metric_val
                 best_step = step
@@ -260,6 +336,14 @@ def train_bunny_patch_ndm(
         "train_seconds": round(time.perf_counter() - t0, 2),
         "history": history,
     }
+    if log_test_every_eval:
+        summary["log_test_every_eval"] = True
+    if opts.record():
+        summary["step_options"] = opts.record()
+    if opts.prepare_steps:
+        summary["one_time"] = {"steps": opts.prepare_steps, "seconds": round(one_time_s, 3)}  # before the training clock started, in no train_s
+    if marks.marks:
+        summary["clock_marks"] = marks.record()
     torch.save({"model": model.state_dict(), "summary": summary}, out_dir / "best.pt")
     (out_dir / "summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     return summary
@@ -283,6 +367,17 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--eval-every", type=int, default=250)
     ap.add_argument("--layers", type=int, default=3)
     ap.add_argument("--heads", type=int, default=4)
+    ap.add_argument(
+        "--log-test-every-eval",
+        action="store_true",
+        help=(
+            "At every evaluation also record the test metrics ('test'; never used for selection or stopping) and three clocks: "
+            "'train_s', the seconds of training before this evaluation (evaluations excluded), and 'val_s' and 'test_s', the seconds "
+            "spent in validation and test evaluations so far, this one included."
+        ),
+    )
+    add_mark_arguments(ap)
+    add_step_arguments(ap)
     ap.add_argument("--device", default="cuda")
     return ap.parse_args(argv)
 
@@ -306,6 +401,10 @@ def main(argv: list[str] | None = None) -> None:
         eval_every=a.eval_every,
         layers=a.layers,
         heads=a.heads,
+        log_test_every_eval=a.log_test_every_eval,
+        eval_at_seconds=a.eval_at_seconds,
+        eval_at_pair=a.eval_at_pair,
+        opts=step_options(a),
         device_str=a.device,
     )
     print(

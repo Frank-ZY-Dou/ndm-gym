@@ -9,6 +9,21 @@ buffer and schedule.
 | [`supermimic`](algorithms/supermimic.md) | the imagined reward backpropagated through the world model (first-order gradients) | SuperMimic's increment model | beyond the horizon |
 | [`blinkmimic`](blinkmimic.md) | SuperMimic with BlinkMimic's recipe: a preset of the options below | BlinkMimic's semi-implicit model (`--wm_structured`) | beyond the horizon |
 
+Each algorithm can use either world model:
+
+| | MLP world model (default) | RigidFormer world model |
+|---|---|---|
+| **SuperTrack** | `--algo supertrack` | **SuperTrack-RF**: `--algo supertrack --wm_backbone rigidformer` |
+| **SuperMimic** | `--algo supermimic` | **SuperMimic-RF**: `--algo supermimic --wm_backbone rigidformer` |
+| world-model parameters | 8.75 M (SuperTrack), 8.82 M (SuperMimic) | 0.88 M |
+
+**How the methods relate.** All three backpropagate through the world model's imagined rollouts; the objectives differ:
+
+- **SuperTrack:** supervised L1 tracking; no reward, no critic.
+- **SuperMimic:** the imagined reward, with a critic beyond the horizon.
+- **BlinkMimic** (`--algo blinkmimic`): SuperMimic's objective with InstantTrack's and its own training changes
+  ([details](blinkmimic.md)).
+
 See [how the methods relate](blinkmimic.md#2-how-the-methods-relate) for the objectives and semi-implicit world models.
 [NablaMimic](algorithms/nablamimic.md), which trains through a differentiable simulator without a world model, is not an
 `--algo`: its authors' code is run and timed on the LAFAN1 task. So is [NablaPO](algorithms/nablapo.md), the same authors'
@@ -29,9 +44,11 @@ continues from a run's `last.pt`.
 
 `ndm-train --help` lists all options; without the simulator, `python -m ndm_gym.wmbench.fit --help` lists
 `add_train_args`. Definitions are in `ndm_gym/train.py` (`add_train_args`, `add_speed_args`) and
-`ndm_gym/algos/blinkmimic.py` (`add_blinkmimic_args`). Each help text names the algorithms that use it. Defaults preserve
-the original behavior, checked bit for bit by upstream equivalence and SuperTrack golden tests. Each algorithm's own options are on its page:
-[SuperTrack](algorithms/supertrack.md#options), [SuperMimic](algorithms/supermimic.md#options).
+`ndm_gym/algos/blinkmimic.py` (`add_blinkmimic_args`). Each help text names the algorithms that use it.
+
+Defaults preserve the original behavior, checked bit for bit by upstream equivalence and SuperTrack golden tests. Each
+algorithm's own options are on its page: [SuperTrack](algorithms/supertrack.md#options),
+[SuperMimic](algorithms/supermimic.md#options).
 
 | | options |
 |---|---|
@@ -45,8 +62,7 @@ the original behavior, checked bit for bit by upstream equivalence and SuperTrac
 | machinery (XMimic; [details](algorithms/xmimic.md)) | `--layout`, `--eprobe_gpu`, `--njmax`, `--gc_freeze`, `--imag_hoist`, `--pi_deferred_grads`, `--wm_deferred_grads`, `--deferred_bf16`, `--muon_batched`, `--wm_presample` |
 
 See [BlinkMimic's options](blinkmimic.md#3-blinkmimics-changes-as-options) for the preset and overrides. Selected task
-configurations are in the
-[README](https://github.com/Frank-ZY-Dou/ndm-gym#-results).
+configurations: [recommended settings](settings.md) and [how they were measured](leaderboard.md#how-the-numbers-were-made).
 
 ## The interface
 

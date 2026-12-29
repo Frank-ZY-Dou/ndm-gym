@@ -1,22 +1,65 @@
 # RoboKit's planner on a world model
 
-[RoboKit](https://github.com/openrobokit/robokit) (MIT) plans with sampling MPC over batched MuJoCo Warp rollouts. Here its
-planner's simulator is this library's world model of the same MuJoCo model (`ndm_gym.worldmodels.mjcf`): RoboKit's examples
-run unmodified, their simulator class swapped at run time, and every plan still executes on MuJoCo Warp.
+[RoboKit](https://github.com/openrobokit/robokit)'s sampling MPC plans on the world model of the example's MuJoCo model,
+and each plan executes on MuJoCo Warp. Planning time is the simulator's steps plus the planner's own share (2 s, 2 s and
+9 s with a simulator whose step does nothing), so a 3.2-10.0x faster step plans 1.8-3.0x faster.
+
+**On either world model the three examples plan 1.8-3.0x faster than on MuJoCo Warp, and every plan passes the example's own check;
+the two are level (their planning times within 1 s).**
+
+| goal | configuration | G1 box carrying | G1 climbing | Go2 jumping |
+|---|---|---:|---:|---:|
+| planning time, not engineered: times faster | SuperTrack's model | 3.0 | 1.8 | 2.1 |
+| | SuperMimic's model, level | 3.0 | 1.8 | 2.2 |
+
+SuperTrack uses an acceleration model and SuperMimic an increment model. Both are MLPs as bf16 copies.
+
+## Results
+
+| | MuJoCo Warp | SuperTrack's model | SuperMimic's model |
+|---|---:|---:|---:|
+| **simulation step, ms&nbsp;↓** | | | |
+| G1 box carrying | 1.81 | 0.18 | 0.21 |
+| G1 climbing | 1.32 | 0.35 | 0.28 |
+| Go2 jumping | 0.69 / 0.68 | 0.21 | 0.21 |
+| **the step, times faster&nbsp;↑** | | | |
+| G1 box carrying | | 10.0 | 8.7 |
+| G1 climbing | | 3.8 | 4.8 |
+| Go2 jumping | | 3.2 | 3.3 |
+| **planning time, s&nbsp;↓** | | | |
+| G1 box carrying | 9 | 3 | 3 |
+| G1 climbing | 7 | 4 | 4 |
+| Go2 jumping | 65 | 31 | 30 |
+| **plans that pass&nbsp;↑** | | | |
+| each task | 10 of 10 | 20 of 20 | 20 of 20 |
+
+On Go2 jumping, MuJoCo Warp was timed beside each of the two models.
+
+G1 box carrying / G1 climbing / Go2 jumping; one A100 40GB SXM4, the median over the planner's seeds 0-9 run twice, one fit
+of each world model per task (fit seed 0). SuperTrack's model on G1 box carrying was timed over seeds 0-9 once, in a
+session of its own; its 20 plans were counted in two earlier runs ([details](../../benchmarks/robokit_ndm/results.md)).
+
+## Clips
+
+<p align="center"><img src="https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/robokit/grid.webp" alt="RoboKit's G1 box carrying, G1 climbing and Go2 jumping, planned on the world model" width="100%"/></p>
+<p align="center"><sub>In translucent blue, the example's reference: the motion the G1 tracks and the box's, and Go2's foot targets. G1 box carrying tracks an OMOMO clip: for non-commercial illustration only (<a href="https://github.com/Frank-ZY-Dou/ndm-gym/blob/main/NOTICE">see NOTICE</a>).</sub></p>
+
+<details markdown="1">
+<summary>Each clip by itself</summary>
 
 | G1 box carrying | G1 climbing | Go2 jumping |
 |---|---|---|
 | ![A G1 carrying a box, planned on the world model](https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/robokit/g1_carry.webp) | ![A G1 climbing a box, planned on the world model](https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/robokit/g1_climb.webp) | ![A Go2 jumping between targets, planned on the world model](https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/robokit/go2_jump.webp) |
 
-The world model in the planner, MuJoCo Warp executing; in translucent blue, the example's reference (the G1's motion and
-the box's) and Go2's foot targets. G1 box carrying tracks an OMOMO clip: for non-commercial illustration only (see the
-repository's NOTICE).
+The world model in the planner, MuJoCo Warp executing.
 
-| example | simulation step, SuperTrack's / SuperMimic's model | planning time, SuperTrack's / SuperMimic's model | plans that pass, SuperTrack's / SuperMimic's model |
-|---|---|---|---|
-| G1 box carrying | 1.81 → 0.18 / 0.21 ms (10.0x / 8.7x) | 9 → 3 / 3 s (3.0x / 3.0x) | 20 of 20 / 20 of 20 (MuJoCo Warp 10 of 10) |
-| G1 climbing | 1.32 → 0.35 / 0.28 ms (3.8x / 4.8x) | 7 → 4 / 4 s (1.8x / 1.8x) | 20 of 20 / 20 of 20 (MuJoCo Warp 10 of 10) |
-| Go2 jumping | 0.69 / 0.68 → 0.21 / 0.21 ms (3.2x / 3.3x) | 65 → 31 / 30 s (2.1x / 2.2x) | 20 of 20 / 20 of 20 (MuJoCo Warp 10 of 10) |
+</details>
+
+## How the planner is run
+
+[RoboKit](https://github.com/openrobokit/robokit) (MIT) plans with sampling MPC over batched MuJoCo Warp rollouts. Here its
+planner's simulator is this library's world model of the same MuJoCo model (`ndm_gym.worldmodels.mjcf`): RoboKit's examples
+run unmodified, their simulator class swapped at run time, and every plan still executes on MuJoCo Warp.
 
 One A100 40GB SXM4, the planner's own worlds (2,047 for the G1s, 1,228 for Go2), the median over twenty plans (the planner's
 seeds 0-9, twice; SuperTrack's model on G1 box carrying: ten, seeds 0-9 once); each plan read by the example's own check;
@@ -68,15 +111,21 @@ step does nothing (the planner's own share of the time).
 ## How it works
 
 - **The world model** (`worldmodels.mjcf.MjcfWorldModel`) reads an `MjModel` once (`MjcfLayout`: free, ball, hinge and
-  slide joints; joint and fixed-tendon actuators with a fixed gain and an affine or no bias; joint equalities, which every
-  step then satisfies exactly) and predicts one step of the generalized coordinates (qpos, qvel) from the controls. SuperTrack's
-  parameterization predicts the accelerations and integrates them as MuJoCo's semi-implicit Euler does; SuperMimic's
-  predicts the step's increments. The inputs do not depend on the robot's heading and horizontal position, and the error
-  is taken in the tangent space, in units of one true step's spread.
-- **The planner's simulator** (`sim.robokit_ndm.ndm_sim`) is a subclass of RoboKit's `MjWarpSim` whose step runs the world
-  model's bf16 inference copy as one CUDA graph inside RoboKit's captured rollouts, plus the MuJoCo Warp stages the task's
-  costs read (`--derived`). A step length without a world model is an error; `--physics` names step lengths that run
-  MuJoCo Warp's own step instead (a hybrid planner).
+  slide joints; joint and fixed-tendon actuators with a fixed gain and an affine or no bias; joint equalities, which
+  every step then satisfies exactly) and predicts one step of the generalized coordinates (qpos, qvel) from the
+  controls.
+
+    SuperTrack's parameterization predicts the accelerations and integrates them as MuJoCo's semi-implicit Euler does;
+    SuperMimic's predicts the step's increments. The inputs do not depend on the robot's heading and horizontal
+    position, and the error is taken in the tangent space, in units of one true step's spread.
+
+- **The planner's simulator** (`sim.robokit_ndm.ndm_sim`) is a subclass of RoboKit's `MjWarpSim` whose step runs the
+  world model's bf16 inference copy as one CUDA graph inside RoboKit's captured rollouts, plus the MuJoCo Warp stages
+  the task's costs read (`--derived`).
+
+    A step length without a world model is an error; `--physics` names step lengths that run MuJoCo Warp's own step
+    instead (a hybrid planner).
+
 - **The recordings** (`sim.robokit_rec.recording_sim`) come from a subclass of RoboKit's simulator that writes the first
   worlds' transitions into a ring buffer on the device, inside RoboKit's graph captures.
 
@@ -94,4 +143,4 @@ step does nothing (the planner's own share of the time).
   [arXiv:2511.09484](https://arxiv.org/abs/2511.09484)). Go2: [MuJoCo Menagerie](https://github.com/google-deepmind/mujoco_menagerie).
 - The simulator: [MuJoCo Warp](https://github.com/google-deepmind/mujoco_warp).
 
-Every entry in full: the README's [Papers and repositories](https://github.com/Frank-ZY-Dou/ndm-gym#-papers-and-repositories).
+Every entry in full: the README's [Papers and repositories](../../README.md#-papers-and-repositories).

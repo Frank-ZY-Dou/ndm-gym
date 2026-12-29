@@ -2,6 +2,7 @@
 
 Door has no error termination; finite interior windows have survival one. The
 reference's final frame is a true finite-horizon terminal (no value bootstrap).
+A caller whose episodes end on an error sets ``survival``, HandSuperMimic's weight.
 """
 
 import torch
@@ -42,6 +43,7 @@ class DoorSuperMimic(DoorSuperTrack):
         self.opt_v = torch.optim.Adam(self.critic.parameters(), lr=kwargs.get("lr", 1e-3))
         self.gamma, self.lam = .99, .95
         self.last_value_loss = None
+        self.survival = None  # (qpos, frame) of the imagined states, time first -> the probability that the episode goes on after each
 
     def wm_loss(self, qpos, qvel, physical_ctrl, valid=None):
         """Upstream squared normalized error, summed over valid rollout steps.
@@ -73,7 +75,7 @@ class DoorSuperMimic(DoorSuperTrack):
         try:
             for p in parameters:
                 p.requires_grad_(False)
-            features, rewards, continuation = [self.features(state, frame, previous)], [], []
+            features, rewards, continuation, visited = [self.features(state, frame, previous)], [], [], []
             for _ in range(self.horizon):
                 action = self.pi(self.task.obs(state, previous), self.task.goal(state, frame),
                                  self.reference_actions[frame])
@@ -81,9 +83,12 @@ class DoorSuperMimic(DoorSuperTrack):
                 frame = frame + 1
                 rewards.append(self.task.reward(state, frame, action, previous))
                 continuation.append((frame < self.task.frames - 1).to(state[0].dtype))
+                visited.append((state[0], frame))
                 previous = action
                 features.append(self.features(state, frame, previous))
             r, c = torch.stack(rewards), torch.stack(continuation)
+            if self.survival is not None:
+                c = c * self.survival(*map(torch.stack, zip(*visited)))
             alive = c.cumprod(0)
             before = torch.cat((torch.ones_like(alive[:1]), alive[:-1]))
             discount = self.gamma ** torch.arange(self.horizon, device=r.device)[:, None]
