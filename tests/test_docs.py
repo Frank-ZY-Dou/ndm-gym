@@ -371,6 +371,528 @@ def test_pages_include_the_readme():
     assert not re.search(r"<a name=[^>]*></a>\s*$", people)  # the next section's address is not taken along
 
 
+def table_of(headings, *rows):
+    """A table as Markdown renders it."""
+    head = "".join(f"<th>{h}</th>\n" for h in headings)
+    body = "".join("<tr>\n" + "".join(f"<td>{c}</td>\n" for c in r) + "</tr>\n" for r in rows)
+    return f"<table>\n<thead>\n<tr>\n{head}</tr>\n</thead>\n<tbody>\n{body}</tbody>\n</table>"
+
+
+def test_a_short_table_stays_a_table():
+    """docs/hooks.py decides from a table's texts whether it stays a table on a narrow screen: at most four columns, text alone in its
+    cells and, in a line of 45 characters of which every column takes 1.2 for its cells' sides, no part beyond the line and no cell
+    over three lines. A character of bold type (a heading's, <strong>) counts 1.1, one of small type 0.92, one of a code chip 1.15.
+    The numbers in the comments are worked by hand."""
+
+    def kept(*table):
+        return hooks.narrow_tables(table_of(*table)).startswith('<table data-narrow="table"')
+
+    short = table_of(["task", "SuperTrack", "SuperMimic"], ["walk", "1.0", "2.0"])
+    marked = short.replace("<table>", '<table data-narrow="table">')
+    assert hooks.narrow_tables(short) == marked  # a table that is short as it stands is marked and nothing else
+    assert hooks.narrow_tables(marked) == marked  # a marked table is not a Markdown table any more
+    assert kept(list("abcd"), list("1234")) and not kept(list("abcde"), list("12345"))  # four columns, five
+
+    # four columns leave 45 - 4 * 1.2 = 40.2 characters: four words of 10 letters fit, words of 10, 10, 10 and 11 do not (an entity is
+    # one character). In the headings' bold type three words of 10 and one of 6 are 36 * 1.1 = 39.6 and fit, with one of 7 (40.7) not
+    assert kept(list("abcd"), ["a" * 10, "b" * 10, "c" * 10, "&lt;" + "d" * 9])
+    assert not kept(list("abcd"), ["a" * 10, "b" * 10, "c" * 10, "d" * 11])
+    assert kept(["a" * 10, "b" * 10, "c" * 10, "d" * 6], list("1234"))
+    assert not kept(["a" * 10, "b" * 10, "c" * 10, "d" * 7], list("1234"))
+    # small type in a heading is bold too: beside words of 10, 10 and 9 letters (31.9) one of 8 small letters is 8 * 0.92 * 1.1 = 8.1
+    # and fits, one of 9 (9.1) does not; in small type alone it would be 8.28 and fit
+    assert kept(["a" * 10, "b" * 10, "c" * 9, "<sub>" + "d" * 8 + "</sub>"], list("1234"))
+    assert not kept(["a" * 10, "b" * 10, "c" * 9, "<sub>" + "d" * 9 + "</sub>"], list("1234"))
+    # two columns leave 42.6, and beside a first column of 1.1 (its heading, one bold letter) the second is 41.5 wide. It holds four
+    # words of nine letters (39) in a line: twelve such words fill three lines, a thirteenth a fourth
+    nine = "abcdefghi"
+    assert kept(["a", "b"], ["x", " ".join([nine] * 12)])
+    assert not kept(["a", "b"], ["x", " ".join([nine] * 13)])
+    assert kept(["a", "b"], ["x", "1<br>2<br/>3"]) and not kept(["a", "b"], ["x", "1<br>2<br>3<br>4"])  # <br> ends a line
+    # in bold type the four words are 4 * 9.9 + 3 = 42.6 wide and take two lines, also where the bold type begins lines before
+    nines = " ".join([nine] * 4)
+    assert kept(["a", "b"], ["x", f"<strong>1</strong><br>2<br>{nines}"])
+    for bold in (f"1<br>2<br><strong>{nines}</strong>", f"1<br>2<br><b>{nines}</b>", f"<strong>1<br>2<br>{nines}</strong>"):
+        assert not kept(["a", "b"], ["x", bold])
+    # small type counts 0.92 a character: words of 10, 10, 10 and 11 letters are 41 * 0.92 + 3 = 40.7 wide in it and stay in one line
+    # (a space at a line's ends does not count: with one more they would not), while in the table's type they are 44 wide and take
+    # two; five words of nine letters are 5 * 8.28 + 4 = 45.4 wide in small type: two lines
+    four, five = " ".join(["abcdefghij"] * 3 + ["abcdefghijk"]), " ".join([nine] * 5)
+    assert kept(["a", "b"], ["x", f"1<br>2<br> <sub>{four}</sub> "])
+    assert not kept(["a", "b"], ["x", f"1<br>2<br>{four}"])
+    assert not kept(["a", "b"], ["x", f"1<br>2<br><sub>{five}</sub>"])
+    # a code chip is one piece, each of its characters 1.15 and its two sides one character more: one of 35 characters takes
+    # 35 * 1.15 + 1 = 41.25 of the second column's 41.5, one of 36 (42.4) does not fit; outside a chip the same words are free
+    chip = " ".join(["abcd"] * 7) + "e"
+    assert kept(["a", "b"], ["x", f"<code>{chip}</code>"]) and not kept(["a", "b"], ["x", f"<code>{chip}f</code>"])
+    assert kept(["a", "b"], ["x", f"{chip}f"])
+    # a heading's name of two words may break inside where the table needs it: beside two words of 10, SuperTrack and SuperMimic need
+    # 11 each whole (42 of the 40.2) and 5.5 each broken (31); in small letters they need 11 each
+    names = hooks.narrow_tables(table_of(["a", "SuperTrack", "SuperMimic", "b"], ["a" * 10, "1", "2", "b" * 10]))
+    assert names.startswith('<table data-narrow="table">') and "<th>Super<wbr>Track</th>\n<th>Super<wbr>Mimic</th>" in names
+    assert not kept(["a", "supertrack", "supermimic", "b"], ["a" * 10, "1", "2", "b" * 10])
+    assert not kept(["a", "x", "y", "b"], ["a" * 10, "SuperTrack", "SuperMimic", "b" * 11])  # in a heading only: in a cell they need 10 each
+    # what does not break: a name of short parts, a code chip, an entity's name. Three columns leave 45 - 3 * 1.2 = 41.4: beside a first
+    # word of 25, 20 and 28 letters, SuperTrack (11) and the part (6.6; a chip's 10 * 1.15 + 1 = 12.5; 3.3) make 42.6, 43.5 and 42.3,
+    # with SuperTrack broken (5.5) 37.1, 38 and 36.8
+    for first, whole in ((25, "MuJoCo"), (20, "<code>SuperTrack</code>"), (28, "a&ThinSpace;b")):
+        names = hooks.narrow_tables(table_of(["a", "SuperTrack", whole], ["a" * first, "1", "2"]))
+        assert "<th>Super<wbr>Track</th>" in names and f"<th>{whole}</th>" in names
+    # a word breaks after a hyphen or a dash that a letter follows, and where its author put <wbr>: beside three words of 10 a word
+    # of 13 or 14 fits so, by its longer part of 8. It does not break after a slash or an underscore, before a digit or in a chip
+    for word in ("root-relative", "abcde–fghijklm", "abcde<wbr>fghijklm"):
+        assert kept(list("abcd"), ["a" * 10, "b" * 10, "c" * 10, word])
+    for word in ("root_relative", "abcde/fghijklm", "root-1234567x", "<code>root-relative</code>"):
+        assert not kept(list("abcd"), ["a" * 10, "b" * 10, "c" * 10, word])
+    assert not kept(["a", "b"], ["x", '<img src="a.webp" alt="a"/>'])  # a picture needs a wide column
+    assert kept(["a", '<a href="x.md">b</a>'], ["1", "2"])  # a link in a heading stays as it is
+    sheet = read("docs/stylesheets/tables.css")
+    assert 'table[data-narrow="table"] th wbr' in sheet and 'table[data-narrow="table"]:not([class]) td' in sheet
+
+
+def test_a_value_stays_with_its_spread():
+    """In a table that stays a table on a narrow screen, docs/hooks.py marks every value with its spread to stay on one line. Where
+    the table is short enough only with the values apart from their spreads, it marks each spread with its sign, which then stands
+    under its value. The numbers in the comments are worked by hand."""
+
+    def narrow(*table):
+        return hooks.narrow_tables(table_of(*table))
+
+    def mark(text):
+        return f'<span data-narrow="whole">{text}</span>'
+
+    # what is marked: a value with its spread, also in bold and inside a sentence, and a spread that stands alone
+    cells = ["0.83 ± 0.01", "<strong>1,234 ± 56</strong>", "4.13<br><sub>± 0.18</sub>", "about 2.5 ± 0.5 mm"]
+    marked = [mark("0.83 ± 0.01"), f"<strong>{mark('1,234 ± 56')}</strong>", f"4.13<br><sub>{mark('± 0.18')}</sub>", f"about {mark('2.5 ± 0.5')} mm"]
+    html = narrow(["a", "b"], *[["x", c] for c in cells])
+    assert html.startswith('<table data-narrow="table">') and all(f"<td>{c}</td>" in html for c in marked)
+    # not marked: a chip's text, a sign without a number, a sign without a space, a sign written as an entity
+    for alone in ("<code>0.83 ± 0.01</code>", "mean ± SD", "±0.025", "0.83 &plusmn; 0.01"):
+        assert f"<td>{alone}</td>" in narrow(["a", "b"], ["x", alone])
+    assert f"<th>{mark('± 1')} SD</th>" in narrow(["a", "± 1 SD"], ["1", "2"])  # in a heading too
+    value, right = "0.832 ± 0.009", ' style="text-align: right;"'
+    styled = hooks.narrow_tables(table_of(["a", "b"], ["x", value]).replace("<th>b", f"<th{right}>b").replace(f"<td>{value}", f"<td{right}>{value}"))
+    assert f"<th{right}>b</th>" in styled and f"<td{right}>{mark(value)}</td>" in styled  # the cells keep what they have
+
+    # four columns leave 45 - 4 * 1.2 = 40.2 characters. Beside a first column of 1.1 (its heading, one bold letter), three values of
+    # 11 characters need 34.1: they stay whole
+    assert narrow(list("abcd"), ["x"] + ["0.83 ± 0.01"] * 3).count(f"<td>{mark('0.83 ± 0.01')}</td>") == 3
+    # beside a first word of twelve letters three values of 13 characters need 51, too many. Apart, each needs the 7 of its spread,
+    # 33 in all; the columns then get 7 + 6 * (40.2 - 33) / (51 - 33) = 9.4 characters and a value takes two lines: the table stays,
+    # the spreads are marked (a sign without a space is not one; a spread's comma belongs to it)
+    apart = narrow(list("abcd"), ["x" * 12] + [value] * 3, ["y", "±0.025", "9 ± 1,234", "2"])
+    assert apart.startswith('<table data-narrow="table">') and apart.count(f"<td>0.832 {mark('± 0.009')}</td>") == 3
+    assert "<td>±0.025</td>" in apart and f"<td>9 {mark('± 1,234')}</td>" in apart
+    # beside a first word of 19 letters the three spreads still fit (19 + 21 = 40); beside one of 20 they do not: blocks, nothing marked
+    assert narrow(list("abcd"), ["a" * 19] + [value] * 3).count(f"<td>0.832 {mark('± 0.009')}</td>") == 3
+    blocks = narrow(list("abcd"), ["a" * 20] + [value] * 3)
+    assert blocks.startswith('<table data-narrow="blocks">') and "whole" not in blocks
+    assert f'<td data-label="b" data-narrow="beside"><div>{value}</div></td>' in blocks
+    # two values in one cell, each on two lines there, are four lines: blocks
+    assert narrow(list("abcd"), ["a" * 19, f"{value}<br>{value}", value, value]).startswith('<table data-narrow="blocks">')
+    assert 'table[data-narrow="table"]:not([class]) span[data-narrow="whole"]' in read("docs/stylesheets/tables.css")
+
+
+def test_a_table_that_stays_changes_no_more_than_it_needs():
+    """A table that stays a table on a narrow screen keeps its headings' names and its values whole if it is short enough so. If
+    not, docs/hooks.py first lets the names break, then puts the spreads under their values, then both. The numbers in the comments
+    are worked by hand: four columns leave 45 - 4 * 1.2 = 40.2 characters; SuperTrack in a heading's bold type needs 11 whole and 5.5
+    broken, the value 13 whole and 7 for its spread apart, the last column 1.1."""
+    value, right = "0.832 ± 0.009", ' style="text-align: right;"'
+    whole = f'<td><span data-narrow="whole">{value}</span></td>'
+    spread = '<td><span data-narrow="value">0.832 <span data-narrow="whole">± 0.009</span></span></td>'
+
+    def narrow(first):
+        return hooks.narrow_tables(table_of(["a", "SuperTrack", "c", "d"], ["a" * first, "1", value, "2"]).replace("<th>Super", f"<th{right}>Super"))
+
+    for first, name, cell in (
+        (15, "SuperTrack", whole),  # 15 + 11 + 13 + 1.1 = 40.1: as it stands
+        (18, "Super<wbr>Track", whole),  # as it stands 43.1; with the name broken 18 + 5.5 + 13 + 1.1 = 37.6
+        (21, "SuperTrack", spread),  # with the name broken 40.6; with the spread apart 21 + 11 + 7 + 1.1 = 40.1
+        (24, "Super<wbr>Track", spread),  # with the spread apart 43.1; with both 24 + 5.5 + 7 + 1.1 = 37.6
+    ):
+        html = narrow(first)
+        assert html.startswith('<table data-narrow="table"') and f"<th{right}>{name}</th>" in html and cell in html, first
+    assert narrow(27).startswith('<table data-narrow="blocks">')  # with both 27 + 5.5 + 7 + 1.1 = 40.6
+    # where the spread is apart, the value is whole again on a wider phone, with the names as the narrowest phone needs them:
+    # whole beside SuperTrack it needs 21 + 11 + 13 + 1.1 = 46.1, more than the 44.4 at 360 px and less than the 48.9 at 390 px;
+    # beside the broken name 24 + 5.5 + 13 + 1.1 = 43.6, less than the 44.4
+    assert narrow(21).startswith('<table data-narrow="table" data-whole-from="390">\n')
+    assert narrow(24).startswith('<table data-narrow="table" data-whole-from="360">\n')
+    assert narrow(15).startswith('<table data-narrow="table">\n') and narrow(18).startswith('<table data-narrow="table">\n')
+
+
+def test_a_value_is_whole_again_on_a_wider_phone():
+    """The rule is tried for the narrowest phone, 320 px wide. Where it puts the values apart from their spreads, docs/hooks.py
+    names the first of the wider phones (360 and 390 px) on which the table is short enough with whole values, and the style sheet
+    keeps a value on one line with its spread from that width on. The numbers in the comments are worked by hand: of a line of 51
+    characters at 360 px and of 55.5 at 390 px, four columns take 4 * 1.65 for their cells' sides and leave 44.4 and 48.9; three
+    values of 13 characters need 39 whole and 21 apart."""
+    value, inner = "0.832 ± 0.009", '0.832 <span data-narrow="whole">± 0.009</span>'
+
+    def narrow(first, *rows):
+        return hooks.narrow_tables(table_of(list("abcd"), [first] + [value] * 3, *rows))
+
+    whole = narrow("x")  # 1.1 (the heading, one bold letter) + 39 = 40.1 of the 40.2 at 320 px: whole on every phone
+    assert whole.startswith('<table data-narrow="table">\n') and whole.count(f'<td><span data-narrow="whole">{value}</span></td>') == 3
+    for first, since in (
+        ("xx", 360),  # 2 + 39 = 41: apart at 320 px, whole from 360 px on
+        ("<strong>xxx</strong>xx", 360),  # 3 * 1.1 + 2 + 39 = 44.3
+        ("<strong>xxxxx</strong>", 390),  # 5 * 1.1 + 39 = 44.5: not at 360 px
+        ("<strong>xxxxxxxx</strong>x", 390),  # 8 * 1.1 + 1 + 39 = 48.8
+        ("x" * 10, None),  # 49: not at 390 px either, apart on every phone
+        ("x" * 19, None),  # 19 + 21 = 40 at 320 px: the longest that stays a table
+    ):
+        html = narrow(first)
+        if since:
+            assert html.startswith(f'<table data-narrow="table" data-whole-from="{since}">\n'), first
+            assert html.count(f'<td><span data-narrow="value">{inner}</span></td>') == 3, first
+        else:
+            assert html.startswith('<table data-narrow="table">\n') and 'data-narrow="value"' not in html, first
+            assert html.count(f"<td>{inner}</td>") == 3, first
+    # what has no value to stay with keeps its own mark and gets no more: a spread that stands alone, one whose value is in another tag
+    alone = narrow("xx", ["y", "4.13<br><sub>± 0.18</sub>", "<strong>1.5</strong> ± 0.2", "2"])
+    assert alone.startswith('<table data-narrow="table" data-whole-from="360">\n') and alone.count('data-narrow="value"') == 3
+    assert '<td>4.13<br><sub><span data-narrow="whole">± 0.18</span></sub></td>' in alone
+    assert '<td><strong>1.5</strong> <span data-narrow="whole">± 0.2</span></td>' in alone
+    sheet = read("docs/stylesheets/tables.css")
+    assert [px for px, _ in hooks.WIDER] == [360, 390]
+    for px, em in ((360, "22.5em"), (390, "24.375em")):  # 16 px an em in a media query
+        media = f"@media screen and (min-width: {em}) and (max-width: 37.484375em) {{\n"
+        rule = f'  .md-typeset table[data-whole-from="{px}"]:not([class]) span[data-narrow="value"] {{\n    white-space: nowrap;'
+        assert media + rule in sheet
+
+
+def test_the_speed_table_stays_a_table():
+    """The speed page's first table and the leaderboard's tables, three columns each, stay tables on a narrow screen."""
+    markdown = pytest.importorskip("markdown")
+
+    def marks(page):
+        html = hooks.narrow_tables(markdown.markdown(read(page), extensions=["tables", "md_in_html"]))
+        return [(kind, len(re.findall("<th[ >]", head))) for kind, head in re.findall(r'<table data-narrow="(\w+)"[^>]*>(.*?)</thead>', html, re.S)]
+
+    assert marks("docs/speed.md")[0] == ("table", 4)
+    assert marks("docs/leaderboard.md") == [("table", 3)] * 9
+
+
+def test_a_tables_rows_as_blocks():
+    """docs/hooks.py on a rendered table that does not stay a table on a narrow screen: it is marked and its cells carry their
+    headings, also in a row with a class (mkdocstrings' tables); a table of one column and a table written in HTML stay as they are.
+    The style sheet reads the same names. (Which values stand beside their heading, and what a column of numbers carries: the next
+    two tests. The third column here is one of numbers. Its heading, 14.44 em of its type, is 12.635 em of the blocks'; with the gap,
+    0.8, and the value's wider line, 2.77 em of small type or 2.42375, the column needs 15.85875 em on one line: 15.86 rounded up.)"""
+    text = (
+        "<p>Before.</p>\n<table>\n<thead>\n<tr>\n<th>Method</th>\n<th>Link</th>\n"
+        '<th style="text-align: right;"><sub>Racing quad<wbr>rotor,<br>&quot;fast&quot; &amp; "slow"</sub></th>\n<th></th>\n'
+        "<th>more</th>\n</tr>\n</thead>\n"
+        '<tbody>\n<tr>\n<td>RWM</td>\n<td><a href="x.md">its code</a>, <code>--algo rwm</code></td>\n'
+        '<td style="text-align: right;">1.30<br><sub>± 0.02</sub></td>\n<td>note</td>\n<td>x</td>\n</tr>\n'
+        '<tr>\n<td><strong>group</strong></td>\n<td></td>\n<td style="text-align: right;"></td>\n<td></td>\n<td></td>\n</tr>\n'
+        "</tbody>\n</table>\n<p>After.</p>"
+    )
+    blocks = (
+        '<p>Before.</p>\n<table data-narrow="blocks">\n<thead>\n<tr>\n<th>Method</th>\n<th>Link</th>\n'
+        '<th style="text-align: right;"><sub>Racing quad<wbr>rotor,<br>&quot;fast&quot; &amp; "slow"</sub></th>\n<th></th>\n'
+        "<th>more</th>\n</tr>\n</thead>\n"
+        '<tbody>\n<tr>\n<td>RWM</td>\n<td data-label="Link"><div><a href="x.md">its code</a>, <code>--algo rwm</code></div></td>\n'
+        '<td style="text-align: right;" data-label="Racing quadrotor, &quot;fast&quot; &amp; &quot;slow&quot;" data-narrow="line">'
+        '<div style="--narrow-line: 15.86em">1.30<br><sub>± 0.02</sub></div></td>\n<td>note</td>\n'
+        '<td data-label="more" data-narrow="beside"><div>x</div></td>\n</tr>\n'
+        '<tr>\n<td><strong>group</strong></td>\n<td></td>\n<td style="text-align: right;"></td>\n<td></td>\n<td></td>\n</tr>\n'
+        "</tbody>\n</table>\n<p>After.</p>"
+    )
+    assert hooks.narrow_tables(text) == blocks
+    assert hooks.narrow_tables(blocks) == blocks  # a marked table is not a Markdown table any more
+
+    one, five = table_of(["a"], ["1"]), table_of(list("abcde"), list("12345"))
+    assert hooks.narrow_tables(one) == one
+    written = '<table align="center">\n<tr>\n<td>a</td>\n<td>b</td>\n</tr>\n</table>'
+    assert hooks.narrow_tables(written) == written
+    assert hooks.narrow_tables(five + written + five).count('<td data-label="b" data-narrow="beside"><div>2</div></td>') == 2  # each table by itself
+    api = five.replace("<tbody>\n<tr>", '<tbody>\n<tr class="doc-section-item">').replace("<td>2</td>", "<td>\n  <code>int</code>\n</td>")
+    chip = '<td data-label="b" data-narrow="beside"><div>\n  <code>int</code>\n</div></td>'
+    assert f'<tr class="doc-section-item">\n<td>1</td>\n{chip}\n<td data-label="c" data-narrow="beside">' in hooks.narrow_tables(api)
+    with pytest.raises(ValueError, match="1 cells under 2 headings"):
+        hooks.narrow_tables(table_of(["a", "b"], ["1"]))
+
+    # a code chip of a table shown as blocks: up to 30 characters it is left alone (an entity is one character, a tag none); a longer
+    # one may break after its spaces, and one with a word of more than 30 characters is marked instead
+    short, long = "<code>" + "a" * 30 + "</code>", "<code>" + "b" * 31 + "</code>"
+    entity, tagged = "<code>&lt;" + "c" * 29 + "</code>", '<code><span class="n">python</span> -m ndm_gym.train</code>'
+    command = '<code><span class="n">python</span> -m ndm_gym.train --algo supertrack</code>'
+    chips = hooks.narrow_tables(five.replace("<td>1</td>", f"<td>{short} {long} {tagged}</td>").replace("<td>2</td>", f"<td>{entity} {command}</td>"))
+    assert f'<td>{short} <code data-narrow="lines">{"b" * 31}</code> {tagged}</td>' in chips
+    broken = '<code><span class="n">python</span> <wbr>-m <wbr>ndm_gym.train <wbr>--algo <wbr>supertrack</code>'
+    assert f'<td data-label="b"><div>{entity} {broken}</div></td>' in chips
+    alone = one.replace("<td>1</td>", f"<td>{long} {command}</td>")
+    assert hooks.narrow_tables(alone) == alone  # only in a marked table
+    assert f"<td>{long}</td>" in hooks.narrow_tables(table_of(["a", "b"], ["1", long]))  # and not in one that stays a table
+    block = '<div class="highlight"><pre><span></span><code>python -m ndm_gym.train --algo supertrack\n</code></pre></div>'
+    assert f'<td data-label="b"><div>{block}</div></td>' in hooks.narrow_tables(five.replace("<td>2</td>", f"<td>{block}</td>"))  # a code block
+    assert '<th><a href="x.md">a</a></th>' in hooks.narrow_tables(five.replace("<th>a</th>", '<th><a href="x.md">a</a></th>'))  # shown as it is
+    for held in ('<a href="x.md">b</a>', '<img src="b.webp" alt="b"/>'):
+        with pytest.raises(ValueError, match="a link or a picture"):
+            hooks.narrow_tables(five.replace("<th>b</th>", f"<th>{held}</th>"))
+    sheet = read("docs/stylesheets/tables.css")
+    assert 'table[data-narrow="blocks"]' in sheet and "content: attr(data-label)" in sheet and ":not(pre) > code:not([data-narrow])" in sheet
+
+
+def test_a_column_looks_the_same_in_every_block():
+    """In a table shown as blocks a column looks the same in every block: docs/hooks.py marks a column's cells to stand beside their
+    heading where the heading fits the heading column (at most two lines of 17 characters, broken at its spaces) and every value of the
+    column has at most two lines of its own (<br>), each of at most 19 characters; in any other column every value stands under its
+    heading. The style sheet gives the headings beside a value one width, so these values start at one place. The numbers are worked
+    by hand. On a phone a rem is 20 px: the heading column, 6.2rem, is 124 px, which holds 17 characters of the headings' type
+    (14 px) at up to 7.3 px each. Beside it and a gap of 12.8 px, a phone 320 px wide leaves 288 - 124 - 12.8 = 151.2 px: 19
+    characters of the blocks' type (16 px) at 7.9 px each. A folded section's box takes 26 px of that: 3.5 characters less. A
+    character of bold type counts 1.1, one of small type 0.92, one of a code chip 1.15 and the chip's sides one more."""
+
+    def beside(heading, *values):
+        """Whether the second column's values stand beside their heading; they must be marked alike in every block."""
+        html = hooks.narrow_tables(table_of(["a", heading, "c", "d", "e"], *[["x", v, "1", "2", "3"] for v in values]))
+        marks = re.findall(r'<td data-label="[^"]*"( data-narrow="beside")?><div>', html)[0::4]  # a row's four labelled cells: every fourth
+        assert html.startswith('<table data-narrow="blocks">') and len(marks) == len(values) and len(set(marks)) == 1, (heading, values)
+        return bool(marks[0])
+
+    assert beside("b", "2")
+    # the heading: lines of 17 characters, at most two, broken at its spaces alone. A word of 17 fits a line, one of 18 does not
+    assert beside("x" * 17, "2") and not beside("x" * 18, "2")
+    # two words of 8 and their space are 17, one line; words of 9 and 8 are 18 and take two lines, as do two words of 17
+    assert beside("x" * 8 + " " + "x" * 8, "2") and beside("x" * 9 + " " + "x" * 8, "2") and beside("x" * 17 + " " + "x" * 17, "2")
+    # three lines are too many: two words of 17 and one letter more; three words of 9, of which no two share a line (19)
+    assert not beside("x" * 17 + " " + "x" * 17 + " x", "2") and not beside(" ".join(["x" * 9] * 3), "2")
+    # words of 8 stand two to a line (17): three and four of them take two lines, five take three
+    assert beside(" ".join(["x" * 8] * 3), "2") and beside(" ".join(["x" * 8] * 4), "2") and not beside(" ".join(["x" * 8] * 5), "2")
+    # a word of 8 and one of 9 do not share a line (18 with their space): 8, 9, 8, 9 take four lines
+    assert not beside(" ".join(["x" * 8, "x" * 9] * 2), "2")
+    # an entity and a quote count one, a tag none, a <br> one space
+    assert beside("<sub>" + "x" * 16 + "&amp;</sub>", "2") and not beside("x" * 17 + "&amp;", "2")
+    assert beside("x" * 16 + '"', "2") and beside("x" * 17 + "<br>" + "x" * 17, "2") and not beside("x" * 18 + "<br>x", "2")
+    # a heading beside its values breaks at its spaces alone: where a browser would break a word (after a hyphen or a dash
+    # that a letter follows) its label holds a word joiner; a heading over its values (a word of 18) is carried as it is
+    names = hooks.narrow_tables(table_of(["a", "tau-b by x–y 1-2", "tau-b " + "x" * 18, "d", "e"], ["x", "1", "2", "3", "4"]))
+    assert '<td data-label="tau-&#8288;b by x–&#8288;y 1-2" data-narrow="beside"><div>1</div></td>' in names
+    assert f'<td data-label="tau-b {"x" * 18}"><div>2</div></td>' in names and names.count("&#8288;") == 2
+    # a value: a line of at most 19 characters. Two words of nine letters and their space are 19, with one letter more 20:
+    # the screen would have to break that value, so it stands under its heading
+    assert beside("b", "abcdefghi abcdefghi") and not beside("b", "abcdefghi abcdefghij")
+    assert beside("b", "0.832 ± 0.009", "&lt;" + "y" * 18) and not beside("b", "&lt;" + "y" * 19)
+    # in bold type 17 letters are 18.7 and 18 are 19.8; in small type 20 are 18.4 and 21 are 19.32; a chip of 15 is
+    # 15 * 1.15 + 1 = 18.25 and one of 16 is 19.4
+    assert beside("b", "<strong>" + "y" * 17 + "</strong>") and not beside("b", "<strong>" + "y" * 18 + "</strong>")
+    assert beside("b", "<sub>" + "y" * 20 + "</sub>") and not beside("b", "<sub>" + "y" * 21 + "</sub>")
+    assert beside("b", "<code>" + "y" * 15 + "</code>") and not beside("b", "<code>" + "y" * 16 + "</code>")
+    # a value keeps the lines of its own (<br>), at most two, each of at most 19 characters
+    assert beside("b", "1<br>2") and beside("b", "0.8925<br>± 0.0011") and beside("b", "y" * 19 + "<br>" + "y" * 19)
+    assert not beside("b", "1<br>2<br>3") and not beside("b", "y" * 19 + "<br>" + "y" * 20) and not beside("b", "y" * 20 + "<br>y")
+    assert not beside("b", '<img src="a.webp" alt="a"/>')  # a picture
+    # by the column, not by the row: one long value puts every value of its column under the heading, the short ones too
+    assert not beside("b", "2", "y" * 20, "3") and not beside("b", "1<br>2", "1<br>2<br>3")
+
+    # the cells as they are marked: the column of short values in both rows, the column with one long value in neither; an empty
+    # cell is not shown and does not count; a column set to the right keeps its style
+    two = table_of(list("abcde"), ["x", "1", "y" * 20, "", "4"], ["x", "1", "2", "3", "4"])
+    html = hooks.narrow_tables(two.replace("<td>4</td>", '<td style="text-align: right;">4</td>'))
+    assert html.count('<td data-label="b" data-narrow="beside"><div>1</div></td>') == 2
+    assert f'<td data-label="c"><div>{"y" * 20}</div></td>' in html and '<td data-label="c"><div>2</div></td>' in html
+    assert "<td></td>" in html and '<td data-label="d" data-narrow="beside"><div>3</div></td>' in html
+    assert html.count('<td style="text-align: right;" data-label="e" data-narrow="beside"><div>4</div></td>') == 2
+
+    # inside a folded section a value has 19 - 3.5 = 15.5 characters: one of 15 stands beside its heading there, also 14 bold
+    # letters (15.4); one of 16 only in a table before or after the section
+    fold = "<details>\n<summary>more</summary>\n{}\n</details>\n"
+    for value, inside in (("y" * 15, True), ("<strong>" + "y" * 14 + "</strong>", True), ("y" * 16, False)):
+        folded = hooks.narrow_tables(fold.format(table_of(list("abcde"), ["x", value, "1", "2", "3"])))
+        assert (f'<td data-label="b" data-narrow="beside"><div>{value}</div></td>' in folded) == inside
+        assert (f'<td data-label="b"><div>{value}</div></td>' in folded) != inside
+    wide = table_of(["a", "x" * 9 + " " + "x" * 8, "c", "d", "e"], ["x", "y" * 15, "1", "2", "3"])  # the heading column is as wide there
+    assert f'<td data-label="{"x" * 9} {"x" * 8}" data-narrow="beside"><div>{"y" * 15}</div></td>' in hooks.narrow_tables(fold.format(wide))
+    sixteen = table_of(list("abcde"), ["x", "y" * 16, "1", "2", "3"])
+    around = hooks.narrow_tables(sixteen + fold.format(sixteen) + sixteen)  # before the section, inside it, after it
+    assert around.count(f'<td data-label="b" data-narrow="beside"><div>{"y" * 16}</div></td>') == 2
+    assert around.count(f'<td data-label="b"><div>{"y" * 16}</div></td>') == 1
+    nested = table_of(list("abcde"), ["x", "y" * 16, "<details>\n<summary>more</summary>\ntext\n</details>", "2", "3"])
+    assert f'<td data-label="b"><div>{"y" * 16}</div></td>' in hooks.narrow_tables(fold.format(nested))  # a section in a cell ends there
+
+    assert (hooks.BLOCK_LABEL, hooks.BLOCK_VALUE, hooks.BLOCK_BOX, hooks.BLOCK_LINES) == (17, 19, 3.5, 2)
+    sheet, cell = read("docs/stylesheets/tables.css"), '  .md-typeset table[data-narrow="blocks"]:not([class]) td[data-label]'
+    assert cell + "::before {\n    display: block;" in sheet  # a value under its heading
+    assert (
+        cell + '[data-narrow="beside"],\n' + cell + '[data-narrow="line"] {\n    display: flex;\n    align-items: baseline;' in sheet
+    )  # beside it, on its first line,
+    held = "::before {\n    flex: 0 0 6.2rem;\n    min-width: 0;\n    overflow-wrap: anywhere;\n  }"
+    assert cell + '[data-narrow="beside"]' + held in sheet  # behind a heading column of one width, whatever the heading
+    assert cell + '[style*="right"] > div {\n    text-align: right;' in sheet  # numbers at the right edge, beside their heading or under it
+
+
+# the advance of a character in hundredths of the type's size, rounded up: Roboto, the pages' type, as a browser measures it. First the
+# characters from the space to the tilde in their order, then the others that the tables' numbers use
+ROBOTO = """25 26 32 62 57 74 63 18 35 35 44 57 20 28 27 42 57 57 57 57 57 57 57 57 57 57 25 22 51 55 53 48
+90 66 63 66 66 57 56 69 72 28 56 63 54 88 72 69 64 69 62 60 60 65 64 89 63 61 60 27 42 27 42 46
+31 55 57 53 57 53 35 57 56 25 24 51 25 88 56 57 57 57 34 52 33 56 49 76 50 48 50 34 25 34 68"""
+# fmt: off
+ROBOTO_MORE = {
+    "\u00a0": 25, "±": 54, "¹": 37, "²": 37, "³": 37, "×": 54, "–": 66, "—": 79, "−": 58,
+    "°": 38, "µ": 57, "μ": 57, "≈": 57, "≤": 51, "≥": 53, "·": 27, "…": 67, "†": 56,
+}
+# fmt: on
+
+
+def test_a_number_stands_on_its_headings_line_where_the_screen_is_wide_enough():
+    """In a table shown as blocks a column of numbers (set to the right) carries the width that it needs to have each number on its
+    heading's line, the heading at the left and the number at the right edge: docs/hooks.py writes it on every cell of the column,
+    and the style sheet puts the number under its heading where a block's line is shorter. So a column changes in all its blocks at
+    one width of the screen. Columns of one family (their headings differ in a run of digits, in a method's name or in a network's)
+    share one width and change together. Any other column follows the rule of the test before. The numbers are worked by hand. A
+    width is the sum of its characters' advances in the pages' type (ROBOTO above; a character not listed there counts a whole em).
+    On a phone the blocks' type is 0.8 rem and the headings' 0.7 rem, 0.875 of it, as is a value's small type (<sub>); the gap
+    between a heading and its number is 0.8 em of the blocks' type; bold type counts 1.05 times as wide. A column needs its
+    heading, the gap and its widest value, in em of the blocks' type and rounded up to a hundredth. In em: a letter x 0.50, an m
+    0.88, a digit 0.57, a period 0.27, a space 0.25, an ampersand 0.63, a plus-minus sign 0.54."""
+    style = ' style="text-align: right;"'
+
+    def cells(headings, *rows, right=(1,), around="{}"):
+        """Per labelled cell of a table of five columns, row by row: its heading, its mark and the width it carries."""
+        set_to = [style if k in right else "" for k in range(5)]
+        head = "".join(f"<th{set_to[k]}>{h}</th>\n" for k, h in enumerate(headings))
+        body = "".join("<tr>\n" + "".join(f"<td{set_to[k]}>{v}</td>\n" for k, v in enumerate(r)) + "</tr>\n" for r in rows)
+        html = hooks.narrow_tables(around.format(f"<table>\n<thead>\n<tr>\n{head}</tr>\n</thead>\n<tbody>\n{body}</tbody>\n</table>"))
+        assert 'data-narrow="blocks"' in html
+        return re.findall(r'<td(?: style="[^"]*")? data-label="([^"]*)"(?: data-narrow="(\w+)")?><div(?: style="--narrow-line: ([\d.]+)em")?>', html)
+
+    def need(heading, *values, right=True, around="{}"):
+        """What the second column's cells carry: the width, or, where they are not marked for their heading's line, the mark
+        ("beside", or "" for under the heading); alike in every block."""
+        found = cells(["a", heading, "c", "d", "e"], *[["x", v, "1", "2", "3"] for v in values], right=(1,) if right else (), around=around)[0::4]
+        assert len(found) == len(values) and len(set(found)) == 1 and (found[0][1] == "line") == bool(found[0][2]), (heading, values)
+        return found[0][2] or found[0][1]
+
+    # a heading of one letter b, 0.57 em of its type and 0.49875 of the blocks', the gap and one digit: 0.49875 + 0.8 + 0.57 = 1.86875
+    assert need("b", "2") == "1.87"
+    twenty = "x" * 20  # a heading of 10 em of its type: 8.75 em of the blocks'
+    # 8.75 + 0.8 + 11 digits (6.27) = 15.82, a whole hundredth, which stays; with 12 digits (6.84) 16.39. Every column of numbers is
+    # marked, whatever it needs: 40 digits (22.8) make 32.35, more than any phone's line
+    assert need(twenty, "0" * 11) == "15.82" and need(twenty, "0" * 12) == "16.39" and need(twenty, "0" * 40) == "32.35"
+    # only a column of numbers: the same texts set to the left follow the other rule
+    assert need(twenty, "0" * 11, right=False) == "" and need("b", "2", right=False) == "beside"
+    # the headings' type is the smaller one: 16 letters m are 14.08 em, 12.32 of the blocks', and make 15.97 with 5 digits (2.85)
+    assert need("m" * 16, "0" * 5) == "15.97"
+    # by the column: its widest value counts, in every block
+    assert need(twenty, "0", "0" * 11, "0") == "15.82" and need(twenty, "0" * 12, "0") == "16.39"
+    # of a value's own lines (<br>) the widest counts, and there are at most two: a value of three is no number
+    assert need(twenty, "0" * 11 + "<br>" + "0" * 5) == "15.82" and need(twenty, "0" * 5 + "<br>" + "0" * 12) == "16.39"
+    assert need("b", "1<br>2") == "1.87" and need("b", "1<br>2<br>3") == "" and need("b", "1", "1<br>2<br>3") == ""
+    # bold type, where it stands: 11 bold digits are 6.27 * 1.05 = 6.5835 and make 16.1335; 5 plain and 6 bold are 2.85 + 3.591 and
+    # make 15.991; the bold type ends with its tag (11 digits, then a plain period, 0.27: 8.75 + 0.8 + 6.5835 + 0.27 = 16.4035)
+    assert need(twenty, "<strong>" + "0" * 11 + "</strong>") == "16.14" and need(twenty, "0" * 5 + "<b>" + "0" * 6 + "</b>") == "16.00"
+    assert need(twenty, "<strong>" + "0" * 11 + "</strong>.") == "16.41"
+    # small type: 11 small digits are 6.27 * 0.875 = 5.48625 and make 15.03625. A value over its spread: 1.30 is 1.98, the spread
+    # (0.54 + 0.25 + 0.57 + 0.27 + 0.57 + 0.57 = 2.77) in small type 2.42375, the wider line: 0.49875 + 0.8 + 2.42375 = 3.7225.
+    # Small and bold: one digit is 0.57 * 1.05 * 0.875 = 0.5236875, which makes 1.8224375
+    assert need(twenty, "<sub>" + "0" * 11 + "</sub>") == "15.04" and need("b", "1.30<br><sub>± 0.02</sub>") == "3.73"
+    assert need("b", "<sub><strong>0</strong></sub>") == "1.83" and need("b", "<strong>1<br>0</strong>") == "1.90"  # bold over the break: 0.5985
+    # the small type ends with its tag: one small digit, 0.49875, and three plain ones, 1.71, make 0.49875 + 0.8 + 2.20875 = 3.5075
+    assert need("b", "<sub>1</sub>000") == "3.51"
+    # an entity is its character (10 digits and an ampersand are 6.33 and make 15.88; the entity's five letters would be 2.85)
+    assert need(twenty, "0" * 10 + "&amp;") == "15.88"
+    # white space as a browser sets it: none at a line's ends, a run inside as one space (two times 5 digits and a space are 5.95,
+    # which makes 15.50); a space that must stay (&nbsp;) counts each time (two digits and two of them are 1.64, which makes 2.93875)
+    assert need(twenty, "\n  " + "0" * 11 + "\n") == "15.82" and need(twenty, "0" * 5 + "\n  " + "0" * 5) == "15.50"
+    assert need(twenty, "0" * 11 + " <br> 0") == "15.82" and need("b", "0&nbsp;&nbsp;0") == "2.94"
+    # in a heading too: 19 letters and an ampersand are 10.13 em, 8.86375 of the blocks', and make 15.93375 with 11 digits; a tag in
+    # a heading is nothing and a <br> one space (two letters and a space are 1.25 em, 1.09375 of the blocks', and make 2.46375)
+    assert need("x" * 19 + "&amp;", "0" * 11) == "15.94" and need("<sub>x<br>x</sub>", "2") == "2.47"
+    # a character that the table does not hold counts a whole em: six arrows make 15.55
+    assert need(twenty, "\u2192" * 6) == "15.55"
+    # a code chip, a picture, a link or any other tag is no number: such a column follows the other rule
+    assert need("b", "<code>1</code>") == "beside" and need("b", '<img src="a.webp" alt="a"/>') == ""
+    assert need("b", '<a href="x.md">1</a>') == "beside" and need("b", "<em>1</em>") == "beside" and need("b", "1", "<em>1</em>") == "beside"
+    # a folded section changes nothing: the screen decides there too
+    assert need(twenty, "0" * 11, around="<details>\n<summary>more</summary>\n{}\n</details>\n") == "15.82"
+
+    # a family: columns of numbers whose headings are equal once every run of digits is one mark share the family's widest heading
+    # and widest value. "frames" is 3.17 em: "8 frames" is 3.99 and "16 frames", like "32 frames", 4.56, which is 3.99 of the
+    # blocks'; the widest value, three digits, is 1.71: 3.99 + 0.8 + 1.71 = 6.50 for all three. A column outside the family keeps
+    # its own width ("time", 0.33 + 0.25 + 0.88 + 0.53 = 1.99 em, and two digits: 1.74125 + 0.8 + 1.14 = 3.68125)
+    frames = cells(["a", "time", "8 frames", "16 frames", "32 frames"], ["x", "22", "1", "22", "1"], ["y", "1", "22", "1", "333"], right=(1, 2, 3, 4))
+    assert frames == [(h, "line", w) for _ in "xy" for h, w in (("time", "3.69"), ("8 frames", "6.50"), ("16 frames", "6.50"), ("32 frames", "6.50"))]
+    # alone, "8 frames" would need 3.49125 + 0.8 + two digits (1.14) = 5.43125
+    alone = cells(["a", "time", "8 frames", "d", "e"], ["x", "22", "1", "2", "3"], ["y", "1", "22", "1", "333"], right=(1, 2))
+    assert alone[1] == ("8 frames", "line", "5.44") and len(alone) == 8
+    # a method's name: "SuperTrack" is 5.13 em and "SuperMimic" 5.39, which is 4.71625 of the blocks'; with the wider value, 0.25
+    # (1.98), both need 4.71625 + 0.8 + 1.98 = 7.49625. A third method beside the two ("RWM", 2.39 em) joins them; a column that
+    # names no method ("b") does not
+    pair = cells(["a", "SuperTrack", "SuperMimic", "RWM", "b"], ["x", "0.25", "0.5", "1", "1"], right=(1, 2, 3, 4))
+    assert pair == [("SuperTrack", "line", "7.50"), ("SuperMimic", "line", "7.50"), ("RWM", "line", "7.50"), ("b", "line", "1.87")]
+    # a network's name: " (s)" is 0.25 + 0.35 + 0.52 + 0.35 = 1.47 em, "MLP (s)" 0.88 + 0.54 + 0.64 + 1.47 = 3.53 and
+    # "Transformer (s)" (0.60 + 0.34 + 0.55 + 0.56 + 0.52 + 0.35 + 0.57 + 0.34 + 0.88 + 0.53 + 0.34 = 5.58) 7.05, the widest of
+    # the three, 6.16875 of the blocks': with one digit 6.16875 + 0.8 + 0.57 = 7.53875
+    nets = cells(["a", "MLP (s)", "RigidFormer (s)", "Transformer (s)", "e"], ["x", "1", "2", "3", "4"], right=(1, 2, 3))
+    assert [(mark, w) for _, mark, w in nets] == [("line", "7.54")] * 3 + [("beside", "")]
+    # the marks together ("8 frames, MLP" and "16 frames, RigidFormer" are of one family), and nothing else may differ: not a
+    # letter ("8 frames" and "8 frame"), not a word more
+    assert hooks.family("8 frames, MLP") == hooks.family("16 frames, RigidFormer") == "\x00 frames, \x02"
+    assert hooks.family("SuperTrack's model") == hooks.family("SuperMimic's model") == "\x01's model" and hooks.family("b") == "b"
+    assert hooks.family("8 frames") != hooks.family("8 frame") and hooks.family("8 frames") != hooks.family("8 frames, equal steps")
+    assert hooks.family("12 s") == hooks.family("3 s") and hooks.family("seed 10") == hooks.family("seed 15")
+    assert hooks.family("MLP") != hooks.family("1") and hooks.family("MLP") != hooks.family("SuperTrack")  # each kind has its own mark
+    # a heading's text counts, not its source: a long dash and a short one, written as entities, differ ("x" and a space, 0.75 em,
+    # with the long dash, 0.79, are 1.54 em and need 1.3475 + 0.8 + 0.57 = 2.7175; with the short one, 0.66, and two digits
+    # 1.23375 + 0.8 + 1.14 = 3.17375)
+    dashes = cells(["a", "x &#8212;", "x &#8211;", "d", "e"], ["x", "1", "22", "3", "4"], right=(1, 2))
+    assert dashes[:2] == [("x &#8212;", "line", "2.72"), ("x &#8211;", "line", "3.18")]
+    # only columns of numbers are of a family: a sibling set to the left or holding a chip follows the other rule, and the others
+    # share without it (the heading "16 frames", 3.99, and one digit: 5.36)
+    mixed = cells(["a", "8 frames", "16 frames", "32 frames", "e"], ["x", "1", "2", "<code>333</code>", "4"], right=(1, 2, 3))
+    assert mixed == [("8 frames", "line", "5.36"), ("16 frames", "line", "5.36"), ("32 frames", "beside", ""), ("e", "beside", "")]
+    left = cells(["a", "8 frames", "16 frames", "32 frames", "e"], ["x", "1", "2", "333", "4"], right=(1, 3))
+    assert left == [("8 frames", "line", "6.50"), ("16 frames", "beside", ""), ("32 frames", "line", "6.50"), ("e", "beside", "")]
+    # the first column is the block's title and of no family; each table has its own families
+    assert cells(["16 frames", "8 frames", "c", "d", "e"], ["1", "2", "3", "4", "5"], right=(0, 1))[0] == ("8 frames", "line", "4.87")
+    one = "<table>\n<thead>\n<tr>\n<th>a</th>\n<th{0}>{1}</th>\n<th>c</th>\n<th>d</th>\n<th>e</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>x</td>\n<td{0}>{2}</td>\n"
+    one += "<td>1</td>\n<td>2</td>\n<td>3</td>\n</tr>\n</tbody>\n</table>"
+    both = hooks.narrow_tables(one.format(style, "8 frames", "1") + one.format(style, "16 frames", "333"))
+    assert re.findall(r"--narrow-line: ([\d.]+)em", both) == ["4.87", "6.50"]  # 3.49125 + 0.8 + 0.57; 3.99 + 0.8 + 1.71
+
+    # the cells as they are marked: a number keeps its style and its heading's text (it needs no word joiner), and its content
+    # stands in the <div> that carries the width; an empty cell stays as it is and counts nothing
+    table = table_of(["a", "tau-b", "tau-c", "d", "e"], ["x", "1", "2", "3", "4"], ["y", "", "2", "3", "4"])
+    html = hooks.narrow_tables(table.replace("<th>tau-b</th>", f"<th{style}>tau-b</th>").replace("<td>1</td>", f"<td{style}>1</td>"))
+    # "tau-b" is 0.33 + 0.55 + 0.56 + 0.28 + 0.57 = 2.29 em, 2.00375 of the blocks': 2.00375 + 0.8 + 0.57 = 3.37375
+    assert f'<td{style} data-label="tau-b" data-narrow="line"><div style="--narrow-line: 3.38em">1</div></td>' in html
+    assert html.count("--narrow-line") == 1 and "<tr>\n<td>y</td>\n<td></td>\n" in html
+    assert html.count('<td data-label="tau-&#8288;c" data-narrow="beside"><div>2</div></td>') == 2 and html.count("&#8288;") == 2
+
+    assert (hooks.BLOCK_SMALL, hooks.BLOCK_GAP, hooks.BLOCK_BOLD, hooks.BLOCK_LINES, hooks.WIDEST) == (0.875, 0.8, 1.05, 2, 1.0)
+    assert [pattern.pattern for pattern in hooks.ALIKE] == [r"\d+", "SuperTrack|SuperMimic|RWM", "MLP|RigidFormer|Transformer"]
+    assert hooks.number_lines("1.30<br><sub>± 0.02</sub>") == pytest.approx([1.98, 2.42375]) and hooks.number_lines("") == [0]
+    assert hooks.number_lines("1<br>2<br>3") == [] and hooks.number_lines("<code>1</code>") == [] and hooks.number_lines("<!-- 1 -->") == []
+    widths = {**dict(zip(map(chr, range(32, 127)), map(int, ROBOTO.split()))), **ROBOTO_MORE}
+    assert len(widths) == 113 and {ch: n for n, chars in hooks.ADVANCE.items() for ch in chars} == widths
+    assert sum(map(len, hooks.ADVANCE.values())) == 113  # no character twice
+    assert hooks.advance("12.5 mm") == pytest.approx(3 * 0.57 + 0.27 + 0.25 + 2 * 0.88) and hooks.advance("\u2192") == 1.0
+    sheet, cell = read("docs/stylesheets/tables.css"), '  .md-typeset table[data-narrow="blocks"]:not([class]) td[data-label]'
+    blocks = (
+        '  .md-typeset table[data-narrow="blocks"]:not([class]) {\n    display: block !important;\n    overflow: visible;\n    font-size: 0.8rem;'
+    )
+    assert blocks in sheet  # the blocks' type
+    assert (
+        cell + "::before {\n    display: block;\n    color: var(--md-default-fg-color--light);\n    font-size: 0.7rem;" in sheet
+    )  # the headings' type
+    assert '  .md-typeset table[data-narrow="blocks"]:not([class]) sub {\n    font-size: 0.7rem;\n  }' in sheet  # a value's small type
+    assert (
+        cell + '[data-narrow="line"] {\n    display: flex;\n    align-items: baseline;\n    column-gap: 0.8em;\n  }' in sheet
+    )  # one line, one baseline, the gap
+    assert (
+        cell + '[data-narrow="line"]::before {\n    flex: 0 1 auto;\n    min-width: 0;\n    overflow-wrap: anywhere;\n  }' in sheet
+    )  # the heading as wide as its text
+    number = "    flex: 1 0 clamp(0px, (var(--narrow-line, 0px) - 100%) * 9999, 100%);\n    min-width: fit-content;\n    max-width: 100%;\n"
+    assert (
+        cell + '[data-narrow="line"] > div {\n' + number + "    text-align: right;\n  }" in sheet
+    )  # the number at the right edge: beside its heading on a line of the width it carries, a line of its own on a shorter one
+    assert cell + '[data-narrow="line"] {\n    flex-wrap: wrap;\n  }' in sheet  # which then stands under the heading
+
+
 def test_a_sections_media_and_jumps():
     """docs/hooks.py on a section with a picture, a jump of its own, one to another section and a link to a file."""
     speed = hooks.readme_section("⚡ Speed", REPO, DOCS, URL)

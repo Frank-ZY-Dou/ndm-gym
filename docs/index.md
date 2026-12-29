@@ -66,6 +66,8 @@ planner. On the G1 they step 16-17x faster than Steel's fastest passing setting 
 
 ## The pages
 
+- [Speed](speed.md): how much faster the neural dynamics models run than physics simulators in simulation, gradients and
+  planning, each number with its hardware and timing scope.
 - [Leaderboard](leaderboard.md): each task's fastest and most accurate configuration, and the named configurations ([all study reports](benchmarks.md)).
 - [Simulators](simulators.md): physics engines and neural solvers — Isaac Lab, MuJoCo-Warp, Newton (`SolverVBD`), Steel,
   [NeDO](nedo.md) on soft bodies and high-resolution cloth, [libuipc](libuipc.md), and NablaEngine.
@@ -92,12 +94,13 @@ planner. On the G1 they step 16-17x faster than Steel's fastest passing setting 
 ## Install
 
 ```bash
-pip install "ndm_gym @ git+https://github.com/Frank-ZY-Dou/ndm-gym"   # the library: world models, policies, algorithms
+# the library: world models, policies, algorithms
+pip install "ndm_gym @ git+https://github.com/Frank-ZY-Dou/ndm-gym"
 ```
 
 ```bash
 git clone --recursive https://github.com/Frank-ZY-Dou/ndm-gym.git && cd ndm-gym
-bash scripts/setup.sh                                                  # everything: Isaac Lab 3, the data
+bash scripts/setup.sh   # everything: Isaac Lab 3, the data
 ```
 
 See [installation options](installation.md) and the [Quickstart](quickstart.md) for training, evaluation and Python usage.
