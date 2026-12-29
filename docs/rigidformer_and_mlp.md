@@ -148,5 +148,5 @@ Object moved by a G1: equal updates, median of 13 tasks. Points of one label: tw
 
 [One G1](../benchmarks/g1_lafan1_tracking/results.md#the-four-accurate-configurations-seeds-12-14) ·
 [two G1s](../benchmarks/g1_boxing/results.md) · [human-object scenes](../benchmarks/ndm_speed/results.md) ·
-[muscles](../benchmarks/musclevae/results.md#the-rigidformer-against-the-mlp) · [many objects and planning](multibody_contact.md) ·
+[muscles](../benchmarks/musclevae/results.md#the-transformer-against-the-mlp) · [many objects and planning](multibody_contact.md) ·
 [rods, cubes, hand and apple, cloth](libuipc.md) · [the Transformer's design](rigidformer_backbone.md)

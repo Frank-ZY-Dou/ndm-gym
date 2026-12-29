@@ -2,7 +2,9 @@
 
 Every seed and every compared cell behind the [multi-body contact results](../../docs/multibody_contact.md).
 
-- Models: RF = `MultiBodyRigidFormer` (contact cutoff 0.55 m unless marked without cutoff), MLP = `MultiBodyMLP`; fixed slots.
+- Models: RF = `MultiBodyRigidFormer`, a Transformer-based network structure (i.e., RigidFormer,
+  [Dou et al., 2026](https://arxiv.org/abs/2605.09196)), with a contact cutoff of 0.55 m unless marked without cutoff;
+  MLP = `MultiBodyMLP`; fixed slots.
 - N is the object count (blocks in `clutter_push_mpc`). Training counts: 8 dominoes, 8 pile objects, 6 blocks.
 - Seeds 0–4. Seed 0 also chose each model's settings, so means over seeds 1–4 are given apart.
 - sd is the sample standard deviation (n − 1). No interval is pooled across seeds.

@@ -17,10 +17,11 @@ Setup:
   resets and ends together; each robot's world model sees only its own state. 4096 robots in 2048 environments.
 - Configurations: the rounds use seed 0 and MLP world models. LAFAN1's selections, with every speed option: SuperTrack `--algo
   supertrack --st_fail_w 5 --st_balance_w 4`; SuperMimic `--algo supermimic --reward_std_scale 0.7 --action_noise 0.3
-  --imag_start_perturb 0.3`. The selections on the clip are below ([commands](../../docs/tasks/two_g1s.md)); they and
-  their RigidFormer counterparts then train with [three seeds](#training-seeds-0-2). The speed
-  tables' RigidFormer is SuperTrack-RigidFormer's (`--algo supertrack --st_fail_w 5 --st_balance_w 2 --wm_backbone rigidformer
-  --wm_lr 4e-4 --wm_batches 5`).
+  --imag_start_perturb 0.3`. The selections on the clip are below ([commands](../../docs/tasks/two_g1s.md)). They and
+  their counterparts with a Transformer-based network structure (i.e., RigidFormer,
+  [Dou et al., 2026](https://arxiv.org/abs/2605.09196); the suffix -RF) then train with
+  [three seeds](#training-seeds-0-2). The speed tables' Transformer is SuperTrack-RF's (`--algo supertrack --st_fail_w 5
+  --st_balance_w 2 --wm_backbone rigidformer --wm_lr 4e-4 --wm_batches 5`).
 
 ## Selected on the clip
 
@@ -61,8 +62,8 @@ selection.
 
 ## Training seeds 0-2
 
-The two selections and their RigidFormer counterparts, SuperTrack-RF and SuperMimic-RF, three training seeds each. The
-RigidFormer configurations start from round 1's selections without the MLP's options, use a small RigidFormer (`--rf_merge
+The two selections and their Transformer counterparts, SuperTrack-RF and SuperMimic-RF, three training seeds each. The
+Transformer configurations start from round 1's selections without the MLP's options, use a small Transformer (`--rf_merge
 joints --rf_dim 128 --rf_layers 2 --rf_heads 4 --rf_registers 2`) and were chosen on the clip with seed 0 in six further rounds
 of two 0.5 h runs per algorithm, by the rule above (the MLP: the two rounds above). SuperTrack-RF's start has LAFAN1's
 SuperTrack-RF balance weight (`--st_balance_w 2`) in place of round 1's 4; SuperMimic-RF's keeps round 1's kicks
@@ -83,14 +84,14 @@ deviation over the three seeds. Seed 0 trained on an A100-SXM4-80GB for 0.5 h (S
 checkpoint its last). Seeds 1 and 2 trained on A100-SXM4-40GB GPUs to seed 0's iteration counts (9,396, 4,373, 6,264 and
 5,718, in the table's order), so training times are not compared across the seeds.
 
-The RigidFormer pair's budget is equal in time, not in iterations: in 0.5 h SuperTrack-RF runs 4,373 iterations and
+The Transformer pair's budget is equal in time, not in iterations: in 0.5 h SuperTrack-RF runs 4,373 iterations and
 SuperMimic-RF 5,718, with two world-model batches per iteration against five. Both trained with the earlier version of
 `--rf_fused_train`'s kernels (the current version computes the same up to float rounding, [details](../../docs/rigidformer_backbone.md)).
 The six rounds' runs (seed 0, 0.5 h each):
 
 | round | SuperTrack-RF | SuperMimic-RF |
 |---|---|---|
-| 1 | the small RigidFormer (kept); RF-S | the small RigidFormer (kept); RF-S |
+| 1 | the small Transformer (kept); RF-S | the small Transformer (kept); RF-S |
 | 2 | `--wm_batches 3`; `--st_fail_w 3` (selected) | `--wm_batches 3` (selected); `--pi_ema 0.99` |
 | 3 | `--wm_lr 8e-4` (selected); `--wm_lr 1.6e-3` | `--wm_lr 8e-4`; `--wm_lr 1.6e-3` (selected) |
 | 4 | `--wm_opt muon`; `--wm_opt muon --wm_lr 3.2e-3` | `--wm_opt muon`; `--wm_opt muon --wm_lr 3.2e-3` (selected) |
@@ -199,17 +200,17 @@ of 200 timed steps after 20 warm-up steps. Physics: Isaac Lab 3
 with Newton/MuJoCo-Warp, the four 5 ms substeps in one call, robot-robot contacts on, no task terms. The world models
 step each robot on its own predictions (`torch.compile`, bf16).
 
-| pairs (robots) | physics | MLP world model | RigidFormer world model |
+| pairs (robots) | physics | MLP world model | Transformer world model |
 |---|---|---|---|
 | 256 (512) | 80,880 | 2,031,353 (25.1x) | 533,037 (6.6x) |
 | 1024 (2048) | 204,963 | 4,044,639 (19.7x) | 1,040,959 (5.1x) |
 | 4096 (8192) | 312,231 | 7,208,713 (23.1x) | 1,345,609 (4.3x) |
 
-Inference paths, measured the same way on the same GPU with SuperTrack's checkpoints: RigidFormer uses an fp32 copy,
+Inference paths, measured the same way on the same GPU with SuperTrack's checkpoints: the Transformer uses an fp32 copy,
 Triton kernels for features and integration, and one kernel for the network (the network kernel's earlier version; the current one
 has not been measured here). The MLP uses a bf16 copy with the fused step.
 
-| pairs (robots) | physics | RigidFormer, as trained | RigidFormer, inference path | MLP, as trained | MLP, inference path |
+| pairs (robots) | physics | Transformer, as trained | Transformer, inference path | MLP, as trained | MLP, inference path |
 |---|---|---|---|---|---|
 | 256 (512) | 80,849 | 531,992 (6.6x) | 970,471 (12.0x) | 1,723,078 (21.3x) | 2,633,946 (32.6x) |
 | 1024 (2048) | 205,021 | 1,041,206 (5.1x) | 1,628,768 (7.9x) | 3,467,402 (16.9x) | 5,228,805 (25.5x) |

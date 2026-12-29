@@ -51,9 +51,9 @@ def compare(mlp, rf):
             (better if sign * d > 0 else worse).append(label)
         rows.append({"metric": label, "mlp": statistics.mean(a), "rf": statistics.mean(b), "diff": d, "lo": lo, "hi": hi})
     if better and not worse:
-        verdict = "RigidFormer better (" + ", ".join(better) + ")"
+        verdict = "Transformer better (" + ", ".join(better) + ")"
     elif worse and not better:
-        verdict = "RigidFormer worse (" + ", ".join(worse) + ")"
+        verdict = "Transformer worse (" + ", ".join(worse) + ")"
     elif better and worse:
         verdict = "mixed (better: " + ", ".join(better) + "; worse: " + ", ".join(worse) + ")"
     else:
@@ -91,7 +91,7 @@ def check1(root):
         rows, _, _ = compare([std[r] for r in mlp_runs], [std[r] for r in rf_runs])
         out.insert(len(out) - len(CONDITIONS), {"algo": name, "case": "no shift: the watcher's evaluation (context)", "rows": rows,
                                                 "verdict": "context, no verdict"})  # fmt: skip
-    return out, "Check 1: dynamics shifts (RigidFormer minus MLP, seeds 1-3, the equal-iteration checkpoints)"
+    return out, "Check 1: dynamics shifts (Transformer minus MLP, seeds 1-3, the equal-iteration checkpoints)"
 
 
 def check2(root):
@@ -107,7 +107,7 @@ def check2(root):
             out.append({"algo": name, "case": f"iteration {it}", "rows": rows, "verdict": verdict})
         out.append({"algo": name, "case": "hypothesis (2 of 3 checkpoints)", "rows": [],
                     "verdict": f"{'holds' if holds >= 2 else 'does not hold'} ({holds} of 3)"})  # fmt: skip
-    return out, "Check 2: sample efficiency (RigidFormer minus MLP, seeds 4-6, fresh runs on A100 80GB GPUs)"
+    return out, "Check 2: sample efficiency (Transformer minus MLP, seeds 4-6, fresh runs on A100 80GB GPUs)"
 
 
 def split_scores(res, names):
@@ -159,16 +159,16 @@ def check3(root, runs="h200_c3_{a}{k}_s{s}", seeds=(1, 2, 3)):
         out.append({"algo": name, "case": "held-out minus training (context)", "rows": rows, "verdict": "context, no verdict"})
         for it in sorted({it for (_, _, it) in scores}):
             if all(("", s, it) in scores and ("_rf", s, it) in scores for s in seeds):
-                for k, label in (("", "MLP"), ("_rf", "RigidFormer")):
+                for k, label in (("", "MLP"), ("_rf", "Transformer")):
                     v = [scores[(k, s, it)]["held-out"] for s in seeds]
                     curves.append({"algo": name, "model": label, "iteration": it, "held-out return": statistics.mean(x["norm_return"] for x in v),
                                    "held-out failed": statistics.mean(x["n_failed"] for x in v),
                                    "held-out MPJPE-local (mm)": 1e3 * statistics.mean(x["mpjpe_l"] for x in v)})  # fmt: skip
-    return out, f"Check 3: unseen motions (RigidFormer minus MLP, {seed_text(seeds)}, LAFAN1 subject 5 held out)", curves
+    return out, f"Check 3: unseen motions (Transformer minus MLP, {seed_text(seeds)}, LAFAN1 subject 5 held out)", curves
 
 
 def markdown(title, out, curves=None, seeds="seeds 1-3"):
-    lines = [f"### {title}", "", "| algorithm | case | metric | MLP | RigidFormer | RF - MLP [95% CI] | verdict |", "|---|---|---|---|---|---|---|"]
+    lines = [f"### {title}", "", "| algorithm | case | metric | MLP | Transformer | RF - MLP [95% CI] | verdict |", "|---|---|---|---|---|---|---|"]
     for o in out:
         if not o["rows"]:
             lines.append(f"| {o['algo']} | {o['case']} | | | | | {o['verdict']} |")

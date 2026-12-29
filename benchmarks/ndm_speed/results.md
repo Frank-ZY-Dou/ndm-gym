@@ -26,12 +26,12 @@ warm-up steps. Scenes start at the clip's first frame, without contacts between 
 
 ## NDM against physics on three tasks
 
-RF: RigidFormer RF-S, (a) as trained, (b) bf16 inference copy with Triton step kernels, (c) fused Triton blocks (the kernels' earlier
-version; the current one computes the same up to float rounding and has not been measured here).
-MLP: bf16 inference copy (accuracy not scored). Both timed networks predict accelerations (SuperTrack's
-parameterization); the increment models (SuperMimic's), fitted for the accuracy tables below, were not timed.
-M = million env-steps per second; parentheses show the ratio to physics.
-Physics runs out of memory beyond N = 16384.
+RF: a Transformer-based network structure (i.e., RigidFormer, [Dou et al., 2026](https://arxiv.org/abs/2605.09196)) of
+size RF-S, (a) as trained, (b) bf16 inference copy with Triton step kernels, (c) fused Triton blocks (the kernels'
+earlier version; the current one computes the same up to float rounding and has not been measured here). MLP: bf16
+inference copy (accuracy not scored). Both timed networks predict accelerations (SuperTrack's parameterization); the
+increment models (SuperMimic's), fitted for the accuracy tables below, were not timed. M = million env-steps per second;
+parentheses show the ratio to physics. Physics runs out of memory beyond N = 16384.
 
 **move_suitcase**
 
@@ -63,7 +63,9 @@ Physics runs out of memory beyond N = 16384.
 | 16384 | 0.48 M | 1.43 M (3.0x) | 1.85 M (3.9x) | 2.63 M (5.5x) | 20.97 M (43.7x) |
 | 65536 | - | 1.45 M | 1.90 M | 2.71 M | 21.14 M |
 
-## Accuracy of RigidFormer's inference paths
+<a name="accuracy-of-rigidformers-inference-paths"></a>
+
+## Accuracy of the Transformer's inference paths
 
 Keypoint error (mm) after k open-loop steps on held-out data, and each path's largest relative difference from the eager
 bf16 model over all metrics (keypoints, joints, object, contact forces). "fp32 → bf16" is bf16's own difference.
@@ -122,7 +124,7 @@ Object error after 32 steps: position (mm), or hinge angle (mrad) for doors and 
 | traverse_door | 31.0 mrad | 29.9 mrad | 15.1 mrad | 17.5 mrad |
 | truman | 5.2 | 3.0 | 2.5 | 2.1 |
 
-RigidFormer / MLP error ratios with the same parameterization (median over tasks):
+Transformer / MLP error ratios with the same parameterization (median over tasks):
 
 | | keypoints, 8 steps | keypoints, 32 steps | object, 32 steps | hand-object force, 8 steps | feet force, 8 steps |
 |---|---|---|---|---|---|

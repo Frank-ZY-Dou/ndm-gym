@@ -1,6 +1,7 @@
 # Muscle-actuated character: results
 
-SuperTrack and SuperMimic, with MLP and RigidFormer world models, track MuscleVAE's reference clips on MuscleVAE's character.
+SuperTrack and SuperMimic track MuscleVAE's reference clips on MuscleVAE's character. The world models are an MLP and a Transformer-based network
+structure (i.e., RigidFormer, [Dou et al., 2026](https://arxiv.org/abs/2605.09196); the suffix -RF).
 
 ## Setup
 
@@ -115,9 +116,11 @@ error 10.0 ± 0.3 deg.
 on the grid of published rates, 36.4 ± 1.9 mm, 0.014 ± 0.011, 10.9 ± 0.9 deg; SuperMimic at the recipe's 4e-4 63.6 ± 4.1 mm, 0.059 ± 0.027, 10.1 ± 0.6 deg. Round 4 selects by the same 1 h rule,
 so its selections are the ones reported; at 3 h their means are about 2 mm above these.
 
-## RigidFormer world model
+<a name="rigidformer-world-model"></a>
 
-The RigidFormer with a token per body ([design](../../docs/musclevae_design.md#body-tokens---rf_muscle_tokens-body)) replaces the MLP: width 128, 2 blocks,
+## Transformer world model
+
+The Transformer with a token per body ([design](../../docs/musclevae_design.md#body-tokens---rf_muscle_tokens-body)) replaces the MLP: width 128, 2 blocks,
 4 heads. Character, task, budget, stopping, evaluation and measures are [as above](#how-the-numbers-were-obtained). Round 9's selections, seeds 1-3, mean ±
 std over seeds. Commands: [muscle-actuated character](../../docs/tasks/muscles.md).
 
@@ -150,10 +153,12 @@ Differences from the MLP's runs:
   rule before 3 h, at 14,450-32,500 iterations.
 - **A restart:** SuperMimic-RF seed 1's first attempt was preempted by a priority job at iteration 1,100, before its first checkpoint, and ran again from the
   beginning with the same seed and arguments.
-- **Kernels:** every RigidFormer run on this page trained with the earlier version of `--rf_fused_train`'s kernels; the current version computes the same up
+- **Kernels:** every Transformer run on this page trained with the earlier version of `--rf_fused_train`'s kernels; the current version computes the same up
   to float rounding ([details](../../docs/rigidformer_backbone.md)).
 
-### The RigidFormer's tuning
+<a name="the-rigidformers-tuning"></a>
+
+### The Transformer's tuning
 
 Both algorithms had the same nine rounds with the same number of runs in each, all with seed 0 and a budget of 1 h on an A100 40GB PCIe, ranked by the
 [rule above](#tuning).
@@ -197,9 +202,11 @@ SuperTrack-RF 40.1 mm, ended 0.005, joint error 11.0 deg; SuperMimic-RF 57.1 mm,
 Width 128 with 3 blocks: SuperTrack-RF 40.0 mm, ended 0.000, joint error 11.1 deg; SuperMimic-RF 56.4 mm, ended 0.008, joint error 9.1 deg.
 The rule ranks at 1 h, so these runs select nothing.
 
-## The RigidFormer against the MLP
+<a name="the-rigidformer-against-the-mlp"></a>
 
-The four configurations above (the MLP's fourth-round selections and the RigidFormer's ninth), seeds 1-3, one A100 40GB
+## The Transformer against the MLP
+
+The four configurations above (the MLP's fourth-round selections and the Transformer's ninth), seeds 1-3, one A100 40GB
 PCIe per run, each run's best checkpoint evaluated as [above](#how-the-numbers-were-obtained): mean ± sd over the seeds.
 
 | | SuperTrack, MLP | SuperTrack-RF | SuperMimic, MLP | SuperMimic-RF |
@@ -215,16 +222,16 @@ PCIe per run, each run's best checkpoint evaluated as [above](#how-the-numbers-w
 | named configuration | `muscles-supertrack` | `muscles-supertrack-rf` | `muscles-supermimic` | `muscles-supermimic-rf` |
 
 Iterations trained: where the progress rule stopped the run (MLP; its log runs 200-250 iterations further, with no later
-checkpoint), or the last checkpoint, written at the 3 h cap (RigidFormer). SuperTrack-RF's best checkpoints and
+checkpoint), or the last checkpoint, written at the 3 h cap (Transformer). SuperTrack-RF's best checkpoints and
 SuperMimic-RF's in seeds 2 and 3 are their last.
 
 Configurations: SuperTrack is BlinkMimic's recipe with `--st_fail_w 5 --st_balance_w 4`, SuperMimic the recipe with
 `--pi_lr_mult 2 --reward_std_scale 0.5 --action_noise 0.3 --imag_start_perturb 0.3`, each with the same policy settings for
 both world models and with the systems options. World models: MLP 3 x 1024 with Muon at `--wm_lr 2.5e-3` (SuperTrack 8
-batches, SuperMimic 5); RigidFormer `--rf_dim 128 --rf_layers 2 --rf_heads 4` at `--wm_lr 5e-3` (SuperTrack with Muon and
+batches, SuperMimic 5); Transformer `--rf_dim 128 --rf_layers 2 --rf_heads 4` at `--wm_lr 5e-3` (SuperTrack with Muon and
 5 batches, SuperMimic with Adam and 8).
 
-RigidFormer minus MLP over seeds 1-3, with the Welch 95% interval:
+Transformer minus MLP over seeds 1-3, with the Welch 95% interval:
 
 | | SuperTrack | SuperMimic |
 |---|---|---|
@@ -235,7 +242,7 @@ RigidFormer minus MLP over seeds 1-3, with the Welch 95% interval:
 
 The interval is d ± t(0.975, ν) SE, with d the difference of the means, SE = sqrt(s_RF² / 3 + s_MLP² / 3) and
 ν = SE⁴ / ((s_RF² / 3)² / 2 + (s_MLP² / 3)² / 2) (Welch-Satterthwaite; in the root frame ν = 3.7 for SuperTrack, 2.2 for
-SuperMimic). The RigidFormer had nine tuning rounds, the MLP four ([above](#rigidformer-world-model)).
+SuperMimic). The Transformer had nine tuning rounds, the MLP four ([above](#transformer-world-model)).
 
 ## The systems options
 

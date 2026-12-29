@@ -40,14 +40,14 @@ Seeds 1, 2 and 3. **Bold**: the better value, where the two ranges (mean ± stan
 ### The Transformer beside the MLP
 
 Transformer: a token per body, width 128, 2 blocks, 4 heads, from nine rounds of 1 h runs ranked by the same rule; seeds 1-3, up to 3 h
-([details and tuning history](../../benchmarks/musclevae/results.md#rigidformer-world-model)).
+([details and tuning history](../../benchmarks/musclevae/results.md#transformer-world-model)).
 
 With the Transformer, root-frame MPJPE is 3.2 mm lower for SuperTrack (Transformer minus MLP, Welch 95% interval [-5.2,
 -1.2]) and 5.4 mm lower for SuperMimic ([-24.1, 13.3], which includes 0).
 
 The Transformer runs trained to the 3 h cap, the MLP runs stopped by their progress rule after 0.9-2.0 h, and the
 Transformer had nine tuning rounds to the MLP's four
-([details](../../benchmarks/musclevae/results.md#the-rigidformer-against-the-mlp)).
+([details](../../benchmarks/musclevae/results.md#the-transformer-against-the-mlp)).
 
 ### How the configurations were reached
 
