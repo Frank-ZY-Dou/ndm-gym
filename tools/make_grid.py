@@ -22,7 +22,7 @@ Needs Pillow, and ffmpeg for clips other than WebP.
 The pages' grids, from the repository's root:
   M=docs/media
   C="dance1_subject2 fightAndSports1_subject1 jumps1_subject1 sprint1_subject2 fallAndGetUp2_subject2 fight1_subject2"
-  python tools/make_grid.py $M/final/grid.webp --columns 2 --tile 320 187 --fps 12 --col_labels "MLP world model" "RigidFormer world model" \\
+  python tools/make_grid.py $M/final/grid.webp --columns 2 --tile 320 187 --fps 12 --col_labels "MLP world model" "Transformer world model" \\
       --row_labels "dance1\\nsubject2" "fightAndSports1\\nsubject1" "jumps1\\nsubject1" \\
                    "sprint1\\nsubject2" "fallAndGetUp2\\nsubject2" "fight1\\nsubject2" \\
       $(for c in $C; do echo --clip $M/final/$c.webp --clip $M/rf/$c.webp; done)
