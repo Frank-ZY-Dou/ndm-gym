@@ -16,8 +16,8 @@ planning, with each number to be read against the hardware and timing scope stat
 | <sub>task, compared with</sub> | <sub>SuperTrack, ×</sub> | <sub>SuperMimic, ×</sub> | <sub>RWM, ×</sub> |
 |---|---:|---:|---:|
 | [G1, LAFAN1 windows](../benchmarks/steel/results.md)<br><sub>Steel</sub> | 17.0 | 16.1 | 3.67&nbsp;† |
-| [Two G1s](../benchmarks/g1_boxing/results.md#speed)<br><sub>MuJoCo Warp in Isaac Lab</sub> | 27.0 | <sub>not timed yet</sub> | <sub>not timed yet</sub> |
-| [HDMI's scenes](../benchmarks/ndm_speed/results.md)&nbsp;†<br><sub>MuJoCo Warp in Isaac Lab</sub> | 45.3 | <sub>not timed yet</sub> | <sub>not timed yet</sub> |
+| [Two G1s](../benchmarks/ndm_speed/results.md#both-algorithms-beside-the-simulator)&nbsp;†<br><sub>MuJoCo Warp in Isaac Lab</sub> | 74.5 | 71.8 | <sub>not timed yet</sub> |
+| [HDMI's scenes](../benchmarks/ndm_speed/results.md#both-algorithms-beside-the-simulator)&nbsp;†<br><sub>MuJoCo Warp in Isaac Lab</sub> | 29.1 | 29.6 | <sub>not timed yet</sub> |
 | [Adroit door](../benchmarks/adroit_door/results_a100.md#the-world-model-as-the-simulator)<br><sub>MuJoCo Warp</sub> | 69.7 | 64.3 | 13.2&nbsp;† |
 | [Robomimic's Transport](../benchmarks/robomimic_manipulation_tracking/results.md#the-world-model-as-the-simulator) †<br><sub>MuJoCo Warp</sub> | 765 | 757 | 235 |
 | [ALOHA's Transfer Cube](../benchmarks/aloha_bimanual_tracking/results.md#the-world-model-as-the-simulator)&nbsp;†<br><sub>MuJoCo Warp</sub> | 126 | 135 | <sub>not timed yet</sub> |
@@ -29,8 +29,9 @@ planning, with each number to be read against the hardware and timing scope stat
 - **Models:** SuperTrack uses an acceleration model, SuperMimic an increment model, and RWM a recurrent network. On the G1,
   SuperMimic's is semi-implicit.
 - **Steel** runs at its fastest setting that passes the accuracy criteria. Its row is [one run](#rwms-step) on one machine.
-- **Two G1s:** the MLP world model, 4,096 pairs on one A100 80GB.
-- **HDMI's scenes:** the MLP world model, on one H100.
+- **Two G1s:** the MLP world models, 4,096 pairs.
+- **HDMI's scenes:** the MLP world models, the median of three scenes. They range from 24.4 to 29.5 (SuperTrack) and from
+  24.3 to 30.0 (SuperMimic).
 - **[Wuji piano](../benchmarks/wuji_piano/results_a100.md#the-world-model-as-the-simulator) †:** 1,523-1,530× MuJoCo Warp across four seed-0
   models (both algorithms, both horizons). A model steps the policy's observed state of 192 numbers. MuJoCo Warp steps the full scene.
 
@@ -181,11 +182,12 @@ target, SuperTrack's has the lower error there.
 
 ## The chart's rows
 
-- **NDM simulation: HDMI's scenes** ([details](../benchmarks/ndm_speed/results.md)), two G1s
-  ([details](../benchmarks/g1_boxing/results.md#speed)); the Transformer-based network structure (i.e., RigidFormer,
-  [Dou et al., 2026](https://arxiv.org/abs/2605.09196)) on HDMI's scenes: time per step at 4,096 worlds (two G1s: 4,096
-  pairs), the MLP world model's bf16 copy and the Transformer with fused Triton blocks; HDMI's scenes: the median of
-  three tasks<br> GPU: HDMI's scenes: one H100; two G1s: one A100 80GB
+- **NDM simulation: HDMI's scenes and two G1s**
+  ([details](../benchmarks/ndm_speed/results.md#both-algorithms-beside-the-simulator)): time per step at
+  4,096 worlds (two G1s: 4,096 pairs), not engineered: both algorithms' MLP world models as bf16 copies. The chart's last two rows are
+  HDMI's scenes with a Transformer-based network structure (i.e., RigidFormer,
+  [Dou et al., 2026](https://arxiv.org/abs/2605.09196)) as one Triton kernel. HDMI's scenes: the median of three
+  tasks<br> GPU: one A100 40GB SXM4
 - **NDM simulation: the G1 on LAFAN1's replay windows, beside Steel** ([details](../benchmarks/steel/results.md)): control
   steps per second at 4,096 worlds: SuperTrack's acceleration MLP (`lafan1-supertrack-accurate`) and SuperMimic's
   semi-implicit MLP (`lafan1-supermimic-accurate`) as bf16 copies with the fused step, 14.87 M and 14.06 M, beside
@@ -266,11 +268,17 @@ SXM4
   (0.349 M); body error after 32 steps 19.6 and 22.8 mm, Steel's 30.2 mm; on four GPUs 89.2 M and 87.1 M, Steel's 4.13 M
   ([results](../benchmarks/steel/results.md))
 
-**[NDM as the simulator](tasks/hoi.md#the-world-model-as-the-simulator)**, HDMI's move_suitcase, 4096 worlds on an H100
+**[NDM as the simulator](tasks/hoi.md#the-world-model-as-the-simulator)**, HDMI's move_suitcase, open_door-feet and
+truman, 4,096 worlds on an A100 40GB SXM4
 
-- **⏱ throughput, not engineered:** the MLP world model (acceleration parameterization) as a bf16 copy<br>
-  16.28 M env-steps/s, 45.9x the physics engine's 0.35 M; the Transformer 2.30 M, 6.5x; the increment parameterization
-  was not timed ([results](../benchmarks/ndm_speed/results.md))
+- **⏱ throughput, not engineered:** SuperTrack's acceleration model and SuperMimic's increment model, MLPs as bf16
+  copies<br>
+  6.65 to 6.97 M and 6.75 to 6.96 M env-steps/s, 29.1x and 29.6x Isaac Lab with MuJoCo Warp (the median of the three);
+  with the Transformer 1.44 M and 1.43 to 1.44 M, 6.3x for both
+  ([results](../benchmarks/ndm_speed/results.md#both-algorithms-beside-the-simulator))
+- **on one H100,** move_suitcase with SuperTrack's networks and one contact point for a pair of convex shapes<br>
+  the MLP 16.28 M env-steps/s, 45.9x the simulator's 0.35 M; the Transformer 2.30 M, 6.5x
+  ([results](../benchmarks/ndm_speed/results.md#ndm-against-physics-on-three-tasks))
 
 **[NDM as the simulator](tasks/adroit_door.md)**, the Adroit door, 16,384 worlds on an A100 40GB SXM4
 

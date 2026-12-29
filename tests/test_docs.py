@@ -346,6 +346,53 @@ def test_the_g1s_speedups_are_the_same_everywhere():
     assert note.group(1) == f"{float(ms[1].split()[0]):.2f}" and note.group(2) == f"{float(pose[1]):.1f}"
 
 
+def test_two_g1s_and_hdmis_scenes_are_the_same_everywhere():
+    """How many times faster than the simulator: SuperTrack's MLP, SuperMimic's, then their Transformers. One measurement's record, and
+    every place that quotes it."""
+    want = {
+        "two G1s": ["74.5", "71.8", "16.5", "16.5"],
+        "move_suitcase": ["29.5", "30.0", "6.4", "6.4"],
+        "open_door-feet": ["24.4", "24.3", "5.0", "5.0"],
+        "truman": ["29.1", "29.6", "6.3", "6.3"],
+        "median": ["29.1", "29.6", "6.3", "6.3"],
+    }
+
+    def table(page, head):
+        (rows,) = [t for t in tables(read(page)) if visible(t[0][0]) == head]
+        return [[visible(c) for c in row] for row in rows[2:]]
+
+    def row(page, start):
+        (cells,) = [r for t in tables(read(page)) for r in t if visible(r[0]).startswith(start)]
+        return [visible(c).rstrip("×† ") for c in cells[1:3]]
+
+    *scenes, median = table("benchmarks/ndm_speed/results.md", "scene")
+    rates = {}
+    for scene, simulator, *cells in scenes:
+        made, times = zip(*(re.fullmatch(r"([\d.]+) \(([\d.]+)x\)", c).groups() for c in cells))
+        assert list(times) == want[scene]
+        assert all(abs(float(m) / float(simulator) / float(x) - 1) < 0.015 for m, x in zip(made, times)), scene  # three rounded numbers
+        rates[scene] = [simulator, *made]
+    assert list(rates) == list(want)[:4] and [c.partition("x")[0] for c in median[2:]] == want["median"]
+    spans = ["{:.1f} to {:.1f}".format(*(f(float(want[s][k]) for s in list(want)[1:4]) for f in (min, max))) for k in range(4)]
+    assert [c.partition("(")[2].rstrip(")") for c in median[2:]] == spans
+
+    for page in ("README.md", "docs/speed.md"):  # both rows carry the mark of a speed not yet optimized
+        assert row(page, "Two G1s † MuJoCo Warp") == want["two G1s"][:2], page
+    assert row("README.md", "G1 with an object, HDMI's scenes †") == row("docs/speed.md", "HDMI's scenes †") == want["median"][:2]
+    pair = table("docs/tasks/two_g1s.md", "million robot-steps/s ↑")
+    assert [r[1:] for r in pair if r[1]] == [rates["two G1s"][1:3], rates["two G1s"][3:], want["two G1s"][:2], want["two G1s"][2:]]
+    hoi = [r[1:] for r in table("docs/tasks/hoi.md", "times faster than the simulator ↑") if r[1]]
+    assert hoi == [want[s][k : k + 2] for k in (0, 2) for s in list(want)[1:]]
+    both = [r[1:] for r in table("docs/rigidformer_and_mlp.md", "scene")]
+    assert both == [[r[3 + k], r[1 + k], r[0]] for r in rates.values() for k in (0, 1)]
+    chart = re.findall(r'"(HDMI\'s scenes|two G1s)\\n[a-z -]+ model", ([\d.]+), "vs Isaac Lab', read("tools/make_speedup_chart.py"))
+    shown = [("HDMI's scenes", "median", 0), ("two G1s", "two G1s", 0), ("HDMI's scenes", "median", 2)]
+    assert chart == [(name, x) for name, key, k in shown for x in want[key][k : k + 2]]
+    front, speed = (" ".join(read(page).split()) for page in ("README.md", "docs/speed.md"))
+    assert "16.5 times faster than the simulator's for two G1s and 6.3 times for HDMI's scenes, the same for both algorithms" in front
+    assert f"from {spans[0]} (SuperTrack) and from {spans[1]} (SuperMimic)" in speed and "29.1x and 29.6x Isaac Lab with MuJoCo Warp" in speed
+
+
 def test_rwms_speed_on_four_more_tasks():
     """RWM's cells in the two speed tables follow from the times in docs/speed.md, and these from every process's time in the record."""
 

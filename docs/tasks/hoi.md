@@ -114,6 +114,24 @@ control step at a time. It is an MLP or a Transformer-based network structure (i
 
 **The MLP's [bf16 copy](../world_models.md#inference-copies) is the fastest, the Transformer the most accurate over many steps.**
 
+| times faster than the simulator&nbsp;↑ | SuperTrack | SuperMimic |
+|---|---:|---:|
+| **MLP** | | |
+| move_suitcase | 29.5 | 30.0 |
+| open_door-feet | 24.4 | 24.3 |
+| truman | 29.1 | 29.6 |
+| median of the three | 29.1 | 29.6 |
+| **Transformer** | | |
+| move_suitcase | 6.4 | 6.4 |
+| open_door-feet | 5.0 | 5.0 |
+| truman | 6.3 | 6.3 |
+| median of the three | 6.3 | 6.3 |
+
+One A100 40GB SXM4, 4,096 environments, not engineered. The simulator has the contact setting of training
+([details](../../benchmarks/ndm_speed/results.md#both-algorithms-beside-the-simulator)).
+
+SuperTrack's networks on one H100 80GB, the simulator with one contact point for a pair of convex shapes:
+
 | million env-steps/s&nbsp;↑ | physics | MLP | Transformer |
 |---|---:|---:|---:|
 | move_suitcase | 0.35 | 16.28 | 2.30 |
@@ -124,15 +142,15 @@ control step at a time. It is an MLP or a Transformer-based network structure (i
 | open_door-feet | | 37.1 | 5.2 |
 | truman | | 45.3 | 6.4 |
 
-One H100 80GB, 4096 environments, not engineered ([details](../../benchmarks/ndm_speed/results.md)).
+4096 environments, not engineered ([details](../../benchmarks/ndm_speed/results.md#ndm-against-physics-on-three-tasks)).
 
 | goal | configuration | result |
 |---|---|---|
-| throughput, not engineered | the MLP world model (acceleration parameterization) as a bf16 copy | 16.28 M env-steps/s on move_suitcase, 45.9x physics (4096 environments, one H100 80GB); the increment parameterization was not timed |
+| throughput, not engineered | the MLP world model as a bf16 copy, accelerations (SuperTrack) or increments (SuperMimic) | 29.1x and 29.6x the simulator, the median of three tasks (4,096 environments, one A100 40GB) |
 | most accurate | the Transformer, either parameterization (one fit each, level within fit noise) | open-loop errors lower than the MLP's on all 13 tasks: keypoints after 8 steps, the object after 32 (median ratios 0.90 and 0.76 with accelerations, 0.86 and 0.81 with increments) |
 
-**In short:** the MLP's bf16 copy for throughput; the Transformer for open-loop accuracy, at 2.30 M env-steps/s (6.5x
-physics) with fused Triton blocks.
+**In short:** the MLP's bf16 copy for throughput; the Transformer for open-loop accuracy, at 6.3x the simulator as one
+Triton kernel (the median on the A100).
 
 ## Setup
 

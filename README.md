@@ -71,8 +71,8 @@ RWM. A step is one control step, covering several physics steps. For RoboKit and
 | [G1 on LAFAN1 motions](benchmarks/steel/results.md)<br><sub>Steel</sub> | 17.0× | 16.1× | 3.7×† |
 | [G1, another scene](benchmarks/ndm_speed/results.md)<br><sub>Nabla&#8203;Engine</sub> | 6.2× | <sub>not timed yet</sub> | <sub>not timed yet</sub> |
 | <sub>gradient of a 32-step rollout, Nabla&#8203;Engine</sub> | 3.42× | <sub>not timed yet</sub> | <sub>not applic&shy;able</sub> |
-| [Two G1s](benchmarks/g1_boxing/results.md#speed)<br><sub>MuJoCo Warp in Isaac Lab</sub> | 27.0× | <sub>not timed yet</sub> | <sub>not timed yet</sub> |
-| [G1 with an object, HDMI's scenes](benchmarks/ndm_speed/results.md) †<br><sub>MuJoCo Warp in Isaac Lab</sub> | 45.3× | <sub>not timed yet</sub> | <sub>not timed yet</sub> |
+| [Two G1s](benchmarks/ndm_speed/results.md#both-algorithms-beside-the-simulator)&nbsp;†<br><sub>MuJoCo Warp in Isaac Lab</sub> | 74.5× | 71.8× | <sub>not timed yet</sub> |
+| [G1 with an object, HDMI's scenes](benchmarks/ndm_speed/results.md#both-algorithms-beside-the-simulator) †<br><sub>MuJoCo Warp in Isaac Lab</sub> | 29.1× | 29.6× | <sub>not timed yet</sub> |
 | [Adroit hand, a door](benchmarks/adroit_door/results_a100.md#the-world-model-as-the-simulator)<br><sub>MuJoCo Warp</sub> | 69.7× | 64.3× | 13.2×&#8203;† |
 | [Two Pandas, Trans&shy;port](benchmarks/robomimic_manipulation_tracking/results.md#the-world-model-as-the-simulator) †<br><sub>MuJoCo Warp</sub> | 765× | 757× | 235× |
 | [Two ALOHA arms, Transfer Cube](benchmarks/aloha_bimanual_tracking/results.md#the-world-model-as-the-simulator)&nbsp;†<br><sub>MuJoCo Warp</sub> | 126× | 135× | <sub>not timed yet</sub> |
@@ -81,8 +81,8 @@ RWM. A step is one control step, covering several physics steps. For RoboKit and
 | [RoboKit](benchmarks/robokit_ndm/results.md), plan&shy;ning three tasks&nbsp;†<br><sub>the same planner on MuJoCo Warp</sub> | 1.8 to 3.0× | 1.8 to 3.0× | <sub>not timed yet</sub> |
 | [mbrl-lib](benchmarks/mbrl_lib/results.md), plan&shy;ning two tasks&nbsp;†<br><sub>the same planner on MuJoCo Warp</sub> | 9.9 and 20.8× | 10.5 and 20.9× | <sub>not timed yet</sub> |
 
-† Speed not yet optimized. Each step runs 4,096 parallel worlds on one A100 40GB. The Adroit door runs 16,384. Two G1s and mbrl-lib ran on
-an A100 80GB, HDMI's scenes on an H100.
+† Speed not yet optimized. Each step runs 4,096 parallel worlds on one A100 40GB. The Adroit door runs 16,384. mbrl-lib ran on an
+A100 80GB.
 
 - **G1:** Steel is the fastest simulator we measured on these motions. NablaEngine, a differentiable simulator, was timed on its own G1
   scene, not on LAFAN1's motions, beside an earlier SuperTrack network. On that scene, this network is 23.2 times faster than MuJoCo Warp. On
@@ -96,7 +96,9 @@ an A100 80GB, HDMI's scenes on an H100.
   random weights. A step's time depends on the sizes only. Its network predicts no horizontal position or heading for the stick insect; with
   the pose moved too, a step is 6.5 times faster than the simulator's. Its network predicts no position or heading for the drone; with the
   pose moved too, a step takes longer than the simulator's (0.67×). [Details](docs/speed.md#rwm-on-four-more-tasks).
-- **HDMI's scenes:** the table gives the MLP. The [Transformer](#-transformer-or-mlp) is 6.4 times faster than the simulator.
+- **Two G1s and HDMI's scenes:** the table gives the MLP, for HDMI's the median of three scenes. With the
+  [Transformer](#-transformer-or-mlp), a step is 16.5 times faster than the simulator's for two G1s and 6.3 times for HDMI's scenes, the
+  same for both algorithms.
 
 [Every measurement, the piano, and the gradients against MuJoCo Warp and MJX](docs/speed.md#speedup-tables)
 
