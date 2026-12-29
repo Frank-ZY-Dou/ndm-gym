@@ -431,15 +431,15 @@ learned solver with Newton's.
 **[Multi-body contact & CEM MPC](multibody_contact.md)**, dominoes / a pile / clutter (8 / 8 / 6 objects, fixed
 order)
 
-- **🎯 most accurate:** `MultiBodyRigidFormer` (0.55 m contact cutoff); both models train until their validation error
+- **🎯 most accurate:** Transformer (0.55 m contact cutoff); both models train until their validation error
   stops falling, seeds 0–4, 1× A100 40GB SXM4<br>
-  32-frame position RMSE 28.517 ± 2.150 / 59.932 ± 28.459 / 50.586 ± 7.528 mm, `MultiBodyMLP` 76.989 ± 3.825 / 75.853 ±
+  32-frame position RMSE 28.517 ± 2.150 / 59.932 ± 28.459 / 50.586 ± 7.528 mm, MLP 76.989 ± 3.825 / 75.853 ±
   2.027 / 118.650 ± 5.535 mm. On the pile 2 of 5 seeds are above the MLP. 4.50 / 4.37 / 4.41× the MLP's time per
   training step; the MLP reaches its own final validation error before the Transformer does on 12 of 15 seeds (time to
   the target, not engineered).
-- **🎯 most accurate, planning success:** CEM MPC on `MultiBodyRigidFormer` trained and tested on 10 blocks, 60 episodes,
+- **🎯 most accurate, planning success:** CEM MPC on the Transformer trained and tested on 10 blocks, 60 episodes,
   seeds 0–4, 1× A100 40GB SXM4<br>
-  66.67 ± 6.12 %, `MultiBodyMLP` 0.33 ± 0.75 %. Trained on 6 blocks, the Transformer reaches 46.33 ± 10.63 % at 10 and
+  66.67 ± 6.12 %, on the MLP 0.33 ± 0.75 %. Trained on 6 blocks, the Transformer reaches 46.33 ± 10.63 % at 10 and
   36.00 ± 6.93 % at 14 blocks. On the same episodes CEM on MuJoCo reaches 98.33 % and the CPU heuristic 20.00 % (10
   blocks).
 
