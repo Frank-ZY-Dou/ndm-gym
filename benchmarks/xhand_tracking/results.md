@@ -847,6 +847,138 @@ This table is from the first part's kept changes. After the second part the Alle
 with SuperTrack have new configurations (`--lam 0.9`, `--st_imag_noise 0.4`), with the penalty as above; with it, each
 has a run within the bounds ([the table above](#more-tasks)).
 
+## A G1 with Inspire hands
+
+GigaHands' making tea carried out by a Unitree G1 with the two Inspire hands on its wrists
+([`build_g1_hand_task.py`](../../tools/build_g1_hand_task.py), [`g1_hands.py`](../../ndm_gym/robots/g1_hands.py)). The
+hands' bases replace the G1's rubber hands; the G1 stands at a small table whose top is the clip's floor, and its arms are
+solved by inverse kinematics so that each base keeps the clip's pose, clear of the robot's body. The policy drives each
+arm's seven hinges and each hand's twelve finger joints. The arms' model: position servos of stiffness 1,000 on joints of
+armature 1 (a damping ratio of 1), as SPIDER's floating palms' hinges; the G1's own shapes without contacts; the pelvis,
+the legs and the waist fixed; after a walk, the walk replayed. Two tasks:
+
+- **standing:** the G1 at the table for the whole clip (338 frames);
+- **walk, then tea:** the G1 walks 4.35 m to the table (LAFAN1's `walk1_subject1` retargeted to the G1, up to its frame
+  3,600), its arms clear of its legs and the table, then reaches for the clip's first pose in 1 s and makes tea. The walk
+  is the reference's, replayed; the task is the reach and the tea (387 frames).
+
+```bash
+TEA=data/spider/processed/gigahand/inspire/bimanual/p36-tea/0
+python tools/build_g1_hand_task.py --clip $TEA --out data/g1_hands/tea
+python tools/build_g1_hand_task.py --clip $TEA --walk data/lafan1_g1/walk1_subject1.csv --stand 3600 --out data/g1_hands/walk_tea
+python -m ndm_gym.train_hand --config hand-supermimic-fast --iterations 12000 --clip data/g1_hands/walk_tea/0 --seed 0 --log_dir logs/g1_walk_tea_s0
+python -m ndm_gym.evaluate_hand --ckpt logs/g1_walk_tea_s0/last.pt --out logs/g1_walk_tea_s0/evaluation
+MUJOCO_GL=egl python tools/render_g1_hands.py --task data/g1_hands/walk_tea --rollout logs/g1_walk_tea_s0/evaluation/rollout.npz \
+       --out g1_walk_tea.mp4 --webp g1_walk_tea.webp
+```
+
+**In short:** with the same options, seeds and tuning, SuperMimic holds 98.4-100 % on every seed standing and
+77.3-98.4 % after the walk; SuperTrack 39.8-81.6 % and 22.3-69.1 %. Three of the four pairs' runs pass the motion check;
+SuperMimic's after the walk does not (the targets' change per step 2.3 times the reference's) and is not shown.
+
+| task | | configuration | success | object position | object position, last frame | fingertips | motion check (seed 0) |
+|---|---|---|---|---|---|---|---|
+| standing | reference targets | | 0 % | 142.8 mm | 93.9 mm | 117.9 mm | |
+| | SuperTrack | `--config hand-supertrack-fast --iterations 12000 --lr 2e-4 --target_rate_w 4 --st_cost_mean` | 73.4 / 81.6 / 39.8 % | 19.0 / 24.1 / 33.2 mm | 36.3 / 27.6 / 18.8 mm | 27.6 / 37.0 / 31.7 mm | passes |
+| | SuperMimic | `--config hand-supermimic-fast --iterations 12000 --action_noise 0.5 --target_rate_w 4` | 100.0 / 98.4 / 100.0 % | 7.8 / 9.3 / 8.0 mm | 9.9 / 9.6 / 9.5 mm | 18.5 / 19.5 / 18.3 mm | passes |
+| walk, then tea | reference targets | | 0 % | 127.7 mm | 95.7 mm | 100.8 mm | |
+| | SuperTrack | `--config hand-supertrack-fast --iterations 12000 --lr 2e-4 --target_rate_w 4 --st_cost_mean` | 22.3 / 69.1 / 62.1 % | 45.7 / 26.9 / 26.1 mm | 57.0 / 46.3 / 43.2 mm | 31.8 / 27.4 / 30.4 mm | passes |
+| | SuperMimic | `--config hand-supermimic-fast --iterations 12000 --lr 2e-4 --target_rate_w 4` | 77.3 / 92.2 / 98.4 % | 25.1 / 16.1 / 8.0 mm | 17.6 / 23.4 / 8.6 mm | 21.0 / 18.8 / 16.3 mm | fails: target change 2.3x |
+
+- **Configurations:** each algorithm's fast configuration at 12,000 iterations with the target-rate penalty
+  (`--target_rate_w 4`, SuperTrack also `--st_cost_mean`, as the XHand's [above](#the-xhand-with-the-target-rate-penalty)),
+  and one single change, the same four tried for both ([below](#the-g1s-tuning)).
+- **Training:** 2,048 worlds, training seeds 0-2, on L40S GPUs, four runs to a GPU, so no times are given.
+- **Evaluation:** the last checkpoint, 256 rollouts from perturbed starts, evaluation seed 0.
+- **Motion check:** `tools/hand_motion_check.py` on seed 0's unperturbed rollout against the kinematic reference, the arms'
+  hinges counted as the palms': the finger joints' jerk at most 1.5 times, their share of velocity power above 5 Hz and the
+  position targets' change per step at most 2 times the reference's. A run that fails is reported and not shown.
+
+### The G1's tuning
+
+Both algorithms got the same single changes (`--lr 2e-4`, `--action_noise 0.5`, `--reward_std_scale 2`,
+`--reward_std_scale 3`) on training seeds 3-5 and evaluation seed 1, which the reported runs do not use; each pair keeps
+the one with the highest mean success, then the lowest mean object error (in bold). Success on seeds 3 / 4 / 5, without
+the penalty:
+
+| task | algorithm | no change | `--lr 2e-4` | `--action_noise 0.5` | `--reward_std_scale 2` | `--reward_std_scale 3` |
+|---|---|---|---|---|---|---|
+| standing | SuperTrack | 0.4 / 27.7 / 23.8 % | **10.2 / 21.5 / 35.5 %** | 0.0 / 27.3 / 34.8 % | 0.0 / 13.7 / 0.0 % | 2.3 / 27.3 / 17.6 % |
+| standing | SuperMimic | 99.2 / 98.8 / 100.0 % | 100.0 / 87.9 / 98.0 % | **100.0 / 100.0 / 100.0 %** | 98.4 / 99.6 / 98.0 % | 98.8 / 99.6 / 94.9 % |
+| walk, then tea | SuperTrack | 9.4 / 3.9 / 0.0 % | **40.2 / 43.4 / 14.8 %** | 22.7 / 1.2 / 0.8 % | 5.9 / 0.0 / 16.0 % | 14.5 / 0.4 / 19.1 % |
+| walk, then tea | SuperMimic | 98.8 / 97.3 / 98.0 % | **96.9 / 98.8 / 100.0 %** | 98.8 / 86.3 / 91.8 % | 100.0 / 96.1 / 99.6 % | 96.5 / 100.0 / 99.2 % |
+
+Without the target-rate penalty every pair's reported run failed the motion check; with it, success over seeds 0 / 1 / 2:
+
+| task | algorithm | without the penalty: success | object position | with it: success | object position | motion check without / with |
+|---|---|---|---|---|---|---|
+| standing | SuperTrack | 43.8 / 2.3 / 70.7 % | 55.6 / 91.6 / 46.9 mm | 73.4 / 81.6 / 39.8 % | 19.0 / 24.1 / 33.2 mm | fails / passes |
+| standing | SuperMimic | 99.2 / 100.0 / 100.0 % | 14.7 / 13.2 / 19.6 mm | 100.0 / 98.4 / 100.0 % | 7.8 / 9.3 / 8.0 mm | fails / passes |
+| walk, then tea | SuperTrack | 28.1 / 10.2 / 39.1 % | 58.5 / 60.3 / 45.2 mm | 22.3 / 69.1 / 62.1 % | 45.7 / 26.9 / 26.1 mm | fails / passes |
+| walk, then tea | SuperMimic | 100.0 / 98.0 / 100.0 % | 7.6 / 10.5 / 7.1 mm | 77.3 / 92.2 / 98.4 % | 25.1 / 16.1 / 8.0 mm | fails / fails |
+
+### The whole body
+
+The same making tea with the G1's whole body in the human-object pipeline (`ndm_gym.train_hoi`, HDMI's task on Isaac
+Lab with MuJoCo-Warp): one policy drives all 53 joints, the legs, the waist, the arms, the wrists and the fingers; it walks
+the 4.35 m, keeps its balance, reaches and makes tea. HDMI's rewards with the fingertips' and the finger joints' tracking
+added, each hand's contact force summed over its palm and its fingers. The reference is the walk and, from the reach on,
+the rollout of an arms-and-hands SuperMimic policy on SPIDER's physics-optimised retarget (`trajectory_mjwp.npz`), in
+which the fingers stay out of the teapot: the hands' prior
+([`build_g1_wholebody_clip.py`](../../tools/build_g1_wholebody_clip.py)).
+
+**The task** (`g1_inspire_walk_tea_lift`). SPIDER's teapot weighs 2.2 kg (its mesh at water's density), more than the
+Inspire fingers' motors (5 N m) and the G1's wrists hold at arm's length, and with HDMI's terminations (0.5 m of object
+error, 1.2 rad of torso tilt) and its object kernel (0.5 m) a policy could leave the teapot on the table and lean over it:
+trained so, every recorded episode kept the teapot 15 cm below the reference's lift with the pelvis tilted 23° and the waist
+pitched 20°. The task gives the teapot an empty one's mass (0.6-1.0 kg), ends an episode at 0.15 m of object error or
+0.5 rad of torso tilt, tracks the object with a 0.1 m kernel and adds the torso's orientation to the tracking terms.
+
+**Training** is staged:
+
+1. **The body:** the fingers follow the reference (`--pi_fixed_joints`: the policy's residual on them is zero), the rest
+   learns.
+2. **The whole body:** from the body's networks (`--init`), the policy's output rows of the fingers zeroed
+   (`--init_zero_joints`), so that it starts as the body's policy; then every joint learns.
+
+| | seeds | success | object position | keypoints |
+|---|---|---|---|---|
+| the body (the fingers following the reference) | 0 / 1 / 2 | 55.6 / 82.9 / 69.6 % | 51 / 54 / 54 mm | 227 / 168 / 237 mm |
+| the whole body, from the body | 0 / 1 / 2 | 86.0 / 76.5 / 96.3 % | 58 / 55 / 51 mm | 135 / 144 / 165 mm |
+
+Over the manipulation (from frame 360) of 256 recorded episodes per seed, those that reach the clip's end (212 / 191 / 251):
+
+| | the teapot's peak against the reference's (1.185 m) | the pelvis's tilt | the waist's pitch |
+|---|---|---|---|
+| the reference | 0 | 4.0° | -3.5° |
+| the whole body, seeds 0 / 1 / 2 | -7.4 / -9.5 / -7.9 cm | 4.4 / 4.7 / 8.9° | -3.2 / -2.2 / -4.7° |
+| HDMI's terminations and kernel, the 2.2 kg teapot (seed 0) | -14.8 cm | 22.8° | 19.9° |
+
+The body stays upright as the reference's and the teapot is lifted, 7-10 cm short of the reference's height.
+
+- **Training:** SuperMimic with HDMI's settings (`--lr 4e-4 --action_noise 0.3 --gamma 0.995`), 3 h per stage, 2,048
+  worlds from the clip's first frame, seeds 0-2, on L40S GPUs.
+- **Evaluation:** `ndm_gym.evaluate_hoi` on the last checkpoint, 2,048 worlds, 1,000 steps; a success never terminates.
+  Object position and keypoints: the mean distance to the reference.
+
+```bash
+# the hands' prior: the arms-and-hands task on the physics-optimised retarget, SuperMimic, then its rollout as the clip
+python -m ndm_gym.train_hand --config hand-supermimic-fast --iterations 12000 --clip data/g1_hands/walk_tea_mjwp/0 --seed 0 --log_dir logs/g1_prior
+python -m ndm_gym.evaluate_hand --ckpt logs/g1_prior/last.pt --out logs/g1_prior/evaluation
+python tools/build_g1_wholebody_clip.py --task data/g1_hands/walk_tea_mjwp --rollout logs/g1_prior/evaluation/rollout.npz \
+       --name g1_inspire_walk_tea_lift --out data/g1_hands/wholebody_lift
+python tools/g1_wholebody_usd.py data/g1_hands/wholebody_lift data/hdmi/g1_inspire/g1_inspire_walk_tea_lift
+cp data/g1_hands/wholebody_lift/g1_inspire_walk_tea_lift.{npz,json} data/hdmi/clips/
+# the two stages
+FINGERS='.*_(thumb|index|middle|ring|pinky)_.*_joint'
+SM="--task g1_inspire_walk_tea_lift --algo supermimic --lr 4e-4 --action_noise 0.3 --gamma 0.995 --max_hours 3"
+python -m ndm_gym.train_hoi $SM --seed 0 --pi_fixed_joints "$FINGERS" --log_dir logs/wb/body_s0
+python -m ndm_gym.train_hoi $SM --seed 0 --init logs/wb/body_s0/last.pt --init_zero_joints "$FINGERS" --log_dir logs/wb/whole_s0
+```
+
+`data/g1_hands/walk_tea_mjwp` is `build_g1_hand_task.py --walk` on the tea clip with SPIDER's `trajectory_mjwp.npz`
+(the physics-optimised retarget, 100 Hz) taken every second step as its `trajectory_kinematic.npz`.
+
 ## Training time
 
 These times are before the speed options ([with them](#training-time-with-the-speed-options)).

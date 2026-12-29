@@ -71,8 +71,7 @@ import time
 import torch
 
 from ndm_gym.algos.ppo_hoi import OBS_GROUPS, residual_base
-from ndm_gym.tasks.hdmi import (DECIMATION, GROUPS, JOINT_NAMES, KEYPOINT_NAMES, NUM_ACTIONS, PHYSICS_DT, TRACKING_JOINT_NAMES, FeetContact,
-                                HDMIInput, HDMITask, feet_air_time, heading_pos, heading_rot, joint_pos_limits, object_ori_error, object_pos_error,
+from ndm_gym.tasks.hdmi import (DECIMATION, GROUPS, PHYSICS_DT, FeetContact, HDMIInput, HDMITask, feet_air_time, heading_pos, heading_rot, joint_pos_limits, object_ori_error, object_pos_error,
                                 relative_rot, rot_angle)  # fmt: skip
 from ndm_gym.tasks.hdmi_tasks import LOWER_BODY, TRACKED_JOINTS, UPPER_BODY
 
@@ -112,9 +111,10 @@ class EvalTerms:
     def __init__(self, task: HDMITask):
         dev, lim = task.device, task.joint_limits
         ix = lambda pats, names: torch.tensor(_indices(pats, names), device=dev)  # noqa: E731
-        self.bodies = ix(LOWER_BODY + UPPER_BODY, KEYPOINT_NAMES)  # body_*_error_local's 12 bodies (Y:239-240)
-        self.joints = ix(TRACKED_JOINTS, TRACKING_JOINT_NAMES)  # joint_pos_error's 19 joints (Y:241)
-        self.all_joints = torch.arange(len(JOINT_NAMES), device=dev)
+        body = task.body
+        self.bodies = ix(LOWER_BODY + UPPER_BODY, body.keypoint_names)  # body_*_error_local's bodies, the G1's 12 (Y:239-240)
+        self.joints = ix(TRACKED_JOINTS, body.tracking_joint_names)  # joint_pos_error's joints, the G1's 19 (Y:241)
+        self.all_joints = torch.arange(body.num_joints, device=dev)
         mid, span = (lim[:, 0] + lim[:, 1]) / 2, lim[:, 1] - lim[:, 0]
         self.soft_lo, self.soft_hi = mid - 0.5 * span * 0.9, mid + 0.5 * span * 0.9  # joint_pos_limits' soft_factor 0.9 (Y:235, RC:69-74)
         self.contact_pos_thres = DEBUG_CONTACT_POS_THRES_TASK.get(task.cfg.name, DEBUG_CONTACT_POS_THRES)
@@ -311,7 +311,8 @@ class HOIActor:
         nets.AMP_DTYPE = torch.bfloat16 if a["amp"] == "bf16" else None
         d = task.obs_dims
         self.groups, self.N = policy_groups(a.get("priv_obs", False)), env.N - 1
-        self.pi = HOIPolicy(d["command"], d["policy"], d["object"], priv_dim=d["priv"] if "priv" in self.groups else 0).to(dev).eval()
+        self.pi = HOIPolicy(d["command"], d["policy"], d["object"], priv_dim=d["priv"] if "priv" in self.groups else 0,
+                            num_actions=task.body.num_actions).to(dev).eval()  # fmt: skip
         self.base = (env.clip.joint_pos, env.q0[env.j_act].clone(), env.scale.clone())
 
     def load(self, ck: dict):
@@ -343,7 +344,7 @@ class PPOActor:
         from ndm_gym.algos.ppo_hoi import PPOROA, PPOConfig
 
         self.agent = PPOROA(PPOConfig(phase=a["phase"], train_every=a["train_every"]), task.obs_dims, dev, compile=compile_)
-        self.N, self.dev = env.N - 1, dev
+        self.N, self.dev, self.num_actions = env.N - 1, dev, env.cfg.body.num_actions
         self.base = (env.clip.joint_pos, env.q0[env.j_act].clone(), env.scale.clone())
 
     def load(self, ck: dict):
@@ -351,7 +352,7 @@ class PPOActor:
         self.zero = self.agent.vecnorm.normalize(torch.zeros(1, self.agent.obs_dim, device=self.dev))
 
     def begin(self, fresh) -> tuple:
-        return self.zero.expand(self.N, -1), torch.zeros(self.N, NUM_ACTIONS, device=self.dev)
+        return self.zero.expand(self.N, -1), torch.zeros(self.N, self.num_actions, device=self.dev)
 
     def act(self, carry: tuple, t: torch.Tensor) -> torch.Tensor:
         return self.agent.act(*carry, deterministic=True)[0]
@@ -411,9 +412,35 @@ class Evaluator:
         cmp = (lambda f: torch.compile(f, dynamic=False, options=TASK_COMPILE_OPTIONS)) if compile_ else (lambda f: f)  # noqa: E731
         self.step_fn, self.reset_obs_fn = cmp(step), cmp(reset_obs)
 
+    def _record(self, rows: list, k: int):
+        """The first ``k`` envs' states after a reset or a step: root and object poses (relative to their env origins,
+        quaternions wxyz), the joints in the body's state order, the props, the frame counter."""
+        env = self.env
+        pose = lambda d: (d[:k, :3] - env.scene.env_origins[:k], d[:k][:, [6, 3, 4, 5]])  # noqa: E731
+        root, obj = pose(env.robot.data.root_link_pose_w.torch), pose(env.obj.data.root_link_pose_w.torch)
+        props = [pose(e.data.root_link_pose_w.torch) for e in env.extras]
+        rows.append([x.double().cpu() for x in (*root, env.robot.data.joint_pos.torch[:k][:, env.j_state], *obj, env.t[:k])] +
+                    [[x.double().cpu() for x in p] for p in props])  # fmt: skip
+
+    def _save_record(self, rows: list, length, path: str):
+        """The recorded states as an npz: arrays (steps, envs, ...) and ``length`` (envs,), each env's first episode's
+        recorded steps (its states before every step it ran)."""
+        import numpy as np
+
+        stack = lambda i: np.stack([r[i].numpy() for r in rows])  # noqa: E731
+        out = {"task": np.array(self.task.cfg.name), "fps": np.array(1.0 / (DECIMATION * PHYSICS_DT)), "root_pos": stack(0), "root_quat_wxyz": stack(1),
+               "joint_pos": stack(2), "object_pos": stack(3), "object_quat_wxyz": stack(4), "frame": stack(5).astype(np.int64),
+               "length": length.cpu().numpy()}  # fmt: skip
+        if self.env.extras:
+            out["extra_pos"] = np.stack([np.stack([p[0].numpy() for p in r[6:]], 1) for r in rows])
+            out["extra_quat_wxyz"] = np.stack([np.stack([p[1].numpy() for p in r[6:]], 1) for r in rows])
+        np.savez(path, **out)
+
     @torch.no_grad()
-    def __call__(self, ck: dict) -> dict:
-        """The checkpoint's evaluation: the result of ``summarize`` plus the protocol and the time it took."""
+    def __call__(self, ck: dict, record: str | None = None, record_envs: int = 1) -> dict:
+        """The checkpoint's evaluation: the result of ``summarize`` plus the protocol and the time it took. ``record``: also
+        save the first episodes of the first ``record_envs`` envs (each from the reference's first frame, the robot
+        unperturbed in evaluation) to that npz (``_save_record``)."""
         from ndm_gym.wmbench.collect_hoi import merge_states
 
         env, task, actor, N = self.env, self.task, self.actor, self.N
@@ -431,14 +458,20 @@ class Evaluator:
         noise = task.draw_noise(push=False)
         carry = actor.begin(self.reset_obs_fn(env.reset_input(prev), noise) if actor.needs_reset_obs else None)
         st = new_stats(Ns, len(self.names), len(task.term_names), dev)
-        a_sim = torch.zeros(Ns, NUM_ACTIONS, device=dev)
+        a_sim = torch.zeros(Ns, task.body.num_actions, device=dev)
         done_sim = torch.ones(Ns, dtype=torch.bool, device=dev)
-        for _ in range(steps):  # HLP:227-235
+        rows, k = [], record_envs if record is not None else 0
+        length = torch.full((k,), -1, dtype=torch.long, device=dev)  # each recorded env's first episode's steps, -1 while it runs
+        for step in range(steps):  # HLP:227-235
+            if k and bool((length < 0).any()):
+                self._record(rows, k)
             a_sim[:N].copy_(actor.act(carry, env.t))
             x, truncated = env.step(a_sim, prev)
             obs, done, st = self.step_fn(x, task.draw_noise(), truncated, env.t, env.ep_step, st, a_sim)
             carry = actor.observe(carry, obs, env.t)
             done_sim[:N].copy_(done[:N])
+            if k:
+                length = torch.where((length < 0) & done_sim[:k], step + 1, length)
             ids = torch.nonzero_static(done_sim, size=Ns, fill_value=N).squeeze(-1)  # the done envs, then the spare env
             env.reset(ids)
             env.refresh()
@@ -448,6 +481,8 @@ class Evaluator:
             carry = actor.reset(carry, done_sim, self.reset_obs_fn(env.reset_input(prev), noise) if actor.needs_reset_obs else None)
         if not bool(st["ended"][:N].all()):
             raise RuntimeError(f"after {steps} steps not every env's first episode has ended")
+        if record is not None:
+            self._save_record(rows, length, record)
         res = summarize(st, self.names, task.term_names, N, env.L)
         torch.cuda.synchronize()
         res.update({"task": task.cfg.name, "algo": self.algo, "n_envs": N, "seed": self.seed, "steps": steps, "clip_len": env.L,
@@ -463,6 +498,8 @@ def parse_args():
     parser.add_argument("--watch", action="store_true", help="keep evaluating new checkpoints as they appear")
     parser.add_argument("--ckpt", type=str, default=None, help="evaluate one checkpoint")
     parser.add_argument("--out_json", type=str, default=None, help="--ckpt mode: also write the full result here")
+    parser.add_argument("--record", type=str, default=None, help="--ckpt mode: the first episodes of the first --record_envs envs (an npz)")
+    parser.add_argument("--record_envs", type=int, default=1, help="with --record: how many envs' first episodes")
     parser.add_argument("--every", type=int, default=1, help="evaluate every n-th checkpoint (iterations in units of the run's --ckpt_every)")
     parser.add_argument("--num_envs", type=int, default=NUM_ENVS, help="HDMI's evaluation script: 2048 (cfg/eval.yaml); its paper: 4096")
     parser.add_argument("--seed", type=int, default=SEED, help="seed of the startup randomization, the resets and the observation noise")
@@ -476,8 +513,12 @@ def parse_args():
     parser.add_argument("--no_compile", action="store_true", help="no torch.compile (the same computations)")
     add_launcher_args(parser)
     args = parser.parse_args()
-    if args.out_json is not None and args.ckpt is None:
-        parser.error("--out_json needs --ckpt")
+    if (args.out_json is not None or args.record is not None) and args.ckpt is None:
+        parser.error("--out_json and --record need --ckpt")
+    if args.record is None and args.record_envs != 1:
+        parser.error("--record_envs is an option of --record")
+    if not 1 <= args.record_envs <= args.num_envs:
+        parser.error(f"--record_envs must be in [1, --num_envs = {args.num_envs}], got {args.record_envs}")
     if args.ckpt is not None and args.watch:
         parser.error("--ckpt evaluates one checkpoint, --watch the run's")
     if args.sim_contact_manifold != "run" and args.ckpt is None:
@@ -507,7 +548,7 @@ def main():
         if args.ckpt:
             ck = load(args.ckpt)
             check_ckpt(ck, a, args.ckpt)
-            res = ev(ck)
+            res = ev(ck, record=args.record, record_envs=args.record_envs)
             res.update({"ckpt": os.path.abspath(args.ckpt), "iteration": ck["iteration"], "wall_time": ck["wall_time"],
                         "eval_at": time.strftime("%Y-%m-%d %H:%M:%S"), "sim_contact_manifold": manifold, "sim_solid_props": solid})  # fmt: skip
             print(json.dumps({k: v for k, v in res.items() if k != "hdmi"}, indent=1), flush=True)

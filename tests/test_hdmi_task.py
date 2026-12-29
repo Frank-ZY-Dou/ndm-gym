@@ -95,7 +95,7 @@ def close(a, b, tol=1e-9):
 
 # ---------------- configurations ----------------
 def test_task_table():
-    T = hdmi_tasks.TASKS
+    T = hdmi_tasks.HDMI_TASKS
     assert len(T) == 13
     hinged = {n for n, c in T.items() if c.object_joint}
     assert hinged == {"open_door-feet", "open_foldchair-sit", "push_door-hand", "traverse_door"}
@@ -135,7 +135,7 @@ def test_supertrack_selections_of_every_task():
     group plus the object group's largest values: 2 for a free object's pose or 1 for a hinge angle, and 5 for the contact
     reward with every flag on (1 for roll_ball's). A term whose largest value is not known, or a loco or feet term that is
     not a penalty <= 0, is an error."""
-    for name, cfg in hdmi_tasks.TASKS.items():
+    for name, cfg in hdmi_tasks.HDMI_TASKS.items():
         assert hdmi.reward_selection(cfg, "keypoint_lin_vel_tracking_product") == VEL
         assert hdmi.reward_selection(cfg, "keypoint_ang_vel_tracking_product") == VEL
         assert hdmi.reward_selection(cfg, "joint_vel_tracking_product") == JOINT_REWARD
@@ -155,7 +155,7 @@ def test_supertrack_selections_of_every_task():
 @pytest.mark.parametrize("dtype", [torch.float32, torch.float64])
 def test_reference_is_the_maximum_and_never_terminates(dtype):
     tol = 1e-6 if dtype == torch.float32 else 1e-12
-    for name, cfg in hdmi_tasks.TASKS.items():
+    for name, cfg in hdmi_tasks.HDMI_TASKS.items():
         task = make_task(name, dtype=dtype)
         x = at_reference(task, dtype=dtype)
         task.reset(torch.arange(N), x.now)
@@ -526,7 +526,7 @@ def test_reference_window_timing():
 
 def test_observation_dims():
     priv = {"open_foldchair-sit": 1717, "truman": 1719, "traverse_door": 1722}  # 1714 for the others (spec §4.4)
-    for name, cfg in hdmi_tasks.TASKS.items():
+    for name, cfg in hdmi_tasks.HDMI_TASKS.items():
         task = make_task(name, noise=True, dtype=torch.float32)
         x = at_reference(task, dtype=torch.float32)
         task.reset(torch.arange(N), x.now)
@@ -748,3 +748,25 @@ def test_action_pipeline():
         torch.testing.assert_close(sub1[:, i], ref_buf[envs, :, lag])  # x + (y - x) rounds, so up to float precision
     sub.sum().backward()
     assert a.grad is not None and a.grad.abs().sum() > 0
+
+
+def test_g1_body():
+    """HDMI's G1 as a body: Unitree's state order, the robot module's motors and default pose, HDMI's effort limits
+    (§3.3) and action scales (Y:27-43), and checks on a body's consistency."""
+    from ndm_gym.robots import g1
+
+    body = hdmi_tasks.G1_BODY
+    assert body.state_joint_names == tuple(g1.G1_JOINT_NAMES) and body.num_joints == g1.NUM_J and body.mjcf == g1.MJCF_PATH
+    assert all(body.motor(n) == g1.motor_of(n) for n in body.joint_names)
+    assert body.default_pose() == g1.default_joint_pos_list()
+    assert body.effort_limits == (88, 88, 88, 139, 139, 50, 88, 88, 50, 139, 139, 25, 25, 50, 50, 25, 25, 50, 50, 25, 25, 25, 25, 25, 25, 5, 5, 5, 5)
+    scales = {"hip_yaw": 0.55, "hip_roll": 0.35, "hip_pitch": 0.55, "knee": 0.35, "waist_yaw": 0.55}
+    for n in body.tracking_joint_names:
+        key = n.removeprefix("left_").removeprefix("right_").removesuffix("_joint")
+        assert body.action_scale(n) == scales.get(key, 0.44)
+    with pytest.raises(KeyError):
+        body.action_scale("left_wrist_yaw_joint")  # held, not actuated
+    with pytest.raises(ValueError):
+        dataclasses.replace(body, state_joint_names=body.state_joint_names[:-1])
+    with pytest.raises(ValueError):
+        dataclasses.replace(body, feet=(10, 12))

@@ -25,6 +25,7 @@ update skipped on the device and counted there), which --update_graphs captures 
 
 from __future__ import annotations
 
+import re
 from typing import TYPE_CHECKING
 
 import torch
@@ -34,10 +35,9 @@ from ..core.kinematics import mat_vec
 from ..core.muon import MuonAdam
 from ..policies.critic import Critic
 from ..policies.hoi_policy import HOIPolicy
-from ..robots.g1 import NUM_J
 from ..sim.rigid.hdmi_sim import ndm_constants
 from ..state import unflatten_object, unflatten_state
-from ..tasks.hdmi import (DECIMATION, EPISODIC_CONTACT_NOISE, FUTURE_STEPS, NOISE_ANG_VEL, NOISE_GRAVITY, NOISE_JOINT_POS, NUM_ACTIONS, PRIV_HISTORY,
+from ..tasks.hdmi import (DECIMATION, EPISODIC_CONTACT_NOISE, FUTURE_STEPS, NOISE_ANG_VEL, NOISE_GRAVITY, NOISE_JOINT_POS, PRIV_HISTORY,
                           HDMITask, action_pipeline, contact_error, contact_reward, full_tracking_score, heading_pos, lost_contact_margin,
                           penalty_terms, relative_rot, reward_selection, rot_angle)  # fmt: skip
 from ..worldmodels.hoi import ContextLayout, HOIWorldModel, rigidformer_args
@@ -163,6 +163,17 @@ def run_chain(chain: torch.Tensor, s: torch.Tensor) -> tuple[torch.Tensor, torch
     return hazard, torch.cat((grow[:, : n - 1], (ended + grow[:, -1]).unsqueeze(-1)), -1)
 
 
+def action_indices(body, pattern: str) -> list[int]:
+    """The actions (the body's first ``num_actions`` joints) whose joint names match ``pattern`` (a regular expression; ""
+    none)."""
+    if not pattern:
+        return []
+    found = [i for i, name in enumerate(body.joint_names[: body.num_actions]) if re.fullmatch(pattern, name)]
+    if not found:
+        raise ValueError(f"no action's joint matches {pattern!r}")
+    return found
+
+
 class HOIAgent:
     """One HDMI task's learner; ``kind`` is the dynamics model's parameterization (SuperTrack: "accel", SuperMimic:
     "increment"). Built from the training environment (HDMISim) for its task constants."""
@@ -178,12 +189,12 @@ class HOIAgent:
     contact_soft: tuple | None = None
 
     def __init__(self, args: argparse.Namespace, env: HDMISim, dev: str) -> None:
-        self.args, self.dev, self.cfg = args, dev, env.cfg
+        self.args, self.dev, self.cfg, self.body = args, dev, env.cfg, env.cfg.body
         self.layout = ContextLayout(*env.context_layout)
         consts = ndm_constants(env.cfg)
         rf = None
         if args.wm_backbone == "rigidformer":
-            rf = rigidformer_args(consts, dim=args.rf_dim, layers=args.rf_layers, heads=args.rf_heads, registers=args.rf_registers)
+            rf = rigidformer_args(consts, dim=args.rf_dim, layers=args.rf_layers, heads=args.rf_heads, registers=args.rf_registers, body=self.body)
         self.wm = HOIWorldModel(self.kind, env.hinged, env.cfg.num_eefs, self.layout, hidden=args.wm_hidden, act=args.wm_act,
                                 layer_norm=not args.wm_no_ln, rigidformer=rf,
                                 obj_rel_w=getattr(args, "wm_obj_rel_w", 0.0)).to(dev)  # fmt: skip  # train_hoi --wm_obj_rel_w
@@ -192,7 +203,14 @@ class HOIAgent:
         self.task = HDMITask(env.cfg, self.B, env.joint_limits, env.robot_mass, noise=True, device=dev)  # the imagination batch
         dims = self.task.obs_dims
         self.groups = policy_groups(getattr(args, "priv_obs", False))
-        self.pi = HOIPolicy(dims["command"], dims["policy"], dims["object"], priv_dim=dims["priv"] if "priv" in self.groups else 0).to(dev)
+        self.pi = HOIPolicy(dims["command"], dims["policy"], dims["object"], priv_dim=dims["priv"] if "priv" in self.groups else 0,
+                           num_actions=self.body.num_actions).to(dev)  # fmt: skip
+        # --pi_fixed_joints: those joints follow the reference (HDMI's residual base), the policy's residual on them zeroed
+        fixed = action_indices(self.body, getattr(args, "pi_fixed_joints", ""))
+        self.act_mask = None
+        if fixed:
+            self.act_mask = torch.ones(self.body.num_actions, device=dev)
+            self.act_mask[fixed] = 0.0
         # optional, as on LAFAN1 (algos.common.Algo): Adam's fused kernel (--fused_adam); with --update_graphs the capturable
         # one and device learning rates (algos.common.set_lr fills them), one per optimizer (adam_kwargs at each); Muon on the
         # MLPs' hidden matrices (--wm_opt, --pi_opt)
@@ -293,7 +311,21 @@ class HOIAgent:
         return (self.clip.joint_pos[t.clamp(max=self.L - 1)] - self.q0_act) / self.scale
 
     def act(self, obs: dict, t: torch.Tensor) -> torch.Tensor:
-        return self.pi(obs) + self.base_action(t)
+        a = self.pi(obs)
+        if self.act_mask is not None:
+            a = a * self.act_mask
+        return a + self.base_action(t)
+
+    def init_from(self, ck: dict, zero_joints: str = ""):
+        """--init: another run's world model, policy and critic (with their normalizers; not its optimizers' states), the
+        policy's last layer zeroed for the actions of ``zero_joints`` (--init_zero_joints), so that their residual on the
+        reference starts at 0."""
+        self.wm.load_state_dict(ck["wm"]), self.pi.load_state_dict(ck["pi"])
+        if getattr(self, "critic", None) is not None and "critic" in ck:
+            self.critic.load_state_dict(ck["critic"])
+        with torch.no_grad():
+            for i in action_indices(self.body, zero_joints):
+                self.pi.dec[-1].weight[i].zero_(), self.pi.dec[-1].bias[i].zero_()
 
     # ------------------------------------------------------------------ world model
     def _wm_norm_data(self, tr: dict) -> tuple:
@@ -404,7 +436,7 @@ class HOIAgent:
         g = lambda key, r: D[key][r, env]  # noqa: E731
         backs = [back(k) for k in range(1, PRIV_HISTORY + 1)]  # each once: the action buffer reads 1-3, the histories 1-9
         S, So, ctx, t = unflatten_state(g("s", row)), self.obj(g("o", row)), g("ctx", row), g("t", row)
-        abuf = torch.zeros(B, NUM_ACTIONS, 3, device=dev)
+        abuf = torch.zeros(B, self.body.num_actions, 3, device=dev)
         for k in range(1, 4):
             r, v = backs[k - 1]
             abuf[..., k - 1] = g("a", r) * v.unsqueeze(-1)
@@ -442,7 +474,8 @@ class HOIAgent:
             T.ang_vel_policy, T.gravity_policy, T.joint_pos_policy = ang[:, :1], grav[:, :1], q
             T.contact_noise = torch.zeros(B, self.cfg.num_eefs, 3, device=dev)
         T.term_count, T.air_count, T.contact_count, T.last_air_time = g("term_count", row), g("feet_air", row), g("feet_cnt", row), g("feet_last", row)
-        delay, alpha = ctx[:, self.layout.startup + NUM_J].round().long(), ctx[:, self.layout.startup + NUM_J + 1 : self.layout.startup + NUM_J + 2]
+        reset_start = self.layout.startup + self.body.num_joints
+        delay, alpha = ctx[:, reset_start].round().long(), ctx[:, reset_start + 1 : reset_start + 2]
         return {"S": S, "So": So, "ctx": ctx, "t": t, "env": env, "row": row, "v1": v1, "abuf": abuf, "afilt": afilt, "S_prev": S_prev,
                 "So_prev": So_prev, "f_eef_prev": f_eef_prev, "f_feet_prev": f_feet_prev, "u_prev": u_prev, "delay": delay, "alpha": alpha,
                 "count0": T.term_count.float()}  # fmt: skip
@@ -479,7 +512,7 @@ class HOIAgent:
             count = torch.cat((count, run0, torch.zeros_like(count[:, :1])), -1)
         delay, alpha, out = st["delay"], st["alpha"], []
         for _ in range(self.args.horizon):
-            tap = None if taps is None else torch.zeros(self.B, NUM_ACTIONS, device=self.dev, requires_grad=True)
+            tap = None if taps is None else torch.zeros(self.B, self.body.num_actions, device=self.dev, requires_grad=True)
             if tap is not None:
                 taps.append((obs, tap))
             S, So, abuf, afilt, prev, obs, count, rec = self.imag_step(S, So, obs, t, abuf, afilt, prev, count, ctx, kp, sc, delay, alpha, tap)
@@ -575,8 +608,8 @@ class HOIAgent:
     def reference_state(self, t: torch.Tensor, kp: torch.Tensor) -> tuple:
         """--st_ref_replay's and --st_obj_tail's state of the reference frame ``t`` (B,) (the frame a step from counter t is measured against),
         as HDMI's reset sets it (§2, HDMISim.reset) without its noise: the pelvis's pose and angular velocity, its reference
-        centre-of-mass velocity turned into the root link's with the env's centre of mass ``kp`` (B, 16, 3), every joint's
-        reference clamped as the reset clamps it (G1 order), the object's reference pose at rest, or the hinge's reference
+        centre-of-mass velocity turned into the root link's with the env's centre of mass ``kp`` (B, K, 3), every joint's
+        reference clamped as the reset clamps it (the state's order), the object's reference pose at rest, or the hinge's reference
         angle (clamped to its limits) and rate."""
         c, f = self.clip, t.clamp(max=self.L - 1)
         R0, w0 = c.body_rot[f, 0], c.body_ang_vel[f, 0]
@@ -880,13 +913,13 @@ class HOISuperTrack(HOIAgent):
             n, par = int(self.task.term_min_steps[k]), env.cfg.terminations["cum_lost_contact_steps"].params
             if n <= args.horizon:
                 self.contact_soft = (k, n, float(par["pos_thres"]), frc if frc > 0 else float(par["frc_thres"]))
-        # --st_ref_replay: DiffMimic's demonstration replay in the imagined window (_replay), from the reference's tables in G1
-        # order and the limits HDMI's reset clamps to (HDMISim)
+        # --st_ref_replay: DiffMimic's demonstration replay in the imagined window (_replay), from the reference's tables in the
+        # state's order and the limits HDMI's reset clamps to (HDMISim)
         self.replay = getattr(args, "st_ref_replay", 0.0)
         if self.replay < 0:
             raise ValueError(f"--st_ref_replay must be >= 0 (0: off), got {self.replay}")
         if self.replay or self.obj_tail:  # the reference's state of a frame (reference_state): the replay's, and --st_obj_tail's robot
-            j = env.j_g1  # G1 order -> the simulator's joint index
+            j = env.j_state  # the state's order -> the simulator's joint index
             self.ref_tables = {"q": env.ref_joint_pos_all, "qd": env.ref_joint_vel_all, "q_lo": env.soft_lo[j], "q_hi": env.soft_hi[j],
                                "qd_max": env.vel_limit[j], "hinge_lim": env.hinge_lim, "hinge_rate": env.ref_obj_joint_vel}  # fmt: skip
         self.calibrated = False  # whether bal is known to be calibrated (its flag is read once, not at every update)
@@ -924,7 +957,7 @@ class HOISuperTrack(HOIAgent):
         e_loc = (heading_pos(now.body_pos, now.root_pos, now.root_rot) - heading_pos(ref.body_pos[:, 0], ref.body_pos[:, 0, 0], ref.body_rot[:, 0, 0]))
         e_loc = e_loc.abs().sum(-1).mean(-1)
         e_ori = rot_angle(relative_rot(ref.body_rot[:, 0], now.body_rot)).mean(-1)
-        e_q = (now.joint_pos[:, :NUM_ACTIONS] - ref.joint_pos[:, 0]).abs().mean(-1)
+        e_q = (now.joint_pos[:, : self.body.num_actions] - ref.joint_pos[:, 0]).abs().mean(-1)
         if self.hinged:
             e_op = (now.obj_joint_pos - ref.obj_joint_pos[:, 0]).abs()
             e_oo = torch.zeros_like(e_op)
@@ -1011,7 +1044,7 @@ class HOISuperTrack(HOIAgent):
         alive = survive(torch.stack([s[1] for s in steps]))
         if a.st_fail_w != 0:  # the failure penalty: each imagined step after a failure costs st_fail_w steps' worth of loss
             loss = loss + a.st_fail_w * (n / a.horizon) * (1 - alive).sum(0).mean()
-        A = torch.stack([s[2] for s in steps])  # (H, B, 23): the actions' residuals over the reference
+        A = torch.stack([s[2] for s in steps])  # (H, B, A): the actions' residuals over the reference
         loss = loss + a.st_reg * ((A**2).mean() + A.abs().mean())
         if self.penalties:  # --st_task_penalties: the mean penalty per imagined step and rollout times n / full score (--st_task_weights: times 1)
             loss = loss + self.w_pen * torch.stack([s[3] for s in steps]).mean()
