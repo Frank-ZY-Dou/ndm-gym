@@ -861,8 +861,8 @@ class HDMISim:
         p = c.body_pos[s, 0] + dp
         R = c.body_rot[s, 0] @ _euler_xyz(dr)
         v, w = c.body_lin_vel[s, 0] + dv, c.body_ang_vel[s, 0] + dw
-        jq = self.ref_joint_pos_all[s][:, self.g1_of_robot]
-        jqd = self.ref_joint_vel_all[s][:, self.g1_of_robot]
+        jq = self.ref_joint_pos_all[s][:, self.state_of_robot]
+        jqd = self.ref_joint_vel_all[s][:, self.state_of_robot]
         jq = jq + r.joint_pos_noise * (2 * torch.rand_like(jq) - 1)
         jqd = jqd + r.joint_vel_noise * (2 * torch.rand_like(jqd) - 1)
         jq = torch.minimum(torch.maximum(jq, self.soft_lo), self.soft_hi)
