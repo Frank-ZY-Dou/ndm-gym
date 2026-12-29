@@ -1,0 +1,9 @@
+{
+ "iteration": 15000,
+ "minutes": 38.7,
+ "sim_steps": 153862144,
+ "it_per_s": 6.53571,
+ "ms_per_iteration": 152.96,
+ "gpu": "NVIDIA A100-SXM4-80GB",
+ "diverged": 0
+}

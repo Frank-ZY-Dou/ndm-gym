@@ -1,0 +1,96 @@
+{
+ "run": {
+  "config": "two-g1-supertrack",
+  "options": [
+   "--iterations",
+   "15000",
+   "--shared_state"
+  ],
+  "clip": "interhuman_1995.npz",
+  "seed": 7
+ },
+ "group": [
+  "st_state_1995_s6",
+  "st_state_1995_s7",
+  "st_state_1995_s8"
+ ],
+ "stop": 11000,
+ "reason": "rule",
+ "checkpoints": {
+  "1000": {
+   "hold_share": 0.4906,
+   "mpjpe_g": 0.20566941301027933,
+   "pair_success": 1.0
+  },
+  "2000": {
+   "hold_share": 0.598,
+   "mpjpe_g": 0.08452380945285161,
+   "pair_success": 1.0
+  },
+  "3000": {
+   "hold_share": 0.5614333333333333,
+   "mpjpe_g": 0.08424473057190578,
+   "pair_success": 1.0
+  },
+  "4000": {
+   "hold_share": 0.7774000000000001,
+   "mpjpe_g": 0.07202346622943878,
+   "pair_success": 1.0
+  },
+  "5000": {
+   "hold_share": 0.7419333333333333,
+   "mpjpe_g": 0.086152583360672,
+   "pair_success": 1.0
+  },
+  "6000": {
+   "hold_share": 0.7464333333333334,
+   "mpjpe_g": 0.062310961385567985,
+   "pair_success": 1.0
+  },
+  "7000": {
+   "hold_share": 0.8139666666666666,
+   "mpjpe_g": 0.06663162757953008,
+   "pair_success": 1.0
+  },
+  "8000": {
+   "hold_share": 0.8693333333333334,
+   "mpjpe_g": 0.0635699803630511,
+   "pair_success": 1.0
+  },
+  "9000": {
+   "hold_share": 0.7962333333333333,
+   "mpjpe_g": 0.06681399792432785,
+   "pair_success": 1.0
+  },
+  "10000": {
+   "hold_share": 0.8272666666666666,
+   "mpjpe_g": 0.04872028902173042,
+   "pair_success": 1.0
+  },
+  "11000": {
+   "hold_share": 0.8704666666666667,
+   "mpjpe_g": 0.05345096935828527,
+   "pair_success": 1.0
+  },
+  "12000": {
+   "hold_share": 0.9003666666666668,
+   "mpjpe_g": 0.0546464150150617,
+   "pair_success": 1.0
+  },
+  "13000": {
+   "hold_share": 0.8283666666666667,
+   "mpjpe_g": 0.051890451461076736,
+   "pair_success": 1.0
+  },
+  "14000": {
+   "hold_share": 0.8139666666666666,
+   "mpjpe_g": 0.05922702451546987,
+   "pair_success": 1.0
+  },
+  "15000": {
+   "hold_share": 0.7973666666666667,
+   "mpjpe_g": 0.04718061164021492,
+   "pair_success": 1.0
+  }
+ }
+}

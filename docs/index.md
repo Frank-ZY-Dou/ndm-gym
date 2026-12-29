@@ -19,7 +19,7 @@ license (see <a href="https://github.com/Frank-ZY-Dou/ndm-gym/blob/main/NOTICE">
 
 NDM Gym trains controllers of physical agents through neural world models.
 
-Algorithms share one pipeline within each task: LAFAN1 motion tracking, two G1s on a two-person clip, HDMI's
+Algorithms share one pipeline within each task: LAFAN1 motion tracking, two G1s on a two-person clip or dancing, HDMI's
 human-object interaction (Isaac Lab 3 with MuJoCo-Warp, the Unitree G1 with 29 DoF), MuscleVAE's muscle-actuated
 character (Newton with MuJoCo-Warp), hand-object tracking with the XHand, the Allegro hand and the Inspire hand, a
 racing quadrotor tracking flown trajectories, a Unitree Go2 tracking a dog's motion capture, two Wuji hands playing the
@@ -43,8 +43,9 @@ planner. On the G1 they step 16-17x faster than Steel's fastest passing setting 
   [Transformer-based network structure](rigidformer_backbone.md) (i.e., RigidFormer,
   [Dou et al., 2026](https://arxiv.org/abs/2605.09196)), and BlinkMimic's semi-implicit MLP; world models of MuJoCo
   models in generalized coordinates (`ndm_gym/worldmodels/mjcf.py`).
-- **Tasks:** motion tracking on LAFAN1 (G1); two G1s in one scene tracking a two-person clip; HDMI's 13 human-object
-  interaction tasks (G1, contact forces predicted by the world model); MuscleVAE's character with 284 Hill-type muscles and
+- **Tasks:** motion tracking on LAFAN1 (G1); two G1s in one scene tracking a two-person clip, or dancing hand in hand;
+  HDMI's 13 human-object interaction tasks (G1, contact forces predicted by the world model);
+  MuscleVAE's character with 284 Hill-type muscles and
   fatigue; a floating XHand, Allegro hand or Inspire hand tracking human hand-object demonstrations; a racing quadrotor tracking
   flown trajectories of up to 21.7 m/s; the Adroit hand opening a door, turning a pen, hammering a nail and relocating a ball, each from one demonstration; a Unitree Go2 tracking a Labrador's walks, runs, jumps and play; two
   Wuji hands playing Eden's *Ode to Joy* with no fingering given; a fixed Wuji Hand 2 turning a cube to successive targets; one or two Panda arms tracking robomimic's
@@ -76,7 +77,8 @@ planner. On the G1 they step 16-17x faster than Steel's fastest passing setting 
 - [Algorithms](algorithms.md): SuperTrack, SuperMimic and BlinkMimic's recipe (`--algo blinkmimic`);
   [XMimic](algorithms/xmimic.md)'s techniques as options; [NablaMimic](algorithms/nablamimic.md) and
   [NablaPO](algorithms/nablapo.md) differentiable-physics baselines.
-- [Tasks](tasks.md): LAFAN1 tracking, two G1s, HDMI's 13 human-object interaction tasks, MuscleVAE's character,
+- [Tasks](tasks.md): LAFAN1 tracking, two G1s, [two G1s dancing hand in hand](tasks/g1_partner_dance.md),
+  HDMI's 13 human-object interaction tasks, MuscleVAE's character,
   hand-object tracking, [quadrotor trajectory tracking](tasks/quadrotor.md), [quadruped motion
   tracking](tasks/quadruped.md), [Wuji Hand 2 cube reorientation](tasks/wuji_reorientation.md),
   [Wuji Hand piano playing](tasks/wuji_piano.md), [manipulation demonstration
@@ -147,7 +149,7 @@ their own page, and trained weights are on [Hugging Face](https://huggingface.co
 ```
 
 MIT license. The LAFAN1 motions, HDMI's and MuscleVAE's files and SPIDER's hand clips are downloaded by the scripts in
-`tools/`, InterHuman's clip is converted from the user's own copy, and none of them is redistributed; see the
+`tools/`, InterHuman's clips are converted from the user's own copy, and none of them is redistributed; see the
 [README](../README.md#-license-and-acknowledgments).
 The papers, data, robot models and code it builds on are cited in the README's
 [Papers and repositories](../README.md#-papers-and-repositories).

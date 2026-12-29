@@ -27,7 +27,10 @@ The numbers beside the names are summaries. The full numbers with spreads are on
 | | fastest, one GPU | `two-g1-supertrack`: return 0.88 in 3.48 ± 0.49 min, root-relative MPJPE there 16.8 mm (seeds 0-3, A100 40GB SXM4) | `two-g1-supermimic`: 2.70 ± 0.27 min, 20.5 mm |
 | | fastest, three GPUs (`--layout AWL`) | `two-g1-supertrack-3gpu`: 1.63 ± 0.15 min, 16.1 mm (seeds 0-2, three A100 40GB SXM4) | `two-g1-supermimic-3gpu`: 1.48 ± 0.16 min, 20.6 mm |
 | **Two G1s**, Transformer | | `two-g1-supertrack-rf`: 0.894 ± 0.002, 47.2 / 14.7 mm (0.5 h, 4,373 iterations) | `two-g1-supermimic-rf`: 0.904 ± 0.001, 45.8 / 17.0 mm (0.5 h, 5,718 iterations) |
+| **Two G1s holding hands**, seven dances, MLP world model (add `--motion_dir`, a clip joined by `tools/join_hands.py`) | highest hold share, lowest pose error (world frame) | `two-g1-hold-supertrack`: hold share 86.6 ± 5.5 † %, global MPJPE 133.4 ± 13.6 † mm (seeds 6-8, A100 80GB SXM4) | `two-g1-hold-supermimic`: 93.4 ± 1.1 † %, 156.5 ± 12.7 † mm (the same) |
 | **Human-object interaction**, HDMI's 13 tasks (`train_hoi`, add `--task`; two tasks each take [more options](../benchmarks/hdmi_hoi/results.md#configurations)) | most accurate | `hoi-supertrack`: keypoint error 26.8-87.0 mm, mean success 0.9984 on the twelve tasks that can succeed (seeds 6-8, H100 80GB) | `hoi-supermimic`: 67.5-152.1 mm, 0.9977 (the same) |
+
+**†** not final: runs in it reached the cap of 15,000 iterations before the stop rule stopped them.
 
 ## Muscles
 

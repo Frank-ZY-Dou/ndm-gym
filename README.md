@@ -134,13 +134,15 @@ heads. A100 40GB SXM4 GPUs, three seeds each. **Bold**: the best value, where it
 - **Tuning:** SuperTrack had 17 long runs, SuperMimic 18 and RWM 21, four of them with the state it reports. SuperTrack and SuperMimic
   also had 64 and 63 short runs and code engineered for speed ([details](docs/tasks/lafan1.md#rwm-beside-supertrack-and-supermimic)).
 
-**Nine other tasks.** One measure of accuracy each, the position error wherever a task has one, and the training time to a target where
-both algorithms were timed to one. HDMI's tasks show their success instead.
+**Ten other tasks.** One measure of accuracy each, the position error wherever a task has one, and the training time to a target where
+both algorithms were timed to one. HDMI's tasks show their success instead, the dances their hold share.
 
 | <sub>task and measure</sub> | <sub>SuperTrack</sub> | <sub>SuperMimic</sub> |
 |---|---:|---:|
 | [Two G1s, a two-person clip](docs/tasks/two_g1s.md)<br><sub>pose error, mm&nbsp;↓</sub> | **14.1**<br><sub>± 0.2</sub> | 16.0<br><sub>± 0.7</sub> |
 | <sub>minutes to return 0.88&nbsp;↓</sub> | 3.48<br><sub>± 0.49</sub> | **2.70**<br><sub>± 0.27</sub> |
+| [Two G1s holding hands](docs/tasks/g1_partner_dance.md)<br><sub>pose error, world frame, mm&nbsp;↓</sub> | 133.4<br><sub>± 13.6 †</sub> | 156.5<br><sub>± 12.7 †</sub> |
+| <sub>hold share, %&nbsp;↑</sub> | 86.6<br><sub>± 5.5 †</sub> | 93.4<br><sub>± 1.1 †</sub> |
 | [G1 with an object, HDMI's tasks](docs/tasks/hoi.md)<br><sub>keypoint error over 13 tasks, mm&nbsp;↓</sub> | 26.8 to 87.0 | 67.5 to 152.1 |
 | <sub>success on twelve of them&nbsp;↑</sub> | 0.9984 | 0.9977 |
 | [Character with 284 muscles](docs/tasks/muscles.md)<br><sub>pose error, heading frame, mm&nbsp;↓</sub> | 35.1<br><sub>± 0.7</sub> | 38.5<br><sub>± 3.4</sub> |
@@ -165,6 +167,8 @@ both algorithms were timed to one. HDMI's tasks show their success instead.
 - **Measures:** the heading frame removes the root's position and yaw. A target is return 0.88 on the two G1s, 99 % of the doors open, and
   elsewhere a success rate of 0.99 with the object within 10 mm, or the drone within 20 mm. HDMI's error is the range across its tasks, lower
   for SuperTrack on each. The thirteenth task cannot succeed because its clip outlasts the episode.
+- **Hold share:** of the frames in which the reference holds hands, those in which the robots' hands are within 5 cm.
+- **†** not final: runs in it reached the cap of 15,000 iterations before the stop rule stopped them. Values with † have no bold.
 
 [Every task and measure, the configurations behind them, and what the errors mean](docs/leaderboard.md)
 
@@ -212,7 +216,7 @@ Each group name opens its results side by side. Each task name opens its page: d
 
 | | tasks |
 |---|---|
-| **[Humanoids](docs/leaderboard.md#humanoids)** | <a name="lafan1-motion-tracking"></a><a name="training-speed"></a><a name="ndms-beside-steel-the-g1"></a><a name="blinkmimics-options"></a>[LAFAN1 on a G1](docs/tasks/lafan1.md) · <a name="humanoid-motion-tracking-on-mujoco-warp-h1"></a>[LAFAN1 on an H1](docs/tasks/humanoid.md) · <a name="two-g1s-one-two-person-clip"></a>[two G1s](docs/tasks/two_g1s.md) · <a name="human-object-interaction-hdmis-tasks"></a><a name="ndms-as-simulators-hdmis-scenes"></a>[human-object interaction](docs/tasks/hoi.md)<br><sub>Isaac Lab 3 with MuJoCo Warp, Steel, MuJoCo Warp</sub> |
+| **[Humanoids](docs/leaderboard.md#humanoids)** | <a name="lafan1-motion-tracking"></a><a name="training-speed"></a><a name="ndms-beside-steel-the-g1"></a><a name="blinkmimics-options"></a>[LAFAN1 on a G1](docs/tasks/lafan1.md) · <a name="humanoid-motion-tracking-on-mujoco-warp-h1"></a>[LAFAN1 on an H1](docs/tasks/humanoid.md) · <a name="two-g1s-one-two-person-clip"></a>[two G1s](docs/tasks/two_g1s.md) · [two G1s holding hands](docs/tasks/g1_partner_dance.md)<br><a name="human-object-interaction-hdmis-tasks"></a><a name="ndms-as-simulators-hdmis-scenes"></a>[human-object interaction](docs/tasks/hoi.md)<br><sub>Isaac Lab 3 with MuJoCo Warp, Steel, MuJoCo Warp</sub> |
 | **[Muscles](docs/leaderboard.md#muscles)** | <a name="muscle-actuated-character"></a>[a character with 284 muscles](docs/tasks/muscles.md)<br><sub>Newton with MuJoCo Warp</sub> |
 | **[Hands](docs/leaderboard.md#hands)** | <a name="hand-object-tracking"></a>[hand and object](docs/tasks/hand.md) · <a name="adroit-door-tracking"></a>[Adroit Door](docs/tasks/adroit_door.md) · <a name="adroit-pen-hammer-and-relocate-tracking"></a>[Pen, Hammer, Relocate](docs/tasks/adroit_suite.md) · [cube rotation](docs/tasks/wuji_reorientation.md) · <a name="wuji-hand-piano-playing"></a>[piano](docs/tasks/wuji_piano.md)<br><sub>MuJoCo Warp, MuJoCo</sub> |
 | **[Arms](docs/leaderboard.md#arms)** | <a name="manipulation-demonstration-tracking"></a>[robomimic's Lift, Square, Transport](docs/tasks/robomimic.md) · <a name="bimanual-demonstration-tracking"></a>[ALOHA's Transfer Cube and Insertion](docs/tasks/aloha.md)<br><sub>MuJoCo Warp</sub> |
@@ -275,8 +279,9 @@ The library alone (world models, policies, algorithms; no simulator, no training
 
 **December 2026**
 
-- **Tasks:** results on [HDMI's 13 human-object tasks](docs/tasks/hoi.md), a [Unitree H1](docs/tasks/humanoid.md) on 34 LAFAN1 clips, and
-  LAFAN1's [four accurate configurations](docs/tasks/lafan1.md) on fresh seeds.
+- **Tasks:** results on [HDMI's 13 human-object tasks](docs/tasks/hoi.md), [two G1s dancing hand in hand](docs/tasks/g1_partner_dance.md), a
+  [Unitree H1](docs/tasks/humanoid.md) on 34 LAFAN1 clips, and LAFAN1's [four accurate configurations](docs/tasks/lafan1.md) on fresh
+  seeds.
 - **Objects, cloth, soft bodies:** [deformable interaction](docs/nedo.md), [multiphysics contact](docs/libuipc.md) and
   [multi-body contact](docs/multibody_contact.md), the last two with the Transformer beside an MLP.
 - **Speed:** [training on Steel](docs/tasks/lafan1_steel.md) in MuJoCo Warp's place on LAFAN1.
@@ -447,7 +452,7 @@ Data:
 - **LAFAN1 Retargeting Dataset** (LAFAN1 on the G1 and on the H1, and the robots' URDFs that `tools/download_data.sh`
   and `tools/download_h1.sh` fetch):
   [Hugging Face](https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset)
-- **InterHuman** (the two-person clip): H. Liang, W. Zhang, W. Li, J. Yu, L. Xu. *InterGen: Diffusion-Based
+- **InterHuman** (the two-person clips): H. Liang, W. Zhang, W. Li, J. Yu, L. Xu. *InterGen: Diffusion-Based
   Multi-human Motion Generation Under Complex Interactions.* International Journal of Computer Vision 132(9), 2024.
   [DOI](https://doi.org/10.1007/s11263-024-02042-6) · [data](https://github.com/tr3e/InterGen)
 - **SMPL** (the body model of InterHuman's clips, read by `tools/convert_interhuman.py` from the user's licensed copy):
@@ -614,7 +619,7 @@ Simulation and planning:
   [GenoViewPython](https://github.com/orangeduck/GenoViewPython))
 
 Tools:
-- **HoloMotion** (its HoloRetarget retargets InterHuman's clip to two G1s): M. Chen et al. *HoloMotion-1 Technical
+- **HoloMotion** (its HoloRetarget retargets InterHuman's clips to two G1s): M. Chen et al. *HoloMotion-1 Technical
   Report.* arXiv preprint, 2026. [arXiv:2605.15336](https://arxiv.org/abs/2605.15336) ·
   [code](https://github.com/HorizonRobotics/HoloMotion)
 - **HumanoidVerse** and **ProtoMotions** (the H1's servo gains of `train_humanoid --gains tracking`, values only): CMU

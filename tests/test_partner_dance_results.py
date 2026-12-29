@@ -4,10 +4,16 @@ rows and the videos' runs (summarize.py results), on made-up records. CPU only."
 import json
 import math
 import os
+import re
 import shutil
+import subprocess
 
 import pytest
-from test_partner_dance_round import GPU, summarize  # tests/ is on the path
+from test_partner_dance_round import BENCH, GPU, summarize  # tests/ is on the path
+
+from ndm_gym import configs
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def write_result(root, algo: str, version: str, dance: str, seed: int, *, hold=0.9, turn=0.8, grip=0.85, mpjpe=0.06, local=0.02, offset=0.05,
@@ -68,8 +74,9 @@ def test_the_tables(tmp_path):
         "st_neither_2257_s7": {"reason": "broken"},
     })  # fmt: skip
     t = tables(tmp_path)
-    assert list(t) == ["Settings", "Hold share (%)", "Global MPJPE (mm)", "Other measures", "What the grip and the shared state add", "The grip",
-                       "Time per iteration", "Training time to the stop (min)", "Every seed", "Every seed, the grip"]  # fmt: skip
+    assert list(t) == ["Settings", "Hold share (%)", "Global MPJPE (mm)", "Other measures", "What the grip and the shared state add",
+                       "The versions compared", "The grip", "Time per iteration", "Training time to the stop (min)", "Every seed",
+                       "Every seed, the grip"]  # fmt: skip
     hold = t["Hold share (%)"]
     assert hold[0] == "| dance | SuperTrack, neither | SuperTrack, grip and shared state | SuperMimic, neither | SuperMimic, grip and shared state |"
     assert hold[2:5] == ["| 1922 | 90.0 ± 0.0 | 97.0 ± 2.0 | 90.0 ± 0.0 | 90.0 ± 0.0 |",
@@ -110,6 +117,28 @@ def test_each_column_has_its_measure(tmp_path):
          "85.0 / 85.0 / 85.0 | 1.0 / 1.0 / 1.0 | 20.0 / 20.0 / 20.0 | 70.0 / 70.0 / 70.0"),
     ]:  # fmt: skip
         assert t[title][0] == f"| {header} |" and f"| {row} |" in t[title], title
+
+
+def test_the_versions_compared(tmp_path):
+    """Higher or lower: every seed of the one version beyond every seed of the other. One seed that is not, or an equal one, makes a measure
+    level, and level measures are not named. A comparison with a setup at the cap or with a broken run has their marks."""
+    write_results(tmp_path, {
+        **{f"st_state_1995_s{s}": {"hold": 0.95, "mpjpe": 0.05} for s in (6, 7, 8)},
+        **{f"st_grip_1995_s{s}": {"hold": h, "offset": 0.07} for s, h in ((6, 0.95), (7, 0.99), (8, 0.9))},  # seed 8 equals neither's
+        **{f"sm_hold_2255_s{s}": {"turn": 0.7, "local": 0.03, "stop": 15000, "reason": "cap"} for s in (6, 7, 8)},
+        "sm_grip_1995_s7": {"reason": "broken"},  # holds nothing; no other value
+    })  # fmt: skip
+    broken = "no value: pair offset error, global MPJPE, root-relative MPJPE ‡"
+    assert tables(tmp_path)["The versions compared"] == [
+        "| versions | SuperTrack, 1995 | SuperTrack, 2255 | SuperMimic, 1995 | SuperMimic, 2255 |",
+        "|---|---|---|---|---|",
+        "| the shared state alone, against neither | higher: hold share; lower: global MPJPE | level | level | level |",
+        f"| the grip alone, against neither | higher: pair offset error | level | {broken} | level |",
+        "| both, against neither | level | level | level | higher: root-relative MPJPE; lower: in the turn † |",
+        "| both, against the shared state alone | higher: global MPJPE; lower: hold share | level | level | higher: root-relative MPJPE; "
+        "lower: in the turn † |",
+        f"| both, against the grip alone | lower: pair offset error | level | {broken} | higher: root-relative MPJPE; lower: in the turn † |",
+    ]
 
 
 def test_a_seeds_value_is_the_mean_of_its_three_evaluations(tmp_path):
@@ -344,3 +373,203 @@ def test_the_round_has_no_commands_and_no_takes(option, capsys):
     with pytest.raises(SystemExit) as e:
         summarize.main(["round", option])
     assert e.value.code == 2 and f"error: {option} is for the results" in capsys.readouterr().err  # the usage line names it too
+
+
+RESULTS = os.path.join(BENCH, "a100_runs", "results")
+PAGE, REPORT = "docs/tasks/g1_partner_dance.md", "benchmarks/g1_partner_dance/results.md"
+MEAN = re.compile(r"(\d+\.\d ± \d+\.\d)(?: (?:%|mm))?((?: [†‡])*)")
+MARKS = {"†": "**†** not final", "‡": "**‡** a run that broke"}  # a mark, and how a page that has it explains it
+ON_THE_PAGES = {  # words of a row on the pages: the script's table with its mean of the seven, and the measure there
+    "hold share": ("Hold share (%)", None),
+    "global MPJPE": ("Global MPJPE (mm)", None),
+    "pose error, world frame": ("Global MPJPE (mm)", None),
+    "root-relative MPJPE": ("Other measures", "root-relative MPJPE (mm)"),
+    "pair offset error": ("Other measures", "pair offset error (mm)"),
+    "both robots up": ("Other measures", "both stay up (of 63)"),
+}
+
+
+def page(path: str) -> str:
+    """A page as its reader sees it, without bold, small type and line breaks in a cell: "**95.4**<br><sub>± 0.6</sub>" is "95.4 ± 0.6"."""
+    with open(os.path.join(REPO, path), encoding="utf-8") as f:
+        return re.sub(r"<br>|&nbsp;", " ", re.sub(r"\*\*(?![†‡])(?<![†‡]\*\*)|</?sub>", "", f.read()))
+
+
+def cells(line: str) -> list[str]:
+    return [c.strip() for c in line.strip().strip("|").split("|")]
+
+
+def algorithm_rows(path: str) -> list[tuple[str, str, list[str]]]:
+    """(name, version, [SuperTrack's value, SuperMimic's]) of a page's rows about the dances in its tables of the two algorithms: on the
+    task's page all of them, elsewhere the row that links that page and those below it without a link."""
+    out, head, version, ours = [], None, "both", path == PAGE
+    for line in page(path).split("\n"):
+        row = cells(line) if line.startswith("|") else None
+        if row is None or head is None:
+            head = row
+            continue
+        if path != PAGE and "](" in line:
+            ours = PAGE.removeprefix("docs/") in line
+        if head[1:] == ["SuperTrack", "SuperMimic"] and ours and set(line) - set("|-: "):
+            if any(row[1:]):
+                out.append((row[0], version, row[1:]))
+            else:
+                version = "neither" if row[0] == "neither" else "both"
+    return out
+
+
+def of_the_seven(tables: dict[str, str], title: str, measure: str | None, version: str) -> list[str]:
+    """SuperTrack's and SuperMimic's value over the seven dances in one of the script's tables."""
+    head, _, *rows = map(cells, tables[title].split("\n"))
+    (row,) = [r for r in rows if "seven" in r[0] and measure in (None, r[1])]
+    word = {"both": "grip and shared state", "neither": "neither"}[version]
+    return [row[head.index(f"{algo}, {word}")] for algo in ("SuperTrack", "SuperMimic")]
+
+
+def test_the_pages_have_the_scripts_tables():
+    """results.md has every table as summarize.py prints it, the round's too; the task's page the settings and the hold share."""
+    tables = summarize.results_tables(RESULTS)
+    texts = {path: open(os.path.join(REPO, path), encoding="utf-8").read() for path in (PAGE, REPORT)}
+    for title, table in {**tables, "the round": summarize.round_table(os.path.join(BENCH, "a100_runs", "round"))[0]}.items():
+        assert table in texts[REPORT], title
+    assert tables["Settings"] in texts[PAGE] and tables["Hold share (%)"] in texts[PAGE]
+
+
+@pytest.mark.parametrize("path, n", [(PAGE, 10), ("README.md", 2), ("docs/leaderboard.md", 2)])
+def test_the_tables_of_the_two_algorithms_are_the_scripts(path, n):
+    """Each value is the script's for its measure, version and algorithm, with its marks."""
+    tables, rows = summarize.results_tables(RESULTS), algorithm_rows(path)
+    assert len(rows) == n
+    for name, version, got in rows:
+        ((title, measure),) = [v for words, v in ON_THE_PAGES.items() if words in name]
+        assert got == of_the_seven(tables, title, measure, version), (name, version)
+
+
+def test_no_mean_on_the_pages_is_typed_by_hand():
+    """Every mean ± SD about the partner dance on the pages is one of the script's, with its marks."""
+    printed = set(MEAN.findall("\n".join(summarize.results_tables(RESULTS).values())))
+    texts = {REPORT: page(REPORT), PAGE: page(PAGE)}
+    for path in ("README.md", "docs/leaderboard.md", "docs/settings.md", "docs/news.md"):
+        ours = [p for p in re.split(r"\n\s*\n|\n(?=\|)", page(path)) if PAGE.removeprefix("docs/") in p or "two-g1-hold-" in p]
+        assert ours, path
+        texts[path] = "\n".join(ours)
+    for where, text in texts.items():
+        found = set(MEAN.findall(" ".join(text.split())))
+        assert found <= printed, (where, found - printed)
+        assert found or where in ("README.md", "docs/news.md"), where
+
+
+@pytest.mark.parametrize("path", [REPORT, PAGE, "README.md", "docs/leaderboard.md"])
+def test_the_marks_are_explained_where_they_appear(path):
+    text = page(path) if path in (REPORT, PAGE) else " ".join(" ".join(values) for _, _, values in algorithm_rows(path))
+    assert [m for m, words in MARKS.items() if m in text and words not in page(path)] == []
+
+
+def test_a_tables_unit_stands_above_it():
+    """The unit in the script's title of a table, whose header doesn't have it, is in the page's lines directly above the table."""
+    words = {"%": "%", "mm": "mm", "min": "minutes"}
+    texts = [open(os.path.join(REPO, path), encoding="utf-8").read() for path in (PAGE, REPORT)]
+    for title, table in summarize.results_tables(RESULTS).items():
+        unit = re.search(r"\((%|mm|min)\)$", title)
+        for text in texts:
+            if unit and table in text:
+                assert words[unit[1]] in text[: text.index(table)].rstrip().split("\n\n")[-1], title
+
+
+@pytest.mark.parametrize("path", [PAGE, REPORT])
+def test_the_pages_say_what_higher_and_level_mean(path):
+    text = " ".join(page(path).split())
+    assert all(words in text for words in ("every seed of the one", "beyond every seed of the other", "otherwise the two are level"))
+
+
+@pytest.mark.parametrize("path", [PAGE, "README.md", "docs/leaderboard.md"])
+def test_a_marked_value_has_no_bold_and_the_page_says_so(path):
+    """Without the sentence, two marked values whose ranges do not overlap read as level by the page's rule for the bold."""
+    values = " ".join(" ".join(pair) for _, _, pair in algorithm_rows(path))
+    assert "†" not in values or "Values with † have no bold." in " ".join(page(path).split())
+
+
+NUMBER = re.compile(r"(?<![\d.])(\d+\.\d)(?!\d)(?: (?:%|mm))?((?: [†‡])*)")
+
+
+def text_numbers(path: str, start: str, end: str) -> list[str]:
+    """The numbers with one decimal in a page's text from ``start`` to ``end``, in order, each with its marks: "7.0 % †" is "7.0 †"."""
+    text = " ".join(page(path).split())
+    assert text.count(start) == 1, (path, start)
+    text = text[text.index(start) :]
+    return [number + marks for number, marks in NUMBER.findall(text[: text.index(end)])]
+
+
+def without_spread(value: str) -> str:
+    return re.sub(r" ± \d+\.\d", "", value)
+
+
+def test_the_sentences_about_the_seven_dances_have_the_tables_means():
+    """Their numbers, in order, are the script's. Each says "within 15,000 iterations" in place of the marks."""
+    tables, means = summarize.results_tables(RESULTS), {}
+    for title in ("Hold share (%)", "Global MPJPE (mm)"):
+        for version in ("both", "neither"):
+            means[title, version] = [without_spread(value).removesuffix(" †") for value in of_the_seven(tables, title, None, version)]
+    both, neither, *errors = means.values()
+    for path, start, end, want in (
+        (PAGE, "Within 15,000 iterations, the grip", "| goal |", [neither[0], both[0], neither[1], both[1]]),
+        (REPORT, "With the grip and the shared state, within 15,000 iterations", "On single dances", [*both, *neither, *errors[0], *errors[1]]),
+        ("docs/news.md", "With both, the hold share is", "every seed", [*both, *neither]),
+    ):  # fmt: skip
+        assert text_numbers(path, start, end) == want, path
+
+
+def test_in_short_has_the_tables_numbers():
+    """In its order, with their marks: 2255's global MPJPE of SuperMimic, both against neither; the hold share from 2255's first turn on;
+    the lowest seed of SuperTrack on 1922 and on 2255, and the range of the other seeds of the two algorithms there; and the two
+    algorithms' root-relative MPJPE over the seven."""
+    tables = summarize.results_tables(RESULTS)
+    versions, seeds = ({tuple(row[:3]): row[3:] for row in map(cells, tables[title].split("\n"))}
+                       for title in ("What the grip and the shared state add", "Every seed"))  # fmt: skip
+    columns = cells(tables["What the grip and the shared state add"].split("\n")[0])[3:]
+    turn, error = columns.index("in the turn (%)"), columns.index("global MPJPE (mm)")
+    want = [versions["SuperMimic", "2255", version][error] for version in ("both", "neither")]
+    want += [versions[algo, "2255", label][turn] for algo in summarize.NAMES.values() for label in summarize.VERSIONS.values()]
+    held = [sorted(map(float, seeds[algo, "both", dance][1].split(" / "))) for algo in summarize.NAMES.values() for dance in ("1922", "2255")]
+    lowest = [held[0].pop(0), held[1].pop(0)]
+    others = sum(held, [])
+    want += [f"{v:.1f}" for v in (*lowest, min(others), max(others))]
+    want += of_the_seven(tables, "Other measures", "root-relative MPJPE (mm)", "both")
+    assert text_numbers(PAGE, "In short:", "## Clips") == [without_spread(value) for value in want]
+
+
+def test_the_captions_show_the_runs_that_the_script_names():
+    """Each tile's algorithm and seed are those of the first run that ``--takes`` names, in its order, and the tile's two numbers have a †
+    where the run's setup ended at the cap."""
+    runs = [names[0] for names in summarize.takes(RESULTS).values()]
+    text = " ".join(page(PAGE).split())
+    shown = re.findall(r"seed (\d), \d+\.\d %( †)?, \d+\.\d mm( †)?", text)
+    assert [seed for seed, _, _ in shown] == [run[-1] for run in runs]
+    capped = [json.load(open(os.path.join(RESULTS, run, "stop.json")))["reason"] == "cap" for run in runs]
+    assert [marks for _, *marks in shown] == [[" †", " †"] if cap else ["", ""] for cap in capped]
+    dances = re.findall(r"(\d{4}): (SuperTrack|SuperMimic), seed", text)
+    assert dances == [(dance, summarize.NAMES[run[:2]]) for dance, run in zip(summarize.DANCES, runs)]
+
+
+def test_the_configurations_say_what_they_reached():
+    """Each description has its algorithm's hold share and global MPJPE over the seven dances, in ASCII as the file is: a † in words."""
+    tables = summarize.results_tables(RESULTS)
+    for k, name in enumerate(("two-g1-hold-supertrack", "two-g1-hold-supermimic")):
+        text = configs.CONFIGS["train"][name][1]
+        means = [of_the_seven(tables, title, None, "both")[k] for title in ("Hold share (%)", "Global MPJPE (mm)")]
+        assert text.isascii(), name
+        assert [mean for mean, _ in MEAN.findall(text.replace("+-", "±"))] == [m.removesuffix(" †") for m in means], name
+        assert ("within 15,000 iterations" in text) == any("†" in m for m in means), name
+
+
+@pytest.mark.parametrize("path", [PAGE, "benchmarks/g1_partner_dance/README.md"])
+def test_a_shell_reads_the_pages_commands(path):
+    """Every command block parses, and each of its lines is a comment or starts a program: none is the rest of a comment."""
+    with open(os.path.join(REPO, path), encoding="utf-8") as f:
+        blocks = re.findall(r"```bash\n(.*?)```", f.read(), flags=re.S)
+    assert blocks
+    for block in blocks:
+        run = subprocess.run(["bash", "-n"], input=re.sub(r"<(\w+)>", r"\1", block), capture_output=True, text=True)  # <run>: a name to fill in
+        assert run.returncode == 0, run.stderr
+        for line in filter(None, block.replace("\\\n", " ").split("\n")):
+            assert line.startswith(("#", "ndm-train ", "ndm-eval ", "python ", "bash ", "MUJOCO_GL=egl python ")), line

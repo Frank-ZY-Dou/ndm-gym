@@ -1,0 +1,98 @@
+{
+ "run": {
+  "config": "two-g1-supermimic",
+  "options": [
+   "--lr",
+   "2e-4",
+   "--iterations",
+   "15000",
+   "--shared_state"
+  ],
+  "clip": "interhuman_2255.npz",
+  "seed": 8
+ },
+ "group": [
+  "sm_state_2255_s6",
+  "sm_state_2255_s7",
+  "sm_state_2255_s8"
+ ],
+ "stop": 15000,
+ "reason": "cap",
+ "checkpoints": {
+  "1000": {
+   "hold_share": 0.05616666666666667,
+   "mpjpe_g": 1.8284324010213215,
+   "pair_success": 0.3333333333333333
+  },
+  "2000": {
+   "hold_share": 0.2766,
+   "mpjpe_g": 0.6602382659912109,
+   "pair_success": 1.0
+  },
+  "3000": {
+   "hold_share": 0.20963333333333334,
+   "mpjpe_g": 0.4457220534483592,
+   "pair_success": 1.0
+  },
+  "4000": {
+   "hold_share": 0.09400000000000001,
+   "mpjpe_g": 0.3386290868123372,
+   "pair_success": 1.0
+  },
+  "5000": {
+   "hold_share": 0.17556666666666665,
+   "mpjpe_g": 0.33438416322072345,
+   "pair_success": 1.0
+  },
+  "6000": {
+   "hold_share": 0.2414666666666667,
+   "mpjpe_g": 0.2613058735926946,
+   "pair_success": 1.0
+  },
+  "7000": {
+   "hold_share": 0.4186666666666667,
+   "mpjpe_g": 0.1510489135980606,
+   "pair_success": 1.0
+  },
+  "8000": {
+   "hold_share": 0.5699666666666667,
+   "mpjpe_g": 0.1409111569325129,
+   "pair_success": 1.0
+  },
+  "9000": {
+   "hold_share": 0.9405333333333333,
+   "mpjpe_g": 0.12137061605850856,
+   "pair_success": 1.0
+  },
+  "10000": {
+   "hold_share": 0.9632666666666667,
+   "mpjpe_g": 0.11476093033949535,
+   "pair_success": 1.0
+  },
+  "11000": {
+   "hold_share": 0.9611000000000001,
+   "mpjpe_g": 0.12188627322514851,
+   "pair_success": 1.0
+  },
+  "12000": {
+   "hold_share": 0.8941333333333333,
+   "mpjpe_g": 0.10941961407661438,
+   "pair_success": 1.0
+  },
+  "13000": {
+   "hold_share": 0.9535333333333332,
+   "mpjpe_g": 0.09863549967606862,
+   "pair_success": 1.0
+  },
+  "14000": {
+   "hold_share": 0.8952,
+   "mpjpe_g": 0.1006364847222964,
+   "pair_success": 1.0
+  },
+  "15000": {
+   "hold_share": 0.9038333333333334,
+   "mpjpe_g": 0.0900804524620374,
+   "pair_success": 1.0
+  }
+ }
+}

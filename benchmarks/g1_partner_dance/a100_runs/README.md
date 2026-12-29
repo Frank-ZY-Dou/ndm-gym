@@ -1,5 +1,7 @@
 # Partner dancing with a hand hold: the A100 runs
 
+## The tuning round
+
 `round/` holds the tuning round's 20 runs ([results](../results.md#the-tuning-round)): each algorithm's five candidates
 on the joined clips 1995 and 2255 with seed 5, one folder per run, named
 `{st|sm}_{base|<option>-<value>}_{1995|2255}_s5`. Each run is `benchmarks/g1_partner_dance/run.sh`, then `stop_rule.py`
@@ -30,3 +32,26 @@ No logs, no checkpoints.
 - **Restarts:** seven runs were stopped by the cluster (a preemption) during their training and started over in a new
   folder, as the rules say. One was stopped after its training and its checkpoints' evaluations, before its records, and
   its group step ran again.
+
+## The results
+
+`results/` holds the results' 108 runs ([results](../results.md)): each algorithm's task configuration and the path of
+Two G1s on the seven clips, and the shared state and the grip each alone on 1995 and 2255, with seeds 6, 7 and 8. One folder
+per run, named `{st|sm}_{hold|neither|state|grip}_{clip}_s{seed}`: `hold` is the task's configuration (the grip and the
+shared state), `neither` the path of Two G1s. Each run is `benchmarks/g1_partner_dance/run.sh`, then `stop_rule.py` on the three
+seeds of its setup as one group. The records are the round's three. `train.json` has two more values: `ms_per_iteration`,
+the median over the training log's 50-iteration intervals after the first 1,000 iterations, and `diverged`, the training's
+episodes that ended because the physics of their env diverged ([README](../README.md#rules), "A departure from that
+rule"): 0 in all 108.
+
+- **GPU:** NVIDIA A100-SXM4-80GB, all 108 runs; each run alone on its GPU.
+- **Software:** Python 3.12.14, PyTorch 2.11.0 (CUDA 12.6 build), warp-lang 1.17.0 (CUDA 12 build), MuJoCo and
+  MuJoCo-Warp 3.15.0, Isaac Lab 41.0.0 (its `isaaclab` package), Newton 1.8.0.dev0.
+- **Code:** f421a69 (tree 60b0f5e1), the commit of the two repairs that the same rule of the README describes, on main at
+  d601780: one copy of its tree ran all 108 and their evaluations. Not used: the runs made before the repairs, and the repairs' tests on
+  1922 with seeds 17 to 24, made on the same tree before its commit to see whether a training ends: 14 ran to 15,000
+  iterations, 12 were cut short, none by an error.
+- **Clock:** as the round's.
+- **Restarts:** the cluster stopped 16 runs during their training (a preemption), 21 times in all, and each started over
+  in a new folder, as the rules say. It stopped 5 after it, 7 times in all, and only their missing evaluations were made.
+  No run broke.
