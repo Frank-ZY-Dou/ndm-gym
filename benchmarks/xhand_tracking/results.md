@@ -927,7 +927,7 @@ the rollout of an arms-and-hands SuperMimic policy on SPIDER's physics-optimised
 which the fingers stay out of the teapot: the hands' prior
 ([`build_g1_wholebody_clip.py`](../../tools/build_g1_wholebody_clip.py)).
 
-**The task** (`g1_inspire_walk_tea_lift`). SPIDER's teapot weighs 2.2 kg (its mesh at water's density), more than the
+**The task** (`g1_inspire_walk_tea`). SPIDER's teapot weighs 2.2 kg (its mesh at water's density), more than the
 Inspire fingers' motors (5 N m) and the G1's wrists hold at arm's length, and with HDMI's terminations (0.5 m of object
 error, 1.2 rad of torso tilt) and its object kernel (0.5 m) a policy could leave the teapot on the table and lean over it:
 trained so, every recorded episode kept the teapot 15 cm below the reference's lift with the pelvis tilted 23° and the waist
@@ -966,12 +966,12 @@ The body stays upright as the reference's and the teapot is lifted, 7-10 cm shor
 python -m ndm_gym.train_hand --config hand-supermimic-fast --iterations 12000 --clip data/g1_hands/walk_tea_mjwp/0 --seed 0 --log_dir logs/g1_prior
 python -m ndm_gym.evaluate_hand --ckpt logs/g1_prior/last.pt --out logs/g1_prior/evaluation
 python tools/build_g1_wholebody_clip.py --task data/g1_hands/walk_tea_mjwp --rollout logs/g1_prior/evaluation/rollout.npz \
-       --name g1_inspire_walk_tea_lift --out data/g1_hands/wholebody_lift
-python tools/g1_wholebody_usd.py data/g1_hands/wholebody_lift data/hdmi/g1_inspire/g1_inspire_walk_tea_lift
-cp data/g1_hands/wholebody_lift/g1_inspire_walk_tea_lift.{npz,json} data/hdmi/clips/
+       --name g1_inspire_walk_tea --out data/g1_hands/wholebody_lift
+python tools/g1_wholebody_usd.py data/g1_hands/wholebody_lift data/hdmi/g1_inspire/g1_inspire_walk_tea
+cp data/g1_hands/wholebody_lift/g1_inspire_walk_tea.{npz,json} data/hdmi/clips/
 # the two stages
 FINGERS='.*_(thumb|index|middle|ring|pinky)_.*_joint'
-SM="--task g1_inspire_walk_tea_lift --algo supermimic --lr 4e-4 --action_noise 0.3 --gamma 0.995 --max_hours 3"
+SM="--task g1_inspire_walk_tea --algo supermimic --lr 4e-4 --action_noise 0.3 --gamma 0.995 --max_hours 3"
 python -m ndm_gym.train_hoi $SM --seed 0 --pi_fixed_joints "$FINGERS" --log_dir logs/wb/body_s0
 python -m ndm_gym.train_hoi $SM --seed 0 --init logs/wb/body_s0/last.pt --init_zero_joints "$FINGERS" --log_dir logs/wb/whole_s0
 ```
