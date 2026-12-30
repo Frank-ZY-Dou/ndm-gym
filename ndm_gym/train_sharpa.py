@@ -42,6 +42,18 @@ LOG_COLUMNS = ("iteration", "wall_h", "sim_steps", "wm_loss", "pi_loss", "v_loss
 INT_COLUMNS = ("iteration", "sim_steps")  # written whole: a count of 82,051,072 is not 8.20511e+07
 
 
+def check_resume(ck: dict, args) -> None:
+    """Refuse to resume from the checkpoint ``ck`` with ``args`` when its sim_steps predate counting every warmup (how many
+    warmups it left out is unknown if it was resumed before), or when an option of RESUME_MATCH differs."""
+    if not ck.get("sim_steps_with_warmup", False):
+        raise ValueError("--resume: the checkpoint predates counting every warmup in sim_steps, which cannot be recovered "
+                         "if it was resumed before; start a new run")  # fmt: skip
+    for k in RESUME_MATCH:
+        ran = ck["args"][k] if k in ck["args"] else RESUME_ADDED[k]
+        if ran != getattr(args, k):
+            raise ValueError(f"--resume: --{k} must match the checkpoint's run ({ran!r})")
+
+
 def log_line(row) -> str:
     """A train_log.csv row: the counts as integers, the rest to six significant digits."""
     return ",".join(f"{int(x):d}" if k in INT_COLUMNS else f"{x:.6g}" for k, x in zip(LOG_COLUMNS, row, strict=True))
@@ -204,13 +216,7 @@ def main(argv: list[str] | None = None):
     log_path, header = os.path.join(args.log_dir, "train_log.csv"), ",".join(LOG_COLUMNS)
     resume_ck = torch.load(args.resume, map_location=dev, weights_only=False) if args.resume else None
     if resume_ck is not None:
-        if not resume_ck.get("sim_steps_with_warmup", False):
-            raise ValueError("--resume: the checkpoint predates counting every warmup in sim_steps, which cannot be recovered "
-                             "if it was resumed before; start a new run")  # fmt: skip
-        for k in RESUME_MATCH:
-            ran = resume_ck["args"][k] if k in resume_ck["args"] else RESUME_ADDED[k]
-            if ran != getattr(args, k):
-                raise ValueError(f"--resume: --{k} must match the checkpoint's run ({ran!r})")
+        check_resume(resume_ck, args)
     if os.path.exists(log_path):
         if resume_ck is None:
             raise ValueError(f"{log_path} exists: continue that run with --resume (its last.pt) or use another --log_dir")

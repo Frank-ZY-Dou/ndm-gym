@@ -457,6 +457,19 @@ def test_interaction_count_across_resume(tmp_path, monkeypatch):
         train_sharpa.main([*base, "--iterations", "6", "--resume", str(tmp_path / "old.pt")])
 
 
+def test_resume_refuses_older_checkpoints():
+    """On the CPU: a checkpoint whose sim_steps predate counting every warmup is refused, and so is one of another run."""
+    from ndm_gym.train_sharpa import check_resume
+
+    args = parse_args(["--tool", "claw_hammer", "--task", "swing_down"])
+    ck = {"sim_steps_with_warmup": True, "args": vars(args)}
+    check_resume(ck, args)
+    with pytest.raises(ValueError, match="predates counting every warmup"):
+        check_resume({"args": vars(args)}, args)
+    with pytest.raises(ValueError, match="--task must match"):
+        check_resume(ck, parse_args(["--tool", "claw_hammer", "--task", "swing_side"]))
+
+
 def test_log_line_keeps_counts_whole():
     """train_log.csv writes the iteration and sim_steps whole, at the scale of a 40,000-iteration run of 2,048 worlds."""
     from ndm_gym.train_sharpa import LOG_COLUMNS, log_line
