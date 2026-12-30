@@ -186,7 +186,9 @@ class HDMIBody:
     the feet's prims for the contact sensor, relative to the robot's prim (None: from ``link_root``). ``link_root``: where a
     USD that nests its links along the kinematic tree (the MJCF importer's) keeps the root link, relative to the robot's
     prim; None for a USD with every link directly under the robot (HDMI's). HDMI's G1 is ``G1_BODY``; a robot with more
-    joints (the G1 with dexterous hands) has its own."""
+    joints (the G1 with dexterous hands) has its own. ``action_filters`` maps joint names in the same way to a factor in (0, 1]
+    on HDMI's action filter constant (1 when none matches): a factor of 0.15 on the 200 Hz filter keeps the joint's targets
+    below about 5 Hz, 0.075 below about 2.5 Hz; a filtered joint's filter starts an episode at the reference's action instead of at 0."""
 
     joint_names: tuple[str, ...]
     num_actions: int
@@ -200,8 +202,11 @@ class HDMIBody:
     default_joint_pos: tuple[tuple[str, float], ...]
     feet_prims: str | None
     link_root: str | None = None
+    action_filters: tuple[tuple[str, float], ...] = ()
 
     def __post_init__(self):
+        if not all(0 < f <= 1 for _, f in self.action_filters):
+            raise ValueError(f"action filter factors must be in (0, 1], got {self.action_filters}")
         if not 0 < self.num_actions <= len(self.joint_names):
             raise ValueError("between one and all joints actuated")
         if sorted(self.state_joint_names) != sorted(self.joint_names):
@@ -237,6 +242,11 @@ class HDMIBody:
 
     def action_scale(self, joint: str) -> float:
         return _lookup(self.action_scales, joint)
+
+    def action_filter(self) -> list[float] | None:
+        """Each tracking joint's factor on the action filter constant; None when no joint has one."""
+        factors = [next((v for p, v in self.action_filters if re.fullmatch(p, n)), 1.0) for n in self.tracking_joint_names]
+        return factors if any(f != 1.0 for f in factors) else None
 
     def link_prim(self, link: str) -> str:
         """The link's prim relative to the robot's prim."""
@@ -512,6 +522,8 @@ G1_INSPIRE_BODY = dataclasses.replace(
     mjcf=os.path.join(G1_INSPIRE_DIR, "robot.xml"),
     feet_prims=None,
     link_root="Geometry",
+    # the arms' and fingers' targets below about 2.5 Hz: without it a policy's corrections shake the hands
+    action_filters=((".*_(shoulder|elbow|wrist|thumb|index|middle|ring|pinky)_.*joint", 0.075),),
     motors=G1_BODY.motors + ((".*_(thumb|index|middle|ring|pinky)_.*_joint", INSPIRE_FINGER_MOTOR),),
     action_scales=G1_BODY.action_scales + ((f"{_SIDE}wrist_(roll|pitch|yaw)_joint", 0.44), (".*_(thumb|index|middle|ring|pinky)_.*_joint", 0.5)),
 )
@@ -527,9 +539,13 @@ def walk_tea(name: str, source: str, clip_len: int, contact_target_offsets: tupl
     one (SPIDER's model, at water's density, is 2.2 kg: more than the Inspire fingers' and the G1's wrists' motors hold at
     arm's length), and the terminations, the object's kernel and the torso's orientation term make lifting it to the
     reference's height, upright, count: with HDMI's (0.5 m of object error, 1.2 rad of torso tilt, a 0.5 m kernel) a policy
-    leaned over the table with the teapot on it."""
+    leaned over the table with the teapot on it. The joint-velocity term also reads the wrists and fingers (HDMI's reads
+    the waist, the legs, the shoulders and the elbows), and the action rate costs five times HDMI's."""
     rewards = reward_table(add={"tracking": {
         **HAND_TRACKING, "tracking_torso_ori": term("keypoint_ori_tracking_product", 1.0, body_names=("torso_link",), sigma=0.3)}})
+    rewards["tracking"]["joint_vel_tracking_product"] = term(
+        "joint_vel_tracking_product", 1.0, joint_names=TRACKED_JOINTS + (".*_wrist_.*_joint",) + INSPIRE_FINGERS, sigma=1.0)
+    rewards["loco"]["action_rate_l2"] = term("action_rate_l2", 0.5)
     rewards["object_tracking"]["object_pos_tracking"] = term("object_pos_tracking", 1.0, sigma=0.1)
     return HDMITaskCfg(
         name=name, hdmi_name="", data_path=f"tools/build_g1_wholebody_clip.py: LAFAN1 walk1_subject1, then GigaHands p36-tea ({source})",

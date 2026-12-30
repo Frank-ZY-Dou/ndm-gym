@@ -72,7 +72,7 @@ from newton import BodyFlags, GeoType, ModelFlags, ShapeFlags, eval_fk
 from ...core.rotations import mat_to_quat, quat_to_mat
 from ...robots.g1 import kd, kp
 from ...state import OBJ_DIM, flatten_object, state_dim
-from ...tasks.hdmi import DECIMATION, FUTURE_STEPS, PHYSICS_DT, HDMIClip, HDMIInput, HDMIState, action_pipeline, reference_window
+from ...tasks.hdmi import DECIMATION, FUTURE_STEPS, PHYSICS_DT, HDMIClip, HDMIInput, HDMIState, action_pipeline, filter_start, reference_window
 from ...tasks.hdmi_tasks import HDMIBody, HDMITaskCfg
 from .isaaclab_mjwarp import after_replay, before_replay, capture_step, flatten_states, lazy_now, on_capture_stream
 from .reset_stats import FailureResets
@@ -508,6 +508,8 @@ class HDMISim:
             raise ValueError(f"{cfg.object_asset} must have exactly the joint {cfg.object_joint}, has {list(self.obj.joint_names)}")
         self.q0 = self.robot.data.default_joint_pos.torch[0].clone()  # robot order
         self.scale = torch.tensor([body.action_scale(n) for n in body.tracking_joint_names], device=dev)
+        factors = body.action_filter()  # per-joint factors on the action filter constant; None: HDMI's one constant
+        self.filter = None if factors is None else torch.tensor(factors, device=dev)
         lim = self.robot.data.joint_pos_limits.torch[0]  # (J, 2) robot order
         self.joint_limits = lim[self.j_hdmi].clone()  # HDMI order, for HDMITask
         mid, half = lim.mean(-1), 0.5 * (lim[:, 1] - lim[:, 0])
@@ -827,7 +829,10 @@ class HDMISim:
         self.delay[env_ids] = torch.randint(2, 7, (n,), device=dev)
         self.alpha[env_ids] = torch.empty(n, 1, device=dev).uniform_(0.8, 1.0)
         self.action_buf.index_fill_(0, env_ids, 0.0)  # index_fill_: a scalar assignment by index copies it to the device and syncs
-        self.a_filt.index_fill_(0, env_ids, 0.0)
+        if self.filter is None:
+            self.a_filt.index_fill_(0, env_ids, 0.0)
+        else:
+            self.a_filt[env_ids] = filter_start(self.filter, (c.joint_pos[s] - self.q0[self.j_act]) / self.scale)
         if self.hinged:
             rz = self.cfg.randomization
             self.hinge_f[env_ids] = torch.empty(n, device=dev).uniform_(*rz.hinge_friction_range)
@@ -893,7 +898,10 @@ class HDMISim:
         self.delay.copy_(torch.where(mask, torch.randint(2, 7, (N,), device=dev), self.delay))
         self.alpha.copy_(torch.where(m1, torch.empty(N, 1, device=dev).uniform_(0.8, 1.0), self.alpha))
         self.action_buf.masked_fill_(mask.view(-1, 1, 1), 0.0)
-        self.a_filt.masked_fill_(m1, 0.0)
+        if self.filter is None:
+            self.a_filt.masked_fill_(m1, 0.0)
+        else:
+            self.a_filt.copy_(torch.where(m1, filter_start(self.filter, (c.joint_pos[s] - self.q0[self.j_act]) / self.scale), self.a_filt))
         if self.hinged:
             rz = self.cfg.randomization
             self.hinge_f.copy_(torch.where(mask, torch.empty(N, device=dev).uniform_(*rz.hinge_friction_range), self.hinge_f))
@@ -954,7 +962,8 @@ class HDMISim:
         filtered action, frame counter and episode step are returned, not stored."""
         N = self.N
         t_prev = self.t.clone()
-        a_sub, buf, filt = action_pipeline(action, self.action_buf, self.a_filt, self.delay, self.alpha)
+        alpha = self.alpha if self.filter is None else self.alpha * self.filter
+        a_sub, buf, filt = action_pipeline(action, self.action_buf, self.a_filt, self.delay, alpha)
         # the four substeps' PD targets at once (DECIMATION, N, J): element by element the additions of one at a time
         base = self.q0.expand(N, -1) + self.offset
         targets = base.expand(DECIMATION, N, -1).index_add(2, self.j_act, (self.scale * a_sub).transpose(0, 1))

@@ -38,8 +38,8 @@ from ..policies.hoi_policy import HOIPolicy
 from ..sim.rigid.hdmi_sim import ndm_constants
 from ..state import unflatten_object, unflatten_state
 from ..tasks.hdmi import (DECIMATION, EPISODIC_CONTACT_NOISE, FUTURE_STEPS, NOISE_ANG_VEL, NOISE_GRAVITY, NOISE_JOINT_POS, PRIV_HISTORY,
-                          HDMITask, action_pipeline, contact_error, contact_reward, full_tracking_score, heading_pos, lost_contact_margin,
-                          penalty_terms, relative_rot, reward_selection, rot_angle)  # fmt: skip
+                          HDMITask, action_pipeline, contact_error, contact_reward, filter_start, full_tracking_score, heading_pos,
+                          lost_contact_margin, penalty_terms, relative_rot, reward_selection, rot_angle)  # fmt: skip
 from ..worldmodels.hoi import ContextLayout, HOIWorldModel, rigidformer_args
 from .blinkmimic import policy_average
 from .common import (adam_kwargs, check_smoothness_args, clip_rollout_output_grads, decay_rollout_grads, ema_step, gated_step, set_requires_grad,
@@ -233,6 +233,7 @@ class HOIAgent:
         self.imag = HOIImagination(env.cfg, env.clip, consts, env.hinge_frames() if env.hinged else None, self.layout, dev)
         self.clip, self.L, self.hinged = env.clip, env.L, env.hinged
         self.q0_act, self.scale = env.q0[env.j_act].clone(), env.scale.clone()  # HDMI's action order
+        self.filter = None if env.filter is None else env.filter.clone()  # HDMIBody.action_filters
         self.kp_com_b, self.obj_scale = env.kp_com_b.clone(), env.obj_scale.clone()  # per env, fixed for the run
         self.obj = (lambda x: (x[..., :1], x[..., 1:2])) if env.hinged else unflatten_object  # noqa: E731
         # updates skipped for a non-finite gradient; --no_sync: counted on the device, as are the policy updates whose 2B
@@ -444,6 +445,8 @@ class HOIAgent:
         vf = v1.float()
         u1 = g("u", r1)
         afilt = u1[:, -1] * vf.unsqueeze(-1)
+        if self.filter is not None:  # an episode's first step: as the simulator's reset starts the filter
+            afilt = torch.where(v1.unsqueeze(-1), afilt, filter_start(self.filter, self.base_action(t)))
         keep = lambda x, y: torch.where(v1.view(-1, *([1] * (x.dim() - 1))), x, y)  # noqa: E731  the previous row inside the episode
         S_prev = tuple(keep(x, y) for x, y in zip(unflatten_state(g("s", r1)), S))
         So_prev = tuple(keep(x, y) for x, y in zip(self.obj(g("o", r1)), So))
@@ -547,7 +550,7 @@ class HOIAgent:
             a = a + tap
         if self.imag_noise:
             a = a + self.imag_noise * torch.randn_like(a)
-        u, abuf, afilt = action_pipeline(a, abuf, afilt, delay, alpha)
+        u, abuf, afilt = action_pipeline(a, abuf, afilt, delay, alpha if self.filter is None else alpha * self.filter)
         S, So, (fe, ff) = self.wm.step(S, So, u, ctx)
         if self.bptt_decay != 1.0:  # --bptt_decay (LAFAN1's): a loss d steps after an action reaches it with weight lam^d
             S, So = decay_rollout_grads(S, self.bptt_decay), decay_rollout_grads(So, self.bptt_decay)

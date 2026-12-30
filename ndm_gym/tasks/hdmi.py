@@ -156,7 +156,7 @@ def action_pipeline(action: torch.Tensor, action_buf: torch.Tensor, a_filt: torc
                     alpha: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:  # fmt: skip
     """HDMI's action delay and filter over one control step (§3.1). ``action`` (N, 23) enters the buffer (N, 23, 3) of raw
     actions; at physics substep i the action delayed by ``delay`` (N,) substeps drives ã <- ã + alpha (a_used - ã),
-    ``alpha`` (N, 1). Returns the filtered action after each substep (N, 4, 23) and the buffer and ã after the step.
+    ``alpha`` (N, 1), or per joint (N, 23). Returns the filtered action after each substep (N, 4, 23) and the buffer and ã after the step.
     It does not depend on the physics, so imagination reproduces the simulator's PD targets exactly."""
     buf = torch.cat((action.unsqueeze(-1), action_buf[..., :-1]), -1)
     envs = torch.arange(action.shape[0], device=action.device)
@@ -166,6 +166,12 @@ def action_pipeline(action: torch.Tensor, action_buf: torch.Tensor, a_filt: torc
         a_filt = a_filt + alpha * (buf[envs, :, idx] - a_filt)  # a_used = a_{k - idx}: a pure delay of d substeps
         out.append(a_filt)
     return torch.stack(out, 1), buf, a_filt
+
+
+def filter_start(factors: torch.Tensor | None, base: torch.Tensor) -> torch.Tensor:
+    """The filtered action an episode starts from: 0 as in HDMI, and the reference's action ``base`` (N, 23) on the joints
+    that ``HDMIBody.action_filters`` slows down (their targets would otherwise pass through the default pose)."""
+    return torch.zeros_like(base) if factors is None else torch.where(factors < 1, base, 0.0)
 
 
 def reference_window(clip: HDMIClip, t: torch.Tensor, steps: torch.Tensor | None = None) -> HDMIRef:

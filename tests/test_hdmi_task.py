@@ -4,6 +4,7 @@ reference and observation timing, the observation layout, gradients, and inputs 
 
 import dataclasses
 import math
+import re
 
 import pytest
 import torch
@@ -748,6 +749,29 @@ def test_action_pipeline():
         torch.testing.assert_close(sub1[:, i], ref_buf[envs, :, lag])  # x + (y - x) rounds, so up to float precision
     sub.sum().backward()
     assert a.grad is not None and a.grad.abs().sum() > 0
+
+
+def test_action_filters():
+    """HDMIBody.action_filters: none by default (HDMI's one constant); a slowed joint's filtered action follows the slower
+    constant and starts an episode at the reference's action, the other joints' stay HDMI's."""
+    assert hdmi_tasks.G1_BODY.action_filter() is None
+    body = dataclasses.replace(hdmi_tasks.G1_BODY, action_filters=((".*_elbow_joint", 0.15),))
+    factors, N = torch.tensor(body.action_filter()), 8
+    slow = torch.tensor(["elbow" in n for n in body.tracking_joint_names])
+    assert slow.any() and torch.equal(factors < 1, slow)
+    with pytest.raises(ValueError):
+        dataclasses.replace(hdmi_tasks.G1_BODY, action_filters=((".*", 0.0),))
+    hands = hdmi_tasks.G1_INSPIRE_BODY  # the arms and the fingers, not the legs or the waist
+    assert [n for n, f in zip(hands.tracking_joint_names, hands.action_filter()) if f == 1.0] == [
+        n for n in hands.tracking_joint_names if re.search("hip|knee|ankle|waist", n)]
+    a, base, buf = torch.randn(N, len(factors)), torch.randn(N, len(factors)), torch.zeros(N, len(factors), 3)
+    start = hdmi.filter_start(factors, base)
+    assert torch.equal(start[:, slow], base[:, slow]) and not start[:, ~slow].any() and not hdmi.filter_start(None, base).any()
+    delay, alpha = torch.zeros(N, dtype=torch.long), torch.full((N, 1), 0.9)
+    sub, _, _ = hdmi.action_pipeline(a, buf, start, delay, alpha * factors)
+    hdmis, _, _ = hdmi.action_pipeline(a, buf, start, delay, alpha)
+    assert torch.equal(sub[..., ~slow], hdmis[..., ~slow])
+    torch.testing.assert_close(sub[:, -1, slow], a[:, slow] + (start - a)[:, slow] * (1 - 0.9 * 0.15) ** DECIMATION)
 
 
 def test_g1_body():
