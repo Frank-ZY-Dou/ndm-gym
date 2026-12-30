@@ -10,7 +10,7 @@ Modes:
   env      PairedTrackingSim.step (rewards, terminations, paired resets): the environment the policies are trained in,
            driven by the reference setpoints plus noise;
   ndm      the tracking world model's step (AccelWorldModel or IncrementWorldModel, built from the training arguments
-           --wm_args, e.g. the final SuperTrack configurations' MLP or RigidFormer, or from a training checkpoint
+           --wm_args, for a named configuration --wm_args="--config two-g1-supertrack", or from a training checkpoint
            --wm_ckpt with its weights) fed back on itself for both robots of every env (an open-loop rollout, as a
            simulator), torch.compile (--compile) under bf16 autocast (--amp bf16), as in training; its speed does not
            depend on the weights. It starts from both robots' frame-0 reference states, tiled to N envs. As speed_hoi.py:
@@ -71,7 +71,8 @@ def parse_args():
                    "clock)")
     p.add_argument("--repeats", type=int, default=3, help="timed runs; the median is reported")
     p.add_argument("--wm_args", type=str, default=None,
-                   help="ndm: the training arguments that build the world model (default --algo supertrack); not with --wm_ckpt")
+                   help="ndm: ndm_gym.train's arguments that build the world model, e.g. '--config two-g1-supertrack' (default --algo supertrack); "
+                   "not with --wm_ckpt")
     p.add_argument("--wm_ckpt", type=str, default=None, help="ndm: a training checkpoint whose arguments build the world model and whose weights it loads")
     p.add_argument("--compile", type=str, default="reduce-overhead", choices=["none", "default", "reduce-overhead"], help="ndm: torch.compile mode")
     p.add_argument("--inference_copy", type=str, default="none", choices=["none", "amp", "bf16"],
@@ -126,7 +127,8 @@ def build_world_model(args, dev: str):
     """The world model that --mode ndm times, on ``dev``: from a training checkpoint's arguments and weights (--wm_ckpt),
     or untrained from training arguments (--wm_args). Returns the model, its arguments and the source's description. A
     run with --shared_state is refused (ValueError), here and in replay_engine.py, which takes its model from this function."""
-    from ndm_gym.algos import ALGOS
+    from ndm_gym import configs
+    from ndm_gym.algos import ALGOS, blinkmimic, xmimic
     from ndm_gym.train import add_speed_args, add_train_args
 
     if args.wm_ckpt:  # the run's arguments and its world model's weights
@@ -135,12 +137,16 @@ def build_world_model(args, dev: str):
         wm = ALGOS[ta.algo].world_model_cls(ck["args"]).to(dev)
         wm.load_state_dict(ck["wm"])
         source = f"ckpt {args.wm_ckpt} (iteration {ck.get('iteration')})"
-    else:
+    else:  # the options that ndm_gym.train.parse_args knows, a configuration's name and BlinkMimic's preset expanded as there
         tp = argparse.ArgumentParser()
         add_train_args(tp)
         add_speed_args(tp)
+        blinkmimic.add_blinkmimic_args(tp)  # --wm_structured: SuperMimic's semi-implicit model
+        xmimic.add_xmimic_args(tp)
+        configs.add_config_arg(tp)
         wm_args = args.wm_args if args.wm_args is not None else "--algo supertrack"
-        ta = tp.parse_args(shlex.split(wm_args))
+        ta = tp.parse_args(blinkmimic.expand_preset(configs.expand(shlex.split(wm_args), "train")))
+        blinkmimic.check_args(ta)  # --wm_structured is refused where it would build another model
         wm = ALGOS[ta.algo].world_model_cls(vars(ta)).to(dev)
         source = f"wm_args {wm_args}"
     if getattr(ta, "shared_state", False):  # the pair world model joins rows j and j + n/2: an env's two robots, which repeated rows are not

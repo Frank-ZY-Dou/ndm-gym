@@ -110,8 +110,24 @@ the objects takes 2.4 to 7.9 times as long, an iteration of policy training 1.4 
 | Robot hand and apple | 0.63 / 1.12 M | 8.7 / 1.8 ms |
 | Cloth on a rigid bunny | 0.63 / 1.27 M | 11.3 / 4.7 ms |
 
-As a simulator, 4,096 worlds, million robot-steps per second. One A100: two G1s 1.88 / 8.42 (SuperTrack, earlier networks of 0.88 / 8.75 M
-parameters). One H100: a human-object scene 2.30 / 16.28 (SuperTrack).
+### As a simulator
+
+Million robot-steps per second, with 4,096 worlds on one A100 40GB SXM4
+([details](../benchmarks/ndm_speed/results.md#both-algorithms-beside-the-simulator)). The simulator is Isaac Lab with MuJoCo Warp.
+
+| <sub>scene</sub> | <sub>Transformer</sub> | <sub>MLP</sub> | <sub>simulator</sub> |
+|---|---:|---:|---:|
+| Two G1s, SuperTrack | 5.09 | 22.95 | 0.308 |
+| Two G1s, SuperMimic | 5.08 | 22.12 | 0.308 |
+| G1 and a suitcase, SuperTrack | 1.44 | 6.67 | 0.226 |
+| G1 and a suitcase, SuperMimic | 1.43 | 6.77 | 0.226 |
+| G1 and a door, SuperTrack | 1.44 | 6.97 | 0.286 |
+| G1 and a door, SuperMimic | 1.44 | 6.96 | 0.286 |
+| G1 and a stair, SuperTrack | 1.44 | 6.65 | 0.228 |
+| G1 and a stair, SuperMimic | 1.43 | 6.75 | 0.228 |
+
+The Transformer makes 5.0 to 16.5 times as many steps as the simulator, the MLP 24.3 to 74.5 times. The MLP is 4.4 to 4.8 times as fast as
+the Transformer.
 
 ## Does the gain grow with the number of bodies?
 

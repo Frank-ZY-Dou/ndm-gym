@@ -86,10 +86,11 @@ What the Transformer configurations carry beyond [their starting point](#the-tra
 
 One policy for the 40 clips, with the simulator, the data and the scoring of the other sections. RWM is the Robotic World
 Model ([Li et al., 2025](https://arxiv.org/abs/2501.10100)). It runs its authors' code,
-[leggedrobotics/rsl_rl_rwm](https://github.com/leggedrobotics/rsl_rl_rwm/tree/5d9688892099b10b30a2860e2179d5b74f867a8a) v2.0,
-unmodified; this library adds the task through that code's own extension points. Each run on one A100 40GB SXM4; mean ± sd
-over the seeds, 12-14 for SuperTrack and SuperMimic (the MLP configurations of the section above) and 6-8 for RWM. **Bold**:
-the best value, where its range (mean ± standard deviation) overlaps no other.
+[leggedrobotics/rsl_rl_rwm](https://github.com/leggedrobotics/rsl_rl_rwm/tree/5d9688892099b10b30a2860e2179d5b74f867a8a) at
+commit `5d9688892` of 7 December 2026, unmodified; this library adds the task through that code's own extension points. The tag
+`rwm-v2.0` has moved to a newer commit since. Each run on one A100 40GB SXM4; mean ± sd over the seeds, 12-14 for SuperTrack
+and SuperMimic (the MLP configurations of the section above) and 6-8 for RWM. **Bold**: the best value, where its range
+(mean ± standard deviation) overlaps no other.
 
 | | SuperTrack | SuperMimic | RWM | RWM, trained on |
 |---|---|---|---|---|

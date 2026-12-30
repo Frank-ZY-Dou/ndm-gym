@@ -300,15 +300,15 @@ CONFIGS = {
                              "one demonstration of ACT's simulated ALOHA tasks (add --task aloha_transfer_cube or aloha_insertion; --demo 0 by "
                              "default, the benchmark's Insertion runs --demo 4), 12,000 iterations, without the smoothness term; the benchmark's "
                              "reported runs add --target_rate_w 400 --iterations 24000 (a cap: they stop once settled): success "
-                             "100 / 100 / 100 %, object 1.11 / 1.05 / 1.31 mm on Transfer Cube; 100 / 0.4 / 100 %, objects "
-                             "1.44 / 1.32 / 1.27 mm on Insertion (seeds 0 / 1 / 2, 256 perturbed rollouts, A100 40GB SXM4); the runs without "
-                             "the term: benchmarks/aloha_bimanual_tracking/results.md"),
+                             "100 / 100 / 100 %, object 1.11 / 1.05 / 1.31 mm on Transfer Cube (seeds 0 / 1 / 2); 100 % in 8 of 10 runs and "
+                             "0 % in two, objects 1.30 mm (the mean) on Insertion (seeds 3-12; 256 perturbed rollouts, A100 40GB SXM4); the "
+                             "runs without the term: benchmarks/aloha_bimanual_tracking/results.md"),
         "aloha-supermimic": (f"{ALOHA_SM} {ALOHA_RUN}",
                              "one demonstration of ACT's simulated ALOHA tasks (add --task aloha_transfer_cube or aloha_insertion; --demo 0 by "
                              "default, the benchmark's Insertion runs --demo 4), 12,000 iterations, without the smoothness term; the benchmark's "
                              "reported runs add --target_rate_w 400 --iterations 24000 (a cap: they stop once settled): success "
-                             "100 / 100 / 100 %, object 2.64 / 1.46 / 1.39 mm on Transfer Cube; 0 / 0 / 0 %, objects "
-                             "4.99 / 4.72 / 4.34 mm on Insertion (seeds 0 / 1 / 2, 256 perturbed rollouts, A100 40GB SXM4); the runs without "
+                             "100 / 100 / 100 %, object 2.64 / 1.46 / 1.39 mm on Transfer Cube (seeds 0 / 1 / 2); 0 % in all ten runs, "
+                             "objects 5.85 mm (the mean) on Insertion (seeds 3-12; 256 perturbed rollouts, A100 40GB SXM4); the runs without "
                              "the term: benchmarks/aloha_bimanual_tracking/results.md"),
     },
     "train_hoi": {

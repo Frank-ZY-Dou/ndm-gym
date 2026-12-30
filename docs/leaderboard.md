@@ -329,9 +329,9 @@ policies. The target is a success rate of 0.99 with the object within 10 mm. The
 | <sub>object error, mm&nbsp;↓</sub> | 1.16<br><sub>± 0.14</sub> | 1.83<br><sub>± 0.70</sub> |
 | <sub>success per seed, %&nbsp;↑</sub> | 100 / 100 / 100 | 100 / 100 / 100 |
 | **ALOHA, Insertion** |  |  |
-| <sub>minutes to the target&nbsp;↓</sub> | 24.0 and 21.6, 2 of 3 runs | not reached |
-| <sub>object error, mm&nbsp;↓</sub> | **1.34**<br><sub>± 0.09</sub> | 4.69<br><sub>± 0.33</sub> |
-| <sub>success per seed, %&nbsp;↑</sub> | 100 / 0.4 / 100 | 0 / 0 / 0 |
+| <sub>minutes to the target&nbsp;↓</sub> | 19.7 ± 4.1, 8 of 10 runs | not reached |
+| <sub>object error, mm&nbsp;↓</sub> | **1.30**<br><sub>± 0.06</sub> | 5.85<br><sub>± 1.38</sub> |
+| <sub>success, %&nbsp;↑</sub> | 100 in 8 of 10 runs, 0 in 2 | 0 in all ten |
 
 [A drawer and a folding door](tasks/folding_doors.md): online transitions on CPU. Both methods are on that page.
 
@@ -352,13 +352,14 @@ Square / Transport
 Insertion
 
 - **⏱ time to the target, not engineered:** `aloha-supertrack` with `--target_rate_w 400`<br>
-  Transfer Cube: 1.0 min, every run; Insertion: 24.0 and 21.6 min, 2 of 3 runs (seeds 0-2, A100 40GB SXM4;
-  `aloha-supermimic` with the same weight: 11.2 min, every run; not reached)
+  Transfer Cube: 1.0 min, every run; Insertion: 19.7 ± 4.1 min, 8 of 10 runs (seeds 0-2 / 3-12, A100 40GB SXM4;
+  `aloha-supermimic` with the same weight: 11.2 min, every run; not reached, 0 of 10 runs)
 - **🎯 most accurate:** `aloha-supertrack` with `--target_rate_w 400`<br>
-  object position 1.16 / 1.34 mm; success per seed 100 / 100 / 100 % and 100 / 0.4 / 100 % (seeds 0-2, A100 40GB SXM4;
-  `aloha-supermimic` with the same weight 1.83 / 4.69 mm, 100 / 100 / 100 % and 0 / 0 / 0 %; on Insertion ACT's reward
-  reaches 3 or more (3: the peg touches the socket; 4: it touches the pin) in 100 / 0.4 / 100 % and 100 / 100 / 100 % of
-  the rollouts; the demonstration's recorded targets alone: 100 / 100 %)
+  object position 1.16 / 1.30 mm; success 100 % in 3 of 3 / 8 of 10 runs and 0 % in the others (seeds 0-2 / 3-12, A100
+  40GB SXM4; `aloha-supermimic` with the same weight 1.83 / 5.85 mm, 100 % in 3 of 3 / 0 of 10 runs and 0 % in the
+  others; on Insertion ACT's reward reaches 3 or more (3: the peg touches the socket; 4: it touches the pin) in every
+  rollout of 8 of 10 runs and in none of the others, for each algorithm; the demonstration's recorded targets alone: 100
+  / 100 %)
 
 </details>
 
@@ -510,14 +511,17 @@ Cube reorientation: per training seed 1,000 targets in MuJoCo Warp and 200 in Wu
 RTX 6000D, not re-verified on an A100.
 
 Manipulation: Lift / Square / Transport; the target is the hand task's, a success rate of 0.99 (robosuite's test at the
-last frame, a tracking proxy) with the object within 10 mm. Bimanual manipulation: Transfer Cube / Insertion, smooth
-targets; the same target, with success as ACT's reward of 4 read off the simulator's contacts.
+last frame, a tracking proxy) with the object within 10 mm.
 
-Each run trains until it has settled (its last five checkpoints agree; from 12,000 iterations on, the cap 24,000): all
-twelve runs settled. Insertion's success is given per seed. The motion check passes for SuperTrack on both tasks and for
-SuperMimic on neither.
+Bimanual manipulation: Transfer Cube (seeds 0-2) / Insertion (seeds 3-12), smooth targets. The target is the same, with
+success as ACT's reward of 4 read off the simulator's contacts. Each run trains until it settles, when its last five
+checkpoints agree (from 12,000 iterations on, cap 24,000). All 26 runs settled.
 
-In the tuning, on another demonstration of each task, it passed for both algorithms on Transfer Cube and for neither on
+In each run, every rollout succeeds or none does, so the table counts the runs. The motion check passes for SuperTrack
+on both tasks and for SuperMimic on Insertion, but not on Transfer Cube. On Insertion's first three seeds (0-2, [beside
+the ten](tasks/aloha.md)), it passes for SuperTrack and not for SuperMimic.
+
+In tuning, on another demonstration of each task, it passed for both algorithms on Transfer Cube and for neither on
 Insertion. Commands: [Recommended settings](settings.md), each task's page and [how the numbers were
 made](#how-the-numbers-were-made).
 

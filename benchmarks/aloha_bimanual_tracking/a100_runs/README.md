@@ -170,13 +170,14 @@ The 12 runs at 6,000 iterations, their empty-cache runs and the first tuning rou
 
 ## The runs with the smoothness term
 
-`target_rate_400/<task>_<algorithm>_s<seed>/`: Transfer Cube's demonstration 0 and Insertion's demonstration 4 with training
-seeds 0, 1 and 2, for both algorithms with `--target_rate_w 400` and a cap of 24,000 iterations. Each run was alone on an
-NVIDIA A100-SXM4-40GB. [The results](../results.md#results) are computed from these files, except for the motion check and
-the peg's distance from the pin. Those come from the unperturbed rollouts' states (not in the folder).
+`target_rate_400/<task>_<algorithm>_s<seed>/`: Transfer Cube's demonstration 0 with training seeds 0 to 2 and Insertion's
+demonstration 4 with seeds 3 to 12 and, beside them, 0 to 2, for both algorithms with `--target_rate_w 400` and a cap of
+24,000 iterations. Each run was alone on an NVIDIA A100-SXM4-40GB. [The results](../results.md#results) are computed from
+these files, except for the motion check and the peg's distance from the pin. Those come from the unperturbed rollouts'
+states (not in the folder).
 
 - `eval/metrics.json` and `time_to.json`: as above. From 12,000 iterations on, checkpoints were evaluated alongside
-  training. Training ended once the stop was found, 7 to 12 checkpoints after the stop.
+  training. Training ended once the stop was found, 7 to 14 checkpoints after the stop.
 - `train.json`: the stop (`at_stop`: the iteration and the minutes), the configuration and its options.
 - **Minutes:** after 12,000 iterations, checkpoint evaluations shared the GPU, and the minutes in these files include that.
   The table and the results page report the iterations times the pace up to that point.
@@ -195,3 +196,23 @@ the peg's distance from the pin. Those come from the unperturbed rollouts' state
 | target_rate_400/insertion_supermimic_s0 | 0.0 % | 100 / 100 / 100 / 0 % | 0.0 % | 4.99 mm | 0.0 % | 12,000 | yes | 26.0 | not reached |  |
 | target_rate_400/insertion_supermimic_s1 | 0.0 % | 100 / 100 / 100 / 0 % | 0.0 % | 4.72 mm | 0.0 % | 12,400 | yes | 27.3 | not reached |  |
 | target_rate_400/insertion_supermimic_s2 | 0.0 % | 100 / 100 / 100 / 0 % | 0.0 % | 4.34 mm | 0.0 % | 13,000 | yes | 28.2 | not reached |  |
+| target_rate_400/insertion_supertrack_s3 | 100.0 % | 100 / 100 / 100 / 100 % | 100.0 % | 1.23 mm | 0.0 % | 12,000 | yes | 23.2 | 18.6 | 9,600 |
+| target_rate_400/insertion_supertrack_s4 | 100.0 % | 100 / 100 / 100 / 100 % | 100.0 % | 1.35 mm | 0.0 % | 13,000 | yes | 25.1 | 23.6 | 12,200 |
+| target_rate_400/insertion_supertrack_s5 | 0.0 % | 100 / 100 / 0 / 0 % | 100.0 % | 1.25 mm | 0.0 % | 12,800 | yes | 24.8 | not reached |  |
+| target_rate_400/insertion_supertrack_s6 | 100.0 % | 100 / 100 / 100 / 100 % | 100.0 % | 1.36 mm | 0.0 % | 12,000 | yes | 23.2 | 14.6 | 7,600 |
+| target_rate_400/insertion_supertrack_s7 | 100.0 % | 100 / 100 / 100 / 100 % | 100.0 % | 1.31 mm | 0.0 % | 12,000 | yes | 23.2 | 19.3 | 10,000 |
+| target_rate_400/insertion_supertrack_s8 | 100.0 % | 100 / 100 / 100 / 100 % | 100.0 % | 1.30 mm | 0.0 % | 12,000 | yes | 23.3 | 13.5 | 7,000 |
+| target_rate_400/insertion_supertrack_s9 | 100.0 % | 100 / 100 / 100 / 100 % | 100.0 % | 1.36 mm | 0.0 % | 13,800 | yes | 26.7 | 25.2 | 13,000 |
+| target_rate_400/insertion_supertrack_s10 | 100.0 % | 100 / 100 / 100 / 100 % | 100.0 % | 1.21 mm | 0.0 % | 12,000 | yes | 23.3 | 22.5 | 11,600 |
+| target_rate_400/insertion_supertrack_s11 | 100.0 % | 100 / 100 / 100 / 100 % | 100.0 % | 1.40 mm | 0.0 % | 12,000 | yes | 23.2 | 20.1 | 10,400 |
+| target_rate_400/insertion_supertrack_s12 | 0.0 % | 100 / 100 / 0 / 0 % | 100.0 % | 1.27 mm | 0.0 % | 12,000 | yes | 23.2 | not reached |  |
+| target_rate_400/insertion_supermimic_s3 | 0.0 % | 100 / 100 / 100 / 0 % | 0.0 % | 4.75 mm | 0.0 % | 13,600 | yes | 29.5 | not reached |  |
+| target_rate_400/insertion_supermimic_s4 | 0.0 % | 100 / 100 / 0 / 0 % | 0.0 % | 6.14 mm | 0.0 % | 12,600 | yes | 27.3 | not reached |  |
+| target_rate_400/insertion_supermimic_s5 | 0.0 % | 100 / 100 / 0 / 0 % | 0.0 % | 9.43 mm | 0.0 % | 12,400 | yes | 26.9 | not reached |  |
+| target_rate_400/insertion_supermimic_s6 | 0.0 % | 100 / 100 / 100 / 0 % | 0.0 % | 5.79 mm | 0.0 % | 13,800 | yes | 30.0 | not reached |  |
+| target_rate_400/insertion_supermimic_s7 | 0.0 % | 100 / 100 / 100 / 0 % | 0.0 % | 6.15 mm | 0.0 % | 13,000 | yes | 28.1 | not reached |  |
+| target_rate_400/insertion_supermimic_s8 | 0.0 % | 100 / 100 / 100 / 0 % | 0.0 % | 4.63 mm | 0.0 % | 12,000 | yes | 26.1 | not reached |  |
+| target_rate_400/insertion_supermimic_s9 | 0.0 % | 100 / 100 / 100 / 0 % | 0.0 % | 5.65 mm | 0.0 % | 13,400 | yes | 29.2 | not reached |  |
+| target_rate_400/insertion_supermimic_s10 | 0.0 % | 100 / 100 / 100 / 0 % | 0.0 % | 5.94 mm | 0.0 % | 12,000 | yes | 26.1 | not reached |  |
+| target_rate_400/insertion_supermimic_s11 | 0.0 % | 100 / 100 / 100 / 0 % | 0.0 % | 4.91 mm | 0.0 % | 12,000 | yes | 26.5 | not reached |  |
+| target_rate_400/insertion_supermimic_s12 | 0.0 % | 100 / 100 / 100 / 0 % | 0.0 % | 5.13 mm | 0.0 % | 12,400 | yes | 27.1 | not reached |  |

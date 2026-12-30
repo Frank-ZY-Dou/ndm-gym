@@ -1,7 +1,7 @@
 """The HOI world-model benchmark's scoring (wmbench/fit_hoi.py's window_scores, which wmbench/score_hoi.py shares) on
 CPU: the scores of a step with known errors fed back on itself, the object's rotation error exact; speed_hoi.py's
 inference paths (needs Isaac Lab's packages): --rf_kernels refused on the MLP, the paths without it described as
-before; with a GPU, --rf_kernels refused on a bf16 inference copy, and score_hoi through the eager path reproducing a
+before, the warm-up by time; with a GPU, --rf_kernels refused on a bf16 inference copy, and score_hoi through the eager path reproducing a
 fit's last rows on synthetic datasets."""
 
 import importlib.util
@@ -9,6 +9,7 @@ import math
 import os
 import subprocess
 import sys
+import time
 from types import SimpleNamespace
 
 import pytest
@@ -152,6 +153,27 @@ def test_paths_without_rf_kernels_as_before():
         assert path == "compile reduce-overhead inference copy bf16" + (" attention sdpa" if rf else "")
     with pytest.raises(ValueError, match="--fused needs --inference_copy"):
         inference_model(_model(True), _path(fused=True))
+
+
+@needs_isaaclab
+def test_warm_up_by_time(monkeypatch):
+    """speed_hoi's --warm_seconds, on a clock that a call moves by one second: off by default, the timed calls right after --warmup;
+    with it, calls until the seconds have passed; neither warm-up is timed."""
+    from ndm_gym.wmbench import speed_hoi
+
+    clock, calls = [0.0], []
+
+    def call():
+        clock[0] += 1.0
+        calls.append(clock[0])
+
+    monkeypatch.setattr(torch.cuda, "synchronize", lambda: None)
+    monkeypatch.setattr(time, "perf_counter", lambda: clock[0])
+    monkeypatch.setattr(sys, "argv", ["speed_hoi", "--task", "truman", "--mode", "ndm", "--out", "o.csv"])
+    assert speed_hoi.parse_args().warm_seconds == 0.0
+    assert speed_hoi.timed(call, 3, 5) == 5.0 and len(calls) == 3 + 5
+    calls.clear()
+    assert speed_hoi.timed(call, 3, 5, 10.0) == 5.0 and len(calls) == 3 + 10 + 5
 
 
 @needs_gpu

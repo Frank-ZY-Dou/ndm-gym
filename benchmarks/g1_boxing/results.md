@@ -20,8 +20,8 @@ Setup:
   --imag_start_perturb 0.3`. The selections on the clip are below ([commands](../../docs/tasks/two_g1s.md)). They and
   their counterparts with a Transformer-based network structure (i.e., RigidFormer,
   [Dou et al., 2026](https://arxiv.org/abs/2605.09196); the suffix -RF) then train with
-  [three seeds](#training-seeds-0-2). The speed tables' Transformer is SuperTrack-RF's (`--algo supertrack --st_fail_w 5
-  --st_balance_w 2 --wm_backbone rigidformer --wm_lr 4e-4 --wm_batches 5`).
+  [three seeds](#training-seeds-0-2). The Transformer of [this page's speed tables](#speed) is SuperTrack-RF's (`--algo supertrack
+  --st_fail_w 5 --st_balance_w 2 --wm_backbone rigidformer --wm_lr 4e-4 --wm_batches 5`).
 
 ## Selected on the clip
 
@@ -206,7 +206,9 @@ step each robot on its own predictions (`torch.compile`, bf16).
 | 1024 (2048) | 204,963 | 4,044,639 (19.7x) | 1,040,959 (5.1x) |
 | 4096 (8192) | 312,231 | 7,208,713 (23.1x) | 1,345,609 (4.3x) |
 
-Inference paths, measured the same way on the same GPU with SuperTrack's checkpoints: the Transformer uses an fp32 copy,
+Inference paths, measured the same way on the same GPU with SuperTrack's checkpoints of that time, an MLP of 8.75 M
+parameters and a Transformer of 0.88 M. Today's smaller networks, for both algorithms, are timed
+[beside the simulator](../ndm_speed/results.md#both-algorithms-beside-the-simulator). The Transformer uses an fp32 copy,
 Triton kernels for features and integration, and one kernel for the network (the network kernel's earlier version; the current one
 has not been measured here). The MLP uses a bf16 copy with the fused step.
 

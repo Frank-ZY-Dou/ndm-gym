@@ -324,6 +324,63 @@ def test_speed_pair_paths():
 
 
 @needs_isaaclab
+def test_speed_pair_named_configurations(monkeypatch):
+    """speed_pair.py's --wm_args reads training's options, a named configuration among them: the world models of the two G1s' speed rows by
+    class and size. The MLP: 71 state, 29 setpoint and 33 context numbers into three layers of 1,024 with their normalizations, 1,025 for
+    each of the 35 accelerations or 70 increments. The Transformer: 129 for each output, 3 + 3 of the root and 1 a joint, or twice as many."""
+    from ndm_gym import train
+    from ndm_gym.wmbench.speed_pair import build_world_model
+    from ndm_gym.worldmodels.accel import AccelWorldModel
+    from ndm_gym.worldmodels.increment import IncrementWorldModel
+    from ndm_gym.worldmodels.rigidformer import RigidFormerNet
+    from ndm_gym.worldmodels.semi_implicit import SemiImplicitIncrementWorldModel
+
+    patched = []
+    monkeypatch.setattr(train, "elementwise_3x3_products", lambda: patched.append(1))  # it would hold for the process
+    built = lambda words: build_world_model(SimpleNamespace(wm_ckpt=None, wm_args=words), "cpu")[0]  # noqa: E731
+    size = lambda wm: sum(t.numel() for t in wm.net.parameters())  # noqa: E731
+    layers = 134 * 1024 + 2048 + 2 * (1025 * 1024 + 2048)
+    want = {"two-g1-supertrack": (AccelWorldModel, torch.nn.Sequential, layers + 35 * 1025),
+            "two-g1-supermimic": (SemiImplicitIncrementWorldModel, torch.nn.Sequential, layers + 70 * 1025),
+            "two-g1-supertrack-rf": (AccelWorldModel, RigidFormerNet, 671339),
+            "two-g1-supermimic-rf": (IncrementWorldModel, RigidFormerNet, 671339 + 7 * 129)}  # fmt: skip
+    for name, model in want.items():
+        wm = built(f"--config {name}")
+        assert (type(wm), type(wm.net), size(wm)) == model, name
+    assert len(patched) == 4  # the configurations' --elementwise_3x3, as before
+    wm = built(None)  # the default is as before: SuperTrack's, three layers of 2,048
+    assert (type(wm), size(wm)) == (AccelWorldModel, 134 * 2048 + 4096 + 2 * (2049 * 2048 + 4096) + 35 * 2049) and len(patched) == 4
+    assert size(built("--config two-g1-supertrack --wm_hidden 16")) == 134 * 16 + 32 + 35 * 17  # an option beside a configuration takes precedence
+    assert size(built("--config two-g1-supermimic-3gpu")) == layers + 70 * 1025  # with the options of the layouts
+    for words, error in (("--config two-g1", "not a configuration"), ("--algo supertrack --wm_structured", "SuperMimic's MLP world model only"),
+                         ("--config two-g1-supermimic-rf --wm_structured", "SuperMimic's MLP world model only")):  # fmt: skip
+        with pytest.raises(ValueError, match=error):
+            built(words)
+
+
+@needs_isaaclab
+def test_speed_pair_semi_implicit_model():
+    """speed_pair.py's --wm_args takes --wm_structured, SuperMimic's semi-implicit model: both models have as many parameters, so
+    the class and a step of the fresh network (its outputs are zero) tell them apart. The semi-implicit one moves by the drift
+    of the velocities, 20 ms x (0.375 + 0.625) of each, the plain one stays."""
+    from ndm_gym.wmbench.speed_pair import build_world_model
+    from ndm_gym.worldmodels.increment import IncrementWorldModel
+    from ndm_gym.worldmodels.semi_implicit import SemiImplicitIncrementWorldModel
+
+    built = lambda more: build_world_model(SimpleNamespace(wm_ckpt=None, wm_args=more), "cpu")[0]  # noqa: E731
+    plain, semi = built("--algo supermimic --wm_hidden 16 16"), built("--algo supermimic --wm_hidden 16 16 --wm_structured")
+    assert type(plain) is IncrementWorldModel and type(semi) is SemiImplicitIncrementWorldModel
+    assert sum(t.numel() for t in plain.net.parameters()) == sum(t.numel() for t in semi.net.parameters())
+    S, a, xi_n = _states(3, seed=2, dev="cpu")
+    with torch.no_grad():
+        S0, S1 = plain.step(S, a, xi_n), semi.step(S, a, xi_n)
+    for k in (0, 4):  # position and joint angles; 2 and 5: their rates
+        assert torch.allclose(S0[k], S[k], atol=1e-6) and torch.allclose(S1[k], S[k] + 0.02 * S[k + 2 - k // 4], atol=1e-6)
+    for k in (2, 3, 5):
+        assert torch.allclose(S1[k], S[k], atol=1e-6)
+
+
+@needs_isaaclab
 def test_speed_pair_rollout_gradient():
     """speed_pair.py's --grad_horizon: ``rollout_gradient`` on a step whose rollout is known in closed form (the loss and its
     gradient with respect to every step's setpoints), then on the world models as trained (the MLP and the RigidFormer on

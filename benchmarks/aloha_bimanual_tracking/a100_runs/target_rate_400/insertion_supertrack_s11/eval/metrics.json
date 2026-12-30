@@ -1,0 +1,145 @@
+{
+  "task": "aloha_insertion",
+  "demos": [
+    4
+  ],
+  "iteration": 12000,
+  "wall_time_s": 1392.039342880249,
+  "control_dt": 0.02,
+  "num_envs": 256,
+  "solver_iterations": [
+    20,
+    50
+  ],
+  "per_demo": {
+    "4": {
+      "frames": 426,
+      "nominal": {
+        "success_rate": 1.0,
+        "terminated": 0.0,
+        "tracked_s": 8.5,
+        "object_mm": 1.3924456434324384,
+        "object_final_mm": 1.8129099626094103,
+        "object_deg": 1.1461554750430338,
+        "keypoint_mm": 3.1674765050411224,
+        "joint_rad": 0.015439393930137157,
+        "finger_mm": 0.7163486443459988,
+        "stage_rates": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "final_state_rate": 1.0
+      },
+      "policy": {
+        "success_rate": 1.0,
+        "terminated": 0.0,
+        "tracked_s": 8.5,
+        "object_mm": 1.4035410713404417,
+        "object_final_mm": 1.8405684968456626,
+        "object_deg": 1.1521461912753697,
+        "keypoint_mm": 3.1721920240670443,
+        "joint_rad": 0.015478406101465225,
+        "finger_mm": 0.7147153955884278,
+        "stage_rates": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "final_state_rate": 1.0
+      },
+      "reference_targets": {
+        "success_rate": 0.0,
+        "terminated": 1.0,
+        "tracked_s": 5.759999752044678,
+        "object_mm": NaN,
+        "object_final_mm": 181.10723793506622,
+        "object_deg": NaN,
+        "keypoint_mm": NaN,
+        "joint_rad": NaN,
+        "finger_mm": NaN,
+        "stage_rates": [
+          0.046875,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "final_state_rate": 0.0
+      },
+      "demonstration_targets": {
+        "success_rate": 1.0,
+        "terminated": 0.0,
+        "tracked_s": 8.5,
+        "object_mm": 0.7177629740908742,
+        "object_final_mm": 0.7760094595141709,
+        "object_deg": 0.1799293141518723,
+        "keypoint_mm": 0.16521789075341076,
+        "joint_rad": 0.0004407624073792249,
+        "finger_mm": 0.04441511555342004,
+        "stage_rates": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "final_state_rate": 1.0
+      }
+    }
+  },
+  "policy": {
+    "success_rate": 1.0,
+    "terminated": 0.0,
+    "tracked_s": 8.5,
+    "object_mm": 1.4035410713404417,
+    "object_final_mm": 1.8405684968456626,
+    "object_deg": 1.1521461912753697,
+    "keypoint_mm": 3.1721920240670443,
+    "joint_rad": 0.015478406101465225,
+    "finger_mm": 0.7147153955884278,
+    "stage_rates": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "final_state_rate": 1.0
+  },
+  "reference_targets": {
+    "success_rate": 0.0,
+    "terminated": 1.0,
+    "tracked_s": 5.759999752044678,
+    "object_mm": NaN,
+    "object_final_mm": 181.10723793506622,
+    "object_deg": NaN,
+    "keypoint_mm": NaN,
+    "joint_rad": NaN,
+    "finger_mm": NaN,
+    "stage_rates": [
+      0.046875,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "final_state_rate": 0.0
+  },
+  "demonstration_targets": {
+    "success_rate": 1.0,
+    "terminated": 0.0,
+    "tracked_s": 8.5,
+    "object_mm": 0.7177629740908742,
+    "object_final_mm": 0.7760094595141709,
+    "object_deg": 0.1799293141518723,
+    "keypoint_mm": 0.16521789075341076,
+    "joint_rad": 0.0004407624073792249,
+    "finger_mm": 0.04441511555342004,
+    "stage_rates": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "final_state_rate": 1.0
+  }
+}

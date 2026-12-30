@@ -6,6 +6,9 @@ Isaac Lab 3 / Newton/MuJoCo-Warp call, without task terms. Values are medians of
 warm-up steps. Scenes start at the clip's first frame, without contacts between props. Scripts: `run_speed.sh`,
 `run_speed_rf.sh` (throughput), `run_fits.sh`, `run_score_rf.sh` (accuracy).
 
+The speed tables' numbers for HDMI's scenes and for two G1s are from an A100:
+[both algorithms beside the simulator](#both-algorithms-beside-the-simulator).
+
 ## Physics, all 13 tasks (N = 4096)
 
 | task | env-steps/s |
@@ -30,7 +33,8 @@ RF: a Transformer-based network structure (i.e., RigidFormer, [Dou et al., 2026]
 size RF-S, (a) as trained, (b) bf16 inference copy with Triton step kernels, (c) fused Triton blocks (the kernels'
 earlier version; the current one computes the same up to float rounding and has not been measured here). MLP: bf16
 inference copy (accuracy not scored). Both timed networks predict accelerations (SuperTrack's parameterization); the
-increment models (SuperMimic's), fitted for the accuracy tables below, were not timed. M = million env-steps per second;
+increment models (SuperMimic's), fitted for the accuracy tables below, were not timed on this GPU. The simulator has one
+contact point for a pair of convex shapes. M = million env-steps per second;
 parentheses show the ratio to physics. Physics runs out of memory beyond N = 16384.
 
 **move_suitcase**
@@ -62,6 +66,82 @@ parentheses show the ratio to physics. Physics runs out of memory beyond N = 163
 | 4096 | 0.36 M | 1.23 M (3.4x) | 1.65 M (4.6x) | 2.30 M (6.4x) | 16.21 M (45.3x) |
 | 16384 | 0.48 M | 1.43 M (3.0x) | 1.85 M (3.9x) | 2.63 M (5.5x) | 20.97 M (43.7x) |
 | 65536 | - | 1.45 M | 1.90 M | 2.71 M | 21.14 M |
+
+## Both algorithms beside the simulator
+
+These are the speed tables' numbers for two G1s and for HDMI's scenes. One A100-SXM4-40GB (driver 565.57.01), 2026-12-26, 4,096
+worlds. The simulator is Isaac Lab with MuJoCo Warp.
+
+Million robot-steps per second; in parentheses, times the simulator:
+
+| scene | simulator | SuperTrack, MLP | SuperMimic, MLP | SuperTrack, Transformer | SuperMimic, Transformer |
+|---|---|---|---|---|---|
+| two G1s | 0.308 | 22.95 (74.5x) | 22.12 (71.8x) | 5.09 (16.5x) | 5.08 (16.5x) |
+| move_suitcase | 0.226 | 6.67 (29.5x) | 6.77 (30.0x) | 1.44 (6.4x) | 1.43 (6.4x) |
+| open_door-feet | 0.286 | 6.97 (24.4x) | 6.96 (24.3x) | 1.44 (5.0x) | 1.44 (5.0x) |
+| truman | 0.228 | 6.65 (29.1x) | 6.75 (29.6x) | 1.44 (6.3x) | 1.43 (6.3x) |
+| HDMI's three scenes, median (least to most) | | 29.1x (24.4 to 29.5) | 29.6x (24.3 to 30.0) | 6.3x (5.0 to 6.4) | 6.3x (5.0 to 6.4) |
+
+- **Why the speed tables' numbers changed.** They had 27.0 for two G1s and 45.3 for HDMI's scenes, both for SuperTrack's MLP only. For two
+  G1s the network is now the smaller one that `two-g1-supertrack` trains, with 2.28 M parameters in place of 8.75 M. For HDMI's scenes the
+  GPU is now an A100 in place of an H100, and the simulator has the contact setting of training.
+- **How much each change does.** For two G1s, SuperTrack's step takes 0.36 ms. With the larger network it took 0.97 ms on
+  [an A100 80GB](../g1_boxing/results.md#speed), where the simulator made 0.312 M steps per second. For HDMI's scenes, with one contact
+  point on both cards, the H100 of the tables above runs the MLP 2.4 times as fast as this A100, but the simulator only 1.5 to 1.6 times.
+  So the multiple is larger there. The contact setting of training raises the medians by 0.7 %.
+- **Networks.** SuperTrack's predict accelerations, SuperMimic's increments; SuperMimic's MLP for two G1s is semi-implicit.
+- **Sizes.** Two G1s: the MLPs of `two-g1-supertrack` and `two-g1-supermimic` (2.28 M and 2.31 M parameters) and the Transformers of
+  `two-g1-supertrack-rf` and `two-g1-supermimic-rf` (0.67 M each). HDMI's scenes: MLPs of the size that `hoi-supertrack` and
+  `hoi-supermimic` train (9.07 to 9.10 M and 9.15 to 9.18 M) and Transformers of size RF-S (0.89 M and 0.89 to 0.90 M). The weights are
+  untrained: a step's time depends on the sizes only.
+- **Paths,** the same for both algorithms: the MLP as a bf16 copy with the fused step, the Transformer as one Triton kernel. The parts of a
+  step were not timed one by one, so the speed tables mark both rows as not yet optimized (†).
+- **Timing.** Every number comes from the mean time of two passes, the second in the reverse order. In a pass each entry is a process of
+  its own: 20 warm-up steps, another second of warm-up, then the median of three runs of 200 steps. Two passes differ by at most 0.5 %.
+  The H100's runs had the 20 warm-up steps only.
+- **Other programs** ran on other cores of the machine during 8 of the 30 runs for HDMI's scenes. The two passes of these entries differ
+  by less than 0.1 %.
+- **Contacts.** HDMI's simulator has several contact points for a pair of convex shapes, as in training. It was timed twice on the same card,
+  within 20 minutes of the models. With one contact point, as in the H100's tables, the same model runs give:
+
+| one contact point | simulator | SuperTrack, MLP | SuperMimic, MLP | SuperTrack, Transformer | SuperMimic, Transformer |
+|---|---|---|---|---|---|
+| move_suitcase | 0.229 | 29.1x | 29.5x | 6.3x | 6.2x |
+| open_door-feet | 0.286 | 24.4x | 24.3x | 5.0x | 5.0x |
+| truman | 0.230 | 28.9x | 29.4x | 6.3x | 6.2x |
+| median (least to most) | | 28.9x (24.4 to 29.1) | 29.4x (24.3 to 29.5) | 6.3x (5.0 to 6.3) | 6.2x (5.0 to 6.2) |
+
+The commands of one pass, a process for each number. [The two G1s' clip](../../docs/tasks/two_g1s.md#commands) and
+[HDMI's clips](../../docs/tasks/hoi.md#commands) are converted first:
+
+```bash
+COUNT="--num_envs 4096 --warmup 20 --warm_seconds 1 --steps 200 --repeats 3"
+MLP="--mode ndm --compile reduce-overhead --inference_copy bf16 --fused"
+TRANSFORMER="--mode ndm --compile reduce-overhead --inference_copy amp --fused --rf_kernels whole"
+
+# two G1s: the simulator, then the models that the named configurations train
+PAIR="python -m ndm_gym.wmbench.speed_pair --pair data/interhuman/interhuman_1566.npz $COUNT --out pair.csv"
+$PAIR --mode physics
+for name in two-g1-supertrack two-g1-supermimic; do
+  $PAIR $MLP --wm_args="--config $name"
+  $PAIR $TRANSFORMER --wm_args="--config $name-rf"
+done
+
+# HDMI's scenes: the simulator with the contact setting of training, with one contact point, then the models
+for task in move_suitcase open_door-feet truman; do
+  SCENE="python -m ndm_gym.wmbench.speed_hoi --task $task $COUNT --out hoi.csv"
+  $SCENE --mode physics --sim_contact_manifold
+  $SCENE --mode physics
+  for kind in accel increment; do    # SuperTrack's accelerations, SuperMimic's increments
+    $SCENE $MLP --kind $kind --backbone mlp --hidden 2048 2048 2048
+    $SCENE $TRANSFORMER --kind $kind --backbone rigidformer \
+      --rf_dim 128 --rf_layers 3 --rf_heads 4 --rf_registers 2
+  done
+done
+```
+
+The Transformer's commands need a GPU of compute capability 8.0 or later (bf16 tensor cores), for example an A100. On an H100 its single
+kernel is refused; `--rf_kernels blocks` runs its blocks as kernels there.
 
 <a name="accuracy-of-rigidformers-inference-paths"></a>
 
@@ -212,8 +292,9 @@ otherwise. Every row replays the same recorded LAFAN1 windows: six segments of 3
 timed. Before the first segment a process runs 20 steps and then steps for another second.
 
 - **RWM** runs its authors' code,
-  [leggedrobotics/rsl_rl_rwm](https://github.com/leggedrobotics/rsl_rl_rwm/tree/5d9688892099b10b30a2860e2179d5b74f867a8a), unmodified: in
-  float32 with PyTorch's defaults, nothing compiled or fused by us. [How to time it](../../docs/speed.md#rwms-step).
+  [leggedrobotics/rsl_rl_rwm](https://github.com/leggedrobotics/rsl_rl_rwm/tree/5d9688892099b10b30a2860e2179d5b74f867a8a) at commit
+  `5d9688892` of 7 December 2026, unmodified: in float32 with PyTorch's defaults, nothing compiled or fused by us. The tag `rwm-v2.0` has
+  moved to a newer commit since. [How to time it](../../docs/speed.md#rwms-step).
 - **The other rows** are those of [the study with Steel](../steel/results.md), timed again beside it with the same command lines.
   "Recorded" is that study's time, on another machine with the same GPU model.
 

@@ -19,6 +19,8 @@ Modes:
            (--inference_copy amp); a bf16 copy and the MLP are refused, and so is the whole network on compute
            capability 9.x (an H100) unless NDM_RF_WHOLE_ON_SM90=1. ``inference_model`` builds this path;
            wmbench/score_hoi.py scores a fitted model through the same paths.
+--sim_contact_manifold (physics, env) gives the simulator the contact setting of HOI training (train_hoi's option of this name):
+several contact points for a pair of convex shapes in the place of one; the solver's other settings are training's either way.
 physics drives the PD targets with the default pose plus noise from the clip's frame 0; env with the reference's joints
 plus noise (the data policy of collect_hoi.py) from HDMI's reset states, without resets. Each mode times --steps
 control steps after --warmup, synchronizing the GPU around the timed loop. Development numbers only on a shared GPU.
@@ -35,6 +37,7 @@ import time
 import torch
 
 from ndm_gym.sim.launcher import add_launcher_args, launch_simulation
+from ndm_gym.wmbench.warm import keep_busy
 
 
 def parse_args():
@@ -44,8 +47,12 @@ def parse_args():
     p.add_argument("--num_envs", type=int, default=4096)
     p.add_argument("--steps", type=int, default=200)
     p.add_argument("--warmup", type=int, default=20)
+    p.add_argument("--warm_seconds", type=float, default=0.0,
+                   help="after --warmup, keep calling this many seconds before the first timed run (wmbench/warm.py: an idle GPU's clock)")
     p.add_argument("--repeats", type=int, default=3, help="timed runs; the median is reported")
     p.add_argument("--with_task", action="store_true", help="env: also HDMITask.step (observations, rewards, terminations)")
+    p.add_argument("--sim_contact_manifold", action="store_true",
+                   help="physics, env: train_hoi's option of this name, several contact points for a pair of convex shapes")
     p.add_argument("--kind", type=str, default="accel", choices=["accel", "increment"], help="ndm: parameterization")
     p.add_argument("--backbone", type=str, default="mlp", choices=["mlp", "rigidformer"], help="ndm: network")
     p.add_argument("--hidden", type=int, nargs="+", default=[2048, 2048, 2048], help="ndm: MLP widths")
@@ -64,7 +71,10 @@ def parse_args():
     p.add_argument("--action_noise", type=float, default=0.2)
     p.add_argument("--out", type=str, required=True, help="csv to append one row to")
     add_launcher_args(p)
-    return p.parse_args()
+    args = p.parse_args()
+    if args.sim_contact_manifold and args.mode == "ndm":
+        p.error("--sim_contact_manifold sets the simulator that --mode physics and env time")
+    return args
 
 
 def inference_model(wm, args):
@@ -95,10 +105,11 @@ def inference_model(wm, args):
     return wm, step, path
 
 
-def timed(fn, warmup: int, steps: int) -> float:
+def timed(fn, warmup: int, steps: int, warm_seconds: float = 0.0) -> float:
     for _ in range(warmup):
         fn()
     torch.cuda.synchronize()
+    keep_busy(fn, torch.cuda.synchronize, warm_seconds)
     t0 = time.perf_counter()
     for _ in range(steps):
         fn()
@@ -116,13 +127,13 @@ def main():
 
     torch.backends.cuda.matmul.allow_tf32 = True
     nets.AMP_DTYPE = torch.bfloat16 if args.amp == "bf16" else None
-    dev, N, cfg = "cuda:0", args.num_envs, TASKS[args.task]
+    dev, N, cfg, manifold = "cuda:0", args.num_envs, TASKS[args.task], args.sim_contact_manifold
     torch.manual_seed(0)
     extra = ""
-    with launch_simulation(make_hdmi_sim(dev, substeps=4 if args.mode == "physics" else 1), args):
+    with launch_simulation(make_hdmi_sim(dev, substeps=4 if args.mode == "physics" else 1, contact_manifold=manifold), args):
         # env builds HDMISim with N environments; ndm with at most 1024, whose reset states and contexts are tiled to N
         n_sim = N if args.mode == "env" else min(N, 1024)
-        env = HDMISim(make_hdmi_sim(dev), cfg, n_sim) if args.mode != "physics" else None
+        env = HDMISim(make_hdmi_sim(dev, contact_manifold=manifold), cfg, n_sim) if args.mode != "physics" else None
         if args.mode == "env":
             task = HDMITask(cfg, N, env.joint_limits, env.robot_mass, noise=True, device=dev) if args.with_task else None
             q0 = env.q0[env.j_act]
@@ -142,7 +153,7 @@ def main():
             from isaaclab.sim import SimulationContext
             from isaaclab.utils import instantiate
 
-            sim_cfg = make_hdmi_sim(dev, substeps=4)
+            sim_cfg = make_hdmi_sim(dev, substeps=4, contact_manifold=manifold)
             sim = SimulationContext(sim_cfg)
             _, side = load_clip(cfg.name)
             scene = instantiate(scene_cfg(cfg, side, N))
@@ -183,10 +194,13 @@ def main():
 
             size = f"mlp {'x'.join(map(str, args.hidden))}" if rf is None else f"rigidformer d{args.rf_dim} l{args.rf_layers} h{args.rf_heads}"
             extra = f"{args.kind} {size} ({n_par / 1e6:.2f} M parameters) {path}"
+        extra += ", contact manifold" if manifold else ""
         torch.cuda.reset_peak_memory_stats()
-        runs = sorted(timed(fn, args.warmup if r == 0 else 0, args.steps) for r in range(args.repeats))
+        first = lambda r: (args.warmup, args.warm_seconds) if r == 0 else (0, 0.0)  # noqa: E731
+        runs = sorted(timed(fn, first(r)[0], args.steps, first(r)[1]) for r in range(args.repeats))
         sec = runs[len(runs) // 2]
         extra += " | runs " + " ".join(f"{r:.4f}" for r in runs)
+        extra += f" | warm {args.warm_seconds:g} s" if args.warm_seconds > 0 else ""
         rate = N * args.steps / sec
         mem = torch.cuda.max_memory_allocated() / 2**30
         row = (f"{args.task},{args.mode},{N},{args.steps},{sec:.4f},{rate:.1f},{1e3 * sec / args.steps:.3f},{args.amp},"

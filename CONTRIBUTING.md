@@ -1,13 +1,38 @@
 # Contributing
 
+## What is new (29 December 2026)
+
+- **The README is a short front page:** one table per question, one or two rows per task. Everything else goes to the task's own
+  page ([Where results go](#where-results-go)).
+- **RWM stands beside SuperTrack and SuperMimic** in the speed table and on LAFAN1, as its authors' code, unmodified. You need not
+  run it for a new task.
+- **The world model's network is named by its structure:** "a Transformer-based network structure (i.e., RigidFormer
+  [reference])" at the first mention, "the Transformer" after it.
+- **A result covers the motion as well as the error** ([Common problems](#common-problems)).
+- **Merged lately, and good to start from:** [two ALOHA arms](benchmarks/aloha_bimanual_tracking) (#16),
+  [a Panda with drawers and folding doors](benchmarks/folding_doors) (#28) and
+  [the Wuji Hand 2 turning a cube](benchmarks/wuji_reorientation) (#24).
+
 ## Setup
 
 Install as in the [README](README.md), then `pip install -e ".[dev]"` and `pre-commit install`.
 
-## Claiming a task
+## A new benchmark, step by step
 
-If you have a task in mind, claim it before it is finished: open a draft pull request that says what you plan to do. We can
-then look at it early, and others see that it is taken, which avoids duplicate work.
+1. **Claim it.** Look through the [open pull requests](https://github.com/Frank-ZY-Dou/ndm-gym/pulls) and the
+   [list of tasks](docs/tasks.md), then open a draft pull request with a plan of one page: the task and the robot, the simulator,
+   the data and its licence, what counts as success, the settings of both algorithms, and the GPUs that you have. We can then
+   look at it early, and others see that it is taken.
+2. **Check the setup without a policy.** For manipulation, replay the demonstration's recorded targets in the simulator: where the
+   demonstration itself fails, the setup has to change before any training. For a robot that has to balance, check the reference
+   motion: joint limits and speeds, foot height, foot slip.
+3. **Run one seed of each algorithm** and share the curves, the errors and a short clip. This is the cheapest moment to change
+   something.
+4. **Tune both algorithms alike,** then write down the final settings and the stopping rule before the final runs.
+5. **Final runs:** at least three seeds each. If a run succeeds in all its rollouts or in none, take ten seeds and report how many
+   runs succeed.
+6. **No A100- or H100-class GPU?** Say so in the draft. With your settings and commands we can do the runs on ours.
+7. **Write the pages,** rebase on `main`, run the checks below and mark the pull request ready for review.
 
 ## Common problems
 
@@ -24,6 +49,13 @@ What most often holds back a pull request here, and what to do instead.
 - Report every seed. Evaluate the last checkpoint, or one chosen by a rule fixed beforehand, never one picked on the test
   starts.
 - Define success as the original benchmark does, or call it a proxy.
+- If only one algorithm has run, say so and leave the other's cells as "not measured". One number alone is not a comparison.
+
+**Motion**
+
+- A low tracking error can hide jitter. Report the jerk and the share of velocity power above 5 Hz beside the reference's, and
+  foot slip where there are feet. `tools/hand_motion_check.py` and `benchmarks/h1_lafan1_tracking/motion.py` show how.
+- Look at the clips, too, at normal speed and slowed down.
 
 **Timing**
 
@@ -48,6 +80,8 @@ What most often holds back a pull request here, and what to do instead.
 - Implement or refuse every option a script accepts; none is silently ignored. Missing data or an unsupported setting
   raises an error instead of falling back to a default.
 - Pin downloads to a revision and check their SHA-256 sums.
+- Name the licence and the exact commit of every source, model and dataset in `THIRD_PARTY_NOTICES.md`, also of code that you
+  ported. Files without a licence stay out of the repository.
 - Add tests that run on the CPU (a stub world model is fine).
 - Keep scripts that do not use the library out of a benchmark, or in a folder of their own.
 

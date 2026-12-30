@@ -5,7 +5,9 @@ Contributed by [Jingdong Zhang](https://github.com/Evergreen0929) ([#16](https:/
 SuperTrack and SuperMimic, with the library's MLP world model of generalized coordinates, make ALOHA's two arms track one
 demonstration of ACT's simulated Transfer Cube and Insertion on MuJoCo-Warp ([the task](../../docs/tasks/aloha.md),
 [the rules](README.md)). The first sections have the runs with the smoothness term on the position targets, one weight for
-both algorithms. The [runs without it](#runs-without-the-smoothness-term), on another GPU, follow in full.
+both algorithms: Transfer Cube with training seeds 0-2, Insertion with seeds 3-12. Insertion's first three seeds (0-2) stand
+beside the ten and are not added to them. The [runs without the term](#runs-without-the-smoothness-term), on another GPU,
+follow in full.
 
 ## Setup
 
@@ -19,12 +21,12 @@ both algorithms. The [runs without it](#runs-without-the-smoothness-term), on an
     them, and the hand task's systems options);
   - both: `--solver_iterations 20`, 2,048 worlds, episodes of up to 500 control steps; 12,000 iterations with the learning
     rate's cosine over them, then on at the rate it ends on (0.03 of the first); a checkpoint kept every 200; training
-    seeds 0, 1, 2.
+    seeds 0, 1, 2 on Transfer Cube and 3 to 12 on Insertion (0, 1, 2 beside them).
 - **Stop rule, the same for both algorithms:** each kept checkpoint plays 256 rollouts from perturbed starts. A run has
   settled at a checkpoint if it and the four kept before it agree: their successes within 0.05 of one another and their
   objects' errors within 1 mm or a quarter of their mean, whichever is larger. A run stops at the first checkpoint from
-  12,000 iterations on at which it has settled, at 24,000 at the latest; that checkpoint is its result. Here all twelve
-  runs settled.
+  12,000 iterations on at which it has settled, at 24,000 at the latest; that checkpoint is its result. Here all 32 runs
+  settled: 6 on Transfer Cube, 20 on Insertion and the 6 of its first three seeds.
 - **Evaluation:** `evaluate_robomimic` on the checkpoint a run stops at: 256 rollouts of the whole demonstration from
   perturbed starts, without exploration noise. Errors are means over the frames of the rollouts that do not terminate; "within
   x mm" is the objects' mean position error.
@@ -32,6 +34,8 @@ both algorithms. The [runs without it](#runs-without-the-smoothness-term), on an
   MuJoCo-Warp's contacts after every control step. A rollout succeeds if it never terminates and its highest reward is 4: the
   cube touches the left gripper's finger and not the table; the peg touches the pin. The rollouts track one demonstration: the
   number is not ACT's success rate of an imitation policy from images.
+- **Runs that succeed:** a run succeeds if at least half of its 256 perturbed rollouts succeed. The two algorithms' counts
+  over Insertion's ten seeds are compared with Fisher's exact test, two-sided, at 0.05.
 - **Final state:** beside it, the last stage as a function of the state at the demonstration's last frame: the cube off the
   table at the left gripper's grasp point with the gripper closed on it; the peg inside the socket's opening with its end
   within 2 mm of the pin's.
@@ -42,12 +46,15 @@ both algorithms. The [runs without it](#runs-without-the-smoothness-term), on an
   checkpoints' saving; the kernels' compilation was in the cache. Up to 12,000 iterations the training has the GPU to
   itself. From there on each new checkpoint's evaluation shares it, so a later time is the iterations times the pace up to
   12,000. Time to the target, not engineered: there is no per-phase time table.
-- Mean ± sample SD over the three training seeds; where the seeds differ in kind, each seed's value. Each run's metrics, every
-  checkpoint's evaluation, its stop and the time to the target:
+- Mean ± sample SD over a row's training seeds; where the seeds differ in kind, each seed's value or the number of seeds.
+  Each run's metrics, every checkpoint's evaluation, its stop and the time to the target:
   [`a100_runs/target_rate_400/`](a100_runs/README.md#the-runs-with-the-smoothness-term).
 
 ```bash
+# both tasks with seeds 0-2, then Insertion with seeds 3-12
 CAP=24000 OPTS="--target_rate_w 400" benchmarks/aloha_bimanual_tracking/run_formal.sh
+CAP=24000 OPTS="--target_rate_w 400" TASKS=insertion SEEDS="3 4 5 6 7 8 9 10 11 12" \
+  benchmarks/aloha_bimanual_tracking/run_formal.sh
 ```
 
 ## Results
@@ -58,17 +65,43 @@ The checkpoint each run stops at; three numbers are those of the seeds 0 / 1 / 2
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | Transfer Cube | SuperTrack | 100 / 100 / 100 % | 3 of 3 | 100 / 100 / 100 % | 100 / 100 / 100 % | 1.16 ± 0.14 mm | 1.06 ± 0.09° | 0.022 ± 0.001 rad | 0.0 ± 0.0 % | 20.3 ± 0.0 | 9.86 ± 0.01 |
 | | SuperMimic | 100 / 100 / 100 % | 3 of 3 | 100 / 100 / 100 % | 100 / 100 / 100 % | 1.83 ± 0.70 mm | 2.00 ± 0.38° | 0.057 ± 0.002 rad | 0.0 ± 0.0 % | 23.0 ± 0.0 | 8.71 ± 0.01 |
-| Insertion | SuperTrack | 100 / 0.4 / 100 % | 2 of 3 | 100 / 0.4 / 100 % | 100 / 100 / 100 % | 1.34 ± 0.09 mm | 1.24 ± 0.11° | 0.016 ± 0.000 rad | 0.0 ± 0.0 % | 24.1 ± 1.3 | 8.62 ± 0.01 |
+| Insertion, seeds 3-12 | SuperTrack | 100 % in 8 of 10, 0 % in 2 | 8 of 10 | 100 % in 8 of 10, 0 % in 2 | 100 % in all ten | 1.30 ± 0.06 mm | 1.21 ± 0.09° | 0.016 ± 0.001 rad | 0.0 ± 0.0 % | 23.9 ± 1.2 | 8.61 ± 0.01 |
+| | SuperMimic | 0 % in all ten | 0 of 10 | 100 % in 8 of 10, 0 % in 2 | 0 % in all ten | 5.85 ± 1.38 mm | 2.88 ± 0.62° | 0.093 ± 0.015 rad | 0.0 ± 0.0 % | 27.7 ± 1.4 | 7.66 ± 0.04 |
+| Insertion, seeds 0-2 | SuperTrack | 100 / 0.4 / 100 % | 2 of 3 | 100 / 0.4 / 100 % | 100 / 100 / 100 % | 1.34 ± 0.09 mm | 1.24 ± 0.11° | 0.016 ± 0.000 rad | 0.0 ± 0.0 % | 24.1 ± 1.3 | 8.62 ± 0.01 |
 | | SuperMimic | 0 / 0 / 0 % | 0 of 3 | 100 / 100 / 100 % | 0 / 0 / 0 % | 4.69 ± 0.33 mm | 2.71 ± 0.36° | 0.099 ± 0.008 rad | 0.0 ± 0.0 % | 27.2 ± 1.1 | 7.64 ± 0.06 |
+
+On Insertion, 8 of SuperTrack's ten runs succeed and none of SuperMimic's ten do (Fisher's exact test, two-sided: p = 0.0007).
+
+Insertion's ten seeds, each (SuperTrack / SuperMimic):
+
+| seed | success (%) | reward of 3 or more (%) | final state (%) | object position (mm) | object rotation (°) | arms' joints (rad) | stopped at iteration | training (min) | the peg from the pin, at its closest (mm) |
+|---|---|---|---|---|---|---|---|---|---|
+| 3 | 100 / 0 | 100 / 100 | 100 / 0 | 1.23 / 4.75 | 1.19 / 2.70 | 0.015 / 0.087 | 12,000 / 13,600 | 23.2 / 29.5 | touches it / 21.0 |
+| 4 | 100 / 0 | 100 / 0 | 100 / 0 | 1.35 / 6.14 | 1.32 / 1.66 | 0.017 / 0.077 | 13,000 / 12,600 | 25.1 / 27.3 | touches it / 8.4 |
+| 5 | 0 / 0 | 0 / 0 | 100 / 0 | 1.25 / 9.43 | 1.21 / 2.99 | 0.017 / 0.121 | 12,800 / 12,400 | 24.8 / 26.9 | 0.8 / 35.2 |
+| 6 | 100 / 0 | 100 / 100 | 100 / 0 | 1.36 / 5.79 | 1.07 / 3.00 | 0.014 / 0.102 | 12,000 / 13,800 | 23.2 / 30.0 | touches it / 19.8 |
+| 7 | 100 / 0 | 100 / 100 | 100 / 0 | 1.31 / 6.15 | 1.11 / 3.23 | 0.016 / 0.086 | 12,000 / 13,000 | 23.2 / 28.1 | touches it / 18.3 |
+| 8 | 100 / 0 | 100 / 100 | 100 / 0 | 1.30 / 4.63 | 1.28 / 2.93 | 0.016 / 0.103 | 12,000 / 12,000 | 23.3 / 26.1 | touches it / 18.7 |
+| 9 | 100 / 0 | 100 / 100 | 100 / 0 | 1.36 / 5.65 | 1.30 / 2.49 | 0.016 / 0.078 | 13,800 / 13,400 | 26.7 / 29.2 | touches it / 19.1 |
+| 10 | 100 / 0 | 100 / 100 | 100 / 0 | 1.21 / 5.94 | 1.30 / 4.14 | 0.017 / 0.076 | 12,000 / 12,000 | 23.3 / 26.1 | touches it / 15.7 |
+| 11 | 100 / 0 | 100 / 100 | 100 / 0 | 1.40 / 4.91 | 1.15 / 2.99 | 0.015 / 0.094 | 12,000 / 12,000 | 23.2 / 26.5 | touches it / 19.8 |
+| 12 | 0 / 0 | 0 / 100 | 100 / 0 | 1.27 / 5.13 | 1.21 / 2.64 | 0.015 / 0.107 | 12,000 / 12,400 | 23.2 / 27.1 | 1.1 / 19.0 |
+
+In all twenty runs every rollout reaches the reward of 2, none ends early, and the run has settled. The last column is from
+each run's one unperturbed rollout ([below](#insertions-last-contact)). The final state holds in every rollout of
+SuperTrack's seeds 5 and 12 too: it asks for the peg's end within 2 mm of the pin's, and not for the contact.
+
+Seeds 0 / 1 / 2, each:
 
 | task | algorithm | reward of 1 reached | reward of 2 reached | object position | stopped at iteration | settled | training (min) |
 |---|---|---|---|---|---|---|---|
 | Transfer Cube | SuperTrack | 100 / 100 / 100 % | 100 / 100 / 100 % | 1.11 / 1.05 / 1.31 mm | 12,000 / 12,000 / 12,000 | 3 of 3 | 20.3 / 20.3 / 20.3 |
 | | SuperMimic | 100 / 100 / 100 % | 100 / 100 / 100 % | 2.64 / 1.46 / 1.39 mm | 12,000 / 12,000 / 12,000 | 3 of 3 | 23.0 / 23.0 / 22.9 |
-| Insertion | SuperTrack | 100 / 100 / 100 % | 100 / 100 / 100 % | 1.44 / 1.32 / 1.27 mm | 13,200 / 12,200 / 12,000 | 3 of 3 | 25.5 / 23.6 / 23.2 |
+| Insertion, seeds 0-2 | SuperTrack | 100 / 100 / 100 % | 100 / 100 / 100 % | 1.44 / 1.32 / 1.27 mm | 13,200 / 12,200 / 12,000 | 3 of 3 | 25.5 / 23.6 / 23.2 |
 | | SuperMimic | 100 / 100 / 100 % | 100 / 100 / 100 % | 4.99 / 4.72 / 4.34 mm | 12,000 / 12,400 / 13,000 | 3 of 3 | 26.0 / 27.3 / 28.2 |
 
-Without a policy, from the same 256 starts (the range over the six runs' evaluations of a task):
+Without a policy, from the same 256 starts (the range over the evaluations of a task's six runs with seeds 0-2; those of
+Insertion's twenty runs with seeds 3-12 give the same but for the joint positions' reward of 1, reached in 3 to 6 %):
 
 | task | targets | success | reward reached: 1 / 2 / 3 / 4 | final state | object position | episodes ended |
 |---|---|---|---|---|---|---|
@@ -83,11 +116,22 @@ Without a policy, from the same 256 starts (the range over the six runs' evaluat
   target at the finger's own position does not squeeze. The targets that the demonstration recorded succeed in every rollout
   of both.
 - **Evaluated twice:** a run's stop was evaluated among its checkpoints and once more at the end, from the same starts.
-  The two successes differ by at most 0.8 points.
+  The two successes differ by at most 0.8 points (seeds 0-2) and in none of the twenty runs with seeds 3-12.
 
-**Insertion's last contact.** The peg is 120 mm long and the pin inside the socket 80 mm, on one axis: they touch when their
-centres are about 100 mm apart. The socket leaves the peg 8 mm of play on each side. The one rollout of each run from the
-unperturbed start, beside the demonstration:
+### Insertion's last contact
+
+The peg is 120 mm long and the pin inside the socket is 80 mm, on one axis. They touch when their centres are about 100 mm
+apart. The socket leaves the peg 8 mm of play on each side. The peg goes 20 mm into the socket before touching the pin.
+Success requires that contact. Where the peg stops in each run's one rollout from the unperturbed start (distances between
+the two shapes as MuJoCo measures them, each the smallest over the rollout):
+
+- **SuperTrack, seeds 3-12:** in eight runs the peg touches the pin. In seeds 5 and 12 it is in the socket and comes within
+  0.8 and 1.1 mm of the pin. In none of the ten does it touch the socket's walls.
+- **SuperMimic, seeds 3-12:** in none of the ten does the peg touch the pin. In eight runs, all but seeds 4 and 5, it touches
+  the socket's rim, 16 to 21 mm from the pin. In seed 4 it is in the socket, 8.4 mm from the pin, and touches no wall. In
+  seed 5 it is beside the opening.
+
+Insertion's first three seeds, beside the demonstration:
 
 | rollout | distance of the centres along the socket at the end (mm) | of the last 25 states: the peg touches the pin | of the last 25 states: the peg touches the socket's walls |
 |---|---|---|---|
@@ -99,10 +143,10 @@ unperturbed start, beside the demonstration:
 | SuperMimic, seed 1 | 118.99 | 0 | 25 |
 | SuperMimic, seed 2 | 118.84 (6.3 mm off the axis) | 0 | 25 |
 
-Success needs a contact between the peg and the pin. SuperTrack's seed 1 ends with the peg in the socket, about 0.4 mm
-short of where seeds 0 and 2 touch the pin; SuperMimic's seeds end 11 to 19 mm short of the pin, the peg against the
-socket's walls (each run's one unperturbed rollout). Neither algorithm's objective has a term for contacts: SuperTrack's
-loss and SuperMimic's reward follow the poses.
+SuperTrack's seed 1 ends with the peg in the socket, about 0.4 mm short of where seeds 0 and 2 touch the pin. SuperMimic's
+seeds end 11 to 19 mm short of the pin, with the peg against the socket's walls.
+
+Neither algorithm's objective has a term for contacts. SuperTrack's loss and SuperMimic's reward follow the poses.
 
 ## Smooth motion
 
@@ -132,8 +176,8 @@ does there ([the choice](#the-smoothness-weight)).
 
 **The motion check.** The rollout of each run from the unperturbed start against the demonstration's same frames (the
 measures of `benchmarks/robomimic_manipulation_tracking/motion.py`, which takes them over the whole rollout; here the first
-0.5 s are counted apart), each measure the mean over a case's three seeds. A case passes if its three rollouts reach the end
-and:
+0.5 s are counted apart), each measure the mean over a case's seeds. A case passes if the rollouts of all its seeds reach the
+end and:
 
 - from 0.5 s on, the arms' joint jerk is at most 1.5 times the demonstration's, the share of their velocity power above 5 Hz
   (power over power) at most 2 times, and the position targets' change per step at most 2 times;
@@ -146,17 +190,21 @@ The start is apart because the demonstration itself starts with a jump: the scri
 in two steps, and the servos overshoot and ring for about eight. Its joint positions played as targets without a policy
 have 2.8 times its jerk over all frames, and 1.22 (Transfer Cube) and 0.85 times (Insertion) from 0.5 s on.
 
-| task | algorithm | first 0.5 s: jerk × | first 0.5 s: targets' change × | jerk × | share above 5 Hz × | targets' change × | slip, policy (demonstration), mm per step | seeds whose rollout passes on its own | the check | the check in the tuning |
+| task | algorithm | first 0.5 s: jerk × | first 0.5 s: targets' change × | jerk × | share above 5 Hz × | targets' change × | slip, policy (demonstration), mm per step | seeds whose rollout passes on its own | the check | the check in tuning |
 |---|---|---|---|---|---|---|---|---|---|---|
 | Transfer Cube | SuperTrack | 0.67 | 1.05 | 1.43 | 1.10 | 1.01 | 0.09 (0.05) | 3 of 3 | passes | passes |
 | | SuperMimic | 0.91 | 1.29 | 2.02 | 2.15 | 1.13 | 0.10 (0.05) | 0 of 3 | does not pass | passes |
-| Insertion | SuperTrack | 0.87 | 1.04 | 1.16 | 1.46 | 0.98 | 0.01 (0.02) | 3 of 3 | passes | does not pass |
+| Insertion, seeds 3-12 | SuperTrack | 0.83 | 1.05 | 1.18 | 1.49 | 0.98 | 0.01 (0.02) | 10 of 10 | passes | does not pass |
+| | SuperMimic | 1.08 | 1.52 | 1.48 | 1.81 | 1.04 | 0.04 (0.02) | 5 of 10 | passes | does not pass |
+| Insertion, seeds 0-2 | SuperTrack | 0.87 | 1.04 | 1.16 | 1.46 | 0.98 | 0.01 (0.02) | 3 of 3 | passes | does not pass |
 | | SuperMimic | 1.503 | 1.72 | 1.68 | 2.51 | 1.05 | 0.06 (0.02) | 1 of 3 | does not pass | does not pass |
 
 A ratio's limit is 1.5 for the jerk and 2 for the others. The tuning tracked another demonstration of each task, one run
-per row ([below](#the-smoothness-weight)). The motion check passes for SuperTrack on both tasks and for SuperMimic on
-neither. In the tuning, on another demonstration of each task, it passed for both algorithms on Transfer Cube and for
-neither on Insertion.
+per algorithm and task ([below](#the-smoothness-weight)). The motion check passes for SuperTrack on both tasks and for
+SuperMimic on Insertion (seeds 3-12), but not on Transfer Cube. On Insertion's first three seeds (0-2), it passes for
+SuperTrack and not for SuperMimic. Of SuperMimic's ten rollouts on Insertion, those of seeds 3, 5, 8, 10 and 11 pass on their
+own. In tuning, on another demonstration of each task, it passed for both algorithms on Transfer Cube and for neither on
+Insertion.
 
 ## Time to the target
 
@@ -164,20 +212,46 @@ The target is a success of at least 0.99 with the tracked objects within 10 mm, 
 it (so it holds at every later checkpoint up to the stop). A time is its checkpoint's; not engineered. The object error is the
 one at that checkpoint.
 
+Transfer Cube takes SuperTrack 1.0 ± 0.2 min and SuperMimic 11.2 ± 2.2 min, every run of both. Insertion (seeds 3-12) takes
+SuperTrack 19.7 ± 4.1 min in 8 of 10 runs. SuperMimic's ten runs do not reach the target.
+
+Insertion, seeds 3-12 (SuperTrack / SuperMimic; –: not reached):
+
+| seed | to the target: iteration | to the target (min) | object error there (mm) | checkpoints at the target, of those up to the stop | the first one: iteration |
+|---|---|---|---|---|---|
+| 3 | 9,600 / – | 18.6 / – | 1.25 / – | 38 of 60 / 6 of 68 | 400 / 3,800 |
+| 4 | 12,200 / – | 23.6 / – | 1.30 / – | 41 of 65 / 1 of 63 | 1,000 / 7,000 |
+| 5 | – / – | – / – | – / – | 15 of 64 / 1 of 62 | 400 / 6,200 |
+| 6 | 7,600 / – | 14.6 / – | 1.57 / – | 44 of 60 / 0 of 69 | 1,000 / – |
+| 7 | 10,000 / – | 19.3 / – | 1.29 / – | 46 of 60 / 0 of 65 | 600 / – |
+| 8 | 7,000 / – | 13.5 / – | 1.57 / – | 52 of 60 / 0 of 60 | 400 / – |
+| 9 | 13,000 / – | 25.2 / – | 1.40 / – | 34 of 69 / 1 of 67 | 600 / 600 |
+| 10 | 11,600 / – | 22.5 / – | 1.26 / – | 31 of 60 / 0 of 60 | 600 / – |
+| 11 | 10,400 / – | 20.1 / – | 1.21 / – | 34 of 60 / 0 of 60 | 400 / – |
+| 12 | – / – | – / – | – / – | 16 of 60 / 0 of 62 | 1,000 / – |
+
+Seeds 0 / 1 / 2:
+
 | task | algorithm | minutes to the target ↓ | iteration (seeds 0 / 1 / 2) | minutes (seeds 0 / 1 / 2) | object error there (mm) | checkpoints at the target, of those up to the stop | the first one: iteration |
 |---|---|---|---|---|---|---|---|
 | Transfer Cube | SuperTrack | 1.0 ± 0.2 min, every run | 800 / 600 / 600 | 1.2 / 0.9 / 0.9 | 1.83 / 3.82 / 3.37 | 58 of 60 / 58 of 60 / 58 of 60 | 400 / 600 / 600 |
 | | SuperMimic | 11.2 ± 2.2 min, every run | 5,200 / 7,200 / 5,200 | 9.9 / 13.7 / 9.9 | 4.03 / 4.78 / 5.96 | 47 of 60 / 52 of 60 / 49 of 60 | 1,400 / 1,200 / 1,400 |
-| Insertion | SuperTrack | 24.0 and 21.6 min, 2 of 3 runs | 12,400 / not reached / 11,200 | 24.0 / not reached / 21.6 | 1.45 / not reached / 1.40 | 40 of 66 / 17 of 61 / 33 of 60 | 1,600 / 1,000 / 1,200 |
+| Insertion, seeds 0-2 | SuperTrack | 24.0 and 21.6 min, 2 of 3 runs | 12,400 / not reached / 11,200 | 24.0 / not reached / 21.6 | 1.45 / not reached / 1.40 | 40 of 66 / 17 of 61 / 33 of 60 | 1,600 / 1,000 / 1,200 |
 | | SuperMimic | not reached | not reached | not reached | not reached | 1 of 60 / 3 of 62 / 9 of 65 | 9,200 / 5,200 / 6,800 |
 
 Times past 12,000 iterations are extrapolated, as the iterations times the pace up to there, because from there on the
-checkpoints' evaluations share the GPU: Insertion's stops at 13,200 and 12,200 iterations (SuperTrack, seeds 0 and 1)
-and at 12,400 and 13,000 (SuperMimic, seeds 1 and 2), and the 24.0 min to the target of SuperTrack's seed 0.
+checkpoints' evaluations share the GPU:
 
-On Insertion a checkpoint's rollouts mostly all touch the pin or none does: 363 of the six runs' 374 checkpoints up to the
-stop have a success below 5 % or above 95 %, and it goes back and forth between them until 800 to 2,800 iterations before the
-stops. A run's success on Insertion is that of the checkpoint it stops at.
+- Insertion, seeds 3-12: the stops of SuperTrack's seeds 4, 5 and 9 and of SuperMimic's seeds 3, 4, 5, 6, 7, 9 and 12, and the
+  times to the target of SuperTrack's seeds 4 and 9.
+- Insertion, seeds 0-2: the stops at 13,200 and 12,200 iterations (SuperTrack, seeds 0 and 1) and at 12,400 and 13,000
+  (SuperMimic, seeds 1 and 2), and the 24.0 min to the target of SuperTrack's seed 0.
+
+On Insertion a checkpoint's rollouts mostly all touch the pin or none does. Of the twenty runs' 1,254 checkpoints up to the
+stop 1,221 have a success below 5 % or above 95 %. All of SuperTrack's ten runs have checkpoints of both kinds, and four of
+SuperMimic's (seeds 3, 4, 5 and 9). For the first three seeds it is 363 of the six runs' 374 checkpoints, and it goes back and
+forth between them until 800 to 2,800 iterations before the stops. A run's success on Insertion is that of the checkpoint it
+stops at.
 
 ## The world model as the simulator
 
@@ -782,9 +856,9 @@ checkpoints move by up to 9 points, also between two evaluations with the same s
 
 ## Renders
 
-`tools/render_robomimic.py` renders a rollout recorded by `evaluate_robomimic`. A clip is shown only of a task whose
-motion passed the check in the tuning, and only of a rollout that reaches the end, passes the check on its own and
+`tools/render_robomimic.py` renders a rollout recorded by `evaluate_robomimic`. A clip is shown only for a task whose
+motion passed the check in tuning, and only for a rollout that reaches the end, passes the check on its own and
 succeeds, by one rule for both algorithms: on Transfer Cube three of SuperTrack's three rollouts do and none of
-SuperMimic's three. Insertion's motion did not pass in the tuning for either algorithm, so it has no clip.
+SuperMimic's three. Insertion's motion did not pass in tuning for either algorithm, so it has no clip.
 `docs/media/aloha/transfer_cube_st.webp` is the one of them with the lowest object error (SuperTrack's seed 1, 1.05 mm),
 from the unperturbed start.
