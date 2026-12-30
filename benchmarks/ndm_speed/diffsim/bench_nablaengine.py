@@ -31,6 +31,10 @@ Speed knobs of --tuned (and what it leaves alone, and why)
                       capacity are counted either way (overflow_worlds).
   compiler            the library is built by the nvcc that $NVCC names (here CUDA 12.0); the cache is keyed by the
                       nvcc version, so another toolkit builds its own library (README.md).
+  timed span          --warm_seconds S goes on with the warm-up until S seconds have passed (default: one repeat, for the
+                      gradient one call); --grad_calls K makes a repeat of the gradient K calls, dispatched back to back
+                      as the segments of the forward measurement are (default 1). Both only change how long the same
+                      programs run, so that a card that was idle has its full clock and a repeat is not one short call.
   memory pool         XLA_PYTHON_CLIENT_PREALLOCATE=false in both modes (the authors' kit and trainer set it), so
                       the process memory is what the run needs, not JAX's 75 % preallocation.
 The engine has no line-search option (--ls_iterations is refused) and no CPU path: --smoke_cpu replaces the engine by
@@ -55,7 +59,11 @@ def main():
     ap.add_argument("--dk_maxcon", type=int, default=None, help="experiment: DK_MAXCON (contact capacity per world)")
     ap.add_argument("--exact_grad", action="store_true", help="the exact derivative (clamp_kv 1, normal 0) instead of "
                                                               "the interface's convention")
+    ap.add_argument("--warm_seconds", type=float, default=0.0, help="least seconds of warm-up (default: one repeat or call)")
+    ap.add_argument("--grad_calls", type=int, default=1, help="gradient: calls in one repeat")
     a = C.check_args(ap.parse_args())
+    if a.warm_seconds < 0 or a.grad_calls < 1:
+        raise SystemExit("bench_nablaengine: --warm_seconds must be at least 0 and --grad_calls at least 1")
     if a.ls_iterations is not None:
         raise SystemExit("bench_nablaengine: the engine has no line-search option (--ls_iterations)")
     if a.dk_maxcon is not None and not a.tuned:
@@ -137,8 +145,18 @@ def main():
         st = dev.memory_stats() or {}
         return round(st["peak_bytes_in_use"] / 2 ** 20, 1) if "peak_bytes_in_use" in st else ""
 
+    def warm_up(run):
+        t = time.perf_counter()
+        run()
+        while time.perf_counter() - t < a.warm_seconds:
+            run()
+
     knobs = [f"jax_ffi;jit;clamp_kv={KV};normal={NM};no_remat;XLA_PREALLOCATE={os.environ['XLA_PYTHON_CLIENT_PREALLOCATE']};"
              f"DK_MAXCON={os.environ.get('DK_MAXCON', 'default')}"]
+    if a.warm_seconds:
+        knobs.append(f"warm_seconds={a.warm_seconds:g}")
+    if a.grad_calls != 1:
+        knobs.append(f"grad_calls={a.grad_calls}")
     base = C.base_record(a, SIM, mjm)
     base.update(sim_version=version, sim_commit=info.get("commit") or "", iterations=IT, ls_iterations="engine",
                 tolerance="engine", capacity_contacts=f"{info['maxcon']} per world", capacity_rows=f"{info['nefc']} per world",
@@ -146,6 +164,7 @@ def main():
                 packages=C.packages(("jax", "jaxlib", "jax-cuda12-plugin", "mujoco", "numpy")),
                 notes=f"device {dev}; arch {info['arch']}; library key {info['key']} built_now={info['built']} init {init_s:.1f}s; "
                       f"nvcc {nvcc}; keyframe {wl['keyframe']}"
+                      + (f"; engine {info['engine']}" if "engine" in info else "")
                       + ("; CPU SMOKE TEST WITH A STAND-IN FOR THE ENGINE: meaningless numbers" if a.smoke_cpu else ""))
     out = C.Csv(a.csv, base)
 
@@ -182,7 +201,7 @@ def main():
                             s = prog(*s, us[k], fr, com)
                     jax.block_until_ready(s)
                     return time.perf_counter() - t, s
-            repeat()  # warm-up
+            warm_up(repeat)
             read_diag()
             times, final = [], None
             for _ in range(a.repeats):
@@ -205,14 +224,15 @@ def main():
     try:
         Uh = U[:H]
         prog, comp = aot(jax.value_and_grad(loss_fn), Uh, q0, v0, w0, fr, com)
-        jax.block_until_ready(prog(Uh, q0, v0, w0, fr, com))  # warm-up
+        warm_up(lambda: jax.block_until_ready(prog(Uh, q0, v0, w0, fr, com)))
         read_diag()
         times, res = [], None
         for _ in range(a.repeats):
             t = time.perf_counter()
-            res = prog(Uh, q0, v0, w0, fr, com)
-            jax.block_until_ready(res)
-            times.append(time.perf_counter() - t)
+            outs = [prog(Uh, q0, v0, w0, fr, com) for _ in range(a.grad_calls)]
+            jax.block_until_ready(outs)
+            times.append((time.perf_counter() - t) / a.grad_calls)
+            res = outs[-1]
         mem = dict(peak_mem_framework_mib=peak(), peak_mem_process_mib=C.process_gpu_mem_mib())
         d, last = read_diag(), last_forward(N)
         g = np.asarray(res[1])

@@ -195,6 +195,10 @@ did not pass in tuning for either algorithm, so it has no clip.
     step; Insertion 125x / 139x; not engineered ([every
     count](../../benchmarks/aloha_bimanual_tracking/results.md#the-world-model-as-the-simulator)).
 
+    RWM's world model, timed with its authors' code, random weights and the sizes of the task, steps the Transfer Cube
+    29.0 times faster than MuJoCo Warp, 26.9 times with the cube's place moved too
+    ([details](../speed.md#rwm-on-two-g1s-hdmis-scenes-and-the-transfer-cube)).
+
 ## Commands
 
 ```bash

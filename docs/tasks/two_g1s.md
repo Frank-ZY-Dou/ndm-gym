@@ -175,6 +175,10 @@ The world models of the configurations above step the scene in place of the simu
 One A100 40GB SXM4, 4,096 pairs, not engineered. The simulator, Isaac Lab with MuJoCo Warp, makes 0.308 million robot-steps per second
 ([details and commands](../../benchmarks/ndm_speed/results.md#both-algorithms-beside-the-simulator)).
 
+RWM's world model, timed with its authors' code, random weights and the sizes of this task, steps the pairs 21.3 times
+faster than the simulator, 11.7 times with the pose moved too
+([details](../speed.md#rwm-on-two-g1s-hdmis-scenes-and-the-transfer-cube)).
+
 ## Setup
 
 One policy controls two G1s tracking a retargeted two-person InterHuman clip in one scene, with robot-robot contacts.

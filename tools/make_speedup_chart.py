@@ -14,7 +14,8 @@ FONT_DIR = "/usr/share/fonts/truetype/dejavu/"
 # kernel, benchmarks/ndm_speed/results.md;
 # the G1 on LAFAN1's replay windows: SuperTrack's acceleration MLP and SuperMimic's semi-implicit MLP as bf16 copies with the fused step
 # beside Steel's fastest setting that passes the accuracy criteria, medians of three processes, the run beside RWM's step in docs/speed.md)
-# but the Adroit door's, at 16,384 worlds, SuperTrack's model as a bf16 copy against MuJoCo Warp (benchmarks/adroit_door/results_a100.md),
+# but the Adroit door's, at 16,384 worlds, the acceleration and the increment model as bf16 copies against MuJoCo Warp
+# (benchmarks/adroit_door/results_a100.md),
 # the racing quadrotor's: the fused step in fp32 with the network as one kernel, on the acceleration and on the increment model, against MuJoCo Warp
 # (benchmarks/quadrotor_racing_tracking/results_a100.md),
 # the Wuji piano's: the task's PianoDynamics with its networks in bf16 (compiled, one CUDA graph) on the policy's observed state against
@@ -31,18 +32,21 @@ FONT_DIR = "/usr/share/fonts/truetype/dejavu/"
 # line and the model in a third (benchmarks/robokit_ndm/results.md), and mbrl-lib's, whose bars
 # are the planner's time per executed step on the acceleration and on the increment model (timed in one session), the median
 # over three planner seeds, with the step's speedup at 4,096 worlds in the second line and the model in a third, after a
-# newline (benchmarks/mbrl_lib/results.md)
+# newline (benchmarks/mbrl_lib/results.md), and the G1's forward step and gradient on NablaEngine's own scene, SuperTrack's acceleration MLP and SuperMimic's
+# semi-implicit MLP against NablaEngine's fastest form (benchmarks/ndm_speed/results.md); every number is that of the README's speed table or of the notes
+# under it, the piano's that of docs/speed.md
 ROWS = [
     ("NDM simulation", "HDMI's scenes\nacceleration model", 29.1, "vs Isaac Lab + MuJoCo-Warp"),
     ("NDM simulation", "HDMI's scenes\nincrement model", 29.6, "vs Isaac Lab + MuJoCo-Warp"),
-    ("NDM simulation", "two G1s\nacceleration model", 74.5, "vs Isaac Lab + MuJoCo-Warp"),  # 74.496: 74 without a decimal
+    ("NDM simulation", "two G1s\nacceleration model", 74.5, "vs Isaac Lab + MuJoCo-Warp"),
     ("NDM simulation", "two G1s\nsemi-implicit model", 71.8, "vs Isaac Lab + MuJoCo-Warp"),
     ("NDM simulation", "G1, LAFAN1 windows\nacceleration model", 17.0, "vs Steel, fastest passing setting"),
     ("NDM simulation", "G1, LAFAN1 windows\nsemi-implicit model", 16.1, "vs Steel, fastest passing setting"),
-    ("NDM simulation", "Adroit door", 69.7, "vs MuJoCo Warp"),
+    ("NDM simulation", "Adroit door\nacceleration model", 69.7, "vs MuJoCo Warp"),
+    ("NDM simulation", "Adroit door\nincrement model", 64.3, "vs MuJoCo Warp"),
     ("NDM simulation", "racing quadrotor\nacceleration model", 22.8, "vs MuJoCo Warp"),
     ("NDM simulation", "racing quadrotor\nincrement model", 22.6, "vs MuJoCo Warp"),
-    ("NDM simulation", "Wuji piano", 1530.5, "vs MuJoCo Warp"),
+    ("NDM simulation", "Wuji piano\nSuperTrack's model", 1530.5, "vs MuJoCo Warp"),
     ("NDM simulation", "robomimic's Transport\nacceleration model", 765.1, "vs MuJoCo Warp"),
     ("NDM simulation", "robomimic's Transport\nincrement model", 756.9, "vs MuJoCo Warp"),
     ("NDM simulation", "ALOHA's Transfer Cube\nacceleration model", 126.3, "vs MuJoCo Warp"),
@@ -59,14 +63,14 @@ ROWS = [
     ("mbrl-lib planning", "cart-pole; step 17.7×\nincrement model", 20.9, "vs MuJoCo Warp"),
     ("mbrl-lib planning", "pusher; step 8.7×\nacceleration model", 9.9, "vs MuJoCo Warp"),
     ("mbrl-lib planning", "pusher; step 8.8×\nincrement model", 10.5, "vs MuJoCo Warp"),
-    ("G1 forward step", "", 6.2, "vs NablaEngine"),
-    ("G1 forward step", "", 23.2, "vs MuJoCo Warp"),
-    ("G1 forward step", "", 98.0, "vs MJX"),
-    ("G1 rollout gradient", "32 steps", 3.42, "vs NablaEngine"),
-    ("G1 rollout gradient", "32 steps", 32.0, "vs MuJoCo Warp (PR #1535)"),
-    ("G1 rollout gradient", "32 steps", 183.0, "vs MJX (solver as a fixed scan)"),
+    ("G1 forward step", "acceleration model", 11.2, "vs NablaEngine"),
+    ("G1 forward step", "semi-implicit model", 11.2, "vs NablaEngine"),
+    ("G1 rollout gradient", "32 steps\nacceleration model", 9.09, "vs NablaEngine"),
+    ("G1 rollout gradient", "32 steps\nsemi-implicit model", 9.11, "vs NablaEngine"),
     ("Transformer NDM", "HDMI's scenes\nacceleration model", 6.3, "vs Isaac Lab + MuJoCo-Warp"),
     ("Transformer NDM", "HDMI's scenes\nincrement model", 6.3, "vs Isaac Lab + MuJoCo-Warp"),
+    ("Transformer NDM", "two G1s\nacceleration model", 16.5, "vs Isaac Lab + MuJoCo-Warp"),
+    ("Transformer NDM", "two G1s\nincrement model", 16.5, "vs Isaac Lab + MuJoCo-Warp"),
 ]
 S = 2  # drawing scale
 W, ROW_H, PAD = 860 * S, 86 * S, 18 * S
@@ -78,7 +82,8 @@ def font(name, size):
 
 
 def fmt(x):
-    return f"{x:.1f}×" if x < 30 else f"{x:.0f}×"
+    """As the README's table has it: the digits written above, and from 100 on none behind the point."""
+    return f"{x}×" if x < 99.95 else f"{x:,.0f}×"
 
 
 def main(out):

@@ -225,6 +225,9 @@ inference
 path, and the gradient through the model as trained, the call one CUDA graph. Scripts: [`diffsim/`](diffsim/README.md) for
 the simulators, `ndm_gym.wmbench.speed_pair` for the world model (`--grad_horizon 32`: the gradient).
 
+The speed tables' numbers beside NablaEngine are newer. They are from 2026-12-30, with today's networks and NablaEngine 1.1.0:
+[NablaEngine beside the three world models](#nablaengine-beside-the-three-world-models-on-the-g1).
+
 Forward, control steps per second (all worlds):
 
 | | N = 1,024 | N = 4,096 | N = 16,384 |
@@ -283,6 +286,95 @@ faster setting:
   of its 5 iterations, which gives its forward loss (3.34473 and 3.33268 at 1,024 and 4,096 worlds, against its forward
   3.34477 and 3.33267; NablaEngine and MuJoCo Warp read 3.34579 and 3.33408). Its as-published setting pads every contact pair and
   runs out of memory in reverse mode at every N; the tuned one sizes the capacities from MuJoCo C on 256 worlds.
+
+## NablaEngine beside the three world models on the G1
+
+These are the speed tables' numbers beside NablaEngine. One A100-SXM4-40GB (driver 565.57.01) with an Intel Xeon Platinum 8357B,
+2026-12-30, 4,096 worlds, everything in one session. The G1, its scene and the simulator's work are those of the section above.
+
+How many times faster than NablaEngine:
+
+| | SuperTrack | SuperMimic | RWM |
+|---|---|---|---|
+| one step | 11.2 | 11.2 | 2.51 |
+| gradient of a 32-step rollout | 9.09 | 9.11 | not applicable |
+
+Every process, ms a control step of all worlds:
+
+| | step | gradient |
+|---|---|---|
+| NablaEngine 1.1.0, its default engine | 3.319 / 3.320 | 5.360 / 5.363 |
+| NablaEngine 1.1.0, its engine for one free tree | 3.526 / 3.526 | 5.411 / 5.411 |
+| NablaEngine 0.2.0 | 3.520 / 3.520 | 5.404 / 5.403 |
+| SuperTrack's model | 0.2962 / 0.2968 | 0.5898 / 0.5897 |
+| SuperMimic's model | 0.2958 / 0.2958 | 0.5887 / 0.5882 |
+| RWM's model | 1.336 / 1.271 / 1.347 / 1.329 | |
+| RWM's model, horizontal position and heading moved too | 2.303 / 2.300 / 2.289 / 2.312 | |
+
+- **The simulator** was timed in three forms: NablaEngine 1.1.0 (`9263880e`) with its default engine, the same version with its
+  engine for one free tree of bodies (`DK_ENGINE=tree`), and 0.2.0 (`be48f148`). The first is the fastest in both rows, and the
+  tables divide its time. Its solver takes at most 5 iterations, the value in the robot's model file.
+- **SuperTrack's and SuperMimic's models** are the networks of `lafan1-supertrack-accurate` (2.28 M parameters) and
+  `lafan1-supermimic-accurate` (2.31 M), with new weights. The step runs on the path engineered for speed: a bf16 copy with
+  fused kernels, compiled. The gradient is that of training: 32 steps and the backward pass in bf16, compiled and replayed as
+  one CUDA graph.
+- **RWM's model** is its authors' code, [leggedrobotics/rsl_rl_rwm](https://github.com/leggedrobotics/rsl_rl_rwm) at `5d968889`,
+  unmodified, with new weights: float32, nothing compiled by us. Its state holds height and tilt, but no horizontal position or
+  heading. With these moved too, its step is 1.44 times faster than NablaEngine's. Its authors call this step without gradients,
+  so the second row has no number.
+- **Timing.** A process compiles, warms up, goes on for another second and then times three repeats; their median is its number.
+  A repeat is 200 steps, or for the gradient 5 rollouts of the simulator and 20 of a model. Each entry ran in two processes, the
+  second in the opposite order. RWM's program times one repeat, so it ran in four. The two processes of an entry differ by at
+  most 0.2 %, RWM's four by 6.0 %. The multiples are of the unrounded means.
+- **Speed, not motion.** The world models learn the G1 from another simulator. Those timed here have new weights.
+- **Why SuperTrack's numbers changed.** The tables had 6.2 and 3.42. Those belong to a network of 8.75 M parameters (0.567 ms a
+  step, 1.591 ms for the gradient) and to NablaEngine 0.2.0.
+- **Another session.** Beside Steel, with trained weights and recorded start states, SuperTrack's model took 0.2755 ms a step
+  and SuperMimic's 0.2913 ms. Here they took 7.6 % and 1.6 % more. The cause was not measured. The two models' times here are
+  0.2 % apart, less than such a change, so the rows give no order between them.
+
+**NablaEngine's own timing.** Its authors publish a program that times it (`scripts/paper_bench/ours.py`). It ran in the same
+session, unmodified. It begins every step from 4,096 stored states of the same G1 under random setpoints and pushes, and it
+takes the gradient of a single step. NablaEngine takes less time there than in the rows above. ms a control step:
+
+| NablaEngine | the rows above, at most 5 iterations | the same, at most 10 | its authors' program, at most 10 |
+|---|---|---|---|
+| step: 1.1.0, its default engine | 3.319 | 3.334 | 2.943 |
+| step: 1.1.0, its engine for one free tree | 3.526 | 3.560 | 3.176 |
+| step: 0.2.0 | 3.520 | 3.554 | 3.173 |
+| gradient: 1.1.0, its default engine | 5.361 | 5.374 | 4.827 |
+| gradient: 1.1.0, its engine for one free tree | 5.411 | 5.453 | 4.872 |
+| gradient: 0.2.0 | 5.404 | 5.447 | 4.870 |
+
+Times faster than NablaEngine's fastest form in its authors' program:
+
+| | SuperTrack | SuperMimic | RWM |
+|---|---|---|---|
+| one step | 9.92 | 9.95 | 2.23 |
+| gradient | 8.19 | 8.20 | not applicable |
+
+The program times two variants of the gradient. The numbers here are of the one that the rows use (`interface`). In its authors'
+main one (`exact`) the fastest form took 4.836 ms.
+
+The commands of one pass, a process for each number. The simulator runs in [its own environment](diffsim/README.md), the models
+in this library's; [the clip](../../docs/tasks/two_g1s.md#commands), which gives the start states, is converted first:
+
+```bash
+# NablaEngine; DK_ENGINE=tree before a command picks its engine for one free tree
+NABLA="python benchmarks/ndm_speed/diffsim/bench_nablaengine.py --tuned --nworld 4096 --warm_seconds 1 --csv nabla.csv"
+$NABLA --measure forward
+$NABLA --measure grad --grad_calls 5
+
+# SuperTrack's and SuperMimic's models: the step, then the gradient
+MODEL="python -m ndm_gym.wmbench.speed_pair --pair data/interhuman/interhuman_1566.npz --single --mode ndm --num_envs 4096 --warm_seconds 1 --out models.csv"
+for name in lafan1-supertrack-accurate lafan1-supermimic-accurate; do
+  $MODEL --wm_args="--config $name" --inference_copy bf16 --fused --steps 200
+  $MODEL --wm_args="--config $name" --grad_horizon 32 --combo_kernels --warmup 5 --steps 20
+done
+```
+
+New weights end in a layer of zeros, so the last command computes a gradient that is zero. For the times above that layer was
+drawn. RWM's command stands in [docs/speed.md](../../docs/speed.md#rwms-step).
 
 ## RWM's world model beside Steel on the G1
 
@@ -355,3 +447,41 @@ action to the next state, with 16,384 worlds on the Adroit door and 4,096 on the
   recorded times.
 - **Transport's models** here are from training seed 10, the recorded ones from seed 0: networks of the same sizes. **The quadrotor's**
   are from training seed 0; the recorded times are means over seeds 0 to 2.
+
+## RWM's world model on two G1s, HDMI's scenes and the Transfer Cube
+
+One A100-SXM4-40GB (driver 565.57.01) with an Intel Xeon Platinum 8357B, 2026-12-30. A step takes all 4,096 worlds from their
+states and actions to the next states. Times are ms a step.
+
+- **RWM** runs the code of the sections above at the sizes of these tasks, with random weights, start states and actions: three
+  processes of 200 steps each. [What a step is](../../docs/speed.md#rwm-on-two-g1s-hdmis-scenes-and-the-transfer-cube).
+- **The simulator and the other two models** ran beside it in the tasks' own programs, each in two processes; on the Transfer Cube
+  the simulator and one of the models in one process, once for each model. In parentheses are the times recorded
+  [above](#both-algorithms-beside-the-simulator) and for [the Transfer
+  Cube](../aloha_bimanual_tracking/results.md#the-world-model-as-the-simulator).
+
+| | two G1s | `move_suitcase` | `open_door-feet` | `truman` |
+|---|---|---|---|---|
+| simulator | 26.57 / 26.57 (26.59) | 18.14 / 18.14 (18.16) | 14.27 / 14.27 (14.32) | 17.91 / 17.95 (17.95) |
+| SuperTrack's model | 0.3576 / 0.3572 (0.3569) | 0.6154 / 0.6150 (0.6145) | 0.6258 / 0.6259 (0.5877) | 0.6151 / 0.6146 (0.6163) |
+| SuperMimic's model | 0.3714 / 0.3714 (0.3703) | 0.6041 / 0.6049 (0.6054) | 0.5859 / 0.5862 (0.5884) | 0.6061 / 0.6052 (0.6066) |
+| RWM, the authors' step | 1.253 / 1.246 / 1.247 | 1.094 / 1.092 / 1.094 | 1.082 / 1.077 / 1.080 | 1.084 / 1.094 / 1.082 |
+| RWM, pose moved too | 2.306 / 2.278 / 2.251 | 2.284 / 2.242 / 2.284 | 1.875 / 1.877 / 1.870 | 2.288 / 2.296 / 2.266 |
+
+| Transfer Cube | |
+|---|---|
+| simulator, timed beside SuperTrack's model | 27.27 (27.23) |
+| simulator, timed beside SuperMimic's model | 29.14 (28.95) |
+| SuperTrack's model | 0.2177 (0.2157) |
+| SuperMimic's model | 0.2223 (0.2149) |
+| RWM, the authors' step | 0.9680 / 0.9739 / 0.9530 |
+| RWM, the cube's place moved too | 1.035 / 1.048 / 1.043 |
+
+- **RWM's numbers in the speed tables** divide the recorded simulator time, for the Transfer Cube the mean of the two, by the
+  median of the authors' step: 21.3 for two G1s, 16.6 for HDMI's scenes (the median of the three) and 29.0 for the Transfer Cube.
+  With the simulator's times of this run they are 21.3, 16.5 and 29.1.
+- **SuperTrack's and SuperMimic's numbers** there are the recorded ones. SuperTrack's model on `open_door-feet` took 6.5 % more
+  time than recorded: with this run's times it is 22.8 times faster than the simulator, with the recorded ones 24.4. The cause was
+  not looked for. The other times of this run are from 0.4 % below to 3.5 % above the recorded times.
+- **Two G1s:** a step of RWM's model takes 4,096 pairs, one network reading both robots; a step of the other two models takes
+  8,192 single robots.

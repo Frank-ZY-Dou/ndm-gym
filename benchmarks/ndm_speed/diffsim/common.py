@@ -176,7 +176,7 @@ def valid_size(n):
 
 def gpu_index():
     v = (os.environ.get("CUDA_VISIBLE_DEVICES") or "").split(",")[0].strip()
-    return v if v.isdigit() else None
+    return v if v.isdigit() or v.startswith("GPU-") else None
 
 
 def _smi(args):
@@ -190,7 +190,7 @@ def _smi(args):
 
 def gpu_info():
     """name, driver and memory [MiB] of the GPU this process uses (the first CUDA_VISIBLE_DEVICES entry; env.sh sets
-    CUDA_DEVICE_ORDER=PCI_BUS_ID so that it is nvidia-smi's index)."""
+    CUDA_DEVICE_ORDER=PCI_BUS_ID so that it is nvidia-smi's index; a card's UUID names it as well)."""
     idx = gpu_index()
     out = _smi((["-i", idx] if idx else []) + ["--query-gpu=name,driver_version,memory.total", "--format=csv,noheader,nounits"])
     if not out or not out.strip():

@@ -112,6 +112,9 @@ model) and +8% / +0% (SuperMimic's). See the
 
 All four have head width 32, two registers, the tree bias and RoPE; both algorithms' counts round to these values.
 
+The named configurations of LAFAN1, two G1s and the muscle character use two blocks (128 / 2 / 4): 0.54 to 0.69 M, beside MLPs of
+2.28 to 3.07 M ([each one's size](world_models.md#backbones)).
+
 Fewer tokens (`--rf_merge`, default `none`: one token per body). A link may share its parent's token when the parent is
 not the pelvis and has no other child (`token_groups`). `coincident`: when the link's origin lies within 5 cm of the
 parent's, i.e. serial hinges whose axes nearly meet: the G1's wrists (roll, pitch and yaw links; origins 3.8 and 4.6 cm

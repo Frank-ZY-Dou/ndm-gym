@@ -61,7 +61,7 @@ and 40.2 times faster than MuJoCo Warp in Isaac Lab. All results here are in sim
 ## ⚡ Speed
 
 <p align="center"><img src="docs/media/speedups.webp" alt="Speedups of the neural dynamics models against physics simulators, and of RoboKit's and mbrl-lib's planning on them" width="760"/></p>
-<p align="center"><sub>Bars: time per step on the same task, with the baseline at full width, at 4,096 parallel worlds (Adroit door: 16,384). Planner rows: planning time.<br>Acceleration models, and rows that name no model, are SuperTrack's. Increment and semi-implicit models are SuperMimic's.<br>The G1's forward step and gradient: NablaEngine's own scene and an earlier network. The piano: the model steps what the policy observes, the simulator the full scene.</sub></p>
+<p align="center"><sub>Bars: time per step on the same task, the baseline's at full width, the shortest at one minimum length; 4,096 parallel worlds (Adroit door: 16,384). Planner rows: planning time.<br>Acceleration models are SuperTrack's, increment and semi-implicit models SuperMimic's. RWM's numbers stand beside theirs in the table below.<br>The G1's forward step and gradient: NablaEngine's own scene. The piano: SuperMimic's model is as fast, within 1&nbsp;%; both step what the policy observes, the simulator the full scene.</sub></p>
 
 **How many times faster a step of the world model is than the simulator's on the same task**, for the models of SuperTrack, SuperMimic and
 RWM. A step is one control step, covering several physics steps. For RoboKit and mbrl-lib it is the planning time.
@@ -69,26 +69,30 @@ RWM. A step is one control step, covering several physics steps. For RoboKit and
 | <sub>task and simulator</sub> | <sub>Super&#8203;Track</sub> | <sub>Super&#8203;Mimic</sub> | <sub>RWM</sub> |
 |---|---:|---:|---:|
 | [G1 on LAFAN1 motions](benchmarks/steel/results.md)<br><sub>Steel</sub> | 17.0× | 16.1× | 3.7×† |
-| [G1, another scene](benchmarks/ndm_speed/results.md)<br><sub>Nabla&#8203;Engine</sub> | 6.2× | <sub>not timed yet</sub> | <sub>not timed yet</sub> |
-| <sub>gradient of a 32-step rollout, Nabla&#8203;Engine</sub> | 3.42× | <sub>not timed yet</sub> | <sub>not applic&shy;able</sub> |
-| [Two G1s](benchmarks/ndm_speed/results.md#both-algorithms-beside-the-simulator)&nbsp;†<br><sub>MuJoCo Warp in Isaac Lab</sub> | 74.5× | 71.8× | <sub>not timed yet</sub> |
-| [G1 with an object, HDMI's scenes](benchmarks/ndm_speed/results.md#both-algorithms-beside-the-simulator) †<br><sub>MuJoCo Warp in Isaac Lab</sub> | 29.1× | 29.6× | <sub>not timed yet</sub> |
+| [G1, another scene](benchmarks/ndm_speed/results.md#nablaengine-beside-the-three-world-models-on-the-g1)<br><sub>Nabla&#8203;Engine</sub> | 11.2× | 11.2× | 2.51×&#8203;† |
+| <sub>gradient of a 32-step rollout, Nabla&#8203;Engine</sub> | 9.09× | 9.11× | <sub>not applic&shy;able</sub> |
+| [Two G1s](benchmarks/ndm_speed/results.md#both-algorithms-beside-the-simulator)&nbsp;†<br><sub>MuJoCo Warp in Isaac Lab</sub> | 74.5× | 71.8× | 21.3× |
+| [G1 with an object, HDMI's scenes](benchmarks/ndm_speed/results.md#both-algorithms-beside-the-simulator) †<br><sub>MuJoCo Warp in Isaac Lab</sub> | 29.1× | 29.6× | 16.6× |
 | [Adroit hand, a door](benchmarks/adroit_door/results_a100.md#the-world-model-as-the-simulator)<br><sub>MuJoCo Warp</sub> | 69.7× | 64.3× | 13.2×&#8203;† |
 | [Two Pandas, Trans&shy;port](benchmarks/robomimic_manipulation_tracking/results.md#the-world-model-as-the-simulator) †<br><sub>MuJoCo Warp</sub> | 765× | 757× | 235× |
-| [Two ALOHA arms, Transfer Cube](benchmarks/aloha_bimanual_tracking/results.md#the-world-model-as-the-simulator)&nbsp;†<br><sub>MuJoCo Warp</sub> | 126× | 135× | <sub>not timed yet</sub> |
+| [Two ALOHA arms, Transfer Cube](benchmarks/aloha_bimanual_tracking/results.md#the-world-model-as-the-simulator)&nbsp;†<br><sub>MuJoCo Warp</sub> | 126× | 135× | 29.0× |
 | [Stick insect](benchmarks/mimic_mjx_animal_tracking/results.md#the-world-model-as-the-simulator)&nbsp;†<br><sub>MuJoCo Warp</sub> | 46.0× | 46.1× | 11.1× |
 | [Racing drone](benchmarks/quadrotor_racing_tracking/results_a100.md#the-world-model-as-the-simulator)&nbsp;†<br><sub>MuJoCo Warp</sub> | 22.8× | 22.6× | 1.3× |
-| [RoboKit](benchmarks/robokit_ndm/results.md), plan&shy;ning three tasks&nbsp;†<br><sub>the same planner on MuJoCo Warp</sub> | 1.8 to 3.0× | 1.8 to 3.0× | <sub>not timed yet</sub> |
-| [mbrl-lib](benchmarks/mbrl_lib/results.md), plan&shy;ning two tasks&nbsp;†<br><sub>the same planner on MuJoCo Warp</sub> | 9.9 and 20.8× | 10.5 and 20.9× | <sub>not timed yet</sub> |
+| [RoboKit](benchmarks/robokit_ndm/results.md), plan&shy;ning three tasks&nbsp;†<br><sub>the same planner on MuJoCo Warp</sub> | 1.8 to 3.0× | 1.8 to 3.0× | <sub>to come</sub> |
+| [mbrl-lib](benchmarks/mbrl_lib/results.md), plan&shy;ning two tasks&nbsp;†<br><sub>the same planner on MuJoCo Warp</sub> | 9.9 and 20.8× | 10.5 and 20.9× | <sub>to come</sub> |
 
 † Speed not yet optimized. Each step runs 4,096 parallel worlds on one A100 40GB. The Adroit door runs 16,384. mbrl-lib ran on an
 A100 80GB.
 
 - **G1:** Steel is the fastest simulator we measured on these motions. NablaEngine, a differentiable simulator, was timed on its own G1
-  scene, not on LAFAN1's motions, beside an earlier SuperTrack network. On that scene, this network is 23.2 times faster than MuJoCo Warp. On
-  the LAFAN1 motions, SuperTrack's and SuperMimic's models are 42.4 and 40.2 times faster than MuJoCo Warp in Isaac Lab.
+  scene, not on LAFAN1's motions: those two rows compare speed, not motion. They are over its version 1.1.0, the fastest of the three forms
+  we timed. SuperTrack's and SuperMimic's times there are 0.2 % apart and give no order between the two. On the LAFAN1 motions, SuperTrack's
+  and SuperMimic's models are 42.4 and 40.2 times faster than MuJoCo Warp in Isaac Lab.
 - **First row:** one run on one machine. On another machine, SuperTrack's and SuperMimic's models were 16.9× and 16.1×. Those two run on
   paths engineered for speed, RWM on its authors' code, unmodified.
+- **Door, Transport and Transfer Cube:** the simulator was timed from states of each method's own policy; the two times are 4.0 to 6.5 %
+  apart. SuperTrack's and SuperMimic's cells are each over their own time, RWM's is over the mean. On the Transfer Cube the two models take
+  the same time within 0.4 %; 126× and 135× differ by the simulator's times.
 - **RWM:** the authors' step as they wrote it, with an ensemble of five. Its state holds height and tilt, but no horizontal position or
   heading. With the robot's pose moved as in our training, the step takes 2.32 ms (2.0 times faster than Steel). Rewards and observations
   are in no cell. RWM's policy training takes no gradient through the model ([details](docs/speed.md#rwms-step)).
@@ -96,6 +100,9 @@ A100 80GB.
   random weights. A step's time depends on the sizes only. Its network predicts no horizontal position or heading for the stick insect; with
   the pose moved too, a step is 6.5 times faster than the simulator's. Its network predicts no position or heading for the drone; with the
   pose moved too, a step takes longer than the simulator's (0.67×). [Details](docs/speed.md#rwm-on-four-more-tasks).
+- **RWM on NablaEngine's scene, two G1s, HDMI's scenes and the Transfer Cube:** random weights at the tasks' sizes. On NablaEngine's scene,
+  for two G1s and in two of HDMI's scenes its network predicts no horizontal position or heading; with the pose moved too, the factors are
+  1.44, 11.7 and 7.8. [Details](docs/speed.md#rwm-on-two-g1s-hdmis-scenes-and-the-transfer-cube).
 - **Two G1s and HDMI's scenes:** the table gives the MLP, for HDMI's the median of three scenes. With the
   [Transformer](#-transformer-or-mlp), a step is 16.5 times faster than the simulator's for two G1s and 6.3 times for HDMI's scenes, the
   same for both algorithms.

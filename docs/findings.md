@@ -36,7 +36,8 @@ Each task's results are on its page; these are the factors behind them.
     substeps ([details](blinkmimic.md#2-how-the-methods-relate)).
 
 6. **Transformer-based network structure** (i.e., RigidFormer, [Dou et al., 2026](https://arxiv.org/abs/2605.09196); the
-   suffix -RF; a tenth of the parameters): lower open-loop error offline, level online at equal iterations; in 3 h the
+   suffix -RF; at the default sizes a tenth of the MLP's parameters, in the 3 h configurations 0.54 of 2.28 M and
+   0.67 of 2.31 M): lower open-loop error offline, level online at equal iterations; in 3 h the
    small Transformer's configurations run 70 % (SuperTrack-RF) and 39 % (SuperMimic-RF) of the MLP's iterations
    ([results](../benchmarks/g1_lafan1_tracking/results.md#the-four-accurate-configurations-seeds-12-14)).
     - Offline, at a learning rate of 4e-4 picked on the benchmark's test sets: 7-16% lower open-loop error in

@@ -16,7 +16,8 @@ Each algorithm can use either world model, an MLP or a Transformer-based network
 |---|---|---|
 | **SuperTrack** | `--algo supertrack` | **SuperTrack-RF**: `--algo supertrack --wm_backbone rigidformer` |
 | **SuperMimic** | `--algo supermimic` | **SuperMimic-RF**: `--algo supermimic --wm_backbone rigidformer` |
-| world-model parameters | 8.75 M (SuperTrack), 8.82 M (SuperMimic) | 0.88 M |
+| parameters at the default size | 8.75 M (SuperTrack), 8.82 M (SuperMimic) | 0.88 M |
+| parameters in the LAFAN1 results | 2.28 M (SuperTrack), 2.31 M (SuperMimic) | 0.54 M (SuperTrack), 0.67 M (SuperMimic) |
 
 **How the methods relate.** All three backpropagate through the world model's imagined rollouts; the objectives differ:
 

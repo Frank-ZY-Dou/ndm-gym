@@ -3,6 +3,7 @@ where the runs separate, every link leads to a file and a heading that exist, th
 work, the commands name options, modules and files the repository has, and the front page's numbers stand on the pages it links.
 Also docs/hooks.py's ``{{ readme "Title" }}``, with which a page carries a section of the README."""
 
+import ast
 import functools
 import glob
 import importlib.util
@@ -387,7 +388,7 @@ def test_two_g1s_and_hdmis_scenes_are_the_same_everywhere():
     both = [r[1:] for r in table("docs/rigidformer_and_mlp.md", "scene")]
     assert both == [[r[3 + k], r[1 + k], r[0]] for r in rates.values() for k in (0, 1)]
     chart = re.findall(r'"(HDMI\'s scenes|two G1s)\\n[a-z -]+ model", ([\d.]+), "vs Isaac Lab', read("tools/make_speedup_chart.py"))
-    shown = [("HDMI's scenes", "median", 0), ("two G1s", "two G1s", 0), ("HDMI's scenes", "median", 2)]
+    shown = [("HDMI's scenes", "median", 0), ("two G1s", "two G1s", 0), ("HDMI's scenes", "median", 2), ("two G1s", "two G1s", 2)]
     assert chart == [(name, x) for name, key, k in shown for x in want[key][k : k + 2]]
     front, speed = (" ".join(read(page).split()) for page in ("README.md", "docs/speed.md"))
     assert "16.5 times faster than the simulator's for two G1s and 6.3 times for HDMI's scenes, the same for both algorithms" in front
@@ -1072,3 +1073,160 @@ def test_the_ablation_tool_writes_each_table_where_it_stands(tmp_path, monkeypat
     ):
         fit = {"fit": "x", "n_fit": 3, "n_base": 3, "d_in": -4.2, "d_ood": -11.4, "sig_in": counted[0], "sig_ood": counted[1]}
         assert tool.readme_rows([], [], [fit])[0]["effect"] == f"open-loop error -4% in distribution, -11% out of it{words}"
+
+
+def test_rwms_speed_on_two_g1s_hdmis_scenes_and_the_transfer_cube():
+    """RWM's cells in the two speed tables follow from the times in docs/speed.md, and these from every process's time in the record. Where a time of that
+    run is more than 10 % off the recorded one, all three cells of the row are the run's own."""
+    part = "RWM on two G1s, HDMI's scenes and the Transfer Cube"
+
+    def floats(text):
+        return [float(x) for x in re.findall(r"\d+(?:\.\d+)?", text)]
+
+    def near(printed, x):  # x comes from numbers that are rounded themselves
+        return abs(float(printed) - x) <= 0.5 * 10 ** -len(printed.partition(".")[2]) + 0.001 * x
+
+    def row(page, start):
+        (cells,) = [r for rows in tables(read(page)) for r in rows if len(r) == 4 and visible(r[0]).startswith(start)]
+        return [visible(c).rstrip("×† ") for c in cells[1:]]
+
+    scenes, cube = tables(read("benchmarks/ndm_speed/results.md").partition(f"\n## RWM's world model{part[3:]}\n")[2].partition("\n## ")[0])
+    times = {visible(name): {visible(r[0]): r[k] for r in scenes[2:]} for k, name in enumerate(scenes[0]) if k}
+    times["Transfer Cube"] = {visible(r[0]): r[1] for r in cube[2:]}
+    (page,) = tables(read("docs/speed.md").partition(f"\n### {part}\n")[2].partition("\n## ")[0])
+    shown, own = {}, {}
+    for (name, ran), (task, simulator, step, faster, moved) in zip(times.items(), page[2:], strict=True):
+        assert name.strip("`").lower() in visible(task).lower()
+        anchors = {k: (floats(v.partition("(")[0]), floats(v.partition("(")[2])[0]) for k, v in ran.items() if not k.startswith("RWM")}
+        off = max(abs(t / recorded - 1) for ts, recorded in anchors.values() for t in ts)
+        sims = [v for k, v in anchors.items() if k.startswith("simulator")]
+        here, recorded = (sum(sum(x) / len(x) for x in kind) / len(kind) for kind in zip(*[(ts, [r]) for ts, r in sims]))
+        first, both = (sorted(floats(v)) for k, v in ran.items() if k.startswith("RWM"))
+        assert len(first) == len(both) == 3 and floats(visible(step)) == [first[1], first[0], first[2]], name
+        assert near(visible(simulator), here if off > 0.1 else recorded), name
+        assert near(visible(faster), float(visible(simulator)) / first[1]) and near(visible(moved), float(visible(simulator)) / both[1]), name
+        shown[name], own[name] = visible(faster), off > 0.1
+    groups = [("Two G1s", "Two G1s", ["two G1s"]), ("G1 with an object, HDMI's scenes", "HDMI's scenes", list(times)[1:4])]
+    for front, docs, names in [*groups, ("Two ALOHA arms, Transfer Cube", "ALOHA's Transfer Cube", ["Transfer Cube"])]:
+        want = sorted((shown[n] for n in names), key=float)[len(names) // 2]
+        assert row("README.md", front)[2] == want == row("docs/speed.md", docs)[2], front
+        assert row("README.md", front) == row("docs/speed.md", docs), front
+
+
+def test_what_the_doors_transports_and_the_transfer_cubes_cells_are_over():
+    """In these three rows each of the first two cells is over the simulator's time from states of its own policy and RWM's over the mean of the two, as the README's
+    note and docs/speed.md say. The times are the recorded ones, in parentheses in the results."""
+    front, docs = (" ".join(read(p).split()) for p in ("README.md", "docs/speed.md"))
+    page = read("benchmarks/ndm_speed/results.md")
+    found = {}
+    for heading, names in (("four more tasks", {1: "Adroit hand, a door", 2: "Two Pandas, Transport"}),
+                           ("two G1s, HDMI's scenes and the Transfer Cube", {1: "Two ALOHA arms, Transfer Cube"})):  # fmt: skip
+        part = page.partition(f"\n## RWM's world model on {heading}\n")[2].partition("\n## ")[0]
+        (table,) = [t for t in tables(part) if any("beside SuperTrack's model" in r[0] for r in t)]
+        for k, name in names.items():
+            rows = {visible(r[0]): r[k] for r in table}
+            sims, models = ([float(re.search(r"\(([\d.]+)\)", rows[start.format(m)])[1]) for m in ("SuperTrack", "SuperMimic")]
+                            for start in ("simulator, timed beside {}'s model", "{}'s model"))  # fmt: skip
+            rwm = sorted(float(x) for x in rows["RWM, the authors' step"].split("/"))[1]
+            found[name] = sims, models
+            (cells,) = [
+                [visible(c).rstrip("×† ") for c in r[1:]]
+                for t in tables(read("README.md"))
+                for r in t
+                if visible(r[0]).startswith(name) and len(r) == 4
+            ]
+            for cell, x in zip(cells, [sims[0] / models[0], sims[1] / models[1], sum(sims) / 2 / rwm], strict=True):
+                assert abs(float(cell) - x) <= 0.5 * 10 ** -len(cell.partition(".")[2]) + 0.0005 * x, (name, cell, x)
+            assert f"{sims[0]:.4g} and {sims[1]:.4g} ms" in docs, name
+    apart = sorted(100 * (max(s) / min(s) - 1) for s, _ in found.values())
+    steps = sorted(100 * (max(m) / min(m) - 1) for _, m in found.values())
+    models = f"{steps[0]:.1f} %"  # the Transfer Cube's
+    assert f"the two times are {apart[0]:.1f} to {apart[-1]:.1f} % apart" in front and models == "0.4 %"
+    assert f"Its two times are {apart[0]:.1f} to {apart[-1]:.1f} % apart, the two models' steps {steps[0]:.1f} to {steps[-1]:.0f} %." in docs
+    for text, cells in ((front, "126× and 135×"), (docs, "126 and 135")):
+        assert re.search(rf"take the same time within {models}[;:] {cells} differ by the simulator's times\.", text)
+
+
+def test_every_bar_of_the_speed_chart_has_its_row():
+    """The chart prints the README's numbers: both models of a row of the speed table, a planner's tasks inside its cells and one by one in docs/speed.md, the
+    Transformer's two numbers of the notes under the table. The piano, a row of no table, has the number of docs/speed.md."""
+    module = ast.parse(read("tools/make_speedup_chart.py"))
+    (rows,) = [ast.literal_eval(n.value) for n in module.body if isinstance(n, ast.Assign) and ast.unparse(n.targets[0]) == "ROWS"]
+    space = {}
+    exec(compile(ast.Module([n for n in module.body if isinstance(n, ast.FunctionDef) and n.name == "fmt"], []), "fmt", "exec"), space)
+    bars = {}
+    for first, second, x, base in rows:
+        *scene, model = second.split("\n")
+        bars.setdefault((first, " ".join(scene).partition(";")[0]), []).append((model, space["fmt"](x).rstrip("×"), base))
+
+    def row(page, start):
+        (cells,) = [
+            r for t in tables(read(page)) for r in t if visible(r[0]).startswith(start) and visible(t[0][-1]).startswith(("RWM", "SuperMimic"))
+        ]
+        return [visible(c).rstrip("×† ") for c in cells[1:3]]
+
+    ours = {
+        ("NDM simulation", "G1, LAFAN1 windows"): "G1 on LAFAN1 motions Steel",
+        ("G1 forward step", ""): "G1, another scene NablaEngine",
+        ("G1 rollout gradient", "32 steps"): "gradient of a 32-step rollout, NablaEngine",
+        ("NDM simulation", "two G1s"): "Two G1s † MuJoCo Warp in Isaac Lab",
+        ("NDM simulation", "HDMI's scenes"): "G1 with an object, HDMI's scenes † MuJoCo Warp in Isaac Lab",
+        ("NDM simulation", "Adroit door"): "Adroit hand, a door MuJoCo Warp",
+        ("NDM simulation", "robomimic's Transport"): "Two Pandas, Transport † MuJoCo Warp",
+        ("NDM simulation", "ALOHA's Transfer Cube"): "Two ALOHA arms, Transfer Cube † MuJoCo Warp",
+        ("NDM simulation", "MIMIC-MJX's stick insect"): "Stick insect † MuJoCo Warp",
+        ("NDM simulation", "racing quadrotor"): "Racing drone † MuJoCo Warp",
+    }
+    baselines = {"Steel": "vs Steel, fastest passing setting", "NablaEngine": "vs NablaEngine", "Isaac Lab": "vs Isaac Lab + MuJoCo-Warp"}
+    for name, start in ours.items():
+        models, numbers, bases = zip(*bars.pop(name))
+        assert models[0] == "acceleration model" and models[1:] in (("increment model",), ("semi-implicit model",)), name
+        assert list(numbers) == row("README.md", start), name
+        assert set(bases) == {next((b for end, b in baselines.items() if start.endswith(end)), "vs MuJoCo Warp")}, name
+    planners = {("RoboKit planning", "G1 carrying"): "RoboKit: G1 box carrying", ("RoboKit planning", "G1 climbing"): "RoboKit: G1 climbing",
+                ("RoboKit planning", "Go2 jumping"): "RoboKit: Go2 jumping", ("mbrl-lib planning", "pusher"): "mbrl-lib: pusher",
+                ("mbrl-lib planning", "cart-pole"): "mbrl-lib: cart-pole"}  # fmt: skip
+    found = {}
+    for name, start in planners.items():
+        models, numbers, bases = zip(*bars.pop(name))
+        assert models == ("acceleration model", "increment model") and set(bases) == {"vs MuJoCo Warp"}, name
+        assert list(numbers) == row("docs/speed.md", start), name
+        found.setdefault(name[0], []).append(list(map(float, numbers)))
+    robokit, mbrl = (list(zip(*found[f"{name} planning"])) for name in ("RoboKit", "mbrl-lib"))
+    assert row("README.md", "RoboKit, planning") == [f"{min(v)} to {max(v)}" for v in robokit]
+    assert row("README.md", "mbrl-lib, planning") == [f"{min(v)} and {max(v)}" for v in mbrl]
+    front, speed = (" ".join(read(p).split()) for p in ("README.md", "docs/speed.md"))
+    (pair, scenes) = re.search(
+        r"a step is ([\d.]+) times faster than the simulator's for two G1s and ([\d.]+) times for HDMI's scenes", front
+    ).groups()
+    for scene, x in (("HDMI's scenes", scenes), ("two G1s", pair)):
+        assert bars.pop(("Transformer NDM", scene)) == [(f"{m} model", x, "vs Isaac Lab + MuJoCo-Warp") for m in ("acceleration", "increment")], scene
+    ((model, piano, base),) = bars.pop(("NDM simulation", "Wuji piano"))
+    assert (model, base) == ("SuperTrack's model", "vs MuJoCo Warp") and f"-{piano}× MuJoCo Warp across four seed-0 models" in speed
+    assert not bars
+
+
+def test_the_networks_sizes_are_the_same_everywhere():
+    """A page says which sizes it means, the default ones or those of the results, and every page has the numbers of docs/world_models.md's table."""
+    (table,) = [t for t in tables(read("docs/world_models.md")) if "Trans" in t[0][-1] and "MLP" in t[0][1]]
+    size = {visible(r[0]): [visible(c).rstrip("¹") for c in r[1:]] for r in table[1:]}
+    default, one, two, muscles = (size[name] for name in ("the G1 at the default size", "LAFAN1", "two G1s", "the muscle character"))
+    page = {
+        name: " ".join(read(f"docs/{name}.md").split())
+        for name in ("world_models", "algorithms", "findings", "rigidformer_and_mlp", "rigidformer_backbone")
+    }
+    st, sm, rf, _ = default
+    for name, words in (
+        ("world_models", f"at this default size {st} M parameters in SuperTrack's model, {sm} M in SuperMimic's."),
+        ("world_models", f"{rf} M parameters at the default size"),
+        ("algorithms", f"| parameters at the default size | {st} M (SuperTrack), {sm} M (SuperMimic) | {rf} M |"),
+        ("rigidformer_backbone", f"| RF-S (default) | 128 / 3 / 4 | {rf} M |"),
+        ("rigidformer_backbone", f"| {st} M (SuperTrack), {sm} M (SuperMimic) |"),
+        ("algorithms", "| parameters in the LAFAN1 results | {} M (SuperTrack), {} M (SuperMimic) | {} M (SuperTrack), {} M (SuperMimic) |".format(*one)),
+        ("findings", f"at the default sizes a tenth of the MLP's parameters, in the 3 h configurations {one[2]} of {one[0]} M and {one[3]} of {one[1]} M)"),
+        *(("rigidformer_and_mlp", f"| {scene}, {method} | {x[k + 2]} / {x[k]} M |")
+          for scene, x in (("One G1", one), ("Two G1s", two)) for k, method in enumerate(("SuperTrack", "SuperMimic"))),
+        ("rigidformer_backbone", "use two blocks (128 / 2 / 4): {} to {} M, beside MLPs of {} to {} M".format(
+            *(f(x[k] for x in (one, two, muscles) for k in ks) for ks in ((2, 3), (0, 1)) for f in (min, max)))),
+    ):  # fmt: skip
+        assert page[name].count(words) == 1, (name, words)

@@ -1,11 +1,13 @@
 """Named run configurations (ndm_gym.configs): each one parses with its trainer's own parser, the command line's options come
 after it (so they take precedence), the run records the name, and an unknown name or a second --config is an error."""
 
+import os
 import sys
 
 import pytest
 
 from ndm_gym import configs
+from ndm_gym.robots import g1
 
 
 def parse(trainer, argv):
@@ -223,3 +225,27 @@ def test_the_hoi_configurations_are_their_runs(name, task):
     assert got.pop("config") == name and want.pop("config") is None
     assert got == want
     assert set(configs.HOI_TASK_EXTRA[name]) <= {t for n, t in HOI_RUNS if n == name}
+
+
+# the parameters of the world models that these configurations build, which docs/world_models.md gives in millions, and those of the two defaults
+NETWORK_SIZES = {
+    "lafan1-supertrack-accurate": 2278435, "lafan1-supermimic-accurate": 2314310, "lafan1-supertrack-fast": 2278435, "lafan1-supermimic-fast": 2314310,
+    "lafan1-supertrack-rf-accurate": 544007, "lafan1-supermimic-rf-accurate": 672242, "two-g1-supertrack": 2278435, "two-g1-supermimic": 2314310,
+    "two-g1-supertrack-rf": 671339, "two-g1-supermimic-rf": 672242, "supertrack": 8751139, "supermimic": 8822854,
+}  # fmt: skip
+needs_g1 = pytest.mark.skipif(not os.path.isfile(g1.MJCF_PATH), reason="the Transformer reads the G1's model file (scripts/setup.sh)")
+
+
+@pytest.mark.parametrize("name", [pytest.param(n, marks=needs_g1 if "-rf" in n else []) for n in NETWORK_SIZES])
+def test_the_networks_sizes(name):
+    import argparse
+
+    from ndm_gym.algos import ALGOS, blinkmimic, xmimic
+    from ndm_gym.train import add_speed_args, add_train_args
+
+    p = argparse.ArgumentParser()
+    for add in (add_train_args, add_speed_args, blinkmimic.add_blinkmimic_args, xmimic.add_xmimic_args, configs.add_config_arg):
+        add(p)
+    argv = ["--config" if "-" in name else "--algo", name]
+    args = p.parse_args(blinkmimic.expand_preset(configs.expand(argv, "train")))
+    assert sum(x.numel() for x in ALGOS[args.algo].world_model_cls(vars(args)).parameters()) == NETWORK_SIZES[name]

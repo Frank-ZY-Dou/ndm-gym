@@ -4,7 +4,7 @@ This page shows how much faster neural dynamics models run than physics simulato
 planning, with each number to be read against the hardware and timing scope stated for its table.
 
 <p align="center"><img src="https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/speedups.webp" alt="Speedups of the neural dynamics models against physics simulators, and of RoboKit's and mbrl-lib's planning on them" width="760"/></p>
-<p align="center"><sub>Bars: time per step on the same task, the baseline's at full width, at 4,096 parallel worlds (the Adroit door's: 16,384); the planners' rows: planning time. Made by <code>tools/make_speedup_chart.py</code>.</sub></p>
+<p align="center"><sub>Bars: time per step on the same task, the baseline's at full width, the shortest at one minimum length, at 4,096 parallel worlds (the Adroit door's: 16,384); the planners' rows: planning time. Every bar's number stands in the tables and lists below. Made by <code>tools/make_speedup_chart.py</code>.</sub></p>
 
 <a name="speedup-tables"></a>
 
@@ -16,11 +16,11 @@ planning, with each number to be read against the hardware and timing scope stat
 | <sub>task, compared with</sub> | <sub>SuperTrack, ×</sub> | <sub>SuperMimic, ×</sub> | <sub>RWM, ×</sub> |
 |---|---:|---:|---:|
 | [G1, LAFAN1 windows](../benchmarks/steel/results.md)<br><sub>Steel</sub> | 17.0 | 16.1 | 3.67&nbsp;† |
-| [Two G1s](../benchmarks/ndm_speed/results.md#both-algorithms-beside-the-simulator)&nbsp;†<br><sub>MuJoCo Warp in Isaac Lab</sub> | 74.5 | 71.8 | <sub>not timed yet</sub> |
-| [HDMI's scenes](../benchmarks/ndm_speed/results.md#both-algorithms-beside-the-simulator)&nbsp;†<br><sub>MuJoCo Warp in Isaac Lab</sub> | 29.1 | 29.6 | <sub>not timed yet</sub> |
+| [Two G1s](../benchmarks/ndm_speed/results.md#both-algorithms-beside-the-simulator)&nbsp;†<br><sub>MuJoCo Warp in Isaac Lab</sub> | 74.5 | 71.8 | 21.3 |
+| [HDMI's scenes](../benchmarks/ndm_speed/results.md#both-algorithms-beside-the-simulator)&nbsp;†<br><sub>MuJoCo Warp in Isaac Lab</sub> | 29.1 | 29.6 | 16.6 |
 | [Adroit door](../benchmarks/adroit_door/results_a100.md#the-world-model-as-the-simulator)<br><sub>MuJoCo Warp</sub> | 69.7 | 64.3 | 13.2&nbsp;† |
 | [Robomimic's Transport](../benchmarks/robomimic_manipulation_tracking/results.md#the-world-model-as-the-simulator) †<br><sub>MuJoCo Warp</sub> | 765 | 757 | 235 |
-| [ALOHA's Transfer Cube](../benchmarks/aloha_bimanual_tracking/results.md#the-world-model-as-the-simulator)&nbsp;†<br><sub>MuJoCo Warp</sub> | 126 | 135 | <sub>not timed yet</sub> |
+| [ALOHA's Transfer Cube](../benchmarks/aloha_bimanual_tracking/results.md#the-world-model-as-the-simulator)&nbsp;†<br><sub>MuJoCo Warp</sub> | 126 | 135 | 29.0 |
 | [Stick insect](../benchmarks/mimic_mjx_animal_tracking/results.md#the-world-model-as-the-simulator)&nbsp;†<br><sub>MuJoCo Warp</sub> | 46.0 | 46.1 | 11.1 |
 | [Racing quadrotor](../benchmarks/quadrotor_racing_tracking/results_a100.md#the-world-model-as-the-simulator) †<br><sub>MuJoCo Warp</sub> | 22.8 | 22.6 | 1.30 |
 
@@ -32,6 +32,9 @@ planning, with each number to be read against the hardware and timing scope stat
 - **Two G1s:** the MLP world models, 4,096 pairs.
 - **HDMI's scenes:** the MLP world models, the median of three scenes. They range from 24.4 to 29.5 (SuperTrack) and from
   24.3 to 30.0 (SuperMimic).
+- **Adroit door, Transport and Transfer Cube:** the simulator starts from states of each method's own policy. Its two
+  times are 4.0 to 6.5 % apart, the two models' steps 0.4 to 5 %. SuperTrack's and SuperMimic's numbers are each over
+  their own time, RWM's is over the mean.
 - **[Wuji piano](../benchmarks/wuji_piano/results_a100.md#the-world-model-as-the-simulator) †:** 1,523-1,530× MuJoCo Warp across four seed-0
   models (both algorithms, both horizons). A model steps the policy's observed state of 192 numbers. MuJoCo Warp steps the full scene.
 
@@ -127,12 +130,81 @@ runs in one process. It takes the authors' code [as above](#rwms-step), but no d
 python -m ndm_gym.wmbench.speed_rwm --rsl_rl_rwm rsl_rl_rwm --row transport
 ```
 
+### RWM on two G1s, HDMI's scenes and the Transfer Cube
+
+RWM's step at the sizes of these tasks: 4,096 parallel worlds on one A100 40GB SXM4 with an Intel Xeon Platinum 8357B.
+
+| <sub>task: numbers in the state<br>and in the actions</sub> | <sub>simulator, ms</sub> | <sub>the authors' step, ms<br>least to most</sub> | <sub>times faster:<br>the tables' numbers</sub> | <sub>pose or places<br>moved too</sub> |
+|---|---:|---:|---:|---:|
+| Two G1s<br><sub>141 and 58</sub> | 26.59 | 1.247<br><sub>1.246 to 1.253</sub> | 21.3 | 11.7 |
+| HDMI's <wbr>`move_suitcase`<br><sub>83 and 23</sub> | 18.16 | 1.094<br><sub>1.092 to 1.094</sub> | 16.6 | 8.0 |
+| HDMI's <wbr>`open_door-feet`<br><sub>75 and 23</sub> | 14.32 | 1.080<br><sub>1.077 to 1.082</sub> | 13.3 | 7.6 |
+| HDMI's <wbr>`truman`<br><sub>83 and 23</sub> | 17.95 | 1.084<br><sub>1.082 to 1.094</sub> | 16.6 | 7.8 |
+| Transfer Cube<br><sub>47 and 14</sub> | 28.09 | 0.9680<br><sub>0.9530 to 0.9739</sub> | 29.0 | 26.9 |
+
+- **The authors' step** is 73 PyTorch operations on every task, views and one of ours included. It has the layers and
+  the ensemble of [the tasks above](#rwm-on-four-more-tasks) and the sizes of these tasks. Nothing was compiled or fused
+  by us. The weights are random: a step's time depends on the sizes only. These numbers say nothing about the accuracy.
+- **Two G1s:** one step of RWM's model computes 4,096 pairs of robots; its one network reads both robots of a pair. One
+  step of the other two models computes 8,192 single robots; they read nothing of the partner. RWM's time for 8,192
+  single robots is not measured.
+- **HDMI's scenes:** the tables give the median of the three. SuperTrack's and SuperMimic's models also predict the
+  contact forces there. RWM's does not.
+- **Transfer Cube:** the simulator's time is the mean of two, one from states of SuperTrack's policy and one from states
+  of SuperMimic's (27.23 and 28.95 ms). SuperTrack's and SuperMimic's multiples are each over their own time. The two
+  models take the same time within 0.4 %: 126 and 135 differ by the simulator's times.
+- **Pose or places moved too:** for two G1s, `move_suitcase` and `truman` the network predicts no horizontal position or
+  heading. On `open_door-feet` and the Transfer Cube it predicts every position. In the last column the pose, on the
+  Transfer Cube the cube's place, is moved by the predicted velocities, as in our fits to the tasks above.
+- **The simulator's time** is from the earlier timing that gave the other two numbers of the row. Timed again beside
+  RWM, SuperTrack's model on `open_door-feet` took 6.5 % more, the other simulators and models took from 0.4 % less to
+  3.5 % more. RWM's times are medians of three processes. The multiples are of the unrounded times. [Every
+  time](../benchmarks/ndm_speed/results.md#rwms-world-model-on-two-g1s-hdmis-scenes-and-the-transfer-cube).
+
 ## Gradients
 
-**Gradients** of SuperTrack's MLP world model on the G1, 4,096 worlds, one A100 40GB, each simulator in its faster setting
-([details](../benchmarks/ndm_speed/results.md)):
+**How many times faster than NablaEngine**, on NablaEngine's own scene of the G1: one step, and the gradient of a 32-step rollout per step,
+at 4,096 worlds on one A100 40GB SXM4 ([every process](../benchmarks/ndm_speed/results.md#nablaengine-beside-the-three-world-models-on-the-g1)):
 
-|  | <sub>Nabla<wbr>Engine</sub> | <sub>MuJoCo Warp²</sub> | <sub>MJX³</sub> |
+| | <sub>Nabla<wbr>Engine, ms</sub> | <sub>SuperTrack, ×</sub> | <sub>SuperMimic, ×</sub> | <sub>RWM, ×</sub> |
+|---|---:|---:|---:|---:|
+| forward step | 3.32 | 11.2 | 11.2 | 2.51 |
+| gradient of a 32-step rollout | 5.36 | 9.09 | 9.11 | <sub>not applic&shy;able</sub> |
+
+The times, in ms per step:
+
+| | <sub>step</sub> | <sub>gradient</sub> |
+|---|---:|---:|
+| NablaEngine 1.1.0, its default engine | 3.319 | 5.361 |
+| the same, at most 10 solver iterations in place of 5 | 3.334 | 5.374 |
+| NablaEngine 1.1.0, its engine for one free tree | 3.526 | 5.411 |
+| NablaEngine 0.2.0 | 3.520 | 5.404 |
+| its authors' own timing program, the fastest form | 2.943 | 4.827 |
+| SuperTrack's model | 0.2965 | 0.5897 |
+| SuperMimic's model | 0.2958 | 0.5885 |
+| RWM, the authors' step | 1.320 | – |
+
+- **The multiples** are over NablaEngine's fastest form: version 1.1.0 with its default engine and at most 5 solver
+  iterations. A time is the mean of two processes, RWM's of four. They are at most 0.2 % apart, RWM's 6.0 %.
+- **The networks:** SuperTrack's and SuperMimic's models are those of `lafan1-supertrack-accurate` and
+  `lafan1-supermimic-accurate` (2.28 M and 2.31 M parameters) on the path engineered for speed: bf16, fused kernels,
+  compiled. RWM's is its authors' code, unmodified. All have new weights. The gradient is that of training: 32 steps and
+  the backward pass, compiled and replayed as one CUDA graph.
+- **Speed, not motion:** the world models learn the G1 from another simulator. Those timed here have new weights.
+- **RWM's state** holds height and tilt, but no horizontal position or heading. With these moved too, its step is 1.44
+  times faster. It has no gradient here: its authors call this model's step in inference mode, and their first-order
+  algorithm goes through another model.
+- **NablaEngine's own timing program** begins every step from stored states under random setpoints and pushes, with at
+  most 10 solver iterations, and takes the gradient of a single step. Against its times SuperTrack's model is 9.92 times
+  faster in the step and 8.19 in the gradient, SuperMimic's 9.95 and 8.20, RWM's 2.23 in the step.
+- **Another session:** beside Steel, with trained weights and recorded start states, [SuperTrack's model took 0.2755 ms
+  a step and SuperMimic's 0.2913 ms](#rwms-step). Why both took longer here was not measured. So these rows give no
+  order between the two.
+
+**An earlier network of SuperTrack's**, 8.75 M parameters, timed on 12 November 2026 beside NablaEngine 0.2.0, MuJoCo Warp and MJX: 4,096
+worlds, one A100 40GB, each simulator in its faster setting ([details](../benchmarks/ndm_speed/results.md#differentiable-simulators-and-the-g1-world-models)):
+
+| | <sub>Nabla<wbr>Engine</sub> | <sub>MuJoCo Warp²</sub> | <sub>MJX³</sub> |
 |---|---|---|---|
 | forward step | 6.2× | 23.2× | 98× |
 | gradient of a 32-step rollout | 3.42× | 32.0× | 183× |
@@ -184,11 +256,11 @@ target, SuperTrack's has the lower error there.
 ## The chart's rows
 
 - **NDM simulation: HDMI's scenes and two G1s**
-  ([details](../benchmarks/ndm_speed/results.md#both-algorithms-beside-the-simulator)): time per step at
-  4,096 worlds (two G1s: 4,096 pairs), not engineered: both algorithms' MLP world models as bf16 copies. The chart's last two rows are
-  HDMI's scenes with a Transformer-based network structure (i.e., RigidFormer,
-  [Dou et al., 2026](https://arxiv.org/abs/2605.09196)) as one Triton kernel. HDMI's scenes: the median of three
-  tasks<br> GPU: one A100 40GB SXM4
+  ([details](../benchmarks/ndm_speed/results.md#both-algorithms-beside-the-simulator)): time per step at 4,096 worlds
+  (two G1s: 4,096 pairs), not engineered: both algorithms' MLP world models as bf16 copies. The chart's last four rows
+  are HDMI's scenes and two G1s with a Transformer-based network structure (i.e., RigidFormer, [Dou et al.,
+  2026](https://arxiv.org/abs/2605.09196)) as one Triton kernel. HDMI's scenes: the median of three tasks<br> GPU: one
+  A100 40GB SXM4
 - **NDM simulation: the G1 on LAFAN1's replay windows, beside Steel** ([details](../benchmarks/steel/results.md)): control
   steps per second at 4,096 worlds: SuperTrack's acceleration MLP (`lafan1-supertrack-accurate`) and SuperMimic's
   semi-implicit MLP (`lafan1-supermimic-accurate`) as bf16 copies with the fused step, 14.87 M and 14.06 M, beside
@@ -240,9 +312,10 @@ target, SuperTrack's has the lower error there.
   at 4,096 worlds, not engineered: the world models of the configurations' seed-13 runs as bf16 copies (compiled, one
   CUDA graph), SuperTrack's acceleration model 15.46 M against MuJoCo Warp's 336,357 for a control step of the
   training's body (46.0x), SuperMimic's increment model 15.48 M against 336,223 (46.1x)<br> GPU: one A100 40GB SXM4
-- **the G1's forward step and the gradient of a 32-step rollout** ([details](../benchmarks/ndm_speed/results.md)):
-  SuperTrack's MLP world model against NablaEngine, MuJoCo Warp with the adjoint of its pull request #1535 and MJX, each
-  in its faster setting<br> GPU: one A100 40GB
+- **the G1's forward step and the gradient of a 32-step rollout**
+  ([details](../benchmarks/ndm_speed/results.md#nablaengine-beside-the-three-world-models-on-the-g1)): SuperTrack's
+  acceleration MLP and SuperMimic's semi-implicit MLP beside NablaEngine on its own G1 scene ([the table](#gradients)).
+  The times beside MuJoCo Warp and MJX are an earlier network's and not in the chart<br> GPU: one A100 40GB SXM4
 - **RoboKit planning** ([details](../benchmarks/robokit_ndm/results.md)): the example's whole planning time at the
   planner's own worlds on the acceleration and on the increment model, the median over twenty plans (planner seeds 0-9,
   twice; the acceleration model's G1 box carrying over ten, seeds 0-9 once); the simulation step's speedup beside the

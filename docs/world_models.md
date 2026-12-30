@@ -32,12 +32,25 @@ With zero position corrections, a step of BlinkMimic's model equals one of Super
 Both backbones use the same targets, normalizers, integration and losses.
 
 - **MLP** (default): 3 × 2048 with LayerNorm and SiLU (`--wm_hidden`, `--wm_act`, `--wm_no_ln`), on heading- and
-  position-invariant state features; 8.75 M parameters in SuperTrack's model, 8.82 M in SuperMimic's.
+  position-invariant state features; at this default size 8.75 M parameters in SuperTrack's model, 8.82 M in
+  SuperMimic's.
 - **Transformer** (`--wm_backbone rigidformer`, sizes `--rf_dim`, `--rf_layers`, `--rf_heads`, `--rf_registers`): a
   Transformer-based network structure (i.e., RigidFormer, [Dou et al., 2026](https://arxiv.org/abs/2605.09196)) with one
   token per G1 body, 3-D rotary attention on the body positions, a kinematic-tree attention bias, FiLM conditioning on
   the context and a read-out in reduced coordinates; 0.88 M parameters at the default size. Requires G1 kinematics
   (`ndm_gym.robots.g1.kinematics`); see [Transformer backbone](rigidformer_backbone.md).
+
+The networks' parameters in millions, at the default size and in the results. The named configurations (`--config`) set these:
+
+| | <sub>MLP,<br>SuperTrack</sub> | <sub>MLP,<br>SuperMimic</sub> | <sub>Transformer,<br>SuperTrack</sub> | <sub>Transformer,<br>SuperMimic</sub> |
+|---|---:|---:|---:|---:|
+| the G1 at the default size | 8.75 | 8.82 | 0.88 | 0.88 |
+| LAFAN1 | 2.28 | 2.31 | 0.54 | 0.67 |
+| two G1s | 2.28 | 2.31 | 0.67 | 0.67 |
+| a G1 with an object, HDMI's 13 tasks | 9.07 to 9.15 | 9.15 to 9.24 | 0.89¹ | 0.89 to 0.90¹ |
+| the muscle character | 2.92 | 3.07 | 0.68 | 0.69 |
+
+¹ No named configuration: the size in [the speed tables](speed.md#speedup-tables).
 
 Both output layers start at zero, so a new world model predicts the output normalizer's mean.
 

@@ -96,10 +96,10 @@ the objects takes 2.4 to 7.9 times as long, an iteration of policy training 1.4 
 | <sub>task</sub> | <sub>parameters</sub> | <sub>time per training step</sub> |
 |---|---:|---:|
 | **Humanoids** |  |  |
-| One G1, SuperTrack | <sub>not reported</sub> | 244 / 171 ms per iteration |
-| One G1, SuperMimic | <sub>not reported</sub> | 412 / 161 ms per iteration |
-| Two G1s, SuperTrack | <sub>not reported</sub> | 412 / 192 ms per iteration |
-| Two G1s, SuperMimic | <sub>not reported</sub> | 315 / 172 ms per iteration |
+| One G1, SuperTrack | 0.54 / 2.28 M | 244 / 171 ms per iteration |
+| One G1, SuperMimic | 0.67 / 2.31 M | 412 / 161 ms per iteration |
+| Two G1s, SuperTrack | 0.67 / 2.28 M | 412 / 192 ms per iteration |
+| Two G1s, SuperMimic | 0.67 / 2.31 M | 315 / 172 ms per iteration |
 | **Objects, cloth, soft bodies** |  |  |
 | 8 dominoes | <sub>not reported</sub> | 163.9 / 36.4 ms |
 | 6 pushed blocks | <sub>not reported</sub> | 170.2 / 38.6 ms |

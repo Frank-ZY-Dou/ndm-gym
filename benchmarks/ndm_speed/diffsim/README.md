@@ -6,7 +6,7 @@ request #1535, and MJX, each as published and tuned. One process per measurement
 
 | script | what it times | environment |
 |---|---|---|
-| `bench_nablaengine.py` | NablaEngine v0.2.0 (`be48f14`), forward and its tape plus the adjoint | NablaEngine's own (`scripts/setup_env.sh`) |
+| `bench_nablaengine.py` | NablaEngine v0.2.0 (`be48f14`) and v1.1.0 (`9263880`), forward and its tape plus the adjoint | NablaEngine's own (`scripts/setup_env.sh`) |
 | `bench_mjwarp_adjoint.py` | MuJoCo Warp with PR #1535 (`etaoxing/mujoco_warp` at `4af093f`; as published: `357a75d`) | mujoco_warp from that checkout, editable; mujoco 3.17.0, warp-lang 1.18.0 |
 | `bench_mjx.py` | MJX-JAX, forward and `jax.grad` through the rollout | mujoco-mjx 3.17.0 with jax 0.12.0.1 (the benchmark model is a MuJoCo 3.17.0 binary) |
 | `common.py` | the shared model, states, loss and CSV columns | |
@@ -15,6 +15,10 @@ request #1535, and MJX, each as published and tuned. One process per measurement
 | `run_paper_bench.sh` | NablaEngine's own timing kit, its scripts unmodified | the kit's environments |
 
 The world models' rows come from `ndm_gym.wmbench.speed_pair` in this library's environment.
+
+The rows of 2026-12-30 give `bench_nablaengine.py` two more options: `--warm_seconds 1`, a second of warm-up, and
+`--grad_calls 5`, five rollouts in one repeat of the gradient. `DK_ENGINE=tree` in its environment picks v1.1.0's engine
+for one free tree of bodies.
 
 Run, with `DIFFSIM_ROOT` the folder that holds `env.sh` (the caches and `HOME` inside it) and each simulator's environment
 with an `activate.sh`:

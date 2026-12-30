@@ -130,6 +130,10 @@ control step at a time. It is an MLP or a Transformer-based network structure (i
 One A100 40GB SXM4, 4,096 environments, not engineered. The simulator has the contact setting of training
 ([details and commands](../../benchmarks/ndm_speed/results.md#both-algorithms-beside-the-simulator)).
 
+RWM's world model, timed with its authors' code, random weights and the sizes of these tasks, steps the three scenes
+16.6, 13.3 and 16.6 times faster than the simulator, 8.0, 7.6 and 7.8 times with the pose moved too
+([details](../speed.md#rwm-on-two-g1s-hdmis-scenes-and-the-transfer-cube)).
+
 SuperTrack's networks on one H100 80GB, the simulator with one contact point for a pair of convex shapes:
 
 | million env-steps/s&nbsp;↑ | physics | MLP | Transformer |
