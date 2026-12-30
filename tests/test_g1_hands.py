@@ -14,6 +14,7 @@ from ndm_gym.robots.g1 import MJCF_PATH as G1_MJCF
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
 from build_g1_hand_task import WALK_FPS, resample  # noqa: E402
 from build_g1_wholebody_clip import low_pass, smooth_joints  # noqa: E402
+from hoi_motion_check import Feet, measure  # noqa: E402
 
 
 @pytest.mark.parametrize("side", ["left", "right"])
@@ -196,3 +197,26 @@ def test_smooth_joints():
     assert np.abs(out[100:300, 1]).max() < 0.01
     np.testing.assert_allclose(np.linalg.norm(out[:, 5:9], axis=1), 1, atol=1e-12)
     assert np.abs((out[:, 5:9] * qpos[:, 5:9]).sum(1)).min() > 1 - 1e-5
+
+
+def test_whole_body_motion_check(tmp_path):
+    """tools/hoi_motion_check.py: a foot that slides on the ground slips by its step, a rolling or lifted one does not; the
+    jerk and the share above the cutoff of a joint's sine; feet of other shapes are refused."""
+    ankle = '<body name="{0}_ankle_roll_link" pos="0 {1} 0"><joint name="{0}_ankle_roll_joint" axis="0 1 0"/><geom size="0.1"/></body>'
+    xml = f'<mujoco><worldbody><body name="pelvis"><freejoint/><geom size="0.1"/>{ankle.format("left", 1)}{ankle.format("right", -1)}</body></worldbody></mujoco>'
+    path = tmp_path / "robot.xml"
+    path.write_text(xml)
+    names, T, dt = ["left_ankle_roll_joint", "right_ankle_roll_joint"], 200, 0.02
+    feet, quat, still = Feet(str(path), names), np.tile([1.0, 0, 0, 0], (T, 1)), np.zeros((T, 2))
+    x = 0.01 * np.arange(T)
+    root = np.stack([x, 0 * x, 0 * x + 0.1], 1)
+    assert feet.slip(root, quat, still, 0.005) == pytest.approx((0.01, 1.0))
+    rolling = np.repeat(x[:, None] / 0.1, 2, axis=1)  # the ball turns about y by the distance over its radius
+    assert feet.slip(root, quat, rolling, 0.005)[0] < 1e-4
+    assert feet.slip(root + [0, 0, 0.1], quat, still, 0.005) == (0.0, 0.0)
+    wave = np.sin(2 * np.pi * 10 * dt * np.arange(T))[:, None]
+    out = measure({"root_pos": root, "root_quat_wxyz": quat, "joint_pos": np.repeat(wave, 2, axis=1), "object_pos": root}, names, feet, dt, 5.0, 0.005)
+    assert set(out) == {"legs", "object", "feet"} and out["legs"]["high_share"] > 0.99 and out["object"]["jerk"] < 1e-6
+    path.write_text(xml.replace('<geom size="0.1"/></body>', '<geom type="box" size="0.1 0.1 0.1"/></body>'))
+    with pytest.raises(ValueError, match="not spheres"):
+        Feet(str(path), names)
