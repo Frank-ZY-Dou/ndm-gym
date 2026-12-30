@@ -9,6 +9,7 @@ import importlib.util
 import os
 import re
 import subprocess
+import sys
 
 import pytest
 
@@ -344,6 +345,87 @@ def test_the_g1s_speedups_are_the_same_everywhere():
     assert pose[0] == more[2]
     note = re.search(r"the step takes ([\d.]+) ms \(([\d.]+) times faster than Steel\)", " ".join(read("README.md").split()))
     assert note.group(1) == f"{float(ms[1].split()[0]):.2f}" and note.group(2) == f"{float(pose[1]):.1f}"
+
+
+def test_two_g1s_and_hdmis_scenes_are_the_same_everywhere():
+    """How many times faster than the simulator: SuperTrack's MLP, SuperMimic's, then their Transformers. One measurement's record, and
+    every place that quotes it."""
+    want = {
+        "two G1s": ["74.5", "71.8", "16.5", "16.5"],
+        "move_suitcase": ["29.5", "30.0", "6.4", "6.4"],
+        "open_door-feet": ["24.4", "24.3", "5.0", "5.0"],
+        "truman": ["29.1", "29.6", "6.3", "6.3"],
+        "median": ["29.1", "29.6", "6.3", "6.3"],
+    }
+
+    def table(page, head):
+        (rows,) = [t for t in tables(read(page)) if visible(t[0][0]) == head]
+        return [[visible(c) for c in row] for row in rows[2:]]
+
+    def row(page, start):
+        (cells,) = [r for t in tables(read(page)) for r in t if visible(r[0]).startswith(start)]
+        return [visible(c).rstrip("×† ") for c in cells[1:3]]
+
+    *scenes, median = table("benchmarks/ndm_speed/results.md", "scene")
+    rates = {}
+    for scene, simulator, *cells in scenes:
+        made, times = zip(*(re.fullmatch(r"([\d.]+) \(([\d.]+)x\)", c).groups() for c in cells))
+        assert list(times) == want[scene]
+        assert all(abs(float(m) / float(simulator) / float(x) - 1) < 0.015 for m, x in zip(made, times)), scene  # three rounded numbers
+        rates[scene] = [simulator, *made]
+    assert list(rates) == list(want)[:4] and [c.partition("x")[0] for c in median[2:]] == want["median"]
+    spans = ["{:.1f} to {:.1f}".format(*(f(float(want[s][k]) for s in list(want)[1:4]) for f in (min, max))) for k in range(4)]
+    assert [c.partition("(")[2].rstrip(")") for c in median[2:]] == spans
+
+    for page in ("README.md", "docs/speed.md"):  # both rows carry the mark of a speed not yet optimized
+        assert row(page, "Two G1s † MuJoCo Warp") == want["two G1s"][:2], page
+    assert row("README.md", "G1 with an object, HDMI's scenes †") == row("docs/speed.md", "HDMI's scenes †") == want["median"][:2]
+    pair = table("docs/tasks/two_g1s.md", "million robot-steps/s ↑")
+    assert [r[1:] for r in pair if r[1]] == [rates["two G1s"][1:3], rates["two G1s"][3:], want["two G1s"][:2], want["two G1s"][2:]]
+    hoi = [r[1:] for r in table("docs/tasks/hoi.md", "times faster than the simulator ↑") if r[1]]
+    assert hoi == [want[s][k : k + 2] for k in (0, 2) for s in list(want)[1:]]
+    both = [r[1:] for r in table("docs/rigidformer_and_mlp.md", "scene")]
+    assert both == [[r[3 + k], r[1 + k], r[0]] for r in rates.values() for k in (0, 1)]
+    chart = re.findall(r'"(HDMI\'s scenes|two G1s)\\n[a-z -]+ model", ([\d.]+), "vs Isaac Lab', read("tools/make_speedup_chart.py"))
+    shown = [("HDMI's scenes", "median", 0), ("two G1s", "two G1s", 0), ("HDMI's scenes", "median", 2)]
+    assert chart == [(name, x) for name, key, k in shown for x in want[key][k : k + 2]]
+    front, speed = (" ".join(read(page).split()) for page in ("README.md", "docs/speed.md"))
+    assert "16.5 times faster than the simulator's for two G1s and 6.3 times for HDMI's scenes, the same for both algorithms" in front
+    assert f"from {spans[0]} (SuperTrack) and from {spans[1]} (SuperMimic)" in speed and "29.1x and 29.6x Isaac Lab with MuJoCo Warp" in speed
+
+
+@pytest.mark.skipif(importlib.util.find_spec("isaaclab") is None, reason="speed_pair.py and speed_hoi.py import Isaac Lab's packages")
+def test_the_commands_of_two_g1s_and_hdmis_scenes(monkeypatch):
+    """The results page's commands, run by bash with a function in python's place that prints what it is given: one for every number of the
+    section, read by the programs' own parsers, with the counts, the networks, the paths and the contact setting that the section names."""
+    from ndm_gym.wmbench import speed_hoi, speed_pair
+
+    text = read("benchmarks/ndm_speed/results.md")
+    block = re.search(r"^```bash\n(.*?)^```", text[text.index("\n## Both algorithms beside the simulator\n") :], re.M | re.S).group(1)
+    given = subprocess.run(["bash", "-euc", 'python() { printf "%s\\n" "$@" ""; }\n' + block], capture_output=True, text=True, check=True).stdout
+    got = []
+    for module, words in ((run[1], run[2:]) for run in map(str.splitlines, given.rstrip("\n").split("\n\n"))):
+        monkeypatch.setattr(sys, "argv", [module, *words])
+        a = {"ndm_gym.wmbench.speed_pair": speed_pair, "ndm_gym.wmbench.speed_hoi": speed_hoi}[module].parse_args()
+        assert (a.num_envs, a.warmup, a.warm_seconds, a.steps, a.repeats, a.amp) == (4096, 20, 1.0, 200, 3, "bf16"), words
+        path = (a.compile, a.inference_copy, a.fused, a.rf_attention, a.rf_kernels)
+        if module.endswith("pair"):
+            assert (a.pair, a.single, a.replay, a.grad_horizon) == ("data/interhuman/interhuman_1566.npz", False, None, 0), words
+            got.append(("two G1s", a.mode) if a.mode == "physics" else ("two G1s", a.wm_args, path))
+        elif a.mode == "physics":
+            got.append((a.task, a.mode, a.sim_contact_manifold))
+        else:
+            sizes = a.hidden if a.backbone == "mlp" else [a.rf_dim, a.rf_layers, a.rf_heads, a.rf_registers]
+            got.append((a.task, a.kind, a.backbone, sizes, path))
+    mlp = ("reduce-overhead", "bf16", True, "token", "none")  # a bf16 copy with the fused step; the attention is the Transformer's only
+    transformer = ("reduce-overhead", "amp", True, "token", "whole")  # one kernel, from fp32 parameters
+    want = [("two G1s", "physics"), ("two G1s", "--config two-g1-supertrack", mlp), ("two G1s", "--config two-g1-supermimic", mlp),
+            ("two G1s", "--config two-g1-supertrack-rf", transformer), ("two G1s", "--config two-g1-supermimic-rf", transformer)]  # fmt: skip
+    for task in ("move_suitcase", "open_door-feet", "truman"):
+        want += [(task, "physics", True), (task, "physics", False)]
+        for kind in ("accel", "increment"):
+            want += [(task, kind, "mlp", [2048, 2048, 2048], mlp), (task, kind, "rigidformer", [128, 3, 4, 2], transformer)]
+    assert sorted(map(str, got)) == sorted(map(str, want)) and len(got) == 23
 
 
 def test_rwms_speed_on_four_more_tasks():

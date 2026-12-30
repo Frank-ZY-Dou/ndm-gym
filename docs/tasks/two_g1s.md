@@ -162,8 +162,18 @@ The two-robot scene also takes the failure resets (`--fail_reset`, `--bin_fix`, 
 
 ## Speed of the simulation
 
-At 4096 pairs on one A100 80GB the physics runs 0.31 M robot-steps per second; on their inference paths SuperTrack's MLP
-runs 8.4 M (27.0x) and LAFAN1's SuperTrack-RF network (RF-S, not the small one of `two-g1-*-rf`) 1.9 M (6.0x).
+The world models of the configurations above step the scene in place of the simulator:
+
+| million robot-steps/s&nbsp;↑ | SuperTrack | SuperMimic |
+|---|---:|---:|
+| MLP | 22.95 | 22.12 |
+| Transformer | 5.09 | 5.08 |
+| **times faster than the simulator&nbsp;↑** | | |
+| MLP | 74.5 | 71.8 |
+| Transformer | 16.5 | 16.5 |
+
+One A100 40GB SXM4, 4,096 pairs, not engineered. The simulator, Isaac Lab with MuJoCo Warp, makes 0.308 million robot-steps per second
+([details and commands](../../benchmarks/ndm_speed/results.md#both-algorithms-beside-the-simulator)).
 
 ## Setup
 

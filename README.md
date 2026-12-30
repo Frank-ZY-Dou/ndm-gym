@@ -71,8 +71,8 @@ RWM. A step is one control step, covering several physics steps. For RoboKit and
 | [G1 on LAFAN1 motions](benchmarks/steel/results.md)<br><sub>Steel</sub> | 17.0× | 16.1× | 3.7×† |
 | [G1, another scene](benchmarks/ndm_speed/results.md)<br><sub>Nabla&#8203;Engine</sub> | 6.2× | <sub>not timed yet</sub> | <sub>not timed yet</sub> |
 | <sub>gradient of a 32-step rollout, Nabla&#8203;Engine</sub> | 3.42× | <sub>not timed yet</sub> | <sub>not applic&shy;able</sub> |
-| [Two G1s](benchmarks/g1_boxing/results.md#speed)<br><sub>MuJoCo Warp in Isaac Lab</sub> | 27.0× | <sub>not timed yet</sub> | <sub>not timed yet</sub> |
-| [G1 with an object, HDMI's scenes](benchmarks/ndm_speed/results.md) †<br><sub>MuJoCo Warp in Isaac Lab</sub> | 45.3× | <sub>not timed yet</sub> | <sub>not timed yet</sub> |
+| [Two G1s](benchmarks/ndm_speed/results.md#both-algorithms-beside-the-simulator)&nbsp;†<br><sub>MuJoCo Warp in Isaac Lab</sub> | 74.5× | 71.8× | <sub>not timed yet</sub> |
+| [G1 with an object, HDMI's scenes](benchmarks/ndm_speed/results.md#both-algorithms-beside-the-simulator) †<br><sub>MuJoCo Warp in Isaac Lab</sub> | 29.1× | 29.6× | <sub>not timed yet</sub> |
 | [Adroit hand, a door](benchmarks/adroit_door/results_a100.md#the-world-model-as-the-simulator)<br><sub>MuJoCo Warp</sub> | 69.7× | 64.3× | 13.2×&#8203;† |
 | [Two Pandas, Trans&shy;port](benchmarks/robomimic_manipulation_tracking/results.md#the-world-model-as-the-simulator) †<br><sub>MuJoCo Warp</sub> | 765× | 757× | 235× |
 | [Two ALOHA arms, Transfer Cube](benchmarks/aloha_bimanual_tracking/results.md#the-world-model-as-the-simulator)&nbsp;†<br><sub>MuJoCo Warp</sub> | 126× | 135× | <sub>not timed yet</sub> |
@@ -81,8 +81,8 @@ RWM. A step is one control step, covering several physics steps. For RoboKit and
 | [RoboKit](benchmarks/robokit_ndm/results.md), plan&shy;ning three tasks&nbsp;†<br><sub>the same planner on MuJoCo Warp</sub> | 1.8 to 3.0× | 1.8 to 3.0× | <sub>not timed yet</sub> |
 | [mbrl-lib](benchmarks/mbrl_lib/results.md), plan&shy;ning two tasks&nbsp;†<br><sub>the same planner on MuJoCo Warp</sub> | 9.9 and 20.8× | 10.5 and 20.9× | <sub>not timed yet</sub> |
 
-† Speed not yet optimized. Each step runs 4,096 parallel worlds on one A100 40GB. The Adroit door runs 16,384. Two G1s and mbrl-lib ran on
-an A100 80GB, HDMI's scenes on an H100.
+† Speed not yet optimized. Each step runs 4,096 parallel worlds on one A100 40GB. The Adroit door runs 16,384. mbrl-lib ran on an
+A100 80GB.
 
 - **G1:** Steel is the fastest simulator we measured on these motions. NablaEngine, a differentiable simulator, was timed on its own G1
   scene, not on LAFAN1's motions, beside an earlier SuperTrack network. On that scene, this network is 23.2 times faster than MuJoCo Warp. On
@@ -96,7 +96,9 @@ an A100 80GB, HDMI's scenes on an H100.
   random weights. A step's time depends on the sizes only. Its network predicts no horizontal position or heading for the stick insect; with
   the pose moved too, a step is 6.5 times faster than the simulator's. Its network predicts no position or heading for the drone; with the
   pose moved too, a step takes longer than the simulator's (0.67×). [Details](docs/speed.md#rwm-on-four-more-tasks).
-- **HDMI's scenes:** the table gives the MLP. The [Transformer](#-transformer-or-mlp) is 6.4 times faster than the simulator.
+- **Two G1s and HDMI's scenes:** the table gives the MLP, for HDMI's the median of three scenes. With the
+  [Transformer](#-transformer-or-mlp), a step is 16.5 times faster than the simulator's for two G1s and 6.3 times for HDMI's scenes, the
+  same for both algorithms.
 
 [Every measurement, the piano, and the gradients against MuJoCo Warp and MJX](docs/speed.md#speedup-tables)
 
@@ -159,8 +161,8 @@ both algorithms were timed to one. HDMI's tasks show their success instead, the 
 | <sub>minutes to the target, three tracks&nbsp;↓</sub> | 0.32 to 0.38 | 0.67 to 0.71 |
 
 - **Not in the table:** SuperMimic has the lower joint angle error on the muscles and the stick insect, the lower rotation error on the
-  drone and the higher return on the two G1s. On ALOHA's second task, Insertion, two of SuperTrack's three runs succeed and none of
-  SuperMimic's.
+  drone and the higher return on the two G1s. On ALOHA's second task, Insertion, 8 of SuperTrack's ten runs succeed and none of
+  SuperMimic's ten.
 - **Runs:** three to six seeds on A100 GPUs (HDMI's tasks on an H100). The muscles use the Transformer, and the rest use the MLP. On the two
   G1s, the Allegro hand, the door (SuperTrack's) and the drone, the accuracy comes from runs set up for accuracy, the time from runs set up
   for speed.
@@ -676,7 +678,7 @@ MIT ([`LICENSE`](LICENSE)).
   and its Geno model included; none of its code is copied. Its networks were trained on LAFAN1-resolved (LAFAN1,
   CC BY-NC-ND 4.0), which is not redistributed; the render of its model is in [NOTICE](NOTICE).
 - **RWM's code,** [leggedrobotics/rsl_rl_rwm](https://github.com/leggedrobotics/rsl_rl_rwm) (BSD-3-Clause), runs unmodified from the user's
-  own checkout of a pinned commit; none of it is copied.
+  own checkout of commit `5d9688892` (7 December 2026); none of it is copied.
 - **InterHuman** (CC BY-NC-SA 4.0) is not redistributed; `tools/convert_interhuman.py` calls HoloMotion's HoloRetarget
   (Apache-2.0) from the user's own installation.
 - **Race Against the Machine** (TII Racing, CC BY 4.0): the flights (release v3.0.0, with On Your Own's piloted ones)

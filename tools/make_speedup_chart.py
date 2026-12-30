@@ -9,7 +9,9 @@ import sys
 from PIL import Image, ImageDraw, ImageFont
 
 FONT_DIR = "/usr/share/fonts/truetype/dejavu/"
-# (label, second line, speedup, baseline): 4,096 parallel worlds in every row (benchmarks/ndm_speed/results.md, benchmarks/g1_boxing/results.md;
+# (label, second line, speedup, baseline): 4,096 parallel worlds in every row (HDMI's scenes, the median of three, and two G1s: SuperTrack's
+# acceleration model and SuperMimic's increment or semi-implicit model, the MLPs as bf16 copies with the fused step and the Transformer as one
+# kernel, benchmarks/ndm_speed/results.md;
 # the G1 on LAFAN1's replay windows: SuperTrack's acceleration MLP and SuperMimic's semi-implicit MLP as bf16 copies with the fused step
 # beside Steel's fastest setting that passes the accuracy criteria, medians of three processes, the run beside RWM's step in docs/speed.md)
 # but the Adroit door's, at 16,384 worlds, SuperTrack's model as a bf16 copy against MuJoCo Warp (benchmarks/adroit_door/results_a100.md),
@@ -31,8 +33,10 @@ FONT_DIR = "/usr/share/fonts/truetype/dejavu/"
 # over three planner seeds, with the step's speedup at 4,096 worlds in the second line and the model in a third, after a
 # newline (benchmarks/mbrl_lib/results.md)
 ROWS = [
-    ("NDM simulation", "HDMI's scenes", 45.3, "vs Isaac Lab + MuJoCo-Warp"),
-    ("NDM simulation", "two G1s", 27.0, "vs Isaac Lab + MuJoCo-Warp"),
+    ("NDM simulation", "HDMI's scenes\nacceleration model", 29.1, "vs Isaac Lab + MuJoCo-Warp"),
+    ("NDM simulation", "HDMI's scenes\nincrement model", 29.6, "vs Isaac Lab + MuJoCo-Warp"),
+    ("NDM simulation", "two G1s\nacceleration model", 74.5, "vs Isaac Lab + MuJoCo-Warp"),  # 74.496: 74 without a decimal
+    ("NDM simulation", "two G1s\nsemi-implicit model", 71.8, "vs Isaac Lab + MuJoCo-Warp"),
     ("NDM simulation", "G1, LAFAN1 windows\nacceleration model", 17.0, "vs Steel, fastest passing setting"),
     ("NDM simulation", "G1, LAFAN1 windows\nsemi-implicit model", 16.1, "vs Steel, fastest passing setting"),
     ("NDM simulation", "Adroit door", 69.7, "vs MuJoCo Warp"),
@@ -61,7 +65,8 @@ ROWS = [
     ("G1 rollout gradient", "32 steps", 3.42, "vs NablaEngine"),
     ("G1 rollout gradient", "32 steps", 32.0, "vs MuJoCo Warp (PR #1535)"),
     ("G1 rollout gradient", "32 steps", 183.0, "vs MJX (solver as a fixed scan)"),
-    ("Transformer NDM", "HDMI's scenes", 6.4, "vs Isaac Lab + MuJoCo-Warp"),
+    ("Transformer NDM", "HDMI's scenes\nacceleration model", 6.3, "vs Isaac Lab + MuJoCo-Warp"),
+    ("Transformer NDM", "HDMI's scenes\nincrement model", 6.3, "vs Isaac Lab + MuJoCo-Warp"),
 ]
 S = 2  # drawing scale
 W, ROW_H, PAD = 860 * S, 86 * S, 18 * S

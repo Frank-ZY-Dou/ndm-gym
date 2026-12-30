@@ -6,10 +6,12 @@
 # README.md); that checkpoint is then evaluated (256 perturbed rollouts, the reference's joint positions and the
 # demonstration's recorded targets open loop beside).
 #   benchmarks/aloha_bimanual_tracking/run_formal.sh
-# OUT=..., DATA=... to override; TASKS, ALGOS, SEEDS: a part of the runs; TRAIN_ONLY=1: the training alone (the
-# checkpoints' evaluations in a later call, or before it on several GPUs with time_to.py --part); CAP=...: another cap;
+# OUT=..., DATA=... to override; TASKS, ALGOS, SEEDS: a part of the runs, or other seeds; TRAIN_ONLY=1: the training alone
+# (the checkpoints' evaluations in a later call, or before it on several GPUs with time_to.py --part); CAP=...: another cap;
 # OPTS="...": more options of the training. The reported runs (with the smoothness term, a cap of 24,000 iterations):
 #   CAP=24000 OPTS="--target_rate_w 400" benchmarks/aloha_bimanual_tracking/run_formal.sh
+#   CAP=24000 OPTS="--target_rate_w 400" TASKS=insertion SEEDS="3 4 5 6 7 8 9 10 11 12" \
+#     benchmarks/aloha_bimanual_tracking/run_formal.sh
 # and, without OPTS and CAP, the runs without the term.
 set -euo pipefail  # a run that fails stops the queue
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
