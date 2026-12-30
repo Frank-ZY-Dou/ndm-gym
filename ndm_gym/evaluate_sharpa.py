@@ -69,6 +69,9 @@ def main():
         help="the goal tolerance (m, times 1.5 for the keypoints): DexToolBench's 0.01; another value is a diagnostic, "
         "e.g. the checkpoint's training tolerance (its 'train_tolerance'), not DexToolBench's score",
     )
+    p.add_argument("--untouched", action="store_true",
+                   help="no policy: the robot holds its start targets, so the score is what a tool nobody touches reaches "
+                        "(the checkpoint gives the task only)")  # fmt: skip
     p.add_argument("--out", default=None)
     p.add_argument("--record", default=None,
                    help="save the first episode (the start without shift) as an .npz for "
@@ -117,7 +120,7 @@ def main():
             while not bool(ended.all()):
                 S, ts = unflatten_state(sim.state(), task.nq), sim.ts
                 fk = task.fk(S[0])
-                u = task.targets(pi(task.obs(S, fk, ts), task.goal(S, fk, ts, args.goal_frames)), ts.u)
+                u = ts.u if a.untouched else task.targets(pi(task.obs(S, fk, ts), task.goal(S, fk, ts, args.goal_frames)), ts.u)
                 speed = meas.striking(S)[1] if meas is not None else None  # at the step's start
                 g_before = ts.g.clone()
                 s1, _, term, done, _, j, m = sim.step(u, reset=False)
@@ -171,7 +174,7 @@ def main():
     # decides what counts. Other policies do not see the gate (its observation comes with --strike).
     gated = rollout(gate=True, record=a.record and a.record.replace(".npz", "_gated.npz")) if strike is not None and trained_strike else None
     row = {"ckpt": a.ckpt, "iteration": ck.get("iteration"), "sim_steps": ck.get("sim_steps"), "tool": args.tool, "task": args.task, "algo": args.algo, "scene": scene,
-           "goals": G, "tolerance": a.tolerance, "train_tolerance": ck.get("tol"), "trained_with_strike": trained_strike,
+           "goals": G, "tolerance": a.tolerance, "untouched": a.untouched, "train_tolerance": ck.get("tol"), "trained_with_strike": trained_strike,
            "mean_goal_pct": float(np.mean([e["goal_pct"] for e in eps]))}  # fmt: skip
     if strike is not None:
         row |= {"strike_goals": list(meas.strike.goals), "j_min_Ns": meas.j_min, "v_min_m_s": strike.V_MIN,
