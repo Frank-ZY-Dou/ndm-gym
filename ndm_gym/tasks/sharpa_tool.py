@@ -37,9 +37,9 @@ The transition takes the step's impulse on the nail: the simulator's, or in imag
 with impulse after a step without; its impulse is the sum over its first ``strike_window`` steps, and its speed is the
 striking point's downward speed at the start of its first step. It counts when it is at least ``v_min`` fast and ``j_min``
 strong. A strike goal is struck when a strike counts while the goal index is the strike goal or the goal after it (the
-rule's "starts between the goals before and after it", checked at the step that makes it count, at most ``strike_window - 1``
-steps after its start); the goal after a strike goal is not near until then. The reward adds, while the strike goal is not
-struck: the striking point's downward speed up to ``v_min`` within ``strike_zone`` of the nail's top, the impulse of a
+rule's spans: by the goal at the start of the strike's first step, so a strike that starts on the step that reaches the
+goal before does not count); the goal after a strike goal is not near until then. The reward adds, while the strike goal
+is not struck: the striking point's downward speed up to ``v_min`` within ``strike_zone`` of the nail's top, the impulse of a
 strike at least ``v_min`` fast up to ``j_min``, and a bonus when it is struck.
 """
 
@@ -190,8 +190,8 @@ class ToolTask:
         # in_seg[g], either (a strike then counts for the strike goal); without a StrikeSpec, none
         pad = torch.zeros(self.num_goals + 2, dtype=torch.bool, device=device)  # pad[g + 1]: goal g is a strike goal
         if strike is not None:
-            if not strike.goals or max(strike.goals) >= self.num_goals or min(strike.goals) < 0 or strike.j_min <= 0:
-                raise ValueError(f"strike goals within the task's {self.num_goals} goals and J_min > 0, got {strike}")
+            if not strike.goals or max(strike.goals) >= self.num_goals or min(strike.goals) < 0 or strike.j_min <= 0 or cfg.v_min <= 0:
+                raise ValueError(f"strike goals within the task's {self.num_goals} goals, J_min > 0 and v_min > 0, got {strike}")
             if any(b - a < 2 for a, b in zip(sorted(strike.goals), sorted(strike.goals)[1:])):
                 raise ValueError(f"strike goals at least two goals apart (adjacent ones would share a strike), got {strike.goals}")
             pad[[g + 1 for g in strike.goals]] = True
@@ -267,12 +267,15 @@ class ToolTask:
         contact = j > 0
         start = contact & (ts.hit == 0)
         window = contact & (ts.hit < c.strike_window)
-        j_before = torch.where(start, 0.0, ts.strike_j)
-        strike_v = torch.where(start, ts.v_down, ts.strike_v)
-        strike_j = j_before + torch.where(window, j, 0.0)
         seg = self.in_seg[ts.g] & ~ts.struck  # a strike goal, or the goal after it, not yet struck
+        j_before = torch.where(start, 0.0, ts.strike_j)
+        # a strike counts by the goal current at the start of its first step, as strike.py's spans: one that starts
+        # outside a segment keeps a speed of 0 (v_min > 0), so it never counts, whatever the goal its later steps see
+        strike_v = torch.where(start, torch.where(seg, ts.v_down, 0.0), ts.strike_v)
+        strike_j = j_before + torch.where(window, j, 0.0)
         fast = strike_v >= c.v_min
-        struck_now = seg & window & fast & (strike_j >= self.j_min)
+        counting = window & fast & ~ts.struck  # a step of a strike that can count, within its first strike_window
+        struck_now = counting & (strike_j >= self.j_min)
         struck = ts.struck | struck_now
         z_lift = 0.05 + m["p"][..., 2] - ts.z0
         lifted = (z_lift > c.lifting_bonus_threshold) | ts.lifted
@@ -290,7 +293,7 @@ class ToolTask:
         reached = near >= c.success_steps
         zone = seg & (norm(m["sp"]) <= c.strike_zone)
         strike_rew = (c.strike_speed_w * zone.float() * torch.clamp(m["v_down"], 0.0, c.v_min) / c.v_min
-                      + c.strike_impulse_w * (seg & window & fast).float() * torch.clamp(torch.minimum(j, self.j_min - j_before), min=0.0) / self.j_min
+                      + c.strike_impulse_w * counting.float() * torch.clamp(torch.minimum(j, self.j_min - j_before), min=0.0) / self.j_min
                       + c.strike_bonus * struck_now.float()) if self.strike is not None else 0.0  # fmt: skip
         r = (lift_rew + lift_bonus + ft_rew + kp_rew - pen + bonus + strike_rew) * c.reward_scale
         g = ts.g + reached.long()
@@ -301,6 +304,7 @@ class ToolTask:
                         torch.where(reached.unsqueeze(-1), m["ft_dist"], best_ft), lifted, ts.z0, m["v_down"],
                         torch.where(contact, ts.hit + 1, 0), strike_j, strike_v, struck)  # fmt: skip
         m["z_lift"], m["near_goal"], m["struck_now"], m["zone"], m["seg"] = z_lift, near_goal, struck_now, zone, seg
+        m["counting"], m["j_before"] = counting, j_before
         return r, ts1, reached, m
 
     def termination(self, S, fk) -> torch.Tensor:
@@ -371,14 +375,17 @@ class ToolTask:
         world-model methods' objective"): before the lift, the fingertips' summed distances to the tool and the tool's
         height below the lift threshold; after it, the keypoints' largest distance to the goal; always, the arm's and the
         hand's summed joint speeds; while a strike goal is not struck and the striking point is within ``strike_zone`` of
-        the nail, its speed's shortfall below v_min and the step's impulse's (``impulse``, a model's) below J_min, each as
-        a fraction. ``m``: ``transition``'s measures at ``S1``; ``ts1``: the task state there."""
+        the nail, its speed's shortfall below v_min; at a step of a strike that can count (at least v_min fast, within its
+        first ``strike_window`` steps: the steps SuperMimic's reward and the evaluation count), the strike's impulse so
+        far, this step's (``impulse``, a model's) included, short of J_min. Each is a fraction. ``m``: ``transition``'s
+        measures at ``S1``, with the same ``impulse``; ``ts1``: the task state there."""
         c = self.cfg
         before = (~ts1.lifted).float()
         qvel = S1[1]
         short = torch.relu(c.lifting_bonus_threshold - m["z_lift"])
         zone = m["zone"].float()
         j = torch.zeros_like(short) if impulse is None else impulse
+        counting = m["counting"].float()
         return torch.stack((before * m["ft_dist"].sum(-1), before * short, (1 - before) * m["kp_dist"],
                             qvel[..., self.arm_d].abs().sum(-1), qvel[..., self.hand_d].abs().sum(-1),
-                            zone * torch.relu(c.v_min - m["v_down"]) / c.v_min, zone * torch.relu(self.j_min - j) / self.j_min), -1)  # fmt: skip
+                            zone * torch.relu(c.v_min - m["v_down"]) / c.v_min, counting * torch.relu(self.j_min - m["j_before"] - j) / self.j_min), -1)  # fmt: skip

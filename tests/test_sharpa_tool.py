@@ -256,6 +256,14 @@ def test_strike_rule(setup):
     _, weak, _, _ = st.transition(S1, fk1, ts, ts.u, j(0.07))
     _, weak, _, _ = st.transition(S1, fk1, weak, ts.u)
     assert not bool(slow.struck) and not bool(weak.struck)
+    # a strike counts by the goal at the start of its first step (strike.py's spans): one that starts while goal 0 is
+    # current, on the step that reaches it, does not count for goal 1, though its second step sees goal 1
+    r_a, early, _, m_a = st.transition(S1, fk1, ts._replace(g=j(0)), ts.u, j(0.05))
+    assert float(early.strike_v) == 0.0 and not bool(m_a["counting"])
+    r_b, early, _, m_b = st.transition(S1, fk1, early._replace(g=j(1)), ts.u, j(0.05))
+    r_n, _, _, _ = st.transition(S1, fk1, early._replace(g=j(1)), ts.u)
+    assert not bool(m_b["struck_now"]) and not bool(early.struck) and not bool(m_b["counting"])
+    assert float(r_b) == pytest.approx(float(r_n), abs=1e-6)  # nor does its impulse earn the reward
     # the gate: at goal 2's pose with goal 2 current, near only once goal 1 is struck
     S2 = tool_at(model, scene, GOALS[2])
     fk2 = task.fk(S2[0])
@@ -279,6 +287,38 @@ def test_strike_rule(setup):
     rn, _, _, _ = task.transition(Sv, fk1, ts, ts.u)
     assert bool(mv["zone"]) and float(rv - rn) == pytest.approx(c.strike_speed_w * 0.5 * c.reward_scale, rel=1e-4)
     assert st.obs(Sv, fk1, ts).shape[-1] == st.obs_dim == task.obs_dim + 7
+
+
+def test_supertracks_impulse_error_counts_as_the_evaluation(setup):
+    """SuperTrack's impulse error counts the steps SuperMimic's reward and the evaluation count: those of a strike at
+    least v_min fast, within its first strike_window steps, with the strike's impulse so far; a slow press, or a step past
+    the window, has none, however short of J_min."""
+    model, scene, task = setup
+    st = strike_task(task)
+    S1 = tool_at(model, scene, GOALS[1])
+    fk1 = task.fk(S1[0])
+    j = lambda x: torch.tensor([x])  # noqa: E731
+    k = ToolTask.ST_TERMS.index("strike_impulse")
+    ts = st.start_state(S1, fk1, torch.zeros(1, 29))._replace(g=j(1), v_down=j(1.2))
+
+    def err(state, impulse):
+        _, ts1, _, m = st.transition(S1, fk1, state, state.u, impulse)
+        return float(st.st_errors(S1, ts1, m, impulse)[0, k]), ts1
+
+    # a fast strike of 0.05 then 0.05 N s against J_min 0.08: short by 0.03 after its first step, by nothing after both
+    j1 = j(0.05).requires_grad_()
+    _, ts1, _, m = st.transition(S1, fk1, ts, ts.u, j1)
+    e1 = st.st_errors(S1, ts1, m, j1)[0, k]
+    e1.backward()
+    assert float(e1.detach()) == pytest.approx(0.03 / 0.08) and float(j1.grad) == pytest.approx(-1 / 0.08)
+    e2, ts2 = err(ts1, j(0.05))
+    assert e2 == pytest.approx(0.0, abs=1e-7)
+    # a slow press near the nail, a weak touch past the window, and no contact: no impulse error
+    assert err(ts._replace(v_down=j(0.3)), j(0.01))[0] == 0.0
+    e3, ts3 = err(ts, j(0.01))
+    assert e3 == pytest.approx(0.07 / 0.08)
+    assert err(ts3._replace(hit=j(2)), j(0.01))[0] == 0.0
+    assert err(ts, None)[0] == 0.0
 
 
 def agent_and_replay(model, task, argv):
