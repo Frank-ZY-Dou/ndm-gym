@@ -140,7 +140,7 @@ def test_impulse_matches_momentum_and_physics_step():
 def test_speed_down_is_the_points_velocity():
     """speed_down is the downward velocity of the point itself (mj_jac there), for a tool whose centre of mass is off its
     body's origin and that turns: the centre of mass's velocity plus the turn about the origin would be off by
-    omega x (R ipos)."""
+    omega x (R ipos); and right after mj_step, the point's velocity now, not the step before's."""
     xml = SCENE.format(dt=1 / 240).replace(
         '<geom name="head" type="box" size="0.02 0.02 0.02" mass="0.3"/>',
         '<geom name="head" type="box" size="0.02 0.02 0.02" pos="0.07 0 0" mass="0.3"/>'
@@ -156,11 +156,16 @@ def test_speed_down_is_the_points_velocity():
     data.qvel[3:6] = (1.0, 10.0, -2.0)  # turning fast about y, as a swung hammer does
     mujoco.mj_forward(model, data)
     body = model.body("tool").id
-    for point in (np.array([0.09, 0.0, -0.02]), np.array([-0.15, 0.01, 0.0])):
-        world = data.xpos[body] + data.xmat[body].reshape(3, 3) @ point
-        jacp = np.zeros((3, model.nv))
-        mujoco.mj_jac(model, data, jacp, None, world, body)
-        assert strike.speed_down(model, data, point) == pytest.approx(-(jacp @ data.qvel)[2], abs=1e-9)
+    for _ in range(3):  # right after mj_step, as the scripts take it: xmat and cvel are still the step before's
+        mujoco.mj_step(model, data)
+        now = mujoco.MjData(model)
+        now.qpos[:], now.qvel[:] = data.qpos, data.qvel
+        mujoco.mj_forward(model, now)
+        for point in (np.array([0.09, 0.0, -0.02]), np.array([-0.15, 0.01, 0.0])):
+            world = now.xpos[body] + now.xmat[body].reshape(3, 3) @ point
+            jacp = np.zeros((3, model.nv))
+            mujoco.mj_jac(model, now, jacp, None, world, body)
+            assert strike.speed_down(model, data, point) == pytest.approx(-(jacp @ now.qvel)[2], abs=1e-9)
 
 
 def test_resting_weight_is_not_a_strike():

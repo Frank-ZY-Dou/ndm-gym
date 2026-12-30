@@ -57,12 +57,15 @@ def striking_point(model: mujoco.MjModel, goal_poses: list[np.ndarray]) -> np.nd
 
 
 def speed_down(model: mujoco.MjModel, data: mujoco.MjData, point_local: np.ndarray) -> float:
-    """The downward speed of a point fixed in the tool (m/s), from the tool's motion."""
-    body = model.body("tool").id
-    vel = np.zeros(6)  # angular, then linear, at the body's frame origin (mjOBJ_XBODY; mjOBJ_BODY's is the centre of mass), in the world frame
-    mujoco.mj_objectVelocity(model, data, mujoco.mjtObj.mjOBJ_XBODY, body, vel, 0)
-    r = data.xmat[body].reshape(3, 3) @ point_local
-    return float(-(vel[3:] + np.cross(vel[:3], r))[2])
+    """The downward speed of a point fixed in the tool (m/s), from the tool's free joint: its position and velocity as they
+    are now, right after mj_step too, where the body's derived quantities (xmat, cvel) are still those of the step
+    before."""
+    j = model.joint("tool_free").id
+    q, d = model.jnt_qposadr[j], model.jnt_dofadr[j]
+    R = np.zeros(9)
+    mujoco.mju_quat2Mat(R, data.qpos[q + 3 : q + 7])
+    v, w = data.qvel[d : d + 3], data.qvel[d + 3 : d + 6]  # the frame origin's linear velocity (world), the angular (local)
+    return float(-(v + R.reshape(3, 3) @ np.cross(w, point_local))[2])
 
 
 class Strikes:
