@@ -546,7 +546,7 @@ def walk_tea(name: str, source: str, clip_len: int, contact_target_offsets: tupl
 WHOLE_BODY_TASKS = (
     # the reference: the walk and, from the reach on, the arms-and-hands policy's rollout on SPIDER's physics-optimised
     # retarget (the hands' prior; tools/build_g1_wholebody_clip.py)
-    walk_tea("g1_inspire_walk_tea", "the arms-and-hands policy's rollout", 665, ((0.125, -0.105, -0.122), (-0.103, 0.033, -0.15))),
+    walk_tea("g1_inspire_walk_tea", "the arms-and-hands policy's rollout", 665, ((0.125, -0.103, -0.132), (-0.105, 0.042, -0.142))),
 )
 HDMI_TASKS: dict[str, HDMITaskCfg] = {c.name: c for c in _TASKS}  # HDMI's 13, on its G1
 TASKS: dict[str, HDMITaskCfg] = {**HDMI_TASKS, **{c.name: c for c in WHOLE_BODY_TASKS}}
