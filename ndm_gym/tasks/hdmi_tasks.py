@@ -542,13 +542,15 @@ def walk_tea(name: str, source: str, clip_len: int, contact_target_offsets: tupl
     leaned over the table with the teapot on it. The joint-velocity term also reads the wrists and fingers (HDMI's reads
     the waist, the legs, the shoulders and the elbows), the action rate costs five times HDMI's, and the wrists and the
     fingers are also tracked in the teapot's frame while they hold it (keypoint_pos_object_product): the terms in the
-    root's frame leave a hand off the lid where the root is off the reference."""
+    root's frame leave a hand off the lid where the root is off the reference. The root's position has a 0.1 m kernel at
+    weight 1 (HDMI's 0.5 m at 0.5 lets a policy walk 0.2 m behind the reference)."""
     rewards = reward_table(add={"tracking": {
         **HAND_TRACKING, "tracking_torso_ori": term("keypoint_ori_tracking_product", 1.0, body_names=("torso_link",), sigma=0.3)}})
     rewards["tracking"]["joint_vel_tracking_product"] = term(
         "joint_vel_tracking_product", 1.0, joint_names=TRACKED_JOINTS + (".*_wrist_.*_joint",) + INSPIRE_FINGERS, sigma=1.0)
     rewards["tracking"]["tracking_hand_on_object"] = term(
         "keypoint_pos_object_product", 1.0, body_names=(".*_distal", ".*_intermediate", ".*_wrist_yaw_link"), sigma=0.04)
+    rewards["tracking"]["tracking_root_pos"] = term("keypoint_pos_tracking_product", 1.0, body_names=("pelvis",), sigma=0.1)
     rewards["loco"]["action_rate_l2"] = term("action_rate_l2", 0.5)
     rewards["object_tracking"]["object_pos_tracking"] = term("object_pos_tracking", 1.0, sigma=0.1)
     return HDMITaskCfg(
