@@ -352,24 +352,24 @@ The site is [frank-zy-dou.github.io/ndm-gym](https://frank-zy-dou.github.io/ndm-
 <tr>
 <td align="center" valign="top" colspan="4" width="185"> <a href="https://github.com/Frank-ZY-Dou"> <img src="https://avatars.githubusercontent.com/u/85669675?s=144" width="64" height="64" alt=""><br> <sub><b>Zhiyang Dou</b></sub> </a> </td>
 <td align="center" valign="top" colspan="4" width="185"> <a href="https://github.com/Evergreen0929"> <img src="https://avatars.githubusercontent.com/u/90333984?s=144" width="64" height="64" alt=""><br> <sub><b>Jingdong Zhang</b></sub> </a> </td>
-<td align="center" valign="top" colspan="4" width="185"> <a href="https://github.com/gaodechen"> <img src="https://avatars.githubusercontent.com/u/2103562?s=144" width="64" height="64" alt=""><br> <sub><b>Dechen Gao</b></sub> </a> </td>
+<td align="center" valign="top" colspan="4" width="185"> <a href="https://github.com/annadeng8"> <img src="https://avatars.githubusercontent.com/u/109196929?s=144" width="64" height="64" alt=""><br> <sub><b>Anna Deng</b></sub> </a> </td>
 </tr>
 <tr>
+<td align="center" valign="top" colspan="6" width="291"> <a href="https://github.com/gaodechen"> <img src="https://avatars.githubusercontent.com/u/2103562?s=144" width="64" height="64" alt=""><br> <sub><b>Dechen Gao</b></sub> </a> </td>
 <td align="center" valign="top" colspan="6" width="291"> <a href="https://github.com/shanemankiw"> <img src="https://avatars.githubusercontent.com/u/34244000?s=144" width="64" height="64" alt=""><br> <sub><b>Jionghao Wang</b></sub> </a> </td>
-<td align="center" valign="top" colspan="6" width="291"> <a href="https://github.com/YIFANK"> <img src="https://avatars.githubusercontent.com/u/84063730?s=144" width="64" height="64" alt=""><br> <sub><b>Yifan Kang</b></sub> </a> </td>
 </tr>
 <tr>
+<td align="center" valign="top" colspan="4" width="185"> <a href="https://github.com/YIFANK"> <img src="https://avatars.githubusercontent.com/u/84063730?s=144" width="64" height="64" alt=""><br> <sub><b>Yifan Kang</b></sub> </a> </td>
 <td align="center" valign="top" colspan="4" width="185"> <a href="https://github.com/lauyihong"> <img src="https://avatars.githubusercontent.com/u/91640327?s=144" width="64" height="64" alt=""><br> <sub><b>Sakai</b></sub> </a> </td>
 <td align="center" valign="top" colspan="4" width="185"> <a href="https://github.com/annamei1"> <img src="https://avatars.githubusercontent.com/u/55323084?s=144" width="64" height="64" alt=""><br> <sub><b>Anna Mei</b></sub> </a> </td>
-<td align="center" valign="top" colspan="4" width="185"> <a href="https://github.com/fangjw-0722"> <img src="https://avatars.githubusercontent.com/u/74236567?s=144" width="64" height="64" alt=""><br> <sub><b>Jiawei Fang</b></sub> </a> </td>
 </tr>
 <tr>
+<td align="center" valign="top" colspan="6" width="291"> <a href="https://github.com/fangjw-0722"> <img src="https://avatars.githubusercontent.com/u/74236567?s=144" width="64" height="64" alt=""><br> <sub><b>Jiawei Fang</b></sub> </a> </td>
 <td align="center" valign="top" colspan="6" width="291"> <a href="https://github.com/SherlockZhang666"> <img src="https://avatars.githubusercontent.com/u/142213135?s=144" width="64" height="64" alt=""><br> <sub><b>Hangxing Zhang</b></sub> </a> </td>
-<td align="center" valign="top" colspan="6" width="291"> <a href="https://github.com/Shimingyi"> <img src="https://avatars.githubusercontent.com/u/7709951?s=144" width="64" height="64" alt=""><br> <sub><b>Rubbly</b></sub> </a> </td>
 </tr>
 <tr>
+<td align="center" valign="top" colspan="4" width="185"> <a href="https://github.com/Shimingyi"> <img src="https://avatars.githubusercontent.com/u/7709951?s=144" width="64" height="64" alt=""><br> <sub><b>Rubbly</b></sub> </a> </td>
 <td align="center" valign="top" colspan="4" width="185"> <a href="https://github.com/Yzmblog"> <img src="https://avatars.githubusercontent.com/u/51486172?s=144" width="64" height="64" alt=""><br> <sub><b>Zhengming Yu</b></sub> </a> </td>
-<td align="center" valign="top" colspan="4" width="185"> <a href="https://github.com/annadeng8"> <img src="https://avatars.githubusercontent.com/u/109196929?s=144" width="64" height="64" alt=""><br> <sub><b>Anna Deng</b></sub> </a> </td>
 <td align="center" valign="top" colspan="4" width="185"> <a href="https://github.com/TimSong412"> <img src="https://avatars.githubusercontent.com/u/58266284?s=144" width="64" height="64" alt=""><br> <sub><b>Yunzhou Song</b></sub> </a> </td>
 </tr>
 </table>
@@ -407,6 +407,9 @@ The site is [frank-zy-dou.github.io/ndm-gym](https://frank-zy-dou.github.io/ndm-
   ([#29](https://github.com/Frank-ZY-Dou/ndm-gym/pull/29)).
 - [Hangxing Zhang](https://github.com/SherlockZhang666) contributed in-hand cube reorientation: a fixed Wuji Hand 2
   turning a cube to successive targets, trained with SuperMimic ([#24](https://github.com/Frank-ZY-Dou/ndm-gym/pull/24)).
+- [Anna Deng](https://github.com/annadeng8) contributed partner dancing with a hand hold: two G1s on seven InterHuman
+  dances, with a grip between the held hands and one state for the pair, trained with SuperTrack and SuperMimic
+  ([#22](https://github.com/Frank-ZY-Dou/ndm-gym/pull/22)).
 
 </details>
 

@@ -1,5 +1,7 @@
 # Partner dance
 
+Contributed by [Anna Deng](https://github.com/annadeng8) ([#22](https://github.com/Frank-ZY-Dou/ndm-gym/pull/22)).
+
 Two G1s in one scene dance hand in hand on seven InterHuman clips (CC BY-NC-SA 4.0, not redistributed): in closed holds, at
 arm's length and through turns under the joined hands. One policy per clip controls both.
 

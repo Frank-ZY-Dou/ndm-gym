@@ -1,5 +1,7 @@
 # Partner dancing with a hand hold: two G1s on InterHuman's dances
 
+Contributed by [Anna Deng](https://github.com/annadeng8) ([#22](https://github.com/Frank-ZY-Dou/ndm-gym/pull/22)).
+
 The task and the rules of its benchmark, fixed before its runs ([the task](../../docs/tasks/g1_partner_dance.md),
 [results](results.md)). The task extends [Two G1s](../../docs/tasks/two_g1s.md), in which two G1s track a retargeted
 two-person clip in one scene, to dances in which the people hold hands for seconds at a time.

@@ -1,5 +1,7 @@
 # Partner dancing with a hand hold: results
 
+Contributed by [Anna Deng](https://github.com/annadeng8) ([#22](https://github.com/Frank-ZY-Dou/ndm-gym/pull/22)).
+
 | goal | configuration | result |
 |---|---|---|
 | highest hold share | `--config two-g1-hold-supertrack`, `--config two-g1-hold-supermimic` (level) | mean of the seven dances: SuperTrack 86.6 ± 5.5 % †, SuperMimic 93.4 ± 1.1 % †; both robots up in 63 / 63 of 63 evaluations; within 15,000 iterations (seeds 6-8, NVIDIA A100-SXM4-80GB) |
@@ -42,6 +44,13 @@ Hold share (%): of the frames in which the reference holds hands, those in which
 | 2255 | 30.1 ± 2.6 | 72.2 ± 41.5 | 83.0 ± 6.6 | 94.7 ± 1.0 |
 | 2544 | 87.3 ± 14.3 | 83.3 ± 9.3 | 74.7 ± 14.1 | 97.4 ± 1.1 |
 | mean of the seven | 66.3 ± 6.1 | 86.6 ± 5.5 † | 71.8 ± 5.1 | 93.4 ± 1.1 † |
+
+A run's hold share can dip while it trains. In the stop rule's evaluations, between kept checkpoints 1,000 iterations apart,
+it falls by more than 30 points 19 times in 8 of SuperTrack's 21 runs with the grip and the shared state, and 2 times in 2
+of SuperMimic's 21; with neither, 16 times in 8 of 21 and 8 times in 5 of 21. Two runs with both parts stop in such a dip,
+both SuperTrack's: seed 8 on 1922 (96.2 % at 7,000 iterations, 31.5 % at the stop, 95.1 % at 10,000) and seed 7 on 2255
+(96.5 % at 4,000, 23.3 % at the stop, 97.5 % at 15,000). So the mean depends on when a run stops
+([how the runs were made](#how-the-runs-were-made)).
 
 Global MPJPE (mm), each robot's over its own steps until it ends or falls, the mean of the two:
 
