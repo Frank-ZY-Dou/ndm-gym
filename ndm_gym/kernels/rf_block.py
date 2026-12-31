@@ -921,6 +921,8 @@ class FusedG1RigidFormerNet(RigidFormerNet):
                  rope_tables: bool | None = None) -> FusedG1RigidFormerNet:  # fmt: skip
         if not isinstance(net, RigidFormerNet) or isinstance(net, FusedG1RigidFormerNet):
             raise TypeError(f"expected a RigidFormerNet, got {type(net).__name__}")
+        if net.pair:
+            raise ValueError("--shared_state: no whole-network kernel of a pair network (--rf_kernels whole): its copy would split the rows wrongly")
         _fp32_parameters(net)
         cap = torch.cuda.get_device_capability(net.embed.weight.device)
         if cap[0] == 9 and not (force or os.environ.get("NDM_RF_WHOLE_ON_SM90") == "1"):  # the variable: to verify it there
@@ -1175,6 +1177,8 @@ def fused_copy(module: nn.Module, whole_network: bool = False, check: bool = Tru
             continue
         # tokens: RigidFormerNet's (n_tok, fewer than its bodies with merge), HOIRigidFormerNet's bodies, object and props
         T = getattr(sub, "n_tok", sub.n_body) + sub.n_reg + (1 + sub.n_props if hasattr(sub, "n_props") else 0)
+        if getattr(sub, "pair", False):  # a pair network's blocks run on each pair's two token sets at once (``_blocks``)
+            T *= 2
         rope_pairs = 3 * sub.rope.freqs.numel() if sub.rope is not None else 0
         for i, blk in enumerate(blocks):
             # the SwiGLU's columns per step: 64 (the default) unless its width needs 32 (a 64-wide block's 160)

@@ -1,0 +1,97 @@
+{
+ "run": {
+  "config": "two-g1-supermimic",
+  "options": [
+   "--lr",
+   "2e-4",
+   "--iterations",
+   "15000"
+  ],
+  "clip": "interhuman_2203.npz",
+  "seed": 7
+ },
+ "group": [
+  "sm_neither_2203_s6",
+  "sm_neither_2203_s7",
+  "sm_neither_2203_s8"
+ ],
+ "stop": 9000,
+ "reason": "rule",
+ "checkpoints": {
+  "1000": {
+   "hold_share": 0.09176666666666666,
+   "mpjpe_g": 1.7133128643035889,
+   "pair_success": 1.0
+  },
+  "2000": {
+   "hold_share": 0.3097666666666667,
+   "mpjpe_g": 0.609443724155426,
+   "pair_success": 1.0
+  },
+  "3000": {
+   "hold_share": 0.0,
+   "mpjpe_g": 0.7736975351969401,
+   "pair_success": 1.0
+  },
+  "4000": {
+   "hold_share": 0.021633333333333334,
+   "mpjpe_g": 0.6710740923881531,
+   "pair_success": 1.0
+  },
+  "5000": {
+   "hold_share": 0.2810333333333333,
+   "mpjpe_g": 0.5915748476982117,
+   "pair_success": 1.0
+  },
+  "6000": {
+   "hold_share": 0.31296666666666667,
+   "mpjpe_g": 0.5675887068112692,
+   "pair_success": 1.0
+  },
+  "7000": {
+   "hold_share": 0.24856666666666669,
+   "mpjpe_g": 0.5954602261384329,
+   "pair_success": 1.0
+  },
+  "8000": {
+   "hold_share": 0.2995333333333334,
+   "mpjpe_g": 0.5071391264597574,
+   "pair_success": 1.0
+  },
+  "9000": {
+   "hold_share": 0.2938,
+   "mpjpe_g": 0.6369242469469706,
+   "pair_success": 1.0
+  },
+  "10000": {
+   "hold_share": 0.24533333333333332,
+   "mpjpe_g": 0.6118535200754801,
+   "pair_success": 1.0
+  },
+  "11000": {
+   "hold_share": 0.34990000000000004,
+   "mpjpe_g": 0.46952630082766217,
+   "pair_success": 1.0
+  },
+  "12000": {
+   "hold_share": 0.043333333333333335,
+   "mpjpe_g": 0.598077634970347,
+   "pair_success": 1.0
+  },
+  "13000": {
+   "hold_share": 0.04973333333333333,
+   "mpjpe_g": 0.7370279232660929,
+   "pair_success": 1.0
+  },
+  "14000": {
+   "hold_share": 0.030600000000000002,
+   "mpjpe_g": 0.6736826499303182,
+   "pair_success": 1.0
+  },
+  "15000": {
+   "hold_share": 0.4251333333333333,
+   "mpjpe_g": 0.3910385270913442,
+   "pair_success": 1.0
+  }
+ }
+}

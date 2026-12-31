@@ -1,0 +1,95 @@
+{
+ "run": {
+  "config": "two-g1-supertrack",
+  "options": [
+   "--iterations",
+   "15000"
+  ],
+  "clip": "interhuman_2255.npz",
+  "seed": 7
+ },
+ "group": [
+  "st_neither_2255_s6",
+  "st_neither_2255_s7",
+  "st_neither_2255_s8"
+ ],
+ "stop": 15000,
+ "reason": "rule",
+ "checkpoints": {
+  "1000": {
+   "hold_share": 0.10963333333333332,
+   "mpjpe_g": 0.6031266848246256,
+   "pair_success": 1.0
+  },
+  "2000": {
+   "hold_share": 0.23986666666666667,
+   "mpjpe_g": 0.30354363719622296,
+   "pair_success": 1.0
+  },
+  "3000": {
+   "hold_share": 0.23986666666666667,
+   "mpjpe_g": 0.34192485610644024,
+   "pair_success": 1.0
+  },
+  "4000": {
+   "hold_share": 0.29873333333333335,
+   "mpjpe_g": 0.34000929693380993,
+   "pair_success": 1.0
+  },
+  "5000": {
+   "hold_share": 0.26526666666666665,
+   "mpjpe_g": 0.19907096276680628,
+   "pair_success": 1.0
+  },
+  "6000": {
+   "hold_share": 0.20209999999999997,
+   "mpjpe_g": 0.34452906250953674,
+   "pair_success": 1.0
+  },
+  "7000": {
+   "hold_share": 0.2701,
+   "mpjpe_g": 0.3939899802207947,
+   "pair_success": 1.0
+  },
+  "8000": {
+   "hold_share": 0.3138666666666667,
+   "mpjpe_g": 0.13843978941440582,
+   "pair_success": 1.0
+  },
+  "9000": {
+   "hold_share": 0.3015,
+   "mpjpe_g": 0.23713639378547668,
+   "pair_success": 1.0
+  },
+  "10000": {
+   "hold_share": 0.24039999999999997,
+   "mpjpe_g": 0.3920071025689443,
+   "pair_success": 1.0
+  },
+  "11000": {
+   "hold_share": 0.36413333333333336,
+   "mpjpe_g": 0.11785089721282323,
+   "pair_success": 1.0
+  },
+  "12000": {
+   "hold_share": 0.37600000000000006,
+   "mpjpe_g": 0.12357184290885925,
+   "pair_success": 1.0
+  },
+  "13000": {
+   "hold_share": 0.3284666666666667,
+   "mpjpe_g": 0.1535221834977468,
+   "pair_success": 1.0
+  },
+  "14000": {
+   "hold_share": 0.32360000000000005,
+   "mpjpe_g": 0.30237937966982525,
+   "pair_success": 1.0
+  },
+  "15000": {
+   "hold_share": 0.32793333333333335,
+   "mpjpe_g": 0.12646145621935526,
+   "pair_success": 1.0
+  }
+ }
+}

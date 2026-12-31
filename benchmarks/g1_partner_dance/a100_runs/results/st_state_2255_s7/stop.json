@@ -1,0 +1,96 @@
+{
+ "run": {
+  "config": "two-g1-supertrack",
+  "options": [
+   "--iterations",
+   "15000",
+   "--shared_state"
+  ],
+  "clip": "interhuman_2255.npz",
+  "seed": 7
+ },
+ "group": [
+  "st_state_2255_s6",
+  "st_state_2255_s7",
+  "st_state_2255_s8"
+ ],
+ "stop": 15000,
+ "reason": "cap",
+ "checkpoints": {
+  "1000": {
+   "hold_share": 0.07293333333333334,
+   "mpjpe_g": 1.4122674067815144,
+   "pair_success": 1.0
+  },
+  "2000": {
+   "hold_share": 0.17286666666666664,
+   "mpjpe_g": 0.5593641599019369,
+   "pair_success": 1.0
+  },
+  "3000": {
+   "hold_share": 0.32303333333333334,
+   "mpjpe_g": 0.25005266070365906,
+   "pair_success": 1.0
+  },
+  "4000": {
+   "hold_share": 0.32360000000000005,
+   "mpjpe_g": 0.270623117685318,
+   "pair_success": 1.0
+  },
+  "5000": {
+   "hold_share": 0.22043333333333334,
+   "mpjpe_g": 0.35998205343882245,
+   "pair_success": 1.0
+  },
+  "6000": {
+   "hold_share": 0.2312,
+   "mpjpe_g": 0.2535545527935028,
+   "pair_success": 1.0
+  },
+  "7000": {
+   "hold_share": 0.3149666666666667,
+   "mpjpe_g": 0.15455418328444162,
+   "pair_success": 1.0
+  },
+  "8000": {
+   "hold_share": 0.3527666666666667,
+   "mpjpe_g": 0.1854453831911087,
+   "pair_success": 1.0
+  },
+  "9000": {
+   "hold_share": 0.342,
+   "mpjpe_g": 0.11824166774749756,
+   "pair_success": 1.0
+  },
+  "10000": {
+   "hold_share": 0.32306666666666667,
+   "mpjpe_g": 0.13880129158496857,
+   "pair_success": 1.0
+  },
+  "11000": {
+   "hold_share": 0.2976666666666667,
+   "mpjpe_g": 0.28366373976071674,
+   "pair_success": 1.0
+  },
+  "12000": {
+   "hold_share": 0.41273333333333334,
+   "mpjpe_g": 0.11341772476832072,
+   "pair_success": 1.0
+  },
+  "13000": {
+   "hold_share": 0.38466666666666666,
+   "mpjpe_g": 0.15638436377048492,
+   "pair_success": 1.0
+  },
+  "14000": {
+   "hold_share": 0.3300666666666667,
+   "mpjpe_g": 0.13976843158404031,
+   "pair_success": 1.0
+  },
+  "15000": {
+   "hold_share": 0.30360000000000004,
+   "mpjpe_g": 0.16802950203418732,
+   "pair_success": 1.0
+  }
+ }
+}

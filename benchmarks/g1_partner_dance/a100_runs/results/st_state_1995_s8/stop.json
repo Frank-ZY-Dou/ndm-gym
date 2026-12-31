@@ -1,0 +1,96 @@
+{
+ "run": {
+  "config": "two-g1-supertrack",
+  "options": [
+   "--iterations",
+   "15000",
+   "--shared_state"
+  ],
+  "clip": "interhuman_1995.npz",
+  "seed": 8
+ },
+ "group": [
+  "st_state_1995_s6",
+  "st_state_1995_s7",
+  "st_state_1995_s8"
+ ],
+ "stop": 11000,
+ "reason": "rule",
+ "checkpoints": {
+  "1000": {
+   "hold_share": 0.14173333333333335,
+   "mpjpe_g": 0.29264066616694134,
+   "pair_success": 1.0
+  },
+  "2000": {
+   "hold_share": 0.5249333333333334,
+   "mpjpe_g": 0.09805012245972951,
+   "pair_success": 1.0
+  },
+  "3000": {
+   "hold_share": 0.6854999999999999,
+   "mpjpe_g": 0.05785981069008509,
+   "pair_success": 1.0
+  },
+  "4000": {
+   "hold_share": 0.8018000000000001,
+   "mpjpe_g": 0.06547890976071358,
+   "pair_success": 1.0
+  },
+  "5000": {
+   "hold_share": 0.8272333333333334,
+   "mpjpe_g": 0.06627527872721355,
+   "pair_success": 1.0
+  },
+  "6000": {
+   "hold_share": 0.8405666666666667,
+   "mpjpe_g": 0.05476818482081095,
+   "pair_success": 1.0
+  },
+  "7000": {
+   "hold_share": 0.8903666666666666,
+   "mpjpe_g": 0.047350658724705376,
+   "pair_success": 1.0
+  },
+  "8000": {
+   "hold_share": 0.9346666666666666,
+   "mpjpe_g": 0.05153065174818039,
+   "pair_success": 1.0
+  },
+  "9000": {
+   "hold_share": 0.9324333333333333,
+   "mpjpe_g": 0.0657154843211174,
+   "pair_success": 1.0
+  },
+  "10000": {
+   "hold_share": 0.8870333333333332,
+   "mpjpe_g": 0.0569444348414739,
+   "pair_success": 1.0
+  },
+  "11000": {
+   "hold_share": 0.9601333333333333,
+   "mpjpe_g": 0.05811324094732603,
+   "pair_success": 1.0
+  },
+  "12000": {
+   "hold_share": 0.8726666666666666,
+   "mpjpe_g": 0.05369672179222107,
+   "pair_success": 1.0
+  },
+  "13000": {
+   "hold_share": 0.9279999999999999,
+   "mpjpe_g": 0.05011240020394325,
+   "pair_success": 1.0
+  },
+  "14000": {
+   "hold_share": 0.9368666666666666,
+   "mpjpe_g": 0.04934588074684143,
+   "pair_success": 1.0
+  },
+  "15000": {
+   "hold_share": 0.9468333333333333,
+   "mpjpe_g": 0.06335962936282158,
+   "pair_success": 1.0
+  }
+ }
+}

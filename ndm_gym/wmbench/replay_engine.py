@@ -122,7 +122,8 @@ class Scorer:
 
 @torch.no_grad()
 def world_model_states(ckpt: str, win: dict, dev: str, chunk: int = 8192) -> torch.Tensor:
-    """The world model of a training checkpoint rolled over the windows (eager, under the run's autocast): (n, len, 71)."""
+    """The world model of a training checkpoint rolled over the windows (eager, under the run's autocast): (n, len, 71). A
+    ``--shared_state`` checkpoint, whose world model would join two robots' windows as a pair, is refused by build_world_model."""
     from types import SimpleNamespace
 
     import ndm_gym.core.nets as nets

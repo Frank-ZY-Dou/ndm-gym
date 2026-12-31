@@ -187,7 +187,7 @@ class SuperTrack(Algo):
     @staticmethod
     def world_model_cls(a):
         return AccelWorldModel(hidden=a["wm_hidden"], substeps=a["st_substeps"], act=a["wm_act"], layer_norm=not a["wm_no_ln"],
-                               rigidformer=rigidformer_kwargs(a))
+                               rigidformer=rigidformer_kwargs(a), pair=a.get("shared_state", False))
 
     def setpoint(self, a, f):
         return a + self.ref_u[f + 1]  # PD offset about the reference pose of the next frame
@@ -235,8 +235,11 @@ class SuperTrack(Algo):
 
     def _encode_goals(self, f):
         """--pi_encode_once: the policy's goal latents (H, B, z) of the imagined steps from the start frames f (B,), step t's
-        goal that of frame f + t, as ``_st_imag_step`` passes them on."""
+        goal that of frame f + t, as ``_st_imag_step`` passes them on. With --shared_state the goals go to the encoder as
+        (H, B, goal), whose rows j and j + B/2 it joins at each step."""
         frames = f.unsqueeze(0) + torch.arange(self.HZ, device=f.device).unsqueeze(-1)
+        if self.shared_state:
+            return self.pi.encode(self.motion.goal(frames.flatten(), self.K).view(self.HZ, f.shape[0], -1))
         return self.pi.encode(self.motion.goal(frames.flatten(), self.K)).view(self.HZ, f.shape[0], -1)
 
     def _st_imag_step_z(self, S, o_hist, f, xi, xi_n, z):

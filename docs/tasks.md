@@ -9,6 +9,7 @@ These tasks share the pipeline. Scripts in `tools/` prepare the data; none of th
 | [LAFAN1 motion tracking](tasks/lafan1.md)<br><sub>Unitree G1, 29 DoF</sub> | Isaac Lab 3, MuJoCo-Warp |
 | [Humanoid motion tracking on MuJoCo-Warp](tasks/humanoid.md), 34 LAFAN1 clips<br><sub>Unitree H1, 19 DoF</sub> | MuJoCo-Warp |
 | [Two G1s](tasks/two_g1s.md), a two-person clip<br><sub>two Unitree G1s</sub> | Isaac Lab 3, MuJoCo-Warp |
+| [Partner dance](tasks/g1_partner_dance.md), two people dancing hand in hand<br><sub>two Unitree G1s, a grip between the held hands</sub> | Isaac Lab 3, MuJoCo-Warp |
 | [Human-object interaction](tasks/hoi.md), HDMI's 13 tasks<br><sub>HDMI's G1 variant</sub> | Isaac Lab 3, MuJoCo-Warp |
 
 ### Muscles
@@ -88,6 +89,8 @@ The script that prepares each task's data, and the command that runs the task.
   data: `tools/download_h1.sh`; command: `python -m ndm_gym.train_humanoid`
 - [Two G1s](tasks/two_g1s.md)<br>
   data: `tools/convert_interhuman.py`; command: `ndm-train --motions interhuman --paired`
+- [Partner dance](tasks/g1_partner_dance.md)<br>
+  data: `tools/convert_interhuman.py`, `tools/join_hands.py`; command: `ndm-train --motions interhuman --paired --grip --shared_state`
 - [Human-object interaction](tasks/hoi.md)<br>
   data: `tools/download_hdmi.sh`, `tools/convert_hdmi.py`; command: `python -m ndm_gym.train_hoi`
 - [Muscle-actuated character](tasks/muscles.md)<br>
@@ -123,7 +126,8 @@ The script that prepares each task's data, and the command that runs the task.
 
 Where both algorithms are available, SuperTrack and SuperMimic share the training pipeline for that task.
 
-- **Unitree G1** (29 DoF; Isaac Lab 3 with MuJoCo-Warp): [LAFAN1 motion tracking](tasks/lafan1.md), [two G1s on a two-person clip](tasks/two_g1s.md), HDMI's
+- **Unitree G1** (29 DoF; Isaac Lab 3 with MuJoCo-Warp): [LAFAN1 motion tracking](tasks/lafan1.md), [two G1s on a two-person clip](tasks/two_g1s.md) and
+  [dancing hand in hand](tasks/g1_partner_dance.md), HDMI's
   [human-object interaction](tasks/hoi.md).
 - **Muscles:** MuscleVAE's [muscle-actuated character](tasks/muscles.md) (Newton with MuJoCo-Warp).
 - **Hands:** [hand-object tracking](tasks/hand.md) with the XHand, the Allegro hand and the Inspire hand (MuJoCo-Warp).

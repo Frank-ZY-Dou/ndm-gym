@@ -11,6 +11,7 @@ import torch.nn as nn
 
 from ..buffer import ReplayBuffer
 from ..core.nets import deferred_dtype, deferred_grads, mlp_taps, run_mlp, run_mlp_deferred
+from ..pair_order import PARTNER_DIM
 from ..policies.critic import Critic
 from ..robots.g1 import G1_JOINT_NAMES, NUM_J, action_scale
 from ..state import INV_DIM, normalize_xi, unflatten_state
@@ -28,7 +29,8 @@ PROFILE = bool(int(os.environ.get("SM_PROFILE", "0")))
 class SuperMimic(Algo):
     def __init__(self, args, kin, motion, mdp, dev):
         super().__init__(args, kin, motion, mdp, dev)
-        self.critic = Critic(INV_DIM + CRITIC_EXTRA + 73 * self.K).to(dev)
+        # with --shared_state the critic stays per robot, the 18 partner terms in its input (PairMDP.critic_features)
+        self.critic = Critic(INV_DIM + CRITIC_EXTRA + (PARTNER_DIM if self.shared_state else 0) + 73 * self.K).to(dev)
         # optional (train.py --critic_cudagraphs): the critic's minibatch step as a CUDA graph, with Adam's capturable
         # implementation (its step count and learning rate on the device; not bitwise equal to the default one)
         self.critic_graphs = getattr(args, "critic_cudagraphs", False)
@@ -101,7 +103,8 @@ class SuperMimic(Algo):
     @staticmethod
     def world_model_cls(a):
         cls = SemiImplicitIncrementWorldModel if a.get("wm_structured", False) else IncrementWorldModel  # --wm_structured (BlinkMimic)
-        return cls(hidden=a["wm_hidden"], act=a["wm_act"], layer_norm=not a["wm_no_ln"], rigidformer=rigidformer_kwargs(a))
+        return cls(hidden=a["wm_hidden"], act=a["wm_act"], layer_norm=not a["wm_no_ln"], rigidformer=rigidformer_kwargs(a),
+                   pair=a.get("shared_state", False))
 
     @classmethod
     def is_residual(cls, a):
@@ -155,9 +158,12 @@ class SuperMimic(Algo):
     def _encode_goals(self, f):
         """--pi_encode_once: the rollout's reference frames (H + 1, B) from the start frames f (B,) on, their goals
         (H + 1, B, 73 K), and the policy's goal latents (H, B, z) of the steps: step t's goal is that of frame f + t, as
-        ``_imag_step`` passes it on; the last frame's goal is the critic's."""
+        ``_imag_step`` passes it on; the last frame's goal is the critic's. With --shared_state the steps' goals go to the
+        encoder as (H, B, goal), whose rows j and j + B/2 it joins at each step."""
         frames = f.unsqueeze(0) + torch.arange(self.HZ + 1, device=f.device).unsqueeze(-1)
         G = self.motion.goal(frames.flatten(), self.K).view(self.HZ + 1, f.shape[0], -1)
+        if self.shared_state:
+            return frames, G, self.pi.encode(G[:-1])
         return frames, G, self.pi.encode(G[:-1].flatten(0, 1)).view(self.HZ, f.shape[0], -1)
 
     def _imag_step_z(self, S, o_hist, f, xi, xi_n, z):
@@ -228,8 +234,24 @@ class SuperMimic(Algo):
         contact = (self.contact_w, self.feet, self.ref_contact) if self.contact_w > 0 else None
         return self.mdp.reward(S, f, a, a_prev, contact=contact), self.mdp.soft_termination(S, f)
 
-    def _critic_input(self, S, f, xi_n, g):
+    def _critic_input(self, S, f, xi_n, g, pair_dim: int = 0):
+        """The critic's input; ``pair_dim`` (--shared_state): the rows' dim, where the task looks up each robot's partner."""
+        if self.shared_state:
+            return torch.cat((self.mdp.critic_features(S, f, xi_n, pair_dim), g), -1)
         return torch.cat((self.mdp.critic_features(S, f, xi_n), g), -1)
+
+    def _rollout_critic_inputs(self, S0, Ss, f_all, g_all, xi_n):
+        """The critic's inputs (H + 1, B, D) of the imagined transitions: the start state S0 and the steps' states Ss, their frames
+        f_all (H + 1, B) and goals g_all (H + 1, B, 73 K), the context xi_n (B, ...), time and rows flattened into one batch.
+        With --shared_state they keep their (H + 1, B) dims, and the task looks up the partners along dim 1."""
+        HZ, B = self.HZ, f_all.shape[1]
+        if self.shared_state:
+            S_c = tuple(torch.cat((S0[i].unsqueeze(0), torch.stack([St[i].detach() for St in Ss])), 0) for i in range(6))
+            return self.critic_input_c(S_c, f_all, xi_n.unsqueeze(0).expand(HZ + 1, -1, -1), g_all, pair_dim=1)
+        S_c = tuple(torch.cat((S0[i].unsqueeze(0), torch.stack([St[i].detach() for St in Ss])), 0).flatten(0, 1) for i in range(6))
+        f_c, g_c = f_all.flatten(), g_all.flatten(0, 1)
+        xi_c = xi_n.unsqueeze(0).expand(HZ + 1, -1, -1).flatten(0, 1)
+        return self.critic_input_c(S_c, f_c, xi_c, g_c).view(HZ + 1, B, -1)
 
     def _loss_terms(self, r, d, S, f, xi_n, g):
         """--critic_compile: the policy loss's terms after the rollout, from its rewards and termination probabilities r, d (H, B)
@@ -341,14 +363,9 @@ class SuperMimic(Algo):
         v_loss = torch.zeros(())
         if not args.no_critic:
             with torch.no_grad():
-                S_c = tuple(torch.cat((S0[i].unsqueeze(0), torch.stack([St[i].detach() for St in Ss])), 0).flatten(0, 1) for i in range(6))
-                if self.encode_once:  # the rollout's frames (H + 1, B) and goals, as read before it
-                    f_c, g_c = F_all.flatten(), G_all.flatten(0, 1)
-                else:
-                    f_c = torch.cat((s["f"].unsqueeze(0), torch.stack(Fs)), 0).flatten()
-                    g_c = torch.cat((g0.unsqueeze(0), torch.stack(Gs)), 0).flatten(0, 1)
-                xi_c = xi_n.unsqueeze(0).expand(HZ + 1, -1, -1).flatten(0, 1)
-                X = self.critic_input_c(S_c, f_c, xi_c, g_c).view(HZ + 1, B, -1)
+                if not self.encode_once:  # the rollout's frames (H + 1, B) and goals (with --pi_encode_once: as read before it)
+                    F_all, G_all = torch.cat((s["f"].unsqueeze(0), torch.stack(Fs)), 0), torch.cat((g0.unsqueeze(0), torch.stack(Gs)), 0)
+                X = self._rollout_critic_inputs(S0, Ss, F_all, G_all, xi_n)
             if self.critic_graphs:  # the captured step reads the normalizer's tensors
                 update_in_place(self.critic.norm, X)
             else:
@@ -455,14 +472,9 @@ class SuperMimic(Algo):
         v_loss = torch.zeros((), device=dev)
         if not args.no_critic:
             with torch.no_grad():
-                S_c = tuple(torch.cat((S0[i].unsqueeze(0), torch.stack([St[i].detach() for St in Ss])), 0).flatten(0, 1) for i in range(6))
-                if self.encode_once:  # the rollout's frames (H + 1, B) and goals, as read before it
-                    f_c, g_c = F_all.flatten(), G_all.flatten(0, 1)
-                else:
-                    f_c = torch.cat((s["f"].unsqueeze(0), torch.stack(Fs)), 0).flatten()
-                    g_c = torch.cat((g0.unsqueeze(0), torch.stack(Gs)), 0).flatten(0, 1)
-                xi_c = xi_n.unsqueeze(0).expand(HZ + 1, -1, -1).flatten(0, 1)
-                X = self.critic_input_c(S_c, f_c, xi_c, g_c).view(HZ + 1, B, -1)
+                if not self.encode_once:  # the rollout's frames (H + 1, B) and goals (with --pi_encode_once: as read before it)
+                    F_all, G_all = torch.cat((s["f"].unsqueeze(0), torch.stack(Fs)), 0), torch.cat((g0.unsqueeze(0), torch.stack(Gs)), 0)
+                X = self._rollout_critic_inputs(S0, Ss, F_all, G_all, xi_n)
             self.critic.norm.update(X)  # --no_sync: in place
             with torch.no_grad():
                 if self.critic_compile:  # the values, their targets and the steps' normalized inputs in one compiled function

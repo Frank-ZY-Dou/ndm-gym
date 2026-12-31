@@ -68,6 +68,13 @@ def parse_args():
     return p.parse_args()
 
 
+def refuse_shared_state(a: dict) -> None:
+    """A ``--shared_state`` run's world model and policy take an env's two robots together (rows j and j + n/2 of a batch);
+    this tool's replay windows and rollouts are not in pair order."""
+    if a.get("shared_state", False):
+        raise ValueError("--shared_state: not supported by this tool (its replay windows and rollouts are not in the pair order)")
+
+
 def run_arguments(ck_args: dict, overrides: list[str], launched: set[str]) -> dict:
     """The run's training arguments over the current defaults (flags added after the run take their defaults, which
     keep its behavior), then ``key=value`` overrides parsed with the argument's type. ``launched``: keys the simulator's
@@ -102,6 +109,7 @@ def run_arguments(ck_args: dict, overrides: list[str], launched: set[str]) -> di
             a[k] = v.lower() in ("1", "true")
         else:
             a[k] = type(d)(v)
+    refuse_shared_state(a)
     return a
 
 

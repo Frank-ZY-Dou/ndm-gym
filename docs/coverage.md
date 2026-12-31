@@ -62,7 +62,7 @@ this repository yet.
 |---|---|---|
 | LAFAN1 | [ubisoft/ubisoft-laforge-animation-dataset](https://github.com/ubisoft/ubisoft-laforge-animation-dataset) | the G1's 40 tracking clips; the H1's 34 |
 | LAFAN1 Retargeting Dataset | [lvhaidong/LAFAN1_Retargeting_Dataset](https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset) | LAFAN1 on the G1 and on the H1, and the robots' URDFs |
-| InterHuman (InterGen) | [tr3e/InterGen](https://github.com/tr3e/InterGen) | the two-person clip |
+| InterHuman (InterGen) | [tr3e/InterGen](https://github.com/tr3e/InterGen) | the two-person clip; the partner dance's seven |
 | SMPL | [paper](https://doi.org/10.1145/2816795.2818013) | InterHuman's body model, read from the user's licensed copy |
 | OMOMO | [lijiaman/omomo_release](https://github.com/lijiaman/omomo_release) | RoboKit's G1 box carrying |
 | InterMimic | [project page](https://sirui-xu.github.io/InterMimic/) | OMOMO's clip as it processed it |
@@ -83,7 +83,7 @@ this repository yet.
 
 | Robot | Type | Model from | Here |
 |---|---|---|---|
-| Unitree G1 | humanoid, 29 DoF | [unitreerobotics/unitree_ros](https://github.com/unitreerobotics/unitree_ros) | tracking, two G1s, human-object interaction, RoboKit's G1 tasks |
+| Unitree G1 | humanoid, 29 DoF | [unitreerobotics/unitree_ros](https://github.com/unitreerobotics/unitree_ros) | tracking, two G1s, partner dance, human-object interaction, RoboKit's G1 tasks |
 | Unitree G1, mjlab's model | humanoid, primitive colliders | [mujocolab/mjlab](https://github.com/mujocolab/mjlab) | the differentiable-simulator comparison |
 | Unitree Go2 | quadruped | [google-deepmind/mujoco_menagerie](https://github.com/google-deepmind/mujoco_menagerie) | RoboKit's Go2 jumping; quadruped motion tracking |
 | Unitree H1 | humanoid, 19 DoF | [unitreerobotics/unitree_ros](https://github.com/unitreerobotics/unitree_ros), through the [LAFAN1 Retargeting Dataset](https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset); gains from [unitree_rl_gym](https://github.com/unitreerobotics/unitree_rl_gym); the foot capsules of `--foot menagerie` from [google-deepmind/mujoco_menagerie](https://github.com/google-deepmind/mujoco_menagerie) | humanoid motion tracking on MuJoCo-Warp ([contributed](https://github.com/Frank-ZY-Dou/ndm-gym/pull/12)) |
@@ -112,7 +112,7 @@ this repository yet.
 
 | Tool | Link | Here |
 |---|---|---|
-| HoloMotion | [HorizonRobotics/HoloMotion](https://github.com/HorizonRobotics/HoloMotion) | retargets the two-person clip |
+| HoloMotion | [HorizonRobotics/HoloMotion](https://github.com/HorizonRobotics/HoloMotion) | retargets the two-person clips |
 | supermimic_vibed | [zita-ch/supermimic_vibed](https://github.com/zita-ch/supermimic_vibed) | the code this library started from |
 | MASS | [lsw9021/MASS](https://github.com/lsw9021/MASS) | the bone meshes of the muscle renders |
 | supermimic-quadruped (`quadmotion`) | [Houserz/supermimic-quadruped](https://github.com/Houserz/supermimic-quadruped) | retargets the Labrador's motion capture to the Go2, from the user's checkout |

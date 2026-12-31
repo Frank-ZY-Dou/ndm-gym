@@ -1,0 +1,98 @@
+{
+ "run": {
+  "config": "two-g1-supermimic",
+  "options": [
+   "--lr",
+   "2e-4",
+   "--iterations",
+   "15000",
+   "--grip"
+  ],
+  "clip": "interhuman_2255.npz",
+  "seed": 7
+ },
+ "group": [
+  "sm_grip_2255_s6",
+  "sm_grip_2255_s7",
+  "sm_grip_2255_s8"
+ ],
+ "stop": 14000,
+ "reason": "rule",
+ "checkpoints": {
+  "1000": {
+   "hold_share": 0.3403666666666667,
+   "mpjpe_g": 0.9418186942736307,
+   "pair_success": 1.0
+  },
+  "2000": {
+   "hold_share": 0.5283666666666667,
+   "mpjpe_g": 0.411634494860967,
+   "pair_success": 1.0
+  },
+  "3000": {
+   "hold_share": 0.44353333333333333,
+   "mpjpe_g": 0.3581753770510356,
+   "pair_success": 1.0
+  },
+  "4000": {
+   "hold_share": 0.9849,
+   "mpjpe_g": 0.18401390810807547,
+   "pair_success": 1.0
+  },
+  "5000": {
+   "hold_share": 0.3387,
+   "mpjpe_g": 0.3703216512997945,
+   "pair_success": 1.0
+  },
+  "6000": {
+   "hold_share": 0.5602666666666667,
+   "mpjpe_g": 0.25056127458810806,
+   "pair_success": 0.6666666666666666
+  },
+  "7000": {
+   "hold_share": 0.3349666666666667,
+   "mpjpe_g": 0.29489800333976746,
+   "pair_success": 1.0
+  },
+  "8000": {
+   "hold_share": 0.9951333333333334,
+   "mpjpe_g": 0.11646749327580135,
+   "pair_success": 1.0
+  },
+  "9000": {
+   "hold_share": 0.9686666666666666,
+   "mpjpe_g": 0.14310765266418457,
+   "pair_success": 1.0
+  },
+  "10000": {
+   "hold_share": 0.5591666666666667,
+   "mpjpe_g": 0.23126701017220816,
+   "pair_success": 1.0
+  },
+  "11000": {
+   "hold_share": 1.0,
+   "mpjpe_g": 0.11585676670074463,
+   "pair_success": 1.0
+  },
+  "12000": {
+   "hold_share": 0.8012,
+   "mpjpe_g": 0.2010390212138494,
+   "pair_success": 1.0
+  },
+  "13000": {
+   "hold_share": 0.9681000000000001,
+   "mpjpe_g": 0.16491578022638956,
+   "pair_success": 1.0
+  },
+  "14000": {
+   "hold_share": 0.5251333333333333,
+   "mpjpe_g": 0.1838118632634481,
+   "pair_success": 1.0
+  },
+  "15000": {
+   "hold_share": 0.6056333333333334,
+   "mpjpe_g": 0.10805937399466832,
+   "pair_success": 1.0
+  }
+ }
+}

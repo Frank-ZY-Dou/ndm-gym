@@ -50,6 +50,80 @@ def test_the_command_line_takes_precedence_and_errors():
     assert configs.expand(["--algo", "supertrack"], "train") == ["--algo", "supertrack"]  # no --config: unchanged
 
 
+CLIP = ["--motion_dir", "clip.npz"]
+# the partner dance's configurations and the Two G1s configuration each is built from (benchmarks/g1_partner_dance/README.md, "Rules")
+HOLD = {"two-g1-hold-supertrack": "two-g1-supertrack", "two-g1-hold-supermimic": "two-g1-supermimic"}
+# the tuning round's candidates (the same rules): each option the round changes, its value in the configuration, and the change
+ROUND = {
+    "two-g1-hold-supertrack": [
+        ("st_fail_w", 5.0, "10"),
+        ("st_balance_w", 4.0, "2"),
+        ("lr", 4e-4, "2e-4"),
+        ("imag_start_perturb", 0.0, "0.3"),
+    ],
+    "two-g1-hold-supermimic": [
+        ("reward_std_scale", 0.7, "0.5"),
+        ("action_noise", 0.3, "0.2"),
+        ("lr", 4e-4, "2e-4"),
+        ("imag_start_perturb", 0.3, "0"),
+    ],
+}
+# the round's pick for each configuration (benchmarks/g1_partner_dance/results.md): its change, as ROUND writes it, or None
+PICK = {"two-g1-hold-supertrack": None, "two-g1-hold-supermimic": ("lr", "2e-4")}
+
+
+@pytest.mark.parametrize("name", list(HOLD))
+def test_the_hold_configurations_are_two_g1s_with_the_grip_and_the_shared_state(name):
+    """Each partner-dance configuration parses to its Two G1s configuration's arguments with the grip, the shared state, the
+    benchmark's cap of 15,000 iterations (a checkpoint kept every 1,000, as Two G1s') and the tuning round's pick, and nothing
+    else."""
+    got, two = vars(parse("train", ["--config", name, *CLIP])), vars(parse("train", ["--config", HOLD[name], *CLIP]))
+    pick = {PICK[name][0]} if PICK[name] else set()
+    assert {k for k in got if got[k] != two[k]} == {"config", "grip", "shared_state", "iterations"} | pick
+    assert got["grip"] and got["shared_state"] and (got["iterations"], two["iterations"], got["ckpt_every"]) == (15000, 9396, 1000)
+    if PICK[name]:
+        assert got[PICK[name][0]] == float(PICK[name][1])
+
+
+@pytest.mark.parametrize("name, opt, start, value", [(n, *c) for n, cands in ROUND.items() for c in cands])
+def test_each_round_candidate_changes_one_option(name, opt, start, value):
+    """The round's start (the Two G1s configuration with the grip, the shared state and the cap, as the round ran it) holds
+    the rules' starting value, and the candidate (the start and one option on the command line) differs from it in that option
+    alone, among all the parsed arguments."""
+    start_argv = ["--config", HOLD[name], *CLIP, "--grip", "--shared_state", "--iterations", "15000"]
+    base = vars(parse("train", start_argv))
+    cand = vars(parse("train", [*start_argv, f"--{opt}", value]))
+    assert base[opt] == start and cand[opt] == float(value)
+    assert {k for k in base if base[k] != cand[k]} == {opt}
+
+
+@pytest.mark.parametrize("algo", ["st", "sm"])
+def test_the_results_versions_differ_in_the_grip_and_the_shared_state(algo):
+    """The results' four versions of the partner dance (benchmarks/g1_partner_dance/summarize.py, RUNS) parse to the same
+    arguments but for the grip and the shared state."""
+    from test_partner_dance_round import summarize
+
+    runs = {v: summarize.RUNS[algo, v] for v in ("hold", "neither", "grip", "state")}
+    got = {v: vars(parse("train", ["--config", config, *CLIP, *options])) for v, (config, options) in runs.items()}
+    assert {v: (a["grip"], a["shared_state"]) for v, a in got.items()} == {
+        "hold": (True, True), "neither": (False, False), "grip": (True, False), "state": (False, True)}  # fmt: skip
+    for a in got.values():
+        assert {k for k in a if a[k] != got["neither"][k]} <= {"config", "grip", "shared_state"}
+        assert (a["iterations"], a["ckpt_every"]) == (15000, 1000)
+
+
+def test_the_task_page_lists_the_round():
+    """The partner dance's page (docs/tasks/g1_partner_dance.md) has a table row per configuration that gives each of the tuning
+    round's single changes as the option and value a run is launched with."""
+    import os
+
+    page = open(os.path.join(os.path.dirname(__file__), "..", "docs", "tasks", "g1_partner_dance.md")).read()
+    rows = {line.split("|")[1].strip(" `"): line for line in page.splitlines() if line.startswith("| `two-g1-hold-")}
+    assert set(rows) == set(ROUND)
+    for name, cands in ROUND.items():
+        assert all(f"`--{opt} {value}`" in rows[name] for opt, _, value in cands), rows[name]
+
+
 # the arguments of the muscles' 3 h RigidFormer runs, seed 1's without the seed (benchmarks/musclevae/results.md)
 MUSCLE_RF_RUNS = {
     "muscles-supertrack-rf": (
@@ -141,7 +215,7 @@ def test_the_manipulation_configurations_are_their_runs(name):
     assert {k: v for k, v in got.items() if k in rec and k != "seed"} == {k: v for k, v in rec.items() if k != "seed"}
     added = set(got) - set(rec) - {"config", "log_dir", "data_dir", "motion_dir", "iterations"}  # options added after the runs: off here
     plain = vars(parse("train_robomimic", ["--task", rec["task"]]))
-    later = {"st_no_imag_r", "rf_readout_hidden", "rf_readout_per_token"} | ({"target_rate_w"} if bimanual else set())
+    later = {"st_no_imag_r", "rf_readout_hidden", "rf_readout_per_token", "grip", "shared_state"} | ({"target_rate_w"} if bimanual else set())
     assert added == later and all(got[k] == plain[k] for k in added)
     if name == "robomimic-supertrack":
         plain = vars(parse("train_robomimic", ["--algo", "supertrack", "--task", "lift"]))
@@ -163,7 +237,7 @@ def test_the_stick_insect_configurations_are_their_runs(name):
     assert {k: v for k, v in got.items() if k in rec and k != "seed"} == {k: v for k, v in rec.items() if k != "seed"}
     added = set(got) - set(rec) - {"config", "log_dir", "data_dir", "motion_dir"}  # options added after the runs: off here
     plain = vars(parse("train_animal", ["--animal", "stick", "--clip_ids", "0"]))
-    assert added == {"st_no_imag_r", "rf_readout_hidden", "rf_readout_per_token"} and all(got[k] == plain[k] for k in added)
+    assert added == {"st_no_imag_r", "rf_readout_hidden", "rf_readout_per_token", "grip", "shared_state"} and all(got[k] == plain[k] for k in added)
 
 
 # the HOI runs' options (benchmarks/hdmi_hoi/results.md), training seed 6's lines without the seed: each configuration's on truman

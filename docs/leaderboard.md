@@ -41,11 +41,16 @@ H200, not re-verified on an A100. Human-object interaction ran on an H100 80GB.
 | <sub>minutes to return 0.88, three GPUs&nbsp;↓</sub> | 1.63<br><sub>± 0.15</sub> | 1.48<br><sub>± 0.16</sub> |
 | <sub>MPJPE, root-relative, mm&nbsp;↓</sub> | **14.1**<br><sub>± 0.2</sub> | 16.0<br><sub>± 0.7</sub> |
 | <sub>return&nbsp;↑</sub> | 0.8925<br><sub>± 0.0011</sub> | **0.9055**<br><sub>± 0.0011</sub> |
+| **[Two G1s holding hands, seven dances](tasks/g1_partner_dance.md)** |  |  |
+| <sub>hold share, %&nbsp;↑</sub> | 86.6<br><sub>± 5.5 †</sub> | 93.4<br><sub>± 1.1 †</sub> |
+| <sub>global MPJPE, mm&nbsp;↓</sub> | 133.4<br><sub>± 13.6 †</sub> | 156.5<br><sub>± 12.7 †</sub> |
 | **[Human-object interaction](tasks/hoi.md)** |  |  |
 | <sub>keypoint error over 13 tasks, mm&nbsp;↓</sub> | 26.8 to 87.0 | 67.5 to 152.1 |
 | <sub>success on twelve tasks&nbsp;↑</sub> | 0.9984 | 0.9977 |
 
 LAFAN1 trained on Steel instead of MuJoCo Warp: [its own page](tasks/lafan1_steel.md).
+Hold share: of the frames in which the reference holds hands, those in which the robots' hands are within 5 cm.
+**†** not final: runs in it reached the cap of 15,000 iterations before the stop rule stopped them. Values with † have no bold.
 
 <details markdown="1">
 <summary>Humanoids: configurations, seeds and full results</summary>
@@ -109,6 +114,14 @@ LAFAN1 trained on Steel instead of MuJoCo Warp: [its own page](tasks/lafan1_stee
   root-relative MPJPE 14.1 ± 0.2 mm (MLP world model, seeds 0-2, 9,396 iterations)
 - **📈 highest return:** `two-g1-supermimic`<br>
   return 0.9055 ± 0.0011 (MLP world model, seeds 0-2, 9,396 iterations)
+
+**[Two G1s holding hands](tasks/g1_partner_dance.md)**, seven two-person dances, one policy each
+
+- **🎯 highest hold share:** `two-g1-hold-supertrack` and `two-g1-hold-supermimic`, level by the benchmark's rule<br>
+  hold share 86.6 ± 5.5 † and 93.4 ± 1.1 † % (SuperTrack / SuperMimic, MLP world model, seeds 6-8, A100 80GB SXM4)
+- **🎯 lowest pose error (world frame):** `two-g1-hold-supertrack` and `two-g1-hold-supermimic`, level by the benchmark's
+  rule<br>
+  global MPJPE 133.4 ± 13.6 † and 156.5 ± 12.7 † mm (the same runs)
 
 **[Human-object interaction](tasks/hoi.md)**, HDMI's 13 tasks
 
@@ -541,9 +554,9 @@ compare it only within one task.
 
 | name | removed before the distance is taken | tasks |
 |---|---|---|
-| MPJPE, root-relative | each side's root position | LAFAN1, H1, two G1s |
+| MPJPE, root-relative | each side's root position | LAFAN1, H1, two G1s, the partner dance |
 | MPJPE, root frame | each side's root position and rotation | muscles |
 | MPJPE, heading frame | each side's root position and yaw | muscles |
-| global MPJPE | nothing | H1, two G1s |
+| global MPJPE | nothing | H1, two G1s, the partner dance |
 
 Root-relative keeps the root's rotation; the H1's root is its pelvis. In the root frame a tilt of the root moves every body.

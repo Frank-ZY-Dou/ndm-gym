@@ -1,0 +1,98 @@
+{
+ "run": {
+  "config": "two-g1-supermimic",
+  "options": [
+   "--lr",
+   "2e-4",
+   "--iterations",
+   "15000",
+   "--grip"
+  ],
+  "clip": "interhuman_1995.npz",
+  "seed": 7
+ },
+ "group": [
+  "sm_grip_1995_s6",
+  "sm_grip_1995_s7",
+  "sm_grip_1995_s8"
+ ],
+ "stop": 13000,
+ "reason": "rule",
+ "checkpoints": {
+  "1000": {
+   "hold_share": 0.6899333333333333,
+   "mpjpe_g": 0.16445874671141306,
+   "pair_success": 1.0
+  },
+  "2000": {
+   "hold_share": 0.8859666666666667,
+   "mpjpe_g": 0.07174825171629588,
+   "pair_success": 1.0
+  },
+  "3000": {
+   "hold_share": 0.7641666666666667,
+   "mpjpe_g": 0.06115055829286575,
+   "pair_success": 1.0
+  },
+  "4000": {
+   "hold_share": 0.9247,
+   "mpjpe_g": 0.06531863411267598,
+   "pair_success": 1.0
+  },
+  "5000": {
+   "hold_share": 0.9811666666666667,
+   "mpjpe_g": 0.06944626321395238,
+   "pair_success": 1.0
+  },
+  "6000": {
+   "hold_share": 0.9114,
+   "mpjpe_g": 0.06582026928663254,
+   "pair_success": 1.0
+  },
+  "7000": {
+   "hold_share": 0.8604666666666666,
+   "mpjpe_g": 0.059527453035116196,
+   "pair_success": 1.0
+  },
+  "8000": {
+   "hold_share": 0.8039999999999999,
+   "mpjpe_g": 0.05060322458545367,
+   "pair_success": 1.0
+  },
+  "9000": {
+   "hold_share": 0.9479333333333333,
+   "mpjpe_g": 0.055396157006422676,
+   "pair_success": 1.0
+  },
+  "10000": {
+   "hold_share": 0.8615666666666666,
+   "mpjpe_g": 0.047995492815971375,
+   "pair_success": 1.0
+  },
+  "11000": {
+   "hold_share": 0.8006666666666667,
+   "mpjpe_g": 0.056919453044732414,
+   "pair_success": 1.0
+  },
+  "12000": {
+   "hold_share": 0.9778333333333333,
+   "mpjpe_g": 0.05519240349531174,
+   "pair_success": 1.0
+  },
+  "13000": {
+   "hold_share": 0.9535,
+   "mpjpe_g": 0.05541583150625229,
+   "pair_success": 1.0
+  },
+  "14000": {
+   "hold_share": 0.9424,
+   "mpjpe_g": 0.04515983909368515,
+   "pair_success": 1.0
+  },
+  "15000": {
+   "hold_share": 0.8549000000000001,
+   "mpjpe_g": 0.04791915913422903,
+   "pair_success": 1.0
+  }
+ }
+}

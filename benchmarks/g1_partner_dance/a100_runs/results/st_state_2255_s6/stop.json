@@ -1,0 +1,96 @@
+{
+ "run": {
+  "config": "two-g1-supertrack",
+  "options": [
+   "--iterations",
+   "15000",
+   "--shared_state"
+  ],
+  "clip": "interhuman_2255.npz",
+  "seed": 6
+ },
+ "group": [
+  "st_state_2255_s6",
+  "st_state_2255_s7",
+  "st_state_2255_s8"
+ ],
+ "stop": 15000,
+ "reason": "cap",
+ "checkpoints": {
+  "1000": {
+   "hold_share": 0.0405,
+   "mpjpe_g": 1.9330854813257854,
+   "pair_success": 1.0
+  },
+  "2000": {
+   "hold_share": 0.17773333333333333,
+   "mpjpe_g": 0.36873571077982586,
+   "pair_success": 1.0
+  },
+  "3000": {
+   "hold_share": 0.1502,
+   "mpjpe_g": 0.3413711488246918,
+   "pair_success": 1.0
+  },
+  "4000": {
+   "hold_share": 0.4235333333333333,
+   "mpjpe_g": 0.2264098326365153,
+   "pair_success": 1.0
+  },
+  "5000": {
+   "hold_share": 0.3193,
+   "mpjpe_g": 0.2300743709007899,
+   "pair_success": 1.0
+  },
+  "6000": {
+   "hold_share": 0.35603333333333337,
+   "mpjpe_g": 0.21611090501149496,
+   "pair_success": 1.0
+  },
+  "7000": {
+   "hold_share": 0.21446666666666667,
+   "mpjpe_g": 0.3357856671015422,
+   "pair_success": 1.0
+  },
+  "8000": {
+   "hold_share": 0.23446666666666668,
+   "mpjpe_g": 0.2794947723547618,
+   "pair_success": 1.0
+  },
+  "9000": {
+   "hold_share": 0.25930000000000003,
+   "mpjpe_g": 0.2832932770252228,
+   "pair_success": 1.0
+  },
+  "10000": {
+   "hold_share": 0.3565333333333333,
+   "mpjpe_g": 0.15415412187576294,
+   "pair_success": 1.0
+  },
+  "11000": {
+   "hold_share": 0.33983333333333327,
+   "mpjpe_g": 0.17879770199457803,
+   "pair_success": 1.0
+  },
+  "12000": {
+   "hold_share": 0.35169999999999996,
+   "mpjpe_g": 0.1814433435599009,
+   "pair_success": 1.0
+  },
+  "13000": {
+   "hold_share": 0.3138666666666667,
+   "mpjpe_g": 0.16992648442586264,
+   "pair_success": 1.0
+  },
+  "14000": {
+   "hold_share": 0.3252333333333333,
+   "mpjpe_g": 0.14143833021322885,
+   "pair_success": 1.0
+  },
+  "15000": {
+   "hold_share": 0.38843333333333335,
+   "mpjpe_g": 0.12619895736376444,
+   "pair_success": 1.0
+  }
+ }
+}
