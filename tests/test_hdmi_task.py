@@ -794,3 +794,18 @@ def test_g1_body():
         dataclasses.replace(body, state_joint_names=body.state_joint_names[:-1])
     with pytest.raises(ValueError):
         dataclasses.replace(body, feet=(10, 12))
+
+
+def test_keypoints_on_the_object():
+    """keypoint_pos_object_product: the keypoints in the object's frame, while every end effector should touch. Moving the
+    robot and the object together costs nothing, moving the object alone its distance, and nothing with a flag off."""
+    task = make_task("move_suitcase")
+    x = at_reference(task)
+    x = replace(x, ref={"contact": torch.ones_like(x.ref.contact)})
+    idx, d, Rz = [3, 5], torch.tensor((0.03, 0.0, -0.04), dtype=torch.float64), rot_about((0, 0, 1), 0.8)
+    f = lambda x: hdmi.keypoint_pos_object_tracking(x, idx, 0.1)  # noqa: E731
+    close(f(x), 1.0)
+    close(f(replace(x, now={"body_pos": x.now.body_pos @ Rz.T + d, "obj_pos": x.now.obj_pos @ Rz.T + d, "obj_rot": Rz @ x.now.obj_rot})), 1.0)
+    away = replace(x, now={"obj_pos": x.now.obj_pos + d})
+    close(f(away), math.exp(-0.05 / 0.1))
+    close(f(replace(away, ref={"contact": torch.zeros_like(x.ref.contact)})), 1.0)

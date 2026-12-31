@@ -279,6 +279,18 @@ def keypoint_ang_vel_tracking(x: HDMIInput, idx, sigma: float) -> torch.Tensor:
     return torch.exp(-(x.ref.body_ang_vel[:, 0, idx] - x.now.body_ang_vel[:, idx]).norm(dim=-1).mean(-1) / sigma)
 
 
+def keypoint_object_error(now: HDMIState, ref: HDMIRef, idx) -> torch.Tensor:
+    """(N, K, 3) the keypoints' positions in the object's frame against the reference's, at time n against frame f_{n-1}; zero
+    where an end effector's contact flag is off. Not HDMI's: where the hands are on the object, whatever the root's error."""
+    r = _inv(ref.obj_rot[:, 0].unsqueeze(1), ref.body_pos[:, 0, idx] - ref.obj_pos[:, 0].unsqueeze(1))
+    b = _inv(now.obj_rot.unsqueeze(1), now.body_pos[:, idx] - now.obj_pos.unsqueeze(1))
+    return (b - r) * ref.contact[:, 0].all(-1).to(b.dtype)[:, None, None]
+
+
+def keypoint_pos_object_tracking(x: HDMIInput, idx, sigma: float) -> torch.Tensor:
+    return torch.exp(-keypoint_object_error(x.now, x.ref, idx).norm(dim=-1).mean(-1) / sigma)
+
+
 def joint_pos_tracking(x: HDMIInput, idx, sigma: float) -> torch.Tensor:
     return torch.exp(-(x.ref.joint_pos[:, 0, idx] - x.now.joint_pos[:, idx]).abs().mean(-1) / sigma)
 
@@ -421,6 +433,7 @@ _KEYPOINT_REWARDS = {
     "keypoint_ori_tracking_product": keypoint_ori_tracking,
     "keypoint_lin_vel_tracking_product": keypoint_lin_vel_tracking,
     "keypoint_ang_vel_tracking_product": keypoint_ang_vel_tracking,
+    "keypoint_pos_object_product": keypoint_pos_object_tracking,  # not HDMI's
 }
 _JOINT_REWARDS = {"joint_pos_tracking_product": joint_pos_tracking, "joint_vel_tracking_product": joint_vel_tracking}
 _OBJECT_REWARDS = {

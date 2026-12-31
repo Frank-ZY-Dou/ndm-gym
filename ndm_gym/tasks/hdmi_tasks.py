@@ -540,11 +540,15 @@ def walk_tea(name: str, source: str, clip_len: int, contact_target_offsets: tupl
     arm's length), and the terminations, the object's kernel and the torso's orientation term make lifting it to the
     reference's height, upright, count: with HDMI's (0.5 m of object error, 1.2 rad of torso tilt, a 0.5 m kernel) a policy
     leaned over the table with the teapot on it. The joint-velocity term also reads the wrists and fingers (HDMI's reads
-    the waist, the legs, the shoulders and the elbows), and the action rate costs five times HDMI's."""
+    the waist, the legs, the shoulders and the elbows), the action rate costs five times HDMI's, and the wrists and the
+    fingers are also tracked in the teapot's frame while they hold it (keypoint_pos_object_product): the terms in the
+    root's frame leave a hand off the lid where the root is off the reference."""
     rewards = reward_table(add={"tracking": {
         **HAND_TRACKING, "tracking_torso_ori": term("keypoint_ori_tracking_product", 1.0, body_names=("torso_link",), sigma=0.3)}})
     rewards["tracking"]["joint_vel_tracking_product"] = term(
         "joint_vel_tracking_product", 1.0, joint_names=TRACKED_JOINTS + (".*_wrist_.*_joint",) + INSPIRE_FINGERS, sigma=1.0)
+    rewards["tracking"]["tracking_hand_on_object"] = term(
+        "keypoint_pos_object_product", 1.0, body_names=(".*_distal", ".*_intermediate", ".*_wrist_yaw_link"), sigma=0.04)
     rewards["loco"]["action_rate_l2"] = term("action_rate_l2", 0.5)
     rewards["object_tracking"]["object_pos_tracking"] = term("object_pos_tracking", 1.0, sigma=0.1)
     return HDMITaskCfg(
@@ -560,9 +564,9 @@ def walk_tea(name: str, source: str, clip_len: int, contact_target_offsets: tupl
 
 
 WHOLE_BODY_TASKS = (
-    # the reference: the walk and, from the reach on, the arms-and-hands policy's rollout on SPIDER's physics-optimised
-    # retarget (the hands' prior; tools/build_g1_wholebody_clip.py)
-    walk_tea("g1_inspire_walk_tea", "the arms-and-hands policy's rollout", 665, ((0.125, -0.103, -0.132), (-0.105, 0.042, -0.142))),
+    # the reference: the walk and, from the reach on, the arms-and-hands policy's rollout on SPIDER's kinematic
+    # retarget, whose right hand stays on the lid (the hands' prior; tools/build_g1_wholebody_clip.py)
+    walk_tea("g1_inspire_walk_tea", "the arms-and-hands policy's rollout", 663, ((0.096, -0.076, -0.183), (-0.092, 0.123, -0.11))),
 )
 HDMI_TASKS: dict[str, HDMITaskCfg] = {c.name: c for c in _TASKS}  # HDMI's 13, on its G1
 TASKS: dict[str, HDMITaskCfg] = {**HDMI_TASKS, **{c.name: c for c in WHOLE_BODY_TASKS}}

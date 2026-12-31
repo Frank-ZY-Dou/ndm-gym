@@ -39,7 +39,7 @@ from ..sim.rigid.hdmi_sim import ndm_constants
 from ..state import unflatten_object, unflatten_state
 from ..tasks.hdmi import (DECIMATION, EPISODIC_CONTACT_NOISE, FUTURE_STEPS, NOISE_ANG_VEL, NOISE_GRAVITY, NOISE_JOINT_POS, PRIV_HISTORY,
                           HDMITask, action_pipeline, contact_error, contact_reward, filter_start, full_tracking_score, heading_pos,
-                          lost_contact_margin, penalty_terms, relative_rot, reward_selection, rot_angle)  # fmt: skip
+                          keypoint_object_error, lost_contact_margin, penalty_terms, relative_rot, reward_selection, rot_angle)  # fmt: skip
 from ..worldmodels.hoi import ContextLayout, HOIWorldModel, rigidformer_args
 from .blinkmimic import policy_average
 from .common import (adam_kwargs, check_smoothness_args, clip_rollout_output_grads, decay_rollout_grads, ema_step, gated_step, set_requires_grad,
@@ -810,6 +810,7 @@ class HOISuperTrack(HOIAgent):
     kind = "accel"
     TERMS = ("keypoint_pos", "keypoint_pos_local", "keypoint_ori", "joint_pos", "object_pos", "object_ori", "contact")
     VEL_TERMS = ("keypoint_lin_vel", "keypoint_ang_vel", "joint_vel")  # --st_vel_terms, after TERMS
+    OBJECT_FRAME_REWARD = "keypoint_pos_object_product"  # a task with this reward has its error as the last term, keypoint_object
     VEL_REWARDS = ("keypoint_lin_vel_tracking_product", "keypoint_ang_vel_tracking_product", "joint_vel_tracking_product")  # their HDMI terms
     OBJECT_TERMS = ("object_pos", "object_ori")
     TAIL_SHARE = 8  # --st_obj_tail: the steps past the window are read on one rollout in this many
@@ -818,13 +819,15 @@ class HOISuperTrack(HOIAgent):
                     "keypoint_ori": ("keypoint_ori_tracking_product", "keypoint_ori_tracking_local_product"), "joint_pos": ("joint_pos_tracking_product",),
                     "object_pos": ("object_pos_tracking",), "object_ori": ("object_ori_tracking",),
                     "keypoint_lin_vel": ("keypoint_lin_vel_tracking_product",), "keypoint_ang_vel": ("keypoint_ang_vel_tracking_product",),
-                    "joint_vel": ("joint_vel_tracking_product",)}  # fmt: skip
+                    "joint_vel": ("joint_vel_tracking_product",), "keypoint_object": (OBJECT_FRAME_REWARD,)}  # fmt: skip
     TASK_WEIGHTS_REFUSE = ("st_late_w",)
 
     def __init__(self, args: argparse.Namespace, env: HDMISim, dev: str) -> None:
         super().__init__(args, env, dev)
         n_vel = len(self.VEL_TERMS) if args.st_vel_terms else 0
-        self.terms = self.TERMS + (self.VEL_TERMS if n_vel else ())  # the tracking terms, LossBalancer's
+        in_object = any(t.enabled and t.kind == self.OBJECT_FRAME_REWARD for ts in env.cfg.rewards.values() for t in ts.values())
+        self.object_idx = torch.tensor(reward_selection(env.cfg, self.OBJECT_FRAME_REWARD), device=dev) if in_object else None
+        self.terms = self.TERMS + (self.VEL_TERMS if n_vel else ()) + (("keypoint_object",) if in_object else ())  # LossBalancer's
         self.bal = LossBalancer(len(self.terms)).to(dev)
         self.imag_noise = args.st_imag_noise
         self.contact = contact_reward(env.cfg) if args.st_contact_force else None  # (kind, parameters) of HDMI's contact reward
@@ -862,7 +865,7 @@ class HOISuperTrack(HOIAgent):
         w_obj, w_contact = float(args.st_obj_w), float(getattr(args, "st_contact_w", 1.0))
         if w_contact <= 0:
             raise ValueError(f"--st_contact_w must be > 0, got {w_contact}")
-        scale = [1.0] * 4 + [w_obj, w_obj, w_obj * w_contact] + [1.0] * n_vel
+        scale = [1.0] * 4 + [w_obj, w_obj, w_obj * w_contact] + [1.0] * (n_vel + in_object)
         self.term_scale = None if all(x == 1 for x in scale) else torch.tensor(scale, device=dev)
         # --st_task_weights: no calibration. A term's weight per unit of its per-step error is the slope at zero error of the task's
         # own rewards on that quantity (_task_slope), per imagined step (/ horizon), and the failure penalty prices a failed step at
@@ -982,6 +985,8 @@ class HOISuperTrack(HOIAgent):
             errs += [(now.body_lin_vel[:, kv] - ref.body_lin_vel[:, 0, kv]).abs().sum(-1).mean(-1),
                      (now.body_ang_vel[:, kw] - ref.body_ang_vel[:, 0, kw]).abs().sum(-1).mean(-1),
                      (now.joint_vel[:, jv] - ref.joint_vel[:, 0, jv]).abs().mean(-1)]  # fmt: skip
+        if self.object_idx is not None:
+            errs.append(keypoint_object_error(now, ref, self.object_idx).abs().sum(-1).mean(-1))
         return torch.stack(errs, -1)
 
     def _tail_step(self, So, t: torch.Tensor, ctx: torch.Tensor, kp: torch.Tensor) -> tuple:
