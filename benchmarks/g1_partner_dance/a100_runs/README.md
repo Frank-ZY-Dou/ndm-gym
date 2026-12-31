@@ -39,10 +39,19 @@ No logs, no checkpoints.
 Two G1s on the seven clips, and the shared state and the grip each alone on 1995 and 2255, with seeds 6, 7 and 8. One folder
 per run, named `{st|sm}_{hold|neither|state|grip}_{clip}_s{seed}`: `hold` is the task's configuration (the grip and the
 shared state), `neither` the path of Two G1s. Each run is `benchmarks/g1_partner_dance/run.sh`, then `stop_rule.py` on the three
-seeds of its setup as one group. The records are the round's three. `train.json` has two more values: `ms_per_iteration`,
-the median over the training log's 50-iteration intervals after the first 1,000 iterations, and `diverged`, the training's
-episodes that ended because the physics of their env diverged ([README](../README.md#rules), "A departure from that
-rule"): 0 in all 108.
+seeds of its setup as one group, then `motion.py`. The records are the round's three and `motion.json`. `train.json` has
+two more values: `ms_per_iteration`, the median over the training log's 50-iteration intervals after the first 1,000
+iterations, and `diverged`, the training's episodes that ended because the physics of their env diverged
+([README](../README.md#rules), "A departure from that rule"): 0 in all 108.
+
+`motion.json`: the [motion check](../results.md#motion-check) of one recorded evaluation of the stop's checkpoint.
+`policy` and `reference` have the two robots' numbers together: `jerk` (rad/s³) and `acc`, the same of the second
+difference (rad/s²); `high_share`, the share of velocity power above `f_high`, 5 Hz; `limit`, the share of (step, joint)
+pairs at a joint's limit, and `new_limit`, that of the pairs among them where the reference is not; `slip` (m per step)
+and `contact`, the share of (step, foot) pairs on the floor. `ratio` is the robots' over the reference's, `passes` the
+check, `steps` the two robots' steps, and `short` the robots left out because they were down within 2 s: none, and the
+tables refuse a record with one. `robots` has each robot's own numbers, with its velocity power above 5 Hz and in total
+(`high`, `total`).
 
 - **GPU:** NVIDIA A100-SXM4-80GB, all 108 runs; each run alone on its GPU.
 - **Software:** Python 3.12.14, PyTorch 2.11.0 (CUDA 12.6 build), warp-lang 1.17.0 (CUDA 12 build), MuJoCo and
@@ -51,6 +60,9 @@ rule"): 0 in all 108.
   d601780: one copy of its tree ran all 108 and their evaluations. Not used: the runs made before the repairs, and the repairs' tests on
   1922 with seeds 17 to 24, made on the same tree before its commit to see whether a training ends: 14 ran to 15,000
   iterations, 12 were cut short, none by an error.
+- **Motion check:** the recordings were made after the runs with the same copy of f421a69, each with its run's own
+  options (`--grip` for the versions with the grip), on the same GPU type; their numbers with the `motion.py` of the
+  commit that adds them. The recordings are not here: they hold the clips' motion.
 - **Clock:** as the round's.
 - **Restarts:** the cluster stopped 16 runs during their training (a preemption), 21 times in all, and each started over
   in a new folder, as the rules say. It stopped 5 after it, 7 times in all, and only their missing evaluations were made.

@@ -17,7 +17,8 @@ three failed evaluations with every share 0 and no other value, and a mean is gi
 has a finite value: otherwise it is —. † marks the numbers of a setup that ended at the cap without the rule stopping it,
 and ‡ those with a broken run in them. An evaluation has both robots up when neither fails and its global MPJPE is finite.
 One value is higher or lower than another only where every seed of the one is beyond every seed of the other; otherwise the
-two are level.
+two are level. The motion check's numbers (motion.py) are one recorded evaluation's per run; a broken run has none, and does
+not pass.
 
     python benchmarks/g1_partner_dance/summarize.py round                    # the table and the picks, from a100_runs/round
     python benchmarks/g1_partner_dance/summarize.py results                  # the results' tables, from a100_runs/results
@@ -180,6 +181,13 @@ GRIP = (("share gripped (%)", "grip_share", 100), ("releases", "grip_releases", 
         ("force, 99th percentile (N)", "grip_force_p99", 1))  # fmt: skip
 SHARES = ("hold_share", "hold_share_turn", "grip_share")  # 0 in a broken run, which has no other value
 MINUTES = ("wall_time", 1 / 60)  # the training's seconds at the evaluated checkpoint, the stop
+# of the motion check: a title, its part and key in motion.json, the factor to the title's unit, and the decimals
+JERK, FAST = ("jerk (rad/s³)", ("policy", "jerk"), 1, 0), ("velocity power above 5 Hz (%)", ("policy", "high_share"), 100, 1)
+JERK_X = ("jerk, × the reference's", ("ratio", "jerk"), 1, 3)
+FAST_X = ("velocity power above 5 Hz, × the reference's", ("ratio", "high_share"), 1, 3)
+LIMIT, SLIP = ("steps at a joint's limit (%)", ("policy", "limit"), 100, 2), ("foot slip (mm per step)", ("policy", "slip"), 1000, 2)
+MOTION = (JERK, JERK_X, FAST, FAST_X, LIMIT, ("steps at a limit where the reference is not (%)", ("policy", "new_limit"), 100, 2), SLIP,
+          ("feet on the floor (%)", ("policy", "contact"), 100, 1))  # fmt: skip
 MAIN = [(algo, version) for algo in NAMES for version in ("neither", "hold")]  # the columns of the seven dances' tables
 COLUMNS = " | ".join(f"{NAMES[algo]}, {'grip and shared state' if version == 'hold' else version}" for algo, version in MAIN)
 PER_SETUP = REPEATS * len(RESULT_SEEDS)  # a setup's evaluations: 9
@@ -211,15 +219,20 @@ def commands() -> list[str]:
 @dataclasses.dataclass
 class Setup:
     """One setup's three runs: the group's stop and its reason ("rule" or "cap"; both None when every training broke) and,
-    per seed, the three final evaluations (None for a broken run) and the time per iteration in ms (None without one)."""
+    per seed, the three final evaluations and the motion numbers (None for a broken run) and the time per iteration in ms
+    (None without one)."""
 
     stop: int | None
     reason: str | None
     evals: dict[int, list[dict] | None]
+    motion: dict[int, dict | None]
     ms: dict[int, float | None]
 
-    def values(self, key: str) -> list[float | None]:
-        """Per seed, the mean of its three evaluations; None when one of them has no finite value."""
+    def values(self, key: str | tuple[str, str]) -> list[float | None]:
+        """Per seed, the mean of its three evaluations, None when one of them has no finite value; or, for a part and a key, the
+        motion check's number."""
+        if isinstance(key, tuple):
+            return [None if m is None else m[key[0]][key[1]] for m in self.motion.values()]
         out = []
         for evs in self.evals.values():
             vals = [ev[key] for ev in evs] if evs else [0.0 if key in SHARES else None]
@@ -229,6 +242,10 @@ class Setup:
     def up(self) -> list[int]:
         """Per seed, the evaluations with both robots up."""
         return [sum(ok for ok, _, _ in evaluations({"reason": self.reason}, evs)) if evs else 0 for evs in self.evals.values()]
+
+    def passed(self) -> int:
+        """Its runs that pass the motion check."""
+        return sum(m is not None and m["passes"] for m in self.motion.values())
 
     def stop_text(self) -> str:
         stop = [] if self.stop is None else [f"{self.stop:,} ({self.reason}){' †' if self.reason == 'cap' else ''}"]
@@ -282,11 +299,28 @@ def read_evals(run: str, stop: int, version: str, dance: str) -> list[dict]:
     return evals
 
 
+def read_motion(run: str, stop: int) -> dict:
+    """A run's motion numbers (motion.py). Refuses another checkpoint's, a number that is missing, and a recording in which a robot is down
+    too soon to be measured: its numbers would be the other robot's alone."""
+    name, rec = os.path.basename(run), read_record(run, "motion.json")
+    if rec.get("iteration") != stop:
+        raise ValueError(f"{name}: motion.json is not of its stop checkpoint, {stop:,}")
+    wanted = [key for _, key, _, _ in MOTION]
+    wanted += [("reference", key) for part, key in wanted if part == "policy" and key != "new_limit"]
+    missing = [f"{part} {key}" for part, key in wanted if rec.get(part, {}).get(key) is None]
+    missing += [key for key in ("passes", "short") if key not in rec]
+    if missing:
+        raise ValueError(f"{name}: motion.json without {', '.join(missing)}")
+    if rec["short"]:
+        raise ValueError(f"{name}: motion.json leaves out {', '.join(rec['short'])}, down within 2 s")
+    return rec
+
+
 def read_results(records: str) -> tuple[dict[tuple[str, str, str], Setup], str]:
     """The 36 setups from the records' folders (one per run), and the GPU type of every run. Refuses, by its name, a run
     missing from the 108 or extra to them, one with another configuration, option, clip or seed than its name says, a
-    group that is not its setup's three seeds or whose runs have different stops, evaluations that are not its run's
-    (read_evals), a missing or cut record, and a second GPU type."""
+    group that is not its setup's three seeds or whose runs have different stops, evaluations and motion numbers that are not
+    its run's (read_evals, read_motion), a missing or cut record, and a second GPU type."""
     if not os.path.isdir(records):
         raise ValueError(f"{records}: no such folder")
     names = {setup: [result_name(*setup, seed) for seed in RESULT_SEEDS] for setup in setups()}
@@ -299,7 +333,7 @@ def read_results(records: str) -> tuple[dict[tuple[str, str, str], Setup], str]:
     out, gpus = {}, {}
     for (algo, version, dance), group in names.items():
         config, options = RUNS[algo, version]
-        stops, evals, ms = {}, {}, {}
+        stops, evals, motion, ms = {}, {}, {}, {}
         for seed, name in zip(RESULT_SEEDS, group):
             run = os.path.join(records, name)
             rec = read_record(run, "stop.json")
@@ -312,6 +346,7 @@ def read_results(records: str) -> tuple[dict[tuple[str, str, str], Setup], str]:
             if not broken:
                 stops[name] = (rec["stop"], rec["reason"])
             evals[seed] = None if broken else read_evals(run, rec["stop"], version, dance)
+            motion[seed] = None if broken else read_motion(run, rec["stop"])
             ms[seed] = None
             if broken and not os.path.exists(os.path.join(run, "train.json")):  # it broke before its log's first row
                 continue
@@ -323,7 +358,7 @@ def read_results(records: str) -> tuple[dict[tuple[str, str, str], Setup], str]:
         if len(set(stops.values())) > 1:
             raise ValueError(f"one group, but different stops: {', '.join(f'{n} {s:,} ({r})' for n, (s, r) in stops.items())}")
         stop, reason = next(iter(stops.values()), (None, None))
-        out[algo, version, dance] = Setup(stop, reason, evals, ms)
+        out[algo, version, dance] = Setup(stop, reason, evals, motion, ms)
     (gpu, _), *others = collections.Counter(gpus.values()).most_common()
     if others:
         raise ValueError(f"{', '.join(f'{n} ({g})' for n, g in gpus.items() if g != gpu)}: on another GPU type than the others' {gpu}")
@@ -336,23 +371,23 @@ def table(header: str, rows: list[list[str]], left: int) -> str:
     return "\n".join(lines + [f"| {' | '.join(row)} |" for row in rows])
 
 
-def mean_sd(values: list[float | None], factor: float = 1) -> str:
+def mean_sd(values: list[float | None], factor: float = 1, digits: int = 1) -> str:
     """The values' mean ± sample SD, or — when one is missing."""
     if None in values:
         return "—"
-    return f"{factor * statistics.mean(values):.1f} ± {factor * statistics.stdev(values):.1f}"
+    return f"{factor * statistics.mean(values):,.{digits}f} ± {factor * statistics.stdev(values):,.{digits}f}"
 
 
-def cell(setup: Setup, key: str, factor: float) -> str:
-    return marked(mean_sd(setup.values(key), factor), setup)
+def cell(setup: Setup, key: str | tuple, factor: float, digits: int = 1) -> str:
+    return marked(mean_sd(setup.values(key), factor, digits), setup)
 
 
-def seeds_cell(values: list[float | None], factor: float) -> str:
+def seeds_cell(values: list[float | None], factor: float, digits: int = 1) -> str:
     """Each seed's value."""
-    return " / ".join("—" if v is None else f"{factor * v:.1f}" for v in values)
+    return " / ".join("—" if v is None else f"{factor * v:.{digits}f}" for v in values)
 
 
-def seven(of: list[Setup], key: str) -> list[float | None]:
+def seven(of: list[Setup], key: str | tuple) -> list[float | None]:
     """Per seed, the mean over the dances' setups; None when one of them has no value."""
     return [None if None in vals else statistics.mean(vals) for vals in zip(*(s.values(key) for s in of))]
 
@@ -394,13 +429,13 @@ def settings_row(goal: str, key: str, factor: float, unit: str, highest: bool, r
     return [goal, config or "—", result]
 
 
-def by_dance(results: dict, key: str, factor: float) -> list[list[str]]:
+def by_dance(results: dict, key: str | tuple, factor: float, digits: int = 1) -> list[list[str]]:
     """A measure's cells for the columns of MAIN: a row per dance, then the mean of the seven."""
-    rows = [[cell(results[algo, version, dance], key, factor) for algo, version in MAIN] for dance in DANCES]
+    rows = [[cell(results[algo, version, dance], key, factor, digits) for algo, version in MAIN] for dance in DANCES]
     last = []
     for algo, version in MAIN:
         of = [results[algo, version, dance] for dance in DANCES]
-        last.append(marked(mean_sd(seven(of, key), factor), *of))
+        last.append(marked(mean_sd(seven(of, key), factor, digits), *of))
     return [*rows, last]
 
 
@@ -451,6 +486,33 @@ def compared_table(results: dict) -> str:
     return table(f"versions | {' | '.join(f'{NAMES[algo]}, {dance}' for algo, dance in columns)}", rows, 5)
 
 
+def of_reference(results: dict, dance: str, measure: tuple) -> float | None:
+    """A motion number of the reference: the mean over the dance's runs in the columns of MAIN, each over its robots' own
+    frames, which are the whole clip's where both stay up; None when every one of these runs broke."""
+    motions = [m for algo, version in MAIN for m in results[algo, version, dance].motion.values() if m is not None]
+    return statistics.mean(m["reference"][measure[1][1]] for m in motions) if motions else None
+
+
+def motion_tables(results: dict) -> tuple[str, str]:
+    """The motion check over the seven dances, one row per measure, and three of its measures dance by dance: the reference's
+    numbers beside the robots'."""
+    rows, dances = [], []
+    for measure in MOTION:
+        (part, key), factor, digits = measure[1:]
+        cells = by_dance(results, *measure[1:])
+        theirs = [of_reference(results, dance, measure) if part == "policy" and key != "new_limit" else None for dance in DANCES]
+        reference = "—" if None in theirs else f"{factor * statistics.mean(theirs):,.{digits}f}"
+        rows.append([measure[0], "1" if part == "ratio" else "" if key == "new_limit" else reference, *cells[-1]])
+        if measure in (JERK, FAST, SLIP):
+            shown = ["—" if v is None else f"{factor * v:,.{digits}f}" for v in theirs]
+            dances += [[dance, measure[0], v, *row] for dance, v, row in zip(DANCES, shown, cells)]
+    of = [[results[algo, version, dance] for dance in DANCES] for algo, version in MAIN]
+    rows.append([f"runs that pass (of {len(RESULT_SEEDS) * len(DANCES)})", "", *(marked(str(sum(s.passed() for s in ss)), *ss) for ss in of)])
+    dances.sort(key=lambda row: list(DANCES).index(row[0]))  # a stable sort: a dance's measures stay in their order
+    return (table(f"over the seven dances | the reference | {COLUMNS}", rows, 1),
+            table(f"dance | measure | the reference | {COLUMNS}", dances, 2))  # fmt: skip
+
+
 def time_table(results: dict, gpu: str) -> str:
     """The four versions' time per iteration, each the mean ± sample SD of its six runs on 1995 and 2255."""
     rows = []
@@ -474,7 +536,7 @@ def minutes_table(results: dict) -> str:
 
 
 def titles(measures: tuple) -> str:
-    return " | ".join(title for title, _, _ in measures)
+    return " | ".join(measure[0] for measure in measures)
 
 
 def by_version(results: dict, versions) -> list[tuple[list[str], str, Setup]]:
@@ -483,22 +545,28 @@ def by_version(results: dict, versions) -> list[tuple[list[str], str, Setup]]:
     return [([NAMES[a], VERSIONS[v], d], d, results[a, v, d]) for a, v, d in every if (a, v, d) in results]
 
 
-def seeds_tables(results: dict) -> tuple[str, str]:
+def seeds_tables(results: dict) -> tuple[str, str, str]:
     """Every seed's values: the measures of the 36 setups, with the means over the seven dances where a version runs on all
-    of them (what the settings rows compare), and the grip's measures of the 18 setups with it."""
-    rows = []
+    of them (what the settings rows compare), the grip's measures of the 18 setups with it, and the motion check's."""
+    rows, moves, check = [], [], (JERK_X, (*FAST[:3], 2), FAST_X, LIMIT, SLIP)
     for algo, version in RUNS:
         of = {dance: results[algo, version, dance] for dance in DANCES if (algo, version, dance) in results}
         for dance, s in of.items():
             cells = ["" if m == TURN and dance not in TURNING else seeds_cell(s.values(m[1]), m[2]) for m in MEASURED]
-            rows.append([NAMES[algo], VERSIONS[version], dance, s.stop_text(), *cells, " / ".join(map(str, s.up()))])
+            head = [NAMES[algo], VERSIONS[version], dance, s.stop_text()]
+            rows.append([*head, *cells, " / ".join(map(str, s.up()))])
+            moves.append([*head, *(seeds_cell(s.values(m[1]), *m[2:]) for m in check), str(s.passed())])
         if len(of) == len(DANCES):
             cells = ["" if m == TURN else seeds_cell(seven(list(of.values()), m[1]), m[2]) for m in MEASURED]
             up = " / ".join(str(sum(n)) for n in zip(*(s.up() for s in of.values())))
-            rows.append([NAMES[algo], VERSIONS[version], "mean of the seven", marked("", *of.values()), *cells, f"{up} of {REPEATS * len(DANCES)}"])
+            head = [NAMES[algo], VERSIONS[version], "mean of the seven", marked("", *of.values())]
+            rows.append([*head, *cells, f"{up} of {REPEATS * len(DANCES)}"])
+            passed = f"{sum(s.passed() for s in of.values())} of {len(RESULT_SEEDS) * len(DANCES)}"
+            moves.append([*head, *(seeds_cell(seven(list(of.values()), m[1]), *m[2:]) for m in check), passed])
     grips = [[*head, s.stop_text(), *(seeds_cell(s.values(m[1]), m[2]) for m in GRIP)] for head, _, s in by_version(results, GRIPPED)]
     return (table(f"algorithm | version | dance | stop | {titles(MEASURED)} | both stay up (of {REPEATS})", rows, 4),
-            table(f"algorithm | version | dance | stop | {titles(GRIP)}", grips, 4))  # fmt: skip
+            table(f"algorithm | version | dance | stop | {titles(GRIP)}", grips, 4),
+            table(f"algorithm | version | dance | stop | {titles(check)} | runs that pass (of {len(RESULT_SEEDS)})", moves, 4))  # fmt: skip
 
 
 def results_tables(records: str) -> dict[str, str]:
@@ -507,7 +575,8 @@ def results_tables(records: str) -> dict[str, str]:
     settings = [settings_row("highest hold share", "hold_share", 100, "%", True, results, gpu),
                 settings_row("lowest global MPJPE", "mpjpe_g", 1000, "mm", False, results, gpu)]  # fmt: skip
     grips = [[*head, *(cell(s, *m[1:]) for m in GRIP)] for head, _, s in by_version(results, GRIPPED)]
-    seeds, grip_seeds = seeds_tables(results)
+    motion, motion_dances = motion_tables(results)
+    seeds, grip_seeds, motion_seeds = seeds_tables(results)
     return {
         "Settings": table("goal | configuration | result", settings, 3),
         "Hold share (%)": dances_table(results, *HOLD[1:]),
@@ -516,10 +585,13 @@ def results_tables(records: str) -> dict[str, str]:
         "What the grip and the shared state add": versions_table(results),
         "The versions compared": compared_table(results),
         "The grip": table(f"algorithm | version | dance | {titles(GRIP)}", grips, 3),
+        "The motion check": motion,
+        "The motion check, by dance": motion_dances,
         "Time per iteration": time_table(results, gpu),
         "Training time to the stop (min)": minutes_table(results),
         "Every seed": seeds,
         "Every seed, the grip": grip_seeds,
+        "Every seed, the motion check": motion_seeds,
     }
 
 
@@ -552,6 +624,8 @@ def main(argv: list[str]) -> None:
     a = p.parse_args(argv)
     if a.what == "round" and (a.commands or a.takes):
         p.error(f"{'--commands' if a.commands else '--takes'} is for the results")
+    if a.commands and a.records:
+        p.error("--commands reads no records (--records)")
     records = a.records or os.path.join(os.path.dirname(os.path.abspath(__file__)), "a100_runs", a.what)
     try:
         if a.commands:

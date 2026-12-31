@@ -119,6 +119,23 @@ Two options kept for comparison, off by default, take values from other projects
 The exclusion of the `fallAndGetUp` clips follows a practice of other humanoid tracking work, cited on the results page:
 H2O (T. He et al., 2024) and GMT (Z. Chen et al., 2025) remove motions that their robot cannot perform.
 
+## Partner dancing (two G1s)
+
+The partner dance ([`docs/tasks/g1_partner_dance.md`](docs/tasks/g1_partner_dance.md)) copies no third-party file. What it
+reads is obtained by the user and is not redistributed:
+
+- clips 1922, 2203, 2257, 6735, 1995, 2255 and 2544 of InterHuman ("InterGen: Diffusion-Based Multi-human Motion Generation
+  Under Complex Interactions", Liang et al., International Journal of Computer Vision 2024;
+  [tr3e/InterGen](https://github.com/tr3e/InterGen) @ `b1750df`, CC BY-NC-SA 4.0; the licence file beside the data allows
+  non-commercial research, education and art only). The data's folder has no revision of its own: the seven files are those
+  that HoloMotion's downloader lists with their MD5 sums (`holoboxing/data/profiles/interhuman.json`, at the commit below);
+- the neutral body model of SMPL v1.1.0 ("SMPL: A Skinned Multi-Person Linear Model", Loper et al., ACM Transactions on
+  Graphics 2015; Max Planck Society, under SMPL's own licence), read from the user's licensed copy.
+
+`tools/convert_interhuman.py` calls HoloRetarget of [HoloMotion](https://github.com/HorizonRobotics/HoloMotion) (Apache-2.0;
+the seven clips were converted at `f52dd81`) from the user's own checkout to retarget the clips to the G1. The clips' renders
+are in [`NOTICE`](NOTICE).
+
 ## NeDO
 
 `ndm_gym/sim/nedo/` and `benchmarks/nedo_interaction/bench_nedo_vbd.py` wrap unmodified upstream NeDO backends

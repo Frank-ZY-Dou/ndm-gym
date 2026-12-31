@@ -4,8 +4,8 @@ Two G1s in one scene dance hand in hand on seven InterHuman clips (CC BY-NC-SA 4
 arm's length and through turns under the joined hands. One policy per clip controls both.
 
 **Within 15,000 iterations, the grip and the shared state raise the hold share of both algorithms, SuperTrack's from
-66.3 to 86.6 % and SuperMimic's from 71.8 to 93.4 %, the mean of seven dances; with them, the two algorithms are level
-by the benchmark's rule.**
+66.3 to 86.6 % † and SuperMimic's from 71.8 to 93.4 % †, the mean of seven dances; with them, the two algorithms are
+level by the benchmark's rule.**
 
 | goal | configuration | result |
 |---|---|---|
@@ -77,10 +77,14 @@ The other measures, the grip and the shared state each alone, the time per itera
 - **From 2255's first turn on,** SuperTrack's hold share is 3.9 % with neither, 7.0 % † with the shared state alone,
   78.7 % with the grip alone and 65.3 % with both, SuperMimic's 79.1, 92.7 †, 52.4 and 96.7 %.
 - **Seed by seed, with both parts:** one of SuperTrack's three seeds has a hold share of 32.8 % on 1922 and one of
-  24.4 % on 2255, the other seeds of the two algorithms there 90.0 to 98.2 %. On both dances SuperTrack's hold share is
-  level with neither.
+  24.4 % on 2255, the other seeds of the two algorithms there 90.0 to 98.2 %. Against neither, SuperTrack's hold share is
+  level on both dances, SuperMimic's level on 1922 and higher on 2255.
 - **The two algorithms, with both parts:** level in hold share, global MPJPE and pair offset error; the root-relative
   MPJPE is lower for SuperTrack (25.4 † against 28.0 † mm).
+- **Motion:** with both parts, 12.5 † and 16.4 † % of the robots' velocity power is above 5 Hz (SuperTrack / SuperMimic),
+  with neither 13.1 and 16.2 %; of the reference's, which itself shakes, 37.4 %. Every run is within the bounds of the
+  [motion check](../../benchmarks/g1_partner_dance/results.md#motion-check), which are multiples of the reference's
+  numbers and so wide here.
 
 ## Clips
 
@@ -105,10 +109,7 @@ The other measures, the grip and the shared state each alone, the time per itera
 
 - **Mirroring:** every run keeps the recipe's `--wm_mirror 0.5`, which mirrors gripped pairs too; none trains without it, so its effect on
   the hold is not measured.
-- **Runs:** none of the 108 broke. They are the second set: with 44 of the first complete, five trainings on 1922 had
-  broken, two faults of the code were repaired, and all 108 were made again
-  ([rules](../../benchmarks/g1_partner_dance/README.md#rules)). The cluster stopped 16 during their training, and each
-  started over in a new folder; it stopped 5 after their training, and only their missing evaluations were made.
+- **Runs:** none of the 108 broke ([how they were made](../../benchmarks/g1_partner_dance/results.md#how-the-runs-were-made)).
 
 ## Commands
 
