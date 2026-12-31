@@ -66,8 +66,8 @@ The hold share dance by dance, %&nbsp;↑:
 | 2544 | 87.3 ± 14.3 | 83.3 ± 9.3 | 74.7 ± 14.1 | 97.4 ± 1.1 |
 | mean of the seven | 66.3 ± 6.1 | 86.6 ± 5.5 † | 71.8 ± 5.1 | 93.4 ± 1.1 † |
 
-The other measures, the grip and the shared state each alone, the time per iteration and every seed:
-[results](../../benchmarks/g1_partner_dance/results.md).
+[Training time per iteration](../speed.md#time-per-training-iteration) covers clips 1995 and 2255.
+The [full results](../../benchmarks/g1_partner_dance/results.md) give every measure and seed, including the grip and the shared state each alone.
 
 **In short:** what follows holds within 15,000 iterations.
 

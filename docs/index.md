@@ -6,8 +6,11 @@
 [Leaderboard](leaderboard.md) · [Tasks](tasks.md) · [Quickstart](quickstart.md) ·
 [Contributors](#contributors)
 
-<p align="center"><img src="https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/home.webp" alt="A grid of looping clips of NDM Gym's tasks: policies trained inside a learned world model and run in the physics simulator, PMM's real-time locomotion in the second row, and planners that search on a learned world model in the last two blocks." width="100%"/></p>
+<p align="center"><img src="https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/home.webp" alt="Two G1s dance together, a Wuji Hand 2 turns a cube and ALOHA passes a cube between arms. PMM follows a route in the second row. The final two blocks show planning." width="100%"/></p>
 <p align="center"><sub>Policies are trained inside a learned world model and run in the physics simulator.<br>In the second row, the model replaces the simulator. In the last two blocks, planners search on a learned model.</sub></p>
+
+In the first row, [two G1s dance hand in hand](tasks/g1_partner_dance.md), [a Wuji Hand 2 turns a cube](tasks/wuji_reorientation.md)
+and [two ALOHA arms pass a cube](tasks/aloha.md). [See the runs behind the clips](teaser.md).
 
 The second row is [PMM's real-time locomotion](tasks/pmm_locomotion.md), steered by held keys with its learned world model
 in place of the simulator. Its three tiles follow one 20 s route from the start and sprint, through the cuts and a reversal, to

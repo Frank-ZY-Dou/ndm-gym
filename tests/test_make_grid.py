@@ -116,6 +116,21 @@ def test_blocks_in_rows_given(tmp_path):
     assert r.returncode != 0 and "--row_blocks" in r.stderr
 
 
+def test_light_grid_output_width(tmp_path):
+    clip, out = str(tmp_path / "clip.webp"), str(tmp_path / "out.webp")
+    _webp(clip, (220, 40, 40), 4, size=(128, 96))
+    tiles = ("--columns", "2", "--tile", "128", "96", "--block", "A", "1", "1", "--clip", clip, "--block", "B", "1", "1", "--clip", clip)
+    r = _run(out, "--light", "--output_width", "136", *tiles)
+    assert r.returncode == 0, r.stderr
+    with Image.open(out) as im:
+        assert im.size == (136, 54) and im.n_frames == 4
+        f = np.asarray(im.convert("RGB"))
+        assert f[30, 68].min() > 225 and f[30, 32, 1] < 80 and f[30, 104, 1] < 80
+    for args in (("136",), ("0", "--light"), ("273", "--light"), ("1", "--light"), ("10", "--light")):
+        r = _run(out, "--output_width", *args, *tiles)
+        assert r.returncode != 0 and "--output_width" in r.stderr
+
+
 def _timeline(path: str) -> list[np.ndarray]:
     """The frames of an animated WebP, each repeated once per 50 ms on screen (the encoder may merge equal frames)."""
     out = []

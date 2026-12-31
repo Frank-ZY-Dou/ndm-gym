@@ -38,8 +38,8 @@ FONT_DIR = "/usr/share/fonts/truetype/dejavu/"
 ROWS = [
     ("NDM simulation", "HDMI's scenes\nacceleration model", 29.1, "vs Isaac Lab + MuJoCo-Warp"),
     ("NDM simulation", "HDMI's scenes\nincrement model", 29.6, "vs Isaac Lab + MuJoCo-Warp"),
-    ("NDM simulation", "two G1s\nacceleration model", 74.5, "vs Isaac Lab + MuJoCo-Warp"),
-    ("NDM simulation", "two G1s\nsemi-implicit model", 71.8, "vs Isaac Lab + MuJoCo-Warp"),
+    ("NDM simulation", "G1 boxing\nacceleration model", 74.5, "vs Isaac Lab + MuJoCo-Warp"),
+    ("NDM simulation", "G1 boxing\nsemi-implicit model", 71.8, "vs Isaac Lab + MuJoCo-Warp"),
     ("NDM simulation", "G1, LAFAN1 windows\nacceleration model", 17.0, "vs Steel, fastest passing setting"),
     ("NDM simulation", "G1, LAFAN1 windows\nsemi-implicit model", 16.1, "vs Steel, fastest passing setting"),
     ("NDM simulation", "Adroit door\nacceleration model", 69.7, "vs MuJoCo Warp"),
@@ -69,8 +69,8 @@ ROWS = [
     ("G1 rollout gradient", "32 steps\nsemi-implicit model", 9.11, "vs NablaEngine"),
     ("Transformer NDM", "HDMI's scenes\nacceleration model", 6.3, "vs Isaac Lab + MuJoCo-Warp"),
     ("Transformer NDM", "HDMI's scenes\nincrement model", 6.3, "vs Isaac Lab + MuJoCo-Warp"),
-    ("Transformer NDM", "two G1s\nacceleration model", 16.5, "vs Isaac Lab + MuJoCo-Warp"),
-    ("Transformer NDM", "two G1s\nincrement model", 16.5, "vs Isaac Lab + MuJoCo-Warp"),
+    ("Transformer NDM", "G1 boxing\nacceleration model", 16.5, "vs Isaac Lab + MuJoCo-Warp"),
+    ("Transformer NDM", "G1 boxing\nincrement model", 16.5, "vs Isaac Lab + MuJoCo-Warp"),
 ]
 S = 2  # drawing scale
 W, ROW_H, PAD = 860 * S, 86 * S, 18 * S

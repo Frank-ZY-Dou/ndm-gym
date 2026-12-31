@@ -1,16 +1,19 @@
 # The teaser's runs and errors
 
-<p align="center"><img src="https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/teaser.webp" alt="Seventy-one tiles in twenty-four blocks show six LAFAN1 clips, a Unitree H1 running and dancing, two G1s boxing, a muscle-actuated character walking and running, a row of three windows of one real-time run of PMM's locomotion controller steering its Geno character by held keys with its learned world model in place of a simulator (start and sprint, cuts and reversal, sprint and stop, each with the skinned Geno beside its ragdoll and the held keys), twelve of HDMI's human-object interaction tasks, RoboKit's G1 box carrying, G1 climbing and Go2 jumping, the XHand, the Allegro hand and the Inspire hand lifting an apple, a spray bottle, a can, a mustard bottle and a mug, the XHand holding a tube, two of each hand making tea, the Adroit hand opening a door, turning a pen, hammering a nail and relocating a ball, two Wuji hands playing Ode to Joy (two windows of the episode), a Transformer-based world model trained on eight dominoes predicting a chain of 32, Panda arms lifting a cube, putting a nut on its peg and handing a hammer over, mbrl-lib's cart-pole and pusher, a racing quadrotor on the race track, the lemniscate and the ellipse and on a pilot's race track, MIMIC-MJX's stick insect walking, NeDO's soft-cube and cloth grasping, Franka T-shirt folding and two-garment stair climb, a Unitree H1 walking, the XHand lifting an apple, the racing quadrotor on a pilot's ellipse and lemniscate, and a pusher moving a block to its goal among other blocks, planned on a Transformer" width="100%"/></p>
+<p align="center"><img src="https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/teaser.webp" alt="75 tiles in 27 blocks. Two G1s dance together, a Wuji Hand 2 turns a cube and ALOHA transfers a cube. The next rows show PMM locomotion, tracking, manipulation, flight, deformable bodies and planning." width="100%"/></p>
 
 What every tile shows, and the error of the policy in it. The clips' credits are under the picture in the
 [README](../README.md#teaser).
 
 | block | runs | tracking error, speed-up |
 |---|---|---|
+| [G1 partner dance](tasks/g1_partner_dance.md#clips) | Two InterHuman dances with a shared state and a grip. Left, SuperTrack on 1995. Right, SuperMimic on 2255. Both use seed 7. Blue shows the reference. | Hold share and global pose error in each recorded evaluation over the full dance. Left, 96.3 % and 49.0 mm. Right, 97.1 % and 56.0 mm. |
+| [Wuji cube rotation](tasks/wuji_reorientation.md) | HandSuperMimic, horizon 32, training seed 42 at iteration 8,000. Overhead view of world 0, evaluation seed 43100, at 1.25× playback. | Five targets in succession in this clip. |
+| [ALOHA cube transfer](tasks/aloha.md) | SuperTrack, seed 1, from the unperturbed start. The blue arms follow the demonstration. Playback at 1.425×. | Both algorithms succeed in every evaluation on Transfer Cube across seeds 0–2. |
 | LAFAN1 tracking | SuperTrack's configuration from the tuning rounds, MLP world model, seed 2, 3 h checkpoint: dance1_subject2, fight1_subject2, jumps1_subject1, fallAndGetUp2_subject2, sprint1_subject2 and fightAndSports1_subject1, 6 s of each clip's window on its page | |
 | H1 tracking | seed 9 of `h1-supertrack` on run1_subject2 and of `h1-supermimic` on dance1_subject1, one of each as the two configurations' return and success are level (contributed runs on an H200): the first 6 s of the clip's window on its page (from 59 s and 56 s), the rollout from the unperturbed start, in real time | return 0.929 ± 0.003 and 0.929 ± 0.002, MPJPE about the pelvis 16.0 ± 0.4 and 22.9 ± 0.5 mm, MPJPE in the world 64 ± 3 and 52 ± 2 mm (the configurations, seeds 9-11) |
 | H1 walking | seed 9 of `h1-supermimic` on walk2_subject3 (a contributed run on an H200): the first 6 s of the clip's window on its page (from 16 s), the rollout from the unperturbed start, in real time | return 0.929 ± 0.002, MPJPE 22.9 ± 0.5 mm about the pelvis and 52 ± 2 mm in the world (the configuration, seeds 9-11) |
-| Two G1s | SuperTrack, MLP world model, seed 0's best checkpoint (iteration 7,000), on InterHuman clip 1566: 2-8 s of its page's animation | MPJPE 37.6 mm in the world frame and 14.2 mm root-relative in that recorded evaluation |
+| G1 boxing | SuperTrack, MLP world model, seed 0's best checkpoint (iteration 7,000), on InterHuman clip 1566: 2-8 s of its page's animation | MPJPE 37.6 mm in the world frame and 14.2 mm root-relative in that recorded evaluation |
 | Human-object interaction | twelve of HDMI's thirteen tasks, all except traverse_door. Each task has its own policy, trained in the world model and run in the simulator with evaluation seed 1. Each tile plays its page's 8 s at 1.5 times the speed | |
 | Muscles | SuperTrack (MLP world model) on MuscleVAE's walk and run: seed 1, iteration 26,000, from 0.5 s | MPJPE 24.9 mm (walk) and 46.6 mm (run), root frame, over the clips' episodes |
 | XHand, Allegro hand, Inspire hand | per hand and object, of the two algorithms' runs on its page's grids (each within the motion check's bounds), the one whose configuration has the lower mean object error: SuperTrack's; SuperMimic's on the Allegro hand's mug (SuperTrack's run there is outside the bounds) and on the Inspire hand's mustard bottle and making tea ([the runs](../benchmarks/xhand_tracking/results.md#the-readmes-animations), [the more tasks](../benchmarks/xhand_tracking/results.md#more-tasks)); from the unperturbed start, at half speed, pour tube in real time and making tea at 1.25 times, last frames held | object position, the configuration's mean over its training seeds: XHand spray bottle 1.6, can 2.3, mustard bottle 1.6, mug 1.8, pour tube 2.1, making tea 2.6 mm; Allegro apple 2.6, spray bottle 1.5, can 2.6, mustard bottle 1.4, mug 3.3, making tea 21.5 mm (one of three seeds 56.5 mm, the run shown 4.1 mm); Inspire apple 2.5, spray bottle 1.4, mustard bottle 5.6, making tea 5.3 mm (apple, spray bottle and can on A100 40GB GPUs, the others on L40S) |
@@ -31,10 +34,13 @@ What every tile shows, and the error of the policy in it. The clips' credits are
 
 ## The gallery's clips
 
-The six clips under the teaser in the [README](../README.md#gallery).
+The nine clips under the teaser in the [README](../README.md#gallery).
 
 | clip | run |
 |---|---|
+| Two G1s, partner dance | [Seven dances](tasks/g1_partner_dance.md#clips), including the two in the teaser. Each shows the run with the lowest global pose error among both algorithms' six runs. |
+| Wuji Hand 2, cube rotation | [The same five targets](tasks/wuji_reorientation.md) from the side and overhead, with the target and current pose. |
+| ALOHA, cube transfer | [The full transfer](tasks/aloha.md) from the teaser at the original playback speed. |
 | G1, LAFAN1 dance | SuperTrack's: the run of the teaser's LAFAN1 tiles |
 | Allegro hand, apple | SuperMimic's: its [configuration with smooth targets](tasks/hand.md#results), training seed 19 ([the choice of the run](../benchmarks/xhand_tracking/results.md#the-readmes-animations)) |
 | Two Wuji hands | SuperTrack's: the run of the teaser's tiles |

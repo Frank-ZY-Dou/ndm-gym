@@ -96,9 +96,12 @@ repository's RigidFormers predicting three of these scenes. Upstream meshes and 
 renders depict the Stanford Bunny (Stanford Computer Graphics Laboratory) for non-commercial illustration only and are not
 covered by the MIT license in LICENSE.
 
-docs/media/teaser.webp puts 6 s of renders from docs/media in twenty-four blocks, each tile cut from one of them. The LAFAN1
+docs/media/teaser.webp puts 6 s of renders from docs/media in twenty-seven blocks, each tile cut from one of them.
+The G1 partner dance block uses two InterHuman dances from docs/media/partner_dance (CC BY-NC-SA 4.0). The Wuji cube
+rotation and ALOHA cube transfer blocks use renders from docs/media/wuji_reorientation and docs/media/aloha respectively,
+under the sources and terms in those paragraphs. The LAFAN1
 tracking block holds docs/media/final renders, under the terms of that paragraph, the H1 tracking and H1 walking blocks
-docs/media/h1 renders, under the terms of that paragraph, the Two G1s block the docs/media/boxing render, under
+docs/media/h1 renders, under the terms of that paragraph, the G1 boxing block the docs/media/boxing render, under
 CC BY-NC-SA 4.0, and the Muscles block the docs/media/musclevae renders, under the terms of that paragraph. The three PMM
 locomotion blocks hold the docs/media/pmm teaser tile renders, under the terms of the docs/media/pmm paragraph below. The
 XHand, Allegro hand, Inspire hand, and XHand and apple blocks hold docs/media/hand renders, under the terms of that
@@ -116,7 +119,7 @@ Manipulation block holds docs/media/robomimic renders, under the sources and ter
 block holds the docs/media/mbrl renders, and the Deformable interaction block holds docs/media/nedo renders, under the sources
 and terms that those paragraphs name; no other part of it is covered by the MIT license in LICENSE.
 
-docs/media/home.webp puts 6 s of the teaser's renders of policies and planners in eighteen blocks, under the sources and terms
+docs/media/home.webp puts 6 s of the teaser's renders of policies and planners in twenty-one blocks, under the sources and terms
 that the paragraph above names, with a tile of the docs/media/multibody grid, a render of this repository's own procedural
 MuJoCo scenes; no other part of it is covered by the MIT license in LICENSE.
 

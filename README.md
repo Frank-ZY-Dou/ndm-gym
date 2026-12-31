@@ -27,32 +27,29 @@ models step a G1 17.0 and 16.1 times faster than [Steel](https://www.skild.ai/bl
 and 40.2 times faster than MuJoCo Warp in Isaac Lab. All results here are in simulation.
 
 <a name="teaser"></a>
-<p align="center"><img src="docs/media/teaser.webp" alt="Humanoids, a muscle-driven character, hands, arms, animals and drones, each controlled by a policy or a planner that uses a learned world model" width="100%"/></p>
+<p align="center"><img src="docs/media/teaser.webp" alt="Two G1s dance hand in hand, a Wuji Hand 2 turns a cube and two ALOHA arms pass a cube. The grid also shows locomotion, manipulation, flight, contact and planning." width="100%"/></p>
 
-<p align="center"><i>Policies are trained inside a learned world model and run in the physics simulator (57 tiles).<br>In the other tiles, a controller runs in its learned model (3), planners search on a learned model (6), and learned dynamics run without a policy (5).</i></p>
+<p align="center"><i>Policies are trained inside a learned world model and run in the physics simulator (61 tiles).<br>In the other tiles, a controller runs in its learned model (3), planners search on a learned model (6), and learned dynamics run without a policy (5).</i></p>
 
 <p align="center"><sub><a href="docs/teaser.md">The run and the error behind every tile</a></sub></p>
 
 <details>
 <summary><sub>Credits and licenses of the renders</sub></summary>
 
-<p align="center"><sub>Renders of LAFAN1 (© 2018 Ubisoft Entertainment; CC BY-NC-ND 4.0), MuscleVAE, InterHuman (CC BY-NC-SA 4.0), SPIDER's hand retargets of HRDexDB, OakInk and DexYCB and of GigaHands (CC BY-NC 4.0), HDMI and RoboKit (with an OMOMO clip), and of PMM's networks, trained on LAFAN1-resolved (LAFAN1 re-solved onto the Geno character), for non-commercial illustration only; of SPIDER's retarget of OakInk2 (CC BY-SA 4.0); and of Race Against the Machine's flights (CC BY 4.0), DAPG's door, pen, hammer and relocate demonstrations in Gymnasium-Robotics' scenes and Eden's <i>Ode to Joy</i> on RoboPianist's keyboard (Apache-2.0) with Wuji Technology's hands (MIT), of robomimic's demonstrations (MIT) in robosuite 1.5.0's scenes (MIT), of mbrl-lib's cart-pole and pusher (MIT), of MIMIC-MJX's clips (MIT) with vnl-playground's stick insect (BSD-3-Clause), and of NeDO's Newton and standalone scenes (Apache-2.0; two-layers uses D-LAYERS assets for non-commercial illustration only); not covered by this repository's MIT license (<a href="NOTICE">see NOTICE</a>).</sub></p>
+<p align="center"><sub>Renders of LAFAN1 (© 2018 Ubisoft Entertainment; CC BY-NC-ND 4.0), MuscleVAE, InterHuman boxing and partner dance (CC BY-NC-SA 4.0), SPIDER's hand retargets of HRDexDB, OakInk and DexYCB and of GigaHands (CC BY-NC 4.0), HDMI and RoboKit (with an OMOMO clip), and of PMM's networks, trained on LAFAN1-resolved (LAFAN1 re-solved onto the Geno character), for non-commercial illustration only; of SPIDER's retarget of OakInk2 (CC BY-SA 4.0); and of Race Against the Machine's flights (CC BY 4.0), DAPG's door, pen, hammer and relocate demonstrations in Gymnasium-Robotics' scenes and Eden's <i>Ode to Joy</i> on RoboPianist's keyboard (Apache-2.0) with Wuji Technology's hands (MIT), of Wuji-MJLab's hand and cube (Apache-2.0), of ACT's ALOHA demonstrations and scenes (MIT) with Trossen Robotics' arm meshes (BSD-3-Clause), of robomimic's demonstrations (MIT) in robosuite 1.5.0's scenes (MIT), of mbrl-lib's cart-pole and pusher (MIT), of MIMIC-MJX's clips (MIT) with vnl-playground's stick insect (BSD-3-Clause), and of NeDO's Newton and standalone scenes (Apache-2.0; two-layers uses D-LAYERS assets for non-commercial illustration only); not covered by this repository's MIT license (<a href="NOTICE">see NOTICE</a>).</sub></p>
 
 </details>
 
 <a name="gallery"></a>
-<table>
-<tr>
-<td align="center" width="33%"><a href="docs/tasks/lafan1.md"><img src="docs/media/final/dance1_subject2.webp" width="100%" alt="A G1 tracking LAFAN1's dance1_subject2"></a><br><sub><b>G1</b> · LAFAN1 dance</sub></td>
+<table><tr><td align="center" width="33%"><a href="docs/tasks/g1_partner_dance.md"><img src="docs/media/partner_dance/grid.webp" width="100%" alt="Two G1s turn hand in hand in seven dances"></a><br><sub><b>Two G1s</b> · partner dance</sub></td>
+<td align="center" width="33%"><a href="docs/tasks/wuji_reorientation.md"><img src="docs/media/wuji_reorientation/reorientation.webp" width="100%" alt="A Wuji Hand 2 rotates a cube to five targets"></a><br><sub><b>Wuji Hand 2</b> · cube rotation</sub></td>
+<td align="center" width="33%"><a href="docs/tasks/aloha.md"><img src="docs/media/aloha/transfer_cube_st.webp" width="100%" alt="One ALOHA arm hands a cube to the other"></a><br><sub><b>ALOHA</b> · cube transfer</sub></td></tr>
+<tr><td align="center" width="33%"><a href="docs/tasks/lafan1.md"><img src="docs/media/final/dance1_subject2.webp" width="100%" alt="A G1 tracking LAFAN1's dance1_subject2"></a><br><sub><b>G1</b> · LAFAN1 dance</sub></td>
 <td align="center" width="33%"><a href="docs/tasks/hand.md"><img src="docs/media/hand/allegro_supermimic_apple.webp" width="100%" alt="An Allegro hand tracking an apple's motion"></a><br><sub><b>Allegro hand</b> · apple</sub></td>
-<td align="center" width="33%"><a href="docs/tasks/wuji_piano.md"><img src="docs/media/wuji_piano/ode.webp" width="100%" alt="Two Wuji hands playing Ode to Joy on a simulated keyboard"></a><br><sub><b>Two Wuji hands</b> · <i>Ode to Joy</i></sub></td>
-</tr>
-<tr>
-<td align="center" width="33%"><a href="docs/tasks/animals.md"><img src="docs/media/animals/stick_supermimic.webp" width="100%" alt="A stick insect tracking its recorded kinematics"></a><br><sub><b>Stick insect</b> · recorded kinematics</sub></td>
+<td align="center" width="33%"><a href="docs/tasks/wuji_piano.md"><img src="docs/media/wuji_piano/ode.webp" width="100%" alt="Two Wuji hands playing Ode to Joy on a simulated keyboard"></a><br><sub><b>Two Wuji hands</b> · <i>Ode to Joy</i></sub></td></tr>
+<tr><td align="center" width="33%"><a href="docs/tasks/animals.md"><img src="docs/media/animals/stick_supermimic.webp" width="100%" alt="A stick insect tracking its recorded kinematics"></a><br><sub><b>Stick insect</b> · recorded kinematics</sub></td>
 <td align="center" width="33%"><a href="docs/nedo.md"><img src="docs/media/nedo/grasp_soft_nedo.webp" width="100%" alt="NeDO on Newton's grasp_soft"></a><br><sub><b>Soft body</b> · NeDO's grasp</sub></td>
-<td align="center" width="33%"><a href="docs/tasks/robokit.md"><img src="docs/media/robokit/g1_carry.webp" width="100%" alt="A G1 carrying a box, planned on the world model"></a><br><sub><b>Planning</b> · G1 box carrying on a world model</sub></td>
-</tr>
-</table>
+<td align="center" width="33%"><a href="docs/tasks/robokit.md"><img src="docs/media/robokit/g1_carry.webp" width="100%" alt="A G1 carrying a box, planned on the world model"></a><br><sub><b>Planning</b> · G1 box carrying on a world model</sub></td></tr></table>
 
 <p align="center"><sub>Click a clip for its results. Credits and licenses as under the teaser.</sub></p>
 
@@ -71,7 +68,7 @@ RWM. A step is one control step, covering several physics steps. For RoboKit and
 | [G1 on LAFAN1 motions](benchmarks/steel/results.md)<br><sub>Steel</sub> | 17.0× | 16.1× | 3.7×† |
 | [G1, another scene](benchmarks/ndm_speed/results.md#nablaengine-beside-the-three-world-models-on-the-g1)<br><sub>Nabla&#8203;Engine</sub> | 11.2× | 11.2× | 2.51×&#8203;† |
 | <sub>gradient of a 32-step rollout, Nabla&#8203;Engine</sub> | 9.09× | 9.11× | <sub>not applic&shy;able</sub> |
-| [Two G1s](benchmarks/ndm_speed/results.md#both-algorithms-beside-the-simulator)&nbsp;†<br><sub>MuJoCo Warp in Isaac Lab</sub> | 74.5× | 71.8× | 21.3× |
+| [G1 boxing](benchmarks/ndm_speed/results.md#both-algorithms-beside-the-simulator) †<br><sub>MuJoCo Warp in Isaac Lab</sub> | 74.5× | 71.8× | 21.3× |
 | [G1 with an object, HDMI's scenes](benchmarks/ndm_speed/results.md#both-algorithms-beside-the-simulator) †<br><sub>MuJoCo Warp in Isaac Lab</sub> | 29.1× | 29.6× | 16.6× |
 | [Adroit hand, a door](benchmarks/adroit_door/results_a100.md#the-world-model-as-the-simulator)<br><sub>MuJoCo Warp</sub> | 69.7× | 64.3× | 13.2×&#8203;† |
 | [Two Pandas, Trans&shy;port](benchmarks/robomimic_manipulation_tracking/results.md#the-world-model-as-the-simulator) †<br><sub>MuJoCo Warp</sub> | 765× | 757× | 235× |
@@ -81,8 +78,7 @@ RWM. A step is one control step, covering several physics steps. For RoboKit and
 | [RoboKit](benchmarks/robokit_ndm/results.md), plan&shy;ning three tasks&nbsp;†<br><sub>the same planner on MuJoCo Warp</sub> | 1.8 to 3.0× | 1.8 to 3.0× | <sub>to come</sub> |
 | [mbrl-lib](benchmarks/mbrl_lib/results.md), plan&shy;ning two tasks&nbsp;†<br><sub>the same planner on MuJoCo Warp</sub> | 9.9 and 20.8× | 10.5 and 20.9× | <sub>to come</sub> |
 
-† Speed not yet optimized. Each step runs 4,096 parallel worlds on one A100 40GB. The Adroit door runs 16,384. mbrl-lib ran on an
-A100 80GB.
+† Speed not yet optimized. One A100 40GB runs 4,096 worlds per step (Adroit door, 16,384). mbrl-lib ran on an A100 80GB.
 
 - **G1:** Steel is the fastest simulator we measured on these motions. NablaEngine, a differentiable simulator, was timed on its own G1
   scene, not on LAFAN1's motions: those two rows compare speed, not motion. They are over its version 1.1.0, the fastest of the three forms
@@ -103,9 +99,21 @@ A100 80GB.
 - **RWM on NablaEngine's scene, two G1s, HDMI's scenes and the Transfer Cube:** random weights at the tasks' sizes. On NablaEngine's scene,
   for two G1s and in two of HDMI's scenes its network predicts no horizontal position or heading; with the pose moved too, the factors are
   1.44, 11.7 and 7.8. [Details](docs/speed.md#rwm-on-two-g1s-hdmis-scenes-and-the-transfer-cube).
-- **Two G1s and HDMI's scenes:** the table gives the MLP, for HDMI's the median of three scenes. With the
+- **G1 boxing and HDMI's scenes:** the table gives the MLP, for HDMI's the median of three scenes. With the
   [Transformer](#-transformer-or-mlp), a step is 16.5 times faster than the simulator's for two G1s and 6.3 times for HDMI's scenes, the
   same for both algorithms.
+
+### Time per training iteration
+
+| [G1 partner dance](docs/tasks/g1_partner_dance.md) | Super&#8203;Track | Super&#8203;Mimic |
+|---|---:|---:|
+| Neither | 146.7 ± 0.6 ms | 129.9 ± 0.2 ms |
+| Shared state | 136.5 ± 0.4 ms | 125.9 ± 0.4 ms |
+| Grip | 152.1 ± 1.3 ms | 135.7 ± 0.6 ms |
+| Shared state and grip | 142.2 ± 0.9 ms | 131.9 ± 0.5 ms |
+
+MLP on one A100 80GB SXM4. Mean ± sample SD of six runs, [two dances](benchmarks/g1_partner_dance/results.md#time) and seeds 6–8.
+The [Wuji cube task](docs/tasks/wuji_reorientation.md) reports errors and interactions. The Wuji timing is for piano.
 
 [Every measurement, the piano, and the gradients against MuJoCo Warp and MJX](docs/speed.md#speedup-tables)
 
@@ -148,9 +156,9 @@ both algorithms were timed to one. HDMI's tasks show their success instead, the 
 
 | <sub>task and measure</sub> | <sub>SuperTrack</sub> | <sub>SuperMimic</sub> |
 |---|---:|---:|
-| [Two G1s, a two-person clip](docs/tasks/two_g1s.md)<br><sub>pose error, mm&nbsp;↓</sub> | **14.1**<br><sub>± 0.2</sub> | 16.0<br><sub>± 0.7</sub> |
+| [G1 boxing, one clip](docs/tasks/two_g1s.md)<br><sub>pose error, mm&nbsp;↓</sub> | **14.1**<br><sub>± 0.2</sub> | 16.0<br><sub>± 0.7</sub> |
 | <sub>minutes to return 0.88&nbsp;↓</sub> | 3.48<br><sub>± 0.49</sub> | **2.70**<br><sub>± 0.27</sub> |
-| [Two G1s holding hands](docs/tasks/g1_partner_dance.md)<br><sub>pose error, world frame, mm&nbsp;↓</sub> | 133.4<br><sub>± 13.6 †</sub> | 156.5<br><sub>± 12.7 †</sub> |
+| [G1 partner dance, seven clips](docs/tasks/g1_partner_dance.md)<br><sub>pose error, world frame, mm&nbsp;↓</sub> | 133.4<br><sub>± 13.6 †</sub> | 156.5<br><sub>± 12.7 †</sub> |
 | <sub>hold share, %&nbsp;↑</sub> | 86.6<br><sub>± 5.5 †</sub> | 93.4<br><sub>± 1.1 †</sub> |
 | [G1 with an object, HDMI's tasks](docs/tasks/hoi.md)<br><sub>keypoint error over 13 tasks, mm&nbsp;↓</sub> | 26.8 to 87.0 | 67.5 to 152.1 |
 | <sub>success on twelve of them&nbsp;↑</sub> | 0.9984 | 0.9977 |
@@ -225,7 +233,7 @@ Each group name opens its results side by side. Each task name opens its page: d
 
 | | tasks |
 |---|---|
-| **[Humanoids](docs/leaderboard.md#humanoids)** | <a name="lafan1-motion-tracking"></a><a name="training-speed"></a><a name="ndms-beside-steel-the-g1"></a><a name="blinkmimics-options"></a>[LAFAN1 on a G1](docs/tasks/lafan1.md) · <a name="humanoid-motion-tracking-on-mujoco-warp-h1"></a>[LAFAN1 on an H1](docs/tasks/humanoid.md) · <a name="two-g1s-one-two-person-clip"></a>[two G1s](docs/tasks/two_g1s.md) · [two G1s holding hands](docs/tasks/g1_partner_dance.md)<br><a name="human-object-interaction-hdmis-tasks"></a><a name="ndms-as-simulators-hdmis-scenes"></a>[human-object interaction](docs/tasks/hoi.md)<br><sub>Isaac Lab 3 with MuJoCo Warp, Steel, MuJoCo Warp</sub> |
+| **[Humanoids](docs/leaderboard.md#humanoids)** | <a name="lafan1-motion-tracking"></a><a name="training-speed"></a><a name="ndms-beside-steel-the-g1"></a><a name="blinkmimics-options"></a>[LAFAN1 on a G1](docs/tasks/lafan1.md) · <a name="humanoid-motion-tracking-on-mujoco-warp-h1"></a>[LAFAN1 on an H1](docs/tasks/humanoid.md) · <a name="two-g1s-one-two-person-clip"></a>[G1 boxing](docs/tasks/two_g1s.md) · [two G1s holding hands](docs/tasks/g1_partner_dance.md)<br><a name="human-object-interaction-hdmis-tasks"></a><a name="ndms-as-simulators-hdmis-scenes"></a>[human-object interaction](docs/tasks/hoi.md)<br><sub>Isaac Lab 3 with MuJoCo Warp, Steel, MuJoCo Warp</sub> |
 | **[Muscles](docs/leaderboard.md#muscles)** | <a name="muscle-actuated-character"></a>[a character with 284 muscles](docs/tasks/muscles.md)<br><sub>Newton with MuJoCo Warp</sub> |
 | **[Hands](docs/leaderboard.md#hands)** | <a name="hand-object-tracking"></a>[hand and object](docs/tasks/hand.md) · <a name="adroit-door-tracking"></a>[Adroit Door](docs/tasks/adroit_door.md) · <a name="adroit-pen-hammer-and-relocate-tracking"></a>[Pen, Hammer, Relocate](docs/tasks/adroit_suite.md) · [cube rotation](docs/tasks/wuji_reorientation.md) · <a name="wuji-hand-piano-playing"></a>[piano](docs/tasks/wuji_piano.md)<br><sub>MuJoCo Warp, MuJoCo</sub> |
 | **[Arms](docs/leaderboard.md#arms)** | <a name="manipulation-demonstration-tracking"></a>[robomimic's Lift, Square, Transport](docs/tasks/robomimic.md) · <a name="bimanual-demonstration-tracking"></a>[ALOHA's Transfer Cube and Insertion](docs/tasks/aloha.md)<br><sub>MuJoCo Warp</sub> |

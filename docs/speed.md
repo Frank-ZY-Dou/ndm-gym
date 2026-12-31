@@ -16,7 +16,7 @@ planning, with each number to be read against the hardware and timing scope stat
 | <sub>task, compared with</sub> | <sub>SuperTrack, ×</sub> | <sub>SuperMimic, ×</sub> | <sub>RWM, ×</sub> |
 |---|---:|---:|---:|
 | [G1, LAFAN1 windows](../benchmarks/steel/results.md)<br><sub>Steel</sub> | 17.0 | 16.1 | 3.67&nbsp;† |
-| [Two G1s](../benchmarks/ndm_speed/results.md#both-algorithms-beside-the-simulator)&nbsp;†<br><sub>MuJoCo Warp in Isaac Lab</sub> | 74.5 | 71.8 | 21.3 |
+| [G1 boxing](../benchmarks/ndm_speed/results.md#both-algorithms-beside-the-simulator)&nbsp;†<br><sub>MuJoCo Warp in Isaac Lab</sub> | 74.5 | 71.8 | 21.3 |
 | [HDMI's scenes](../benchmarks/ndm_speed/results.md#both-algorithms-beside-the-simulator)&nbsp;†<br><sub>MuJoCo Warp in Isaac Lab</sub> | 29.1 | 29.6 | 16.6 |
 | [Adroit door](../benchmarks/adroit_door/results_a100.md#the-world-model-as-the-simulator)<br><sub>MuJoCo Warp</sub> | 69.7 | 64.3 | 13.2&nbsp;† |
 | [Robomimic's Transport](../benchmarks/robomimic_manipulation_tracking/results.md#the-world-model-as-the-simulator) †<br><sub>MuJoCo Warp</sub> | 765 | 757 | 235 |
@@ -29,7 +29,7 @@ planning, with each number to be read against the hardware and timing scope stat
 - **Models:** SuperTrack uses an acceleration model, SuperMimic an increment model, and RWM a recurrent network. On the G1,
   SuperMimic's is semi-implicit.
 - **Steel** runs at its fastest setting that passes the accuracy criteria. Its row is [one run](#rwms-step) on one machine.
-- **Two G1s:** the MLP world models, 4,096 pairs.
+- **G1 boxing:** the MLP world models on InterHuman clip 1566, 4,096 pairs.
 - **HDMI's scenes:** the MLP world models, the median of three scenes. They range from 24.4 to 29.5 (SuperTrack) and from
   24.3 to 30.0 (SuperMimic).
 - **Adroit door, Transport and Transfer Cube:** the simulator starts from states of each method's own policy. Its two
@@ -160,6 +160,24 @@ RWM's step at the sizes of these tasks: 4,096 parallel worlds on one A100 40GB S
   RWM, SuperTrack's model on `open_door-feet` took 6.5 % more, the other simulators and models took from 0.4 % less to
   3.5 % more. RWM's times are medians of three processes. The multiples are of the unrounded times. [Every
   time](../benchmarks/ndm_speed/results.md#rwms-world-model-on-two-g1s-hdmis-scenes-and-the-transfer-cube).
+
+## Time per training iteration
+
+| [G1 partner dance](tasks/g1_partner_dance.md) | SuperTrack | SuperMimic |
+|---|---:|---:|
+| Neither | 146.7 ± 0.6 ms | 129.9 ± 0.2 ms |
+| Shared state | 136.5 ± 0.4 ms | 125.9 ± 0.4 ms |
+| Grip | 152.1 ± 1.3 ms | 135.7 ± 0.6 ms |
+| Shared state and grip | 142.2 ± 0.9 ms | 131.9 ± 0.5 ms |
+
+Each cell gives the mean ± sample SD of six runs on one A100 80GB SXM4. We timed the MLP on
+[clips 1995 and 2255](../benchmarks/g1_partner_dance/results.md#time) with seeds 6–8.
+Each run contributes its median time per iteration over 50-iteration intervals after iteration 1,000.
+
+The shared state lets the world model read both robots together. The grip keeps their hands together during a hold.
+The boxing rows above measure a single model step. They do not time the dance.
+
+The [Wuji cube task](tasks/wuji_reorientation.md) reports orientation error and interactions. Only the piano has a timed step.
 
 ## Gradients
 

@@ -58,9 +58,11 @@ The pages' grids, from the repository's root:
       --clip truth.webp --clip rf.webp --clip mlp.webp --clip cem_mujoco.webp --clip cem_rf.webp --clip cem_mlp.webp
       (640 x 480 renders at 25 fps, half speed, in tools/render_mbrl.py's look: the first 32-frame window of the first test episode at
       32 dominoes, played three times, and the first planning episode at 10 blocks, each model at the seed with its median 32-frame error)
-The teaser: 6 s of the README's own animations in docs/media, twenty-four blocks in eight rows of 256 x 192 cells, each tile a box
-that leaves the render's labels and mark out (one mark drawn, --mark); PMM's locomotion a row of three blocks of one 692 x 388
-tile, as tall as two cells, each a render at twice the scale (benchmarks/pmm_locomotion/render.py's teaser tiles: 0.2-6.2 s,
+The teaser uses 6 s of the animations in docs/media. The twenty-seven blocks form nine rows, laid out on 256 x 192 cells
+and scaled to a width of 1920 before the clips are decoded. Each tile uses a box
+that leaves the render's mark out (one mark drawn, --mark). The first row shows two partner dances, Wuji's overhead
+camera with the goal counter at 1.25 times the source speed, and the ALOHA transfer at 1.425 times the source speed.
+The three PMM blocks in the second row each hold one 692 x 388 tile as tall as two cells, rendered at twice the scale (benchmarks/pmm_locomotion/render.py's teaser tiles: 0.2-6.2 s,
 6.2-12.2 s and 13.4-19.4 s of one run of its held-key route, the held keys in a corner, no mark); multi-body contact a block
 of one 244 x 388 tile, a render at twice the scale (docs/media/multibody/teaser_dominoes.webp: the RigidFormer trained on 8
 dominoes predicting a chain of 32, open loop, the grid's middle top clip at 488 x 776, no mark). Per hand and object,
@@ -74,31 +76,37 @@ a row of four 2 x 2 NeDO deformable-interaction scenes, and a last row of the H1
 lemniscate (boxes of the quadrotor grid's SuperTrack tiles) and the block pushing planned on the RigidFormer (a box of the
 multi-body grid):
   M=docs/media H=docs/media/hand
-  python tools/make_grid.py $M/teaser.webp --light --mark --columns 4 --row_blocks 4 3 2 3 5 2 1 4 \\
-      --tile 256 192 --seconds 6 --quality 26 --max_mb 15.5 \\
+  python tools/make_grid.py $M/teaser.webp --light --mark --columns 4 --row_blocks 3 3 4 2 3 5 2 1 4 \\
+      --tile 256 192 --seconds 6 --quality 26 --max_mb 15.5 --output_width 1920 \\
+      --block "G1 partner dance" 2 1 420 388 --clip $M/partner_dance/grid.webp 0 202 292 239 221 \\
+      --clip $M/partner_dance/grid.webp 0 526 292 239 221 \\
+      --block "Wuji cube rotation" 1 1 492 388 --speed 1.25 --clip $M/wuji_reorientation/reorientation.webp 0 561 0 558 440 \\
+      --block "ALOHA cube transfer" 1 1 744 388 --speed 1.425 --clip $M/aloha/transfer_cube_st.webp 0 40 36 560 292 \\
+      --speed 1 \\
+      --block "PMM locomotion · start and sprint" 1 1 692 388 --clip $M/pmm/teaser_start.webp 0 0 0 1384 776 \\
+      --block "PMM locomotion · cuts and reversal" 1 1 692 388 --clip $M/pmm/teaser_cuts.webp 0 0 0 1384 776 \\
+      --block "PMM locomotion · sprint and stop" 1 1 692 388 --clip $M/pmm/teaser_stop.webp 0 0 0 1384 776 \\
       --block "LAFAN1 tracking" 3 2 --clip $M/final/dance1_subject2.webp 2.33 40 0 281 211 \\
       --clip $M/final/fight1_subject2.webp 3.42 93 13 245 184 --clip $M/final/jumps1_subject1.webp 2 70 20 248 186 \\
       --clip $M/final/fallAndGetUp2_subject2.webp 1.17 55 34 267 200 --clip $M/final/sprint1_subject2.webp 1.5 61 26 260 195 \\
       --clip $M/final/fightAndSports1_subject1.webp 0.5 110 12 271 203 \\
       --block "H1 tracking" 1 2 --clip $M/h1/run_st.webp 0 130 30 373 280 --clip $M/h1/dance_sm.webp 0 112 30 373 280 \\
-      --block "Two G1s" 2 2 --clip $M/boxing/selections_1566.webp 2 2 56 645 484 2 2 \\
+      --block "G1 boxing" 2 2 --clip $M/boxing/selections_1566.webp 2 2 56 645 484 2 2 \\
       --block Muscles 2 2 --clip $M/musclevae/policies/walk.webp 0.5 0 44 800 298 1 2 \\
       --clip $M/musclevae/policies/run.webp 0.5 0 44 800 298 1 2 \\
-      --block "PMM locomotion · start and sprint" 1 1 692 388 --clip $M/pmm/teaser_start.webp 0 0 0 1384 776 \\
-      --block "PMM locomotion · cuts and reversal" 1 1 692 388 --clip $M/pmm/teaser_cuts.webp 0 0 0 1384 776 \\
-      --block "PMM locomotion · sprint and stop" 1 1 692 388 --clip $M/pmm/teaser_stop.webp 0 0 0 1384 776 \\
       --block "Human-object interaction" 6 2 --speed 1.5 --clip $M/hoi/policies/move_suitcase.webp 0 66 8 268 201 \\
-      --clip $M/hoi/policies/carry_box_over_shoulder.webp 0 36 21 268 201 \\
-      --clip $M/hoi/policies/carry_and_place_bread_box.webp 0 30 22 268 201 --clip $M/hoi/policies/move_foam.webp 0 66 8 268 201 \\
-      --clip $M/hoi/policies/move_stool-climb.webp 0 66 8 268 201 --clip $M/hoi/policies/push_box.webp 0 39 0 296 222 \\
-      --clip $M/hoi/policies/push_door-hand.webp 0 30 17 268 201 --clip $M/hoi/policies/open_door-feet.webp 0 62 17 268 201 \\
-      --clip $M/hoi/policies/open_foldchair-sit.webp 0 36 17 268 201 --clip $M/hoi/policies/roll_ball-hand.webp 0 66 8 268 201 \\
-      --clip $M/hoi/policies/topple_wood_board_and_cross.webp 0 32 20 268 201 --clip $M/hoi/policies/truman.webp 0 44 0 268 201 \\
+      --clip $M/hoi/policies/carry_box_over_shoulder.webp 0 36 21 268 201 --clip $M/hoi/policies/carry_and_place_bread_box.webp 0 30 22 268 201 \\
+      --clip $M/hoi/policies/move_foam.webp 0 66 8 268 201 --clip $M/hoi/policies/move_stool-climb.webp 0 66 8 268 201 \\
+      --clip $M/hoi/policies/push_box.webp 0 39 0 296 222 --clip $M/hoi/policies/push_door-hand.webp 0 30 17 268 201 \\
+      --clip $M/hoi/policies/open_door-feet.webp 0 62 17 268 201 --clip $M/hoi/policies/open_foldchair-sit.webp 0 36 17 268 201 \\
+      --clip $M/hoi/policies/roll_ball-hand.webp 0 66 8 268 201 --clip $M/hoi/policies/topple_wood_board_and_cross.webp 0 32 20 268 201 \\
+      --clip $M/hoi/policies/truman.webp 0 44 0 268 201 \\
       --block "RoboKit planning" 2 2 --speed 1 --clip $M/robokit/g1_carry.webp 0.2 375 100 343 520 2 1 \\
       --clip $M/robokit/g1_climb.webp 1 150 0 700 525 --clip $M/robokit/go2_jump.webp 1 150 80 640 480 \\
-      --block XHand 3 2 --clip $H/xhand_supertrack_oakink_a01002.webp 0 150 20 560 420 --clip $H/xhand_supertrack_can.webp 0 190 90 480 360 \\
-      --clip $H/xhand_supertrack_mustard_bottle.webp 0 195 85 480 360 --clip $H/xhand_supertrack_mug.webp 0 185 85 480 360 \\
-      --speed 2 --clip $H/xhand_supertrack_pour_tube.webp 0 150 100 533 400 --speed 2.5 --clip $H/xhand_supertrack_tea.webp 0 120 28 653 490 \\
+      --block XHand 3 2 --clip $H/xhand_supertrack_oakink_a01002.webp 0 150 20 560 420 \\
+      --clip $H/xhand_supertrack_can.webp 0 190 90 480 360 --clip $H/xhand_supertrack_mustard_bottle.webp 0 195 85 480 360 \\
+      --clip $H/xhand_supertrack_mug.webp 0 185 85 480 360 --speed 2 --clip $H/xhand_supertrack_pour_tube.webp 0 150 100 533 400 \\
+      --speed 2.5 --clip $H/xhand_supertrack_tea.webp 0 120 28 653 490 \\
       --block "Allegro hand" 3 2 --speed 1 --clip $H/allegro_supertrack_apple.webp 0 146 7 564 423 \\
       --clip $H/allegro_supertrack_oakink_a01002.webp 0 97 0 560 420 --clip $H/allegro_supertrack_can.webp 0 140 10 600 450 \\
       --clip $H/allegro_supertrack_mustard_bottle.webp 0 150 0 600 450 --clip $H/allegro_supermimic_mug.webp 0 130 0 600 450 \\
@@ -112,10 +120,11 @@ multi-body grid):
       --block "Wuji piano" 2 2 --speed 1 --clip $M/wuji_piano/ode.webp 1 60 55 540 201 1 2 \\
       --clip $M/wuji_piano/ode.webp 5.5 60 55 540 201 1 2 \\
       --block "Multi-body contact" 1 1 244 388 --clip $M/multibody/teaser_dominoes.webp 0 0 0 488 776 \\
-      --block Manipulation 2 2 --clip $M/robomimic/lift_st.webp 0 140 14 372 279 \\
-      --speed 1.5 --clip $M/robomimic/square_st.webp 0 140 14 372 279 --speed 1 --clip $M/robomimic/transport_st.webp 3 0 68 640 238 1 2 \\
+      --block Manipulation 2 2 --speed 1 --clip $M/robomimic/lift_st.webp 0 140 14 372 279 \\
+      --speed 1.5 --clip $M/robomimic/square_st.webp 0 140 14 372 279 --speed 1 \\
+      --clip $M/robomimic/transport_st.webp 3 0 68 640 238 1 2 \\
       --block "mbrl-lib planning" 1 2 --clip $M/mbrl/grid.webp 0 0 24 371 278 --clip $M/mbrl/grid.webp 0 410 24 371 278 \\
-      --block "Racing quadrotor" 5 2 --clip $M/quadrotor/race_track.webp 0 140 40 640 480 2 2 \\
+      --block "Racing quadrotor" 5 2 --speed 1 --clip $M/quadrotor/race_track.webp 0 140 40 640 480 2 2 \\
       --clip $M/quadrotor/lemniscate.webp 0 140 40 640 480 2 2 --clip $M/quadrotor/ellipse.webp 0 140 40 640 480 \\
       --clip $M/quadrotor/grid.webp 0 773 392 240 180 \\
       --block "Stick insect tracking" 3 2 --clip $M/animals/stick_st.webp 0 8 40 592 296 2 3 \\
@@ -124,17 +133,64 @@ multi-body grid):
       --clip $M/nedo/two_layers_nedo.webp 0 44 5 592 445 2 2 \\
       --block "H1 walking" 2 2 --clip $M/h1/walk_sm.webp 0 130 20 404 304 2 2 \\
       --block "XHand and apple" 3 2 --clip $H/xhand_supermimic_apple.webp 0 60 95 800 400 2 3 \\
-      --block "Piloted flights" 1 2 --clip $M/quadrotor/grid.webp 0 125 392 240 180 --clip $M/quadrotor/grid.webp 0 449 392 240 180 \\
+      --block "Piloted flights" 1 2 --clip $M/quadrotor/grid.webp 0 125 392 240 180 \\
+      --clip $M/quadrotor/grid.webp 0 449 392 240 180 \\
       --block "Block pushing, planned" 2 2 --speed 1 --clip $M/multibody/grid.webp 0 340 292 292 219 2 2
-The home page's figure: the teaser's policies and planners only, eighteen blocks in six rows, policies first and planners last.
-It is the teaser's command for $M/home.webp with --row_blocks 4 3 2 3 2 4: the first two rows stay, and then come the teaser's
-blocks Human-object interaction, Manipulation, XHand, Allegro hand, Inspire hand, Racing quadrotor, Stick insect tracking,
-Adroit hand and Wuji piano, each clip at its speed there, and two blocks of planners, RoboKit's two G1 clips and then its Go2,
-mbrl-lib's two and the block pushing planned on the RigidFormer (a box of the multi-body grid):
+The documentation home page keeps the first three rows and closes with the two planning blocks.
+It has twenty-one blocks in seven rows. Use the same M and H as above.
+  python tools/make_grid.py $M/home.webp --light --mark --columns 4 --row_blocks 3 3 4 2 3 2 4 \\
+      --tile 256 192 --seconds 6 --quality 26 --max_mb 15.5 \\
+      --block "G1 partner dance" 2 1 420 388 --clip $M/partner_dance/grid.webp 0 202 292 239 221 \\
+      --clip $M/partner_dance/grid.webp 0 526 292 239 221 \\
+      --block "Wuji cube rotation" 1 1 492 388 --speed 1.25 --clip $M/wuji_reorientation/reorientation.webp 0 561 0 558 440 \\
+      --block "ALOHA cube transfer" 1 1 744 388 --speed 1.425 --clip $M/aloha/transfer_cube_st.webp 0 40 36 560 292 \\
+      --speed 1 \\
+      --block "PMM locomotion · start and sprint" 1 1 692 388 --clip $M/pmm/teaser_start.webp 0 0 0 1384 776 \\
+      --block "PMM locomotion · cuts and reversal" 1 1 692 388 --clip $M/pmm/teaser_cuts.webp 0 0 0 1384 776 \\
+      --block "PMM locomotion · sprint and stop" 1 1 692 388 --clip $M/pmm/teaser_stop.webp 0 0 0 1384 776 \\
+      --block "LAFAN1 tracking" 3 2 --clip $M/final/dance1_subject2.webp 2.33 40 0 281 211 \\
+      --clip $M/final/fight1_subject2.webp 3.42 93 13 245 184 --clip $M/final/jumps1_subject1.webp 2 70 20 248 186 \\
+      --clip $M/final/fallAndGetUp2_subject2.webp 1.17 55 34 267 200 --clip $M/final/sprint1_subject2.webp 1.5 61 26 260 195 \\
+      --clip $M/final/fightAndSports1_subject1.webp 0.5 110 12 271 203 \\
+      --block "H1 tracking" 1 2 --clip $M/h1/run_st.webp 0 130 30 373 280 --clip $M/h1/dance_sm.webp 0 112 30 373 280 \\
+      --block "G1 boxing" 2 2 --clip $M/boxing/selections_1566.webp 2 2 56 645 484 2 2 \\
+      --block Muscles 2 2 --clip $M/musclevae/policies/walk.webp 0.5 0 44 800 298 1 2 \\
+      --clip $M/musclevae/policies/run.webp 0.5 0 44 800 298 1 2 \\
+      --block "Human-object interaction" 6 2 --speed 1.5 --clip $M/hoi/policies/move_suitcase.webp 0 66 8 268 201 \\
+      --clip $M/hoi/policies/carry_box_over_shoulder.webp 0 36 21 268 201 --clip $M/hoi/policies/carry_and_place_bread_box.webp 0 30 22 268 201 \\
+      --clip $M/hoi/policies/move_foam.webp 0 66 8 268 201 --clip $M/hoi/policies/move_stool-climb.webp 0 66 8 268 201 \\
+      --clip $M/hoi/policies/push_box.webp 0 39 0 296 222 --clip $M/hoi/policies/push_door-hand.webp 0 30 17 268 201 \\
+      --clip $M/hoi/policies/open_door-feet.webp 0 62 17 268 201 --clip $M/hoi/policies/open_foldchair-sit.webp 0 36 17 268 201 \\
+      --clip $M/hoi/policies/roll_ball-hand.webp 0 66 8 268 201 --clip $M/hoi/policies/topple_wood_board_and_cross.webp 0 32 20 268 201 \\
+      --clip $M/hoi/policies/truman.webp 0 44 0 268 201 \\
+      --block Manipulation 2 2 --speed 1 --clip $M/robomimic/lift_st.webp 0 140 14 372 279 \\
+      --speed 1.5 --clip $M/robomimic/square_st.webp 0 140 14 372 279 --speed 1 \\
+      --clip $M/robomimic/transport_st.webp 3 0 68 640 238 1 2 \\
+      --block XHand 3 2 --clip $H/xhand_supertrack_oakink_a01002.webp 0 150 20 560 420 \\
+      --clip $H/xhand_supertrack_can.webp 0 190 90 480 360 --clip $H/xhand_supertrack_mustard_bottle.webp 0 195 85 480 360 \\
+      --clip $H/xhand_supertrack_mug.webp 0 185 85 480 360 --speed 2 --clip $H/xhand_supertrack_pour_tube.webp 0 150 100 533 400 \\
+      --speed 2.5 --clip $H/xhand_supertrack_tea.webp 0 120 28 653 490 \\
+      --block "Allegro hand" 3 2 --speed 1 --clip $H/allegro_supertrack_apple.webp 0 146 7 564 423 \\
+      --clip $H/allegro_supertrack_oakink_a01002.webp 0 97 0 560 420 --clip $H/allegro_supertrack_can.webp 0 140 10 600 450 \\
+      --clip $H/allegro_supertrack_mustard_bottle.webp 0 150 0 600 450 --clip $H/allegro_supermimic_mug.webp 0 130 0 600 450 \\
+      --speed 2.5 --clip $H/allegro_supertrack_tea.webp 0 150 80 560 420 \\
+      --block "Inspire hand" 2 2 --speed 1 --clip $H/inspire_supertrack_apple.webp 0 200 90 480 360 \\
+      --clip $H/inspire_supertrack_oakink_a01002.webp 0 130 0 600 450 --clip $H/inspire_supermimic_mustard_bottle.webp 0 180 90 506 380 \\
+      --speed 2.5 --clip $H/inspire_supermimic_tea.webp 0 130 40 640 480 \\
+      --block "Racing quadrotor" 5 2 --speed 1 --clip $M/quadrotor/race_track.webp 0 140 40 640 480 2 2 \\
+      --clip $M/quadrotor/lemniscate.webp 0 140 40 640 480 2 2 --clip $M/quadrotor/ellipse.webp 0 140 40 640 480 \\
+      --clip $M/quadrotor/grid.webp 0 773 392 240 180 \\
+      --block "Stick insect tracking" 3 2 --clip $M/animals/stick_st.webp 0 8 40 592 296 2 3 \\
+      --block "Adroit hand" 2 2 --speed 0.5 --clip $M/adroit_door/policy.webp 0 66 62 516 387 \\
+      --clip $M/adroit_suite/v2/pen.webp 0 60 64 480 360 --clip $M/adroit_suite/v2/hammer.webp 1 20 62 515 386 \\
+      --clip $M/adroit_suite/v2/relocate.webp 0 0 62 516 387 \\
+      --block "Wuji piano" 2 2 --speed 1 --clip $M/wuji_piano/ode.webp 1 60 55 540 201 1 2 \\
+      --clip $M/wuji_piano/ode.webp 5.5 60 55 540 201 1 2 \\
       --block "RoboKit planning" 2 2 --speed 1 --clip $M/robokit/g1_carry.webp 0.2 375 100 343 520 2 1 \\
       --clip $M/robokit/g1_climb.webp 1 245 0 412 624 2 1 \\
-      --block "World-model planning" 2 2 --clip $M/robokit/go2_jump.webp 1 150 80 640 480 --clip $M/mbrl/grid.webp 0 0 24 371 278 \\
-      --clip $M/mbrl/grid.webp 0 410 24 371 278 --clip $M/multibody/grid.webp 0 340 292 292 219
+      --block "World-model planning" 2 2 --clip $M/robokit/go2_jump.webp 1 150 80 640 480 \\
+      --clip $M/mbrl/grid.webp 0 0 24 371 278 --clip $M/mbrl/grid.webp 0 410 24 371 278 \\
+      --clip $M/multibody/grid.webp 0 340 292 292 219
 """
 
 import argparse
@@ -261,6 +317,7 @@ def main():
     p.add_argument("--block_gap", type=int, default=16, help="pixels between blocks")
     p.add_argument("--tile", type=int, nargs=2, default=(320, 180), metavar=("W", "H"), help="a tile's size in pixels")
     p.add_argument("--fps", type=float, default=20.0)
+    p.add_argument("--output_width", type=int, help="fit a light block grid to this width before decoding its tiles")
     p.add_argument("--seconds", type=float, default=None, help="the loop's length before --hold; default: the longest clip from its start")
     p.add_argument("--hold", type=float, default=0.0, help="seconds all tiles hold their last frames before the loop restarts")
     p.add_argument("--col_labels", nargs="+", default=None, help="one per column, above the grid")
@@ -326,6 +383,20 @@ def main():
         places = [(row_x[i // C] + (i % C) * (tw + a.gap), row_y[i // C], tw, th) for i in range(n)]
         top = [(t, (left + j * (tw + a.gap) + tw / 2, band / 2)) for j, t in enumerate(a.col_labels or ())]
         top += [(t, (row_x[i // C] + (i % C) * (tw + a.gap) + tw / 2, row_y[i // C] - band / 2)) for i, t in enumerate(a.names or ())]
+    if a.output_width is not None:
+        if not (blocks and a.light and 0 < a.output_width <= W):
+            p.error("--output_width needs a light block grid and a positive width no larger than the grid")
+        scale = a.output_width / W
+        # Round shared edges once so the gaps stay uniform across the row.
+        places = [(round(x * scale), round(y * scale), round((x + w) * scale) - round(x * scale), round((y + h) * scale) - round(y * scale))
+                  for x, y, w, h in places]  # fmt: skip
+        if any(min(w, h) < 1 for _, _, w, h in places):
+            p.error("--output_width leaves an empty tile")
+        top = [(name, (x * scale, y * scale)) for name, (x, y) in top]
+        W, H, band, s = a.output_width, round(H * scale), round(band * scale), s * scale
+        if round((11 if a.mark else 15) * s) < 1:
+            p.error("--output_width leaves no room for the labels")
+        font = ImageFont.truetype(BOLD, round(15 * s))
     for (path, start, box, _, _), (_, _, pw, ph) in zip(tiles, places):
         w, h = source_size(path)
         if box is not None and (box[0] < 0 or box[1] < 0 or box[0] + box[2] > w or box[1] + box[3] > h):

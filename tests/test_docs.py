@@ -7,8 +7,10 @@ import ast
 import functools
 import glob
 import importlib.util
+import json
 import os
 import re
+import statistics
 import subprocess
 import sys
 
@@ -316,6 +318,28 @@ def test_front_page_numbers_stand_on_the_linked_pages():
     assert checked > 60
 
 
+def test_partner_dance_iteration_times():
+    """Each training run contributes one median. The six runs cover two dances and three seeds."""
+    expected = []
+    for version in ("neither", "state", "grip", "hold"):
+        row = []
+        for algo in ("st", "sm"):
+            ms = []
+            for dance in (1995, 2255):
+                for seed in (6, 7, 8):
+                    run = f"{algo}_{version}_{dance}_s{seed}"
+                    train = json.loads(read(f"benchmarks/g1_partner_dance/a100_runs/results/{run}/train.json"))
+                    assert train["gpu"] == "NVIDIA A100-SXM4-80GB" and not train["diverged"]
+                    ms.append(train["ms_per_iteration"])
+            row.append(f"{statistics.mean(ms):.1f} ± {statistics.stdev(ms):.1f} ms")
+        expected.append(row)
+    for page in ("README.md", "docs/speed.md"):
+        (rows,) = [r for r in tables(read(page)) if visible(r[0][0]) == "G1 partner dance"]
+        assert [visible(c) for c in rows[0][1:]] == ["SuperTrack", "SuperMimic"]
+        assert [r[0] for r in rows[2:]] == ["Neither", "Shared state", "Grip", "Shared state and grip"]
+        assert [r[1:] for r in rows[2:]] == expected
+
+
 def test_the_g1s_speedups_are_the_same_everywhere():
     """SuperTrack's, SuperMimic's and RWM's numbers against Steel: the README's table, and every other place that quotes them. The first
     measurement, in benchmarks/steel/results.md, keeps its own numbers, and so do the news."""
@@ -379,7 +403,7 @@ def test_two_g1s_and_hdmis_scenes_are_the_same_everywhere():
     assert [c.partition("(")[2].rstrip(")") for c in median[2:]] == spans
 
     for page in ("README.md", "docs/speed.md"):  # both rows carry the mark of a speed not yet optimized
-        assert row(page, "Two G1s † MuJoCo Warp") == want["two G1s"][:2], page
+        assert row(page, "G1 boxing † MuJoCo Warp") == want["two G1s"][:2], page
     assert row("README.md", "G1 with an object, HDMI's scenes †") == row("docs/speed.md", "HDMI's scenes †") == want["median"][:2]
     pair = table("docs/tasks/two_g1s.md", "million robot-steps/s ↑")
     assert [r[1:] for r in pair if r[1]] == [rates["two G1s"][1:3], rates["two G1s"][3:], want["two G1s"][:2], want["two G1s"][2:]]
@@ -387,8 +411,8 @@ def test_two_g1s_and_hdmis_scenes_are_the_same_everywhere():
     assert hoi == [want[s][k : k + 2] for k in (0, 2) for s in list(want)[1:]]
     both = [r[1:] for r in table("docs/rigidformer_and_mlp.md", "scene")]
     assert both == [[r[3 + k], r[1 + k], r[0]] for r in rates.values() for k in (0, 1)]
-    chart = re.findall(r'"(HDMI\'s scenes|two G1s)\\n[a-z -]+ model", ([\d.]+), "vs Isaac Lab', read("tools/make_speedup_chart.py"))
-    shown = [("HDMI's scenes", "median", 0), ("two G1s", "two G1s", 0), ("HDMI's scenes", "median", 2), ("two G1s", "two G1s", 2)]
+    chart = re.findall(r'"(HDMI\'s scenes|G1 boxing)\\n[a-z -]+ model", ([\d.]+), "vs Isaac Lab', read("tools/make_speedup_chart.py"))
+    shown = [("HDMI's scenes", "median", 0), ("G1 boxing", "two G1s", 0), ("HDMI's scenes", "median", 2), ("G1 boxing", "two G1s", 2)]
     assert chart == [(name, x) for name, key, k in shown for x in want[key][k : k + 2]]
     front, speed = (" ".join(read(page).split()) for page in ("README.md", "docs/speed.md"))
     assert "16.5 times faster than the simulator's for two G1s and 6.3 times for HDMI's scenes, the same for both algorithms" in front
@@ -1106,7 +1130,7 @@ def test_rwms_speed_on_two_g1s_hdmis_scenes_and_the_transfer_cube():
         assert near(visible(simulator), here if off > 0.1 else recorded), name
         assert near(visible(faster), float(visible(simulator)) / first[1]) and near(visible(moved), float(visible(simulator)) / both[1]), name
         shown[name], own[name] = visible(faster), off > 0.1
-    groups = [("Two G1s", "Two G1s", ["two G1s"]), ("G1 with an object, HDMI's scenes", "HDMI's scenes", list(times)[1:4])]
+    groups = [("G1 boxing", "G1 boxing", ["two G1s"]), ("G1 with an object, HDMI's scenes", "HDMI's scenes", list(times)[1:4])]
     for front, docs, names in [*groups, ("Two ALOHA arms, Transfer Cube", "ALOHA's Transfer Cube", ["Transfer Cube"])]:
         want = sorted((shown[n] for n in names), key=float)[len(names) // 2]
         assert row("README.md", front)[2] == want == row("docs/speed.md", docs)[2], front
@@ -1169,7 +1193,7 @@ def test_every_bar_of_the_speed_chart_has_its_row():
         ("NDM simulation", "G1, LAFAN1 windows"): "G1 on LAFAN1 motions Steel",
         ("G1 forward step", ""): "G1, another scene NablaEngine",
         ("G1 rollout gradient", "32 steps"): "gradient of a 32-step rollout, NablaEngine",
-        ("NDM simulation", "two G1s"): "Two G1s † MuJoCo Warp in Isaac Lab",
+        ("NDM simulation", "G1 boxing"): "G1 boxing † MuJoCo Warp in Isaac Lab",
         ("NDM simulation", "HDMI's scenes"): "G1 with an object, HDMI's scenes † MuJoCo Warp in Isaac Lab",
         ("NDM simulation", "Adroit door"): "Adroit hand, a door MuJoCo Warp",
         ("NDM simulation", "robomimic's Transport"): "Two Pandas, Transport † MuJoCo Warp",
@@ -1199,7 +1223,7 @@ def test_every_bar_of_the_speed_chart_has_its_row():
     (pair, scenes) = re.search(
         r"a step is ([\d.]+) times faster than the simulator's for two G1s and ([\d.]+) times for HDMI's scenes", front
     ).groups()
-    for scene, x in (("HDMI's scenes", scenes), ("two G1s", pair)):
+    for scene, x in (("HDMI's scenes", scenes), ("G1 boxing", pair)):
         assert bars.pop(("Transformer NDM", scene)) == [(f"{m} model", x, "vs Isaac Lab + MuJoCo-Warp") for m in ("acceleration", "increment")], scene
     ((model, piano, base),) = bars.pop(("NDM simulation", "Wuji piano"))
     assert (model, base) == ("SuperTrack's model", "vs MuJoCo Warp") and f"-{piano}× MuJoCo Warp across four seed-0 models" in speed
