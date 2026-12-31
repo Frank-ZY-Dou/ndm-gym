@@ -162,8 +162,8 @@ both algorithms were timed to one. HDMI's tasks show their success instead, the 
 | <sub>hold share, %&nbsp;↑</sub> | 86.6<br><sub>± 5.5 †</sub> | 93.4<br><sub>± 1.1 †</sub> |
 | [G1 with an object, HDMI's tasks](docs/tasks/hoi.md)<br><sub>keypoint error over 13 tasks, mm&nbsp;↓</sub> | 26.8 to 87.0 | 67.5 to 152.1 |
 | <sub>success on twelve of them&nbsp;↑</sub> | 0.9984 | 0.9977 |
-| [G1 with two Inspire hands, making tea](docs/tasks/hand.md#a-g1-with-inspire-hands)<br><sub>keypoint error, mm&nbsp;↓</sub> | **16.0**<br><sub>± 0.3</sub> | 40.0<br><sub>± 6.7</sub> |
-| <sub>success, %&nbsp;↑</sub> | 96.0<br><sub>± 3.6</sub> | 98.0<br><sub>± 2.6</sub> |
+| [G1 with two Inspire hands, making tea](docs/tasks/hand.md#a-g1-with-inspire-hands)<br><sub>keypoint error, mm&nbsp;↓</sub> | **15.8**<br><sub>± 0.3</sub> | 40.5<br><sub>± 4.5</sub> |
+| <sub>success, %&nbsp;↑</sub> | 96.8<br><sub>± 3.0</sub> | 96.8<br><sub>± 6.3</sub> |
 | [Character with 284 muscles](docs/tasks/muscles.md)<br><sub>pose error, heading frame, mm&nbsp;↓</sub> | 35.1<br><sub>± 0.7</sub> | 38.5<br><sub>± 3.4</sub> |
 | [Allegro hand, three objects](docs/tasks/hand.md#why-smooth-targets)<br><sub>object error, mm&nbsp;↓</sub> | 2.24 | 3.57 |
 | <sub>minutes to the target&nbsp;↓</sub> | 1.72 | 1.02 |
@@ -180,7 +180,7 @@ both algorithms were timed to one. HDMI's tasks show their success instead, the 
 - **Not in the table:** SuperMimic has the lower joint angle error on the muscles and the stick insect, the lower rotation error on the
   drone and the higher return on the two G1s. On ALOHA's second task, Insertion, 8 of SuperTrack's ten runs succeed and none of
   SuperMimic's ten.
-- **Runs:** three to six seeds on A100 GPUs (HDMI's tasks on an H100). The muscles use the Transformer, and the rest use the MLP. On the two
+- **Runs:** three to six seeds on A100 GPUs, ten for the G1 making tea (HDMI's tasks on an H100). The muscles use the Transformer, and the rest use the MLP. On the two
   G1s, the Allegro hand, the door (SuperTrack's) and the drone, the accuracy comes from runs set up for accuracy, the time from runs set up
   for speed.
 - **Measures:** the heading frame removes the root's position and yaw. A target is return 0.88 on the two G1s, 99 % of the doors open, and

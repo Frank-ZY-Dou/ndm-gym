@@ -134,8 +134,9 @@ Hold share: of the frames in which the reference holds hands, those in which the
 teapot and pours; one policy for all 53 joints; contributed runs
 
 - **🎯 most accurate:** `hoi-supertrack` and `hoi-supermimic`, both with `--task g1_inspire_walk_tea --pi_batch 2048`<br>
-  keypoint error 16.0 ± 0.3 and 40.0 ± 6.7 mm, success 96.0 ± 3.6 and 98.0 ± 2.6 % (SuperTrack / SuperMimic, seeds 0-2,
+  keypoint error 15.8 ± 0.3 and 40.5 ± 4.5 mm, success 96.8 ± 3.0 and 96.8 ± 6.3 % (SuperTrack / SuperMimic, seeds 0-9,
   9,000 iterations, A100 80GB SXM4; [every seed](../benchmarks/xhand_tracking/results.md#the-whole-body))
+  three of SuperMimic's ten tip the teapot on the table instead of lifting it, and still count as successes
 
 </details>
 

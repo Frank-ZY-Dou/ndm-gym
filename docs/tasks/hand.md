@@ -663,18 +663,20 @@ Stir beaker and pour tube, on the XHand alone:
 GigaHands' making tea carried out by a Unitree G1 with the two Inspire hands in place of its rubber hands, after a walk of
 4.35 m to the table (LAFAN1's `walk1_subject1` retargeted to the G1): with its whole body, or with its arms and hands alone.
 
-| goal | configuration | success, seeds 0 / 1 / 2 | error |
+| goal | configuration | success | error |
 |---|---|---|---|
-| the whole body: walk, lift and pour | `hoi-supertrack` with `--task g1_inspire_walk_tea --pi_batch 2048` | 98.0 / 91.9 / 98.1 % | keypoints 15.6 / 16.0 / 16.2 mm |
-| | `hoi-supermimic` with the same | 100.0 / 98.9 / 95.1 % | keypoints 45.3 / 42.3 / 32.5 mm |
+| the whole body: walk, lift and pour | `hoi-supertrack` with `--task g1_inspire_walk_tea --pi_batch 2048` | 96.8 ± 3.0 % | keypoints 15.8 ± 0.3 mm |
+| | `hoi-supermimic` with the same | 96.8 ± 6.3 % | keypoints 40.5 ± 4.5 mm |
 | the arms and hands, the walk replayed | `hand-supertrack-fast --iterations 12000 --lr 2e-4 --target_rate_w 4 --st_cost_mean` | 22.3 / 69.1 / 62.1 % | teapot 45.7 / 26.9 / 26.1 mm |
 | | `hand-supermimic-fast --iterations 12000 --lr 2e-4 --target_rate_w 4` | 77.3 / 92.2 / 98.4 % | teapot 25.1 / 16.1 / 8.0 mm |
 
-**With its whole body: with the same budget, success is 91.9-98.1 % and 95.1-100.0 % over the seeds (SuperTrack /
-SuperMimic), the keypoint error 15.6-16.2 and 32.5-45.3 mm, the teapot's position error 24.2-27.2 and 38.3-54.3 mm.**
+**With its whole body: with the same budget, success is 96.8 ± 3.0 and 96.8 ± 6.3 % over ten seeds (SuperTrack /
+SuperMimic), the keypoint error 15.8 ± 0.3 and 40.5 ± 4.5 mm, the teapot's position error 25.2 ± 1.2 and 41.9 ± 9.1 mm.
+Three of SuperMimic's ten (seeds 1, 6 and 9) tip the teapot on the table instead of lifting it, and still count as
+successes.**
 
-The mean over the seeds, ± the standard deviation: keypoint error 16.0 ± 0.3 and 40.0 ± 6.7 mm, success 96.0 ± 3.6 and
-98.0 ± 2.6 %. Last checkpoints; the whole body's runs on an A100 80GB SXM4, the arms' and hands' on L40S GPUs.
+Last checkpoints. The whole body: mean ± standard deviation over seeds 0-9, on an A100 80GB SXM4. The arms and hands: seeds
+0 / 1 / 2, on L40S GPUs.
 
 ### The whole body
 
