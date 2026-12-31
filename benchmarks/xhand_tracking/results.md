@@ -923,14 +923,15 @@ The same making tea with the G1's whole body in the human-object pipeline (`ndm_
 with MuJoCo-Warp): one policy, trained from scratch in one stage, drives all 53 joints; it walks the 4.35 m, keeps its
 balance, reaches, lifts the teapot with the left hand and pours with the right hand on the lid.
 
-| goal | configuration | success | keypoints | object position |
-|---|---|---:|---:|---:|
-| the whole body, 9,000 iterations | `hoi-supertrack` with `--task g1_inspire_walk_tea --pi_batch 2048` | 96.8 ± 3.0 % | 15.8 ± 0.3 mm | 25.2 ± 1.2 mm |
-| | `hoi-supermimic` with the same | 96.8 ± 6.3 % | 40.5 ± 4.5 mm | 41.9 ± 9.1 mm |
+| goal | configuration | success | teapot lifted | keypoints | object position |
+|---|---|---:|---:|---:|---:|
+| the whole body, 9,000 iterations | `hoi-supertrack` with `--task g1_inspire_walk_tea --pi_batch 2048` | 96.8 ± 3.0 % | 96.7 ± 3.0 % | 15.8 ± 0.3 mm | 25.2 ± 1.2 mm |
+| | `hoi-supermimic` with the same | 96.8 ± 6.3 % | 67.2 ± 46.5 % | 40.5 ± 4.5 mm | 41.9 ± 9.1 mm |
 
-**In short:** with the same budget, success is 96.8 ± 3.0 and 96.8 ± 6.3 % over ten seeds (SuperTrack / SuperMimic), the
-keypoint error 15.8 ± 0.3 and 40.5 ± 4.5 mm, the teapot's position error 25.2 ± 1.2 and 41.9 ± 9.1 mm. Three of
-SuperMimic's ten (seeds 1, 6 and 9) tip the teapot on the table instead of lifting it, and still count as successes.
+**In short:** with the same budget, success (a proxy: the clip's end is reached without a termination) is 96.8 ± 3.0 and
+96.8 ± 6.3 % over ten seeds (SuperTrack / SuperMimic), the episodes that also lift the teapot 96.7 ± 3.0 and 67.2 ± 46.5
+% (10 and 7 of the ten runs lift it), the keypoint error 15.8 ± 0.3 and 40.5 ± 4.5 mm, the teapot's position error 25.2
+± 1.2 and 41.9 ± 9.1 mm.
 
 Mean ± standard deviation over training seeds 0-9. Every episode of the 2,048 succeeds in 0 of SuperTrack's ten runs and
 in 1 of SuperMimic's ten. Every seed:
@@ -943,8 +944,10 @@ in 1 of SuperMimic's ten. Every seed:
 | keypoints, mm: SuperMimic | 45.3 | 42.3 | 32.5 | 41.3 | 41.9 | 35.1 | 42.9 | 37.9 | 38.5 | 47.1 |
 | object position, mm: SuperTrack | 24.7 | 27.2 | 24.2 | 25.0 | 25.1 | 24.4 | 25.8 | 24.4 | 24.3 | 27.3 |
 | object position, mm: SuperMimic | 38.3 | 54.3 | 38.9 | 31.0 | 35.9 | 37.5 | 54.8 | 38.3 | 35.1 | 54.6 |
-| teapot's lowest point rises by, mm: SuperTrack | 129 | 129 | 129 | 128 | 129 | 125 | 125 | 124 | 139 | 125 |
-| teapot's lowest point rises by, mm: SuperMimic | 129 | 8 | 116 | 123 | 124 | 129 | 11 | 121 | 123 | 8 |
+| teapot lifted, %: SuperTrack | 97.9 | 91.7 | 98.0 | 97.9 | 99.5 | 99.1 | 96.9 | 98.3 | 96.9 | 90.9 |
+| teapot lifted, %: SuperMimic | 100.0 | 0.9 | 95.6 | 100.0 | 99.5 | 80.2 | 0.0 | 99.2 | 96.3 | 0.0 |
+| teapot's rise, median, mm: SuperTrack | 126 | 124 | 125 | 124 | 127 | 123 | 126 | 123 | 123 | 123 |
+| teapot's rise, median, mm: SuperMimic | 127 | 4 | 117 | 121 | 121 | 129 | 6 | 122 | 122 | 4 |
 
 - **Configurations:** HDMI's tasks' [`hoi-supertrack` and `hoi-supermimic`](../hdmi_hoi/results.md#configurations) with one
   change, the same for both: `--pi_batch 2048` in place of 4,096, which does not fit SuperMimic with 53 joints in 80 GB.
@@ -956,9 +959,13 @@ in 1 of SuperMimic's ten. Every seed:
 - **Training:** each run alone on an A100 80GB SXM4: 2.01-2.03 h (SuperTrack) and 1.87-1.91 h (SuperMimic), compiling
   included.
 - **Evaluation:** `ndm_gym.evaluate_hoi`, 2,048 episodes from the clip's first frame; a success never terminates.
-  The terminations do not check that the teapot leaves the table: a policy that tips it there stays within 0.15 m of the
-  reference. The rise is measured on the recorded episodes that reach the end (four per seed: 36 of SuperTrack's
-  forty, 39 of SuperMimic's), as the mean of each episode's highest; in the reference it is 162 mm.
+  Success is HDMI's measure with this task's tighter terminations, and a proxy: it does not check that the teapot leaves
+  the table.
+- **Teapot lifted:** the share of the 2,048 episodes that reach the clip's end and in which the teapot's lowest point
+  rises at least half as far as in the reference (162 mm), for both algorithms alike
+  ([`tools/hoi_lift_check.py`](../../tools/hoi_lift_check.py)). It was added after the runs and measured on a second
+  evaluation of the same checkpoints and starts, whose success is within 0.7 points of the first's in every run. The
+  rise is the median over the episodes that reach the end.
 
 | mean over the episodes, seeds 0-9 | SuperTrack | SuperMimic |
 |---|---:|---:|
@@ -1043,6 +1050,10 @@ python -m ndm_gym.evaluate_hoi --run_dir logs/g1_whole_st_s0 --ckpt logs/g1_whol
 python -m ndm_gym.evaluate_hoi --run_dir logs/g1_whole_st_s0 --ckpt logs/g1_whole_st_s0/last.pt --num_envs 64 \
        --record logs/g1_whole_st_s0/rollout.npz --record_envs 4 --out_json logs/g1_whole_st_s0/evaluation64.json
 python tools/hoi_motion_check.py logs/g1_whole_st_s0/rollout.npz --robot data/hdmi/g1_inspire/robot.xml
+# the teapot lifted, over all episodes
+python -m ndm_gym.evaluate_hoi --run_dir logs/g1_whole_st_s0 --ckpt logs/g1_whole_st_s0/last.pt --num_envs 2048 \
+       --record logs/g1_whole_st_s0/rollout2048.npz --record_envs 2048 --out_json logs/g1_whole_st_s0/evaluation2048.json
+python tools/hoi_lift_check.py logs/g1_whole_st_s0/rollout2048.npz --object data/g1_hands/wholebody/object.xml
 ```
 
 ## Training time

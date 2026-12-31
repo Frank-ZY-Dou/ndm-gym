@@ -670,10 +670,10 @@ GigaHands' making tea carried out by a Unitree G1 with the two Inspire hands in 
 | the arms and hands, the walk replayed | `hand-supertrack-fast --iterations 12000 --lr 2e-4 --target_rate_w 4 --st_cost_mean` | 22.3 / 69.1 / 62.1 % | teapot 45.7 / 26.9 / 26.1 mm |
 | | `hand-supermimic-fast --iterations 12000 --lr 2e-4 --target_rate_w 4` | 77.3 / 92.2 / 98.4 % | teapot 25.1 / 16.1 / 8.0 mm |
 
-**With its whole body: with the same budget, success is 96.8 ± 3.0 and 96.8 ± 6.3 % over ten seeds (SuperTrack /
-SuperMimic), the keypoint error 15.8 ± 0.3 and 40.5 ± 4.5 mm, the teapot's position error 25.2 ± 1.2 and 41.9 ± 9.1 mm.
-Three of SuperMimic's ten (seeds 1, 6 and 9) tip the teapot on the table instead of lifting it, and still count as
-successes.**
+**With its whole body: with the same budget, success (a proxy: the clip's end is reached without a termination) is 96.8
+± 3.0 and 96.8 ± 6.3 % over ten seeds (SuperTrack / SuperMimic), the episodes that also lift the teapot 96.7 ± 3.0 and
+67.2 ± 46.5 % (10 and 7 of the ten runs lift it), the keypoint error 15.8 ± 0.3 and 40.5 ± 4.5 mm, the teapot's position
+error 25.2 ± 1.2 and 41.9 ± 9.1 mm.**
 
 Last checkpoints. The whole body: mean ± standard deviation over seeds 0-9, on an A100 80GB SXM4. The arms and hands: seeds
 0 / 1 / 2, on L40S GPUs.
