@@ -162,7 +162,7 @@ both algorithms were timed to one. HDMI's tasks show their success instead, the 
 | <sub>hold share, %&nbsp;↑</sub> | 86.6<br><sub>± 5.5 †</sub> | 93.4<br><sub>± 1.1 †</sub> |
 | [G1 with an object, HDMI's tasks](docs/tasks/hoi.md)<br><sub>keypoint error over 13 tasks, mm&nbsp;↓</sub> | 26.8 to 87.0 | 67.5 to 152.1 |
 | <sub>success on twelve of them&nbsp;↑</sub> | 0.9984 | 0.9977 |
-| [G1 with two Inspire hands, making tea](docs/tasks/hand.md#a-g1-with-inspire-hands)<br><sub>keypoint error, mm&nbsp;↓</sub> | 16.0<br><sub>± 0.3</sub> | 40.0<br><sub>± 6.7</sub> |
+| [G1 with two Inspire hands, making tea](docs/tasks/hand.md#a-g1-with-inspire-hands)<br><sub>keypoint error, mm&nbsp;↓</sub> | **16.0**<br><sub>± 0.3</sub> | 40.0<br><sub>± 6.7</sub> |
 | <sub>success, %&nbsp;↑</sub> | 96.0<br><sub>± 3.6</sub> | 98.0<br><sub>± 2.6</sub> |
 | [Character with 284 muscles](docs/tasks/muscles.md)<br><sub>pose error, heading frame, mm&nbsp;↓</sub> | 35.1<br><sub>± 0.7</sub> | 38.5<br><sub>± 3.4</sub> |
 | [Allegro hand, three objects](docs/tasks/hand.md#why-smooth-targets)<br><sub>object error, mm&nbsp;↓</sub> | 2.24 | 3.57 |
