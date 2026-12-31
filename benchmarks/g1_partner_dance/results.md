@@ -6,14 +6,16 @@
 | lowest global MPJPE | `--config two-g1-hold-supertrack`, `--config two-g1-hold-supermimic` (level) | mean of the seven dances: SuperTrack 133.4 ± 13.6 mm †, SuperMimic 156.5 ± 12.7 mm †; both robots up in 63 / 63 of 63 evaluations; within 15,000 iterations (seeds 6-8, NVIDIA A100-SXM4-80GB) |
 
 **With the grip and the shared state, within 15,000 iterations, the mean hold share of the seven dances is higher for
-both algorithms, 86.6 and 93.4 % against 66.3 and 71.8 % (SuperTrack / SuperMimic), and the mean global MPJPE is lower,
-133.4 and 156.5 mm against 189.1 and 180.5 mm.** On single dances the hold share is higher or level, and the global
-MPJPE is lower or level but for 2255 with SuperMimic, where it is higher. With both, the two algorithms are level in the
-two means by the benchmark's rule; the mean root-relative MPJPE is lower for SuperTrack (25.4 † against 28.0 † mm).
+both algorithms, 86.6 † and 93.4 † % against 66.3 and 71.8 % (SuperTrack / SuperMimic), and the mean global MPJPE is
+lower, 133.4 † and 156.5 † mm against 189.1 and 180.5 mm.** On single dances the hold share is higher or level, and the
+global MPJPE is lower or level but for 2255 with SuperMimic, where it is higher. With both, the two algorithms are level
+in the two means by the benchmark's rule; the mean root-relative MPJPE is lower for SuperTrack (25.4 † against 28.0 †
+mm).
 
-Every value is the mean ± sample standard deviation over training seeds 6-8, each seed the mean of three evaluations of its
-run's checkpoint at the stop, from the clip's first frame and without exploration noise ([the measures](README.md#measures),
-[the rules](README.md#rules)).
+All runs use the library's MLP world models, one policy per clip. Every value is the mean ± sample standard deviation
+over training seeds 6-8, each seed the mean of three evaluations of its run's checkpoint at the stop, from the clip's
+first frame and without exploration noise ([the measures](README.md#measures), [the rules](README.md#rules)); in [the
+motion check](#motion-check), each seed is one more evaluation.
 
 "Neither" is the path of [Two G1s](../g1_boxing/results.md) with two settings changed: 15,000 iterations instead of
 9,396 for both algorithms, and `--lr 2e-4` instead of 4e-4 for SuperMimic, [the tuning round's](#the-tuning-round) pick.
@@ -137,9 +139,10 @@ The versions compared by the rule above; a measure that a cell does not name is 
 
 In the turn on 2255 with neither, where each robot's part is computed from its own state, SuperTrack's pairs hold hands
 in 3.9 % of the hold frames and SuperMimic's in 79.1 %. With the shared state alone it is 7.0 † and 92.7 † %, with the
-grip alone 78.7 and 52.4 %, with both 65.3 and 96.7 %. SuperTrack's three seeds with both hold in 100.0, 1.3 and 94.8 %
-there, so by the rule it is level with neither. The shared state alone lowers the pair offset error on this clip for
-both algorithms (191.3 † against 346.4 mm, and 83.8 † against 98.3 mm).
+grip alone 78.7 and 52.4 %, with both 65.3 and 96.7 %. Seed by seed, SuperTrack's pairs with both hold in 100.0, 1.3 and
+94.8 % there and SuperMimic's in 98.1, 95.3 and 96.7 %: by the rule, both against neither is level for SuperTrack and
+higher for SuperMimic. The shared state alone lowers the pair offset error on this clip for both algorithms (191.3 †
+against 346.4 mm, and 83.8 † against 98.3 mm).
 
 ## The grip
 
@@ -168,6 +171,99 @@ Of the setups' means: the grip lets go 0.0 to 2.1 times in an evaluation. The me
 to 8 % of a G1's weight of 327 N, but for SuperTrack on 1922 (55.9 N), where one seed's hands are gripped in 0.8 % of
 the hold frames. The 99th percentile is 46.2 to 99.1 N; past 100 N the grip lets go.
 
+## Motion check
+
+**All 108 runs are within the check's bounds, which are wide here, because the reference itself shakes:** 37.4 % of its
+velocity power is above 5 Hz, against 4.8 % for the LAFAN1 clips of the
+[H1 benchmark](../h1_lafan1_tracking/results.md#motion-check). The bounds are multiples of its numbers, and on 1922 and
+2203 twice its share is more than 100 %, which no run can exceed. Of the robots' velocity power, 12.5 † and 16.4 † % is
+above 5 Hz with both parts (SuperTrack / SuperMimic) and 13.1 and 16.2 % with neither, over the seven dances; the highest
+by dance is on 1922, 23.1 and 31.4 % with both parts, 24.6 and 31.7 % with neither. Run by run, the jerk is 0.12 to 0.64
+times the reference's, the share 0.16 to 0.71 times.
+
+The numbers come from one more evaluation per run, apart from the three behind the other tables: a recorded one of its
+checkpoint at the stop, from the clip's first frame and without exploration noise. They stand beside those of the
+reference's same frames and take a pair's two robots together (`motion.py`, the same for both algorithms):
+
+- **Jerk:** the RMS over the steps of a joint's third difference, over the time step cubed; its mean over the joints.
+- **Velocity power above 5 Hz:** of the power of the joints' velocities, each joint's mean taken off, the share at
+  frequencies above 5 Hz.
+- **Steps at a joint's limit:** the share of the (step, joint) pairs within 1 % of the joint's range from a limit. "Where
+  the reference is not": the share of all pairs at which the robot is at a limit and the reference's same frame is not at
+  that one.
+- **Foot slip:** over the steps at which a foot touches the floor at that step and the next, the horizontal displacement
+  of its lowest point between the two.
+- **Feet on the floor:** the share of the (step, foot) pairs at which the foot touches the floor at that step and the
+  next. The reference's feet do so less often and slide farther: no floor holds them, and each robot's height is set once
+  per clip, so that in 32 to 51 % of its frames neither foot reaches the floor.
+- **× the reference's:** each dance's ratio, then the mean of the seven.
+
+The measures and the bounds are the H1 benchmark's: a jerk of at most 1.5 times the reference's, a share above 5 Hz of at
+most 2 times, and no more steps at a limit than the reference; the slip has no bound. The check was added after the runs
+and changes no result.
+
+| over the seven dances | the reference | SuperTrack, neither | SuperTrack, grip and shared state | SuperMimic, neither | SuperMimic, grip and shared state |
+|---|---:|---:|---:|---:|---:|
+| jerk (rad/s³) | 5,220 | 1,229 ± 10 | 1,175 ± 15 † | 1,508 ± 10 | 1,521 ± 47 † |
+| jerk, × the reference's | 1 | 0.311 ± 0.001 | 0.302 ± 0.004 † | 0.358 ± 0.002 | 0.370 ± 0.006 † |
+| velocity power above 5 Hz (%) | 37.4 | 13.1 ± 0.1 | 12.5 ± 0.1 † | 16.2 ± 0.0 | 16.4 ± 0.1 † |
+| velocity power above 5 Hz, × the reference's | 1 | 0.372 ± 0.001 | 0.360 ± 0.003 † | 0.443 ± 0.005 | 0.459 ± 0.004 † |
+| steps at a joint's limit (%) | 2.96 | 0.05 ± 0.01 | 0.03 ± 0.01 † | 0.06 ± 0.01 | 0.05 ± 0.01 † |
+| steps at a limit where the reference is not (%) |  | 0.03 ± 0.01 | 0.01 ± 0.01 † | 0.04 ± 0.01 | 0.03 ± 0.00 † |
+| foot slip (mm per step) | 4.67 | 1.17 ± 0.02 | 1.07 ± 0.05 † | 1.25 ± 0.03 | 1.32 ± 0.03 † |
+| feet on the floor (%) | 26.7 | 71.1 ± 0.3 | 71.9 ± 0.2 † | 70.3 ± 0.3 | 73.4 ± 0.3 † |
+| runs that pass (of 21) |  | 21 | 21 † | 21 | 21 † |
+
+By the rule above and within 15,000 iterations:
+
+- **Both parts, against neither,** in the means of the seven dances: the share above 5 Hz is lower for SuperTrack (12.5 †
+  against 13.1 %) and higher for SuperMimic (16.4 † against 16.2 %), and so is the foot slip (1.07 † against 1.17 and
+  1.32 † against 1.25 mm per step). The jerk is lower for SuperTrack (1,175 † against 1,229 rad/s³) and level for
+  SuperMimic (1,521 † against 1,508 rad/s³); as a multiple of the reference's, it is lower (0.302 † against 0.311) and
+  higher (0.370 † against 0.358). The steps at a limit are fewer for SuperTrack and level for SuperMimic. Dance by dance,
+  SuperTrack's share is lower on 1922 and 6735 and level on the others; SuperMimic's is lower on 2203 and 2257, higher on
+  6735, 1995 and 2255, and level on the others.
+- **Each part alone, against neither,** on 1995 and 2255 (each seed's numbers are under [Every seed](#every-seed)): the
+  grip raises the share on 1995 for both algorithms (7.1 against 6.6 % and 8.6 against 8.2 %), the shared state on 2255
+  for SuperMimic (11.8 † against 10.4 %); the other shares are level. The jerk is higher in these three too, and for
+  SuperMimic also with the shared state on 1995 and the grip on 2255; for SuperTrack with the shared state on 2255 it is
+  lower.
+- **The two algorithms,** with both parts as with neither: the mean jerk, share above 5 Hz and foot slip of the seven are
+  lower for SuperTrack: 1,175 † against 1,521 † rad/s³, 12.5 † against 16.4 † % and 1.07 † against 1.32 † mm per step
+  with both, 1,229 against 1,508 rad/s³, 13.1 against 16.2 % and 1.17 against 1.25 mm per step with neither.
+- **Robot by robot:** both robots stay up in all 108 recordings, and each by itself is within the bounds too: its jerk is
+  at most 0.85 times its reference's, its share at most 1.02 times. In no run are more than 0.27 % of the (step, joint)
+  pairs at a limit, against 0.60 to 8.53 % in the references by dance.
+- **The reference:** by dance, 18.7 to 62.7 % of its velocity power is above 5 Hz. The reference pass does not bring
+  that in: by robot, the share is 9 to 66 % before the pass and after it. In 11 of the 14 robots' clips a joint turns by
+  0.5 rad from one frame to the next, the retargeting's bound ([data audit](README.md#data-audit)).
+
+By dance:
+
+| dance | measure | the reference | SuperTrack, neither | SuperTrack, grip and shared state | SuperMimic, neither | SuperMimic, grip and shared state |
+|---|---|---:|---:|---:|---:|---:|
+| 1922 | jerk (rad/s³) | 7,616 | 1,700 ± 59 | 1,662 ± 75 | 2,163 ± 114 | 2,076 ± 213 |
+| 1922 | velocity power above 5 Hz (%) | 62.7 | 24.6 ± 0.3 | 23.1 ± 0.4 | 31.7 ± 1.2 | 31.4 ± 1.1 |
+| 1922 | foot slip (mm per step) | 8.20 | 1.48 ± 0.20 | 1.48 ± 0.14 | 2.02 ± 0.13 | 1.80 ± 0.09 |
+| 2203 | jerk (rad/s³) | 7,228 | 1,702 ± 97 | 1,526 ± 60 † | 2,217 ± 149 | 2,114 ± 87 |
+| 2203 | velocity power above 5 Hz (%) | 50.2 | 19.0 ± 1.3 | 17.7 ± 0.5 † | 24.0 ± 0.3 | 23.3 ± 0.1 |
+| 2203 | foot slip (mm per step) | 4.90 | 1.21 ± 0.09 | 1.06 ± 0.03 † | 1.36 ± 0.13 | 1.40 ± 0.03 |
+| 2257 | jerk (rad/s³) | 4,883 | 1,397 ± 24 | 1,225 ± 42 | 1,843 ± 15 | 1,745 ± 22 |
+| 2257 | velocity power above 5 Hz (%) | 41.5 | 13.4 ± 0.3 | 12.5 ± 0.7 | 17.7 ± 0.4 | 16.4 ± 0.6 |
+| 2257 | foot slip (mm per step) | 4.56 | 1.24 ± 0.05 | 1.18 ± 0.06 | 1.35 ± 0.05 | 1.81 ± 0.13 |
+| 6735 | jerk (rad/s³) | 1,367 | 791 ± 18 | 734 ± 8 | 795 ± 6 | 860 ± 7 |
+| 6735 | velocity power above 5 Hz (%) | 18.7 | 11.8 ± 0.1 | 11.4 ± 0.2 | 11.9 ± 0.3 | 13.2 ± 0.0 |
+| 6735 | foot slip (mm per step) | 2.61 | 0.93 ± 0.01 | 0.70 ± 0.06 | 0.68 ± 0.05 | 0.88 ± 0.12 |
+| 1995 | jerk (rad/s³) | 3,408 | 1,001 ± 13 | 1,045 ± 23 | 1,178 ± 12 | 1,283 ± 23 † |
+| 1995 | velocity power above 5 Hz (%) | 24.8 | 6.6 ± 0.1 | 6.7 ± 0.2 | 8.2 ± 0.2 | 9.1 ± 0.4 † |
+| 1995 | foot slip (mm per step) | 3.58 | 1.28 ± 0.04 | 1.22 ± 0.13 | 1.15 ± 0.04 | 1.11 ± 0.03 † |
+| 2255 | jerk (rad/s³) | 10,544 | 1,361 ± 55 | 1,340 ± 112 | 1,692 ± 25 | 1,849 ± 119 |
+| 2255 | velocity power above 5 Hz (%) | 44.4 | 7.5 ± 0.2 | 7.9 ± 0.8 | 10.4 ± 0.1 | 11.9 ± 1.1 |
+| 2255 | foot slip (mm per step) | 7.05 | 1.44 ± 0.12 | 1.39 ± 0.12 | 1.75 ± 0.09 | 1.77 ± 0.11 |
+| 2544 | jerk (rad/s³) | 1,494 | 649 ± 7 | 692 ± 44 | 670 ± 23 | 721 ± 16 |
+| 2544 | velocity power above 5 Hz (%) | 19.2 | 8.5 ± 0.1 | 8.5 ± 0.3 | 9.3 ± 1.2 | 9.8 ± 0.8 |
+| 2544 | foot slip (mm per step) | 1.76 | 0.59 ± 0.01 | 0.50 ± 0.04 | 0.46 ± 0.02 | 0.51 ± 0.06 |
+
 ## Time
 
 | algorithm | version | ms per iteration, NVIDIA A100-SXM4-80GB | difference from neither |
@@ -182,7 +278,8 @@ the hold frames. The 99th percentile is 46.2 to 99.1 N; past 100 N the grip lets
 | SuperMimic | both | 131.9 ± 0.5 | +2.0 (+1.6 %) |
 
 On 1995 and 2255, the grip alone adds 3.6 and 4.5 % to the time per iteration (SuperTrack / SuperMimic) and the shared
-state alone takes 7.0 and 3.0 % off; both together take 3.1 % off SuperTrack's and add 1.6 % to SuperMimic's.
+state alone takes 7.0 and 3.0 % off; both together take 3.1 % off SuperTrack's and add 1.6 % to SuperMimic's. These are
+the MLP world models' times: the Transformer's pair inputs have tests here, but no time and no result.
 
 Training time to the stop, in minutes:
 
@@ -196,9 +293,9 @@ Training time to the stop, in minutes:
 | 2255 | 36.8 ± 0.1 | 34.4 ± 0.1 † | 15.6 ± 0.3 | 17.1 ± 0.3 | 30.8 ± 0.4 | 31.7 ± 0.0 † | 32.1 ± 0.3 | 33.3 ± 0.2 |
 | 2544 | 27.7 ± 0.1 |  |  | 16.1 ± 0.3 | 21.0 ± 0.3 |  |  | 23.3 ± 0.2 |
 
-The clock runs from the end of the warm-up collection, so the update steps' compilation and their CUDA-graph capture are in
-it and the evaluations are not. The time per iteration is the median over the log's 50-iteration intervals after the first
-1,000 iterations.
+The times are to the stop, not engineered. The clock runs from the end of the warm-up collection, so the update steps'
+compilation and their CUDA-graph capture are in it and the evaluations are not. The time per iteration is the median
+over the log's 50-iteration intervals after the first 1,000 iterations.
 
 ## Every seed
 
@@ -268,6 +365,51 @@ Each cell gives seeds 6 / 7 / 8, each the mean of its run's three evaluations ([
 | SuperMimic | both | 2255 | 15,000 (rule) | 94.2 / 85.0 / 93.9 | 1.0 / 2.0 / 1.0 | 17.7 / 18.6 / 15.2 | 74.8 / 87.2 / 88.0 |
 | SuperMimic | both | 2544 | 11,000 (rule) | 95.9 / 96.9 / 97.9 | 0.3 / 0.0 / 0.0 | 18.2 / 17.2 / 14.3 | 52.1 / 51.1 / 35.4 |
 
+The motion check of each seed's run, one recorded evaluation:
+
+| algorithm | version | dance | stop | jerk, × the reference's | velocity power above 5 Hz (%) | velocity power above 5 Hz, × the reference's | steps at a joint's limit (%) | foot slip (mm per step) | runs that pass (of 3) |
+|---|---|---|---|---:|---:|---:|---:|---:|---:|
+| SuperTrack | neither | 1922 | 11,000 (rule) | 0.232 / 0.217 / 0.221 | 24.88 / 24.61 / 24.30 | 0.397 / 0.393 / 0.388 | 0.09 / 0.04 / 0.05 | 1.25 / 1.56 / 1.62 | 3 |
+| SuperTrack | neither | 2203 | 15,000 (rule) | 0.225 / 0.230 / 0.251 | 17.86 / 18.89 / 20.38 | 0.356 / 0.376 / 0.406 | 0.10 / 0.13 / 0.21 | 1.19 / 1.13 / 1.31 | 3 |
+| SuperTrack | neither | 2257 | 12,000 (rule) | 0.285 / 0.292 / 0.282 | 13.50 / 13.61 / 12.99 | 0.325 / 0.328 / 0.313 | 0.12 / 0.07 / 0.04 | 1.24 / 1.29 / 1.19 | 3 |
+| SuperTrack | neither | 6735 | 8,000 (rule) | 0.582 / 0.589 / 0.564 | 11.82 / 11.95 / 11.77 | 0.631 / 0.638 / 0.628 | 0.00 / 0.00 / 0.01 | 0.91 / 0.93 / 0.93 | 3 |
+| SuperTrack | neither | 1995 | 13,000 (rule) | 0.292 / 0.292 / 0.298 | 6.65 / 6.50 / 6.69 | 0.268 / 0.262 / 0.270 | 0.00 / 0.00 / 0.00 | 1.28 / 1.24 / 1.32 | 3 |
+| SuperTrack | neither | 2255 | 15,000 (rule) | 0.135 / 0.127 / 0.125 | 7.76 / 7.35 / 7.35 | 0.175 / 0.166 / 0.165 | 0.08 / 0.09 / 0.05 | 1.58 / 1.41 / 1.35 | 3 |
+| SuperTrack | neither | 2544 | 12,000 (rule) | 0.440 / 0.430 / 0.433 | 8.70 / 8.43 / 8.47 | 0.454 / 0.440 / 0.442 | 0.01 / 0.01 / 0.01 | 0.58 / 0.59 / 0.60 | 3 |
+| SuperTrack | neither | mean of the seven |  | 0.313 / 0.311 / 0.310 | 13.02 / 13.05 / 13.14 | 0.372 / 0.371 / 0.373 | 0.06 / 0.05 / 0.05 | 1.15 / 1.17 / 1.19 | 21 of 21 |
+| SuperTrack | the shared state alone | 1995 | 11,000 (rule) | 0.298 / 0.302 / 0.296 | 6.67 / 6.40 / 6.35 | 0.269 / 0.258 / 0.256 | 0.00 / 0.00 / 0.03 | 1.42 / 1.28 / 1.30 | 3 |
+| SuperTrack | the shared state alone | 2255 | 15,000 (cap) † | 0.124 / 0.122 / 0.121 | 7.41 / 7.07 / 7.32 | 0.167 / 0.159 / 0.165 | 0.02 / 0.04 / 0.02 | 1.77 / 1.60 / 1.44 | 3 |
+| SuperTrack | the grip alone | 1995 | 10,000 (rule) | 0.321 / 0.323 / 0.318 | 7.03 / 7.16 / 7.22 | 0.283 / 0.289 / 0.291 | 0.00 / 0.00 / 0.00 | 1.10 / 1.21 / 1.42 | 3 |
+| SuperTrack | the grip alone | 2255 | 6,000 (rule) | 0.132 / 0.123 / 0.124 | 7.90 / 7.31 / 7.44 | 0.178 / 0.165 / 0.168 | 0.04 / 0.02 / 0.07 | 1.31 / 1.19 / 1.31 | 3 |
+| SuperTrack | both | 1922 | 9,000 (rule) | 0.211 / 0.214 / 0.229 | 23.01 / 22.70 / 23.52 | 0.367 / 0.362 / 0.375 | 0.01 / 0.08 / 0.08 | 1.45 / 1.63 / 1.36 | 3 |
+| SuperTrack | both | 2203 | 15,000 (cap) † | 0.207 / 0.206 / 0.221 | 17.28 / 17.57 / 18.29 | 0.344 / 0.350 / 0.364 | 0.09 / 0.02 / 0.04 | 1.10 / 1.04 / 1.04 | 3 |
+| SuperTrack | both | 2257 | 12,000 (rule) | 0.248 / 0.244 / 0.260 | 12.28 / 11.88 / 13.24 | 0.296 / 0.286 / 0.319 | 0.03 / 0.03 / 0.02 | 1.18 / 1.24 / 1.11 | 3 |
+| SuperTrack | both | 6735 | 14,000 (rule) | 0.539 / 0.531 / 0.541 | 11.48 / 11.27 / 11.59 | 0.612 / 0.601 / 0.619 | 0.00 / 0.00 / 0.00 | 0.63 / 0.70 / 0.75 | 3 |
+| SuperTrack | both | 1995 | 12,000 (rule) | 0.299 / 0.311 / 0.310 | 6.61 / 6.89 / 6.48 | 0.266 / 0.278 / 0.261 | 0.02 / 0.00 / 0.00 | 1.23 / 1.33 / 1.08 | 3 |
+| SuperTrack | both | 2255 | 7,000 (rule) | 0.138 / 0.126 / 0.117 | 8.80 / 7.91 / 7.14 | 0.198 / 0.178 / 0.161 | 0.10 / 0.01 / 0.01 | 1.52 / 1.38 / 1.27 | 3 |
+| SuperTrack | both | 2544 | 7,000 (rule) | 0.496 / 0.456 / 0.439 | 8.80 / 8.53 / 8.16 | 0.459 / 0.445 / 0.425 | 0.05 / 0.01 / 0.01 | 0.55 / 0.46 / 0.50 | 3 |
+| SuperTrack | both | mean of the seven | † | 0.305 / 0.298 / 0.302 | 12.61 / 12.39 / 12.63 | 0.363 / 0.357 / 0.361 | 0.04 / 0.02 / 0.02 | 1.09 / 1.11 / 1.02 | 21 of 21 |
+| SuperMimic | neither | 1922 | 13,000 (rule) | 0.293 / 0.292 / 0.267 | 32.95 / 30.53 / 31.48 | 0.526 / 0.487 / 0.502 | 0.12 / 0.27 / 0.13 | 1.86 / 2.09 / 2.10 | 3 |
+| SuperMimic | neither | 2203 | 9,000 (rule) | 0.296 / 0.293 / 0.330 | 23.84 / 23.84 / 24.44 | 0.475 / 0.474 / 0.486 | 0.10 / 0.08 / 0.24 | 1.34 / 1.25 / 1.50 | 3 |
+| SuperMimic | neither | 2257 | 11,000 (rule) | 0.376 / 0.375 / 0.381 | 17.52 / 17.38 / 18.05 | 0.422 / 0.419 / 0.435 | 0.04 / 0.07 / 0.06 | 1.33 / 1.40 / 1.31 | 3 |
+| SuperMimic | neither | 6735 | 12,000 (rule) | 0.586 / 0.581 / 0.578 | 12.31 / 11.77 / 11.75 | 0.657 / 0.628 / 0.627 | 0.01 / 0.00 / 0.00 | 0.68 / 0.74 / 0.63 | 3 |
+| SuperMimic | neither | 1995 | 12,000 (rule) | 0.342 / 0.349 / 0.346 | 8.06 / 8.32 / 8.33 | 0.325 / 0.335 / 0.336 | 0.01 / 0.00 / 0.02 | 1.18 / 1.10 / 1.17 | 3 |
+| SuperMimic | neither | 2255 | 14,000 (rule) | 0.159 / 0.159 / 0.163 | 10.29 / 10.57 / 10.43 | 0.232 / 0.238 / 0.235 | 0.04 / 0.03 / 0.03 | 1.68 / 1.71 / 1.85 | 3 |
+| SuperMimic | neither | 2544 | 10,000 (rule) | 0.435 / 0.465 / 0.446 | 8.30 / 10.68 / 9.00 | 0.433 / 0.557 / 0.469 | 0.02 / 0.01 / 0.00 | 0.48 / 0.46 / 0.44 | 3 |
+| SuperMimic | neither | mean of the seven |  | 0.355 / 0.359 / 0.359 | 16.18 / 16.16 / 16.21 | 0.438 / 0.448 / 0.441 | 0.05 / 0.07 / 0.07 | 1.22 / 1.25 / 1.28 | 21 of 21 |
+| SuperMimic | the shared state alone | 1995 | 15,000 (cap) † | 0.355 / 0.360 / 0.360 | 8.39 / 8.23 / 8.46 | 0.338 / 0.332 / 0.341 | 0.01 / 0.03 / 0.02 | 1.09 / 1.13 / 1.22 | 3 |
+| SuperMimic | the shared state alone | 2255 | 15,000 (cap) † | 0.178 / 0.173 / 0.175 | 11.98 / 11.48 / 11.94 | 0.270 / 0.259 / 0.269 | 0.01 / 0.04 / 0.01 | 1.86 / 1.62 / 1.63 | 3 |
+| SuperMimic | the grip alone | 1995 | 13,000 (rule) | 0.390 / 0.372 / 0.368 | 8.81 / 8.53 / 8.48 | 0.355 / 0.344 / 0.342 | 0.02 / 0.00 / 0.00 | 1.23 / 1.17 / 1.16 | 3 |
+| SuperMimic | the grip alone | 2255 | 14,000 (rule) | 0.176 / 0.180 / 0.165 | 11.34 / 11.82 / 10.52 | 0.255 / 0.266 / 0.237 | 0.03 / 0.09 / 0.07 | 1.90 / 1.79 / 1.86 | 3 |
+| SuperMimic | both | 1922 | 13,000 (rule) | 0.304 / 0.250 / 0.264 | 30.37 / 32.47 / 31.34 | 0.484 / 0.518 / 0.500 | 0.12 / 0.07 / 0.05 | 1.89 / 1.78 / 1.71 | 3 |
+| SuperMimic | both | 2203 | 13,000 (rule) | 0.306 / 0.289 / 0.282 | 23.16 / 23.35 / 23.26 | 0.461 / 0.465 / 0.463 | 0.17 / 0.17 / 0.13 | 1.42 / 1.41 / 1.37 | 3 |
+| SuperMimic | both | 2257 | 15,000 (rule) | 0.357 / 0.353 / 0.362 | 16.95 / 16.57 / 15.70 | 0.408 / 0.399 / 0.378 | 0.03 / 0.03 / 0.08 | 1.90 / 1.87 / 1.66 | 3 |
+| SuperMimic | both | 6735 | 14,000 (rule) | 0.635 / 0.627 / 0.626 | 13.18 / 13.23 / 13.13 | 0.703 / 0.706 / 0.701 | 0.00 / 0.00 / 0.00 | 0.78 / 0.83 / 1.02 | 3 |
+| SuperMimic | both | 1995 | 15,000 (cap) † | 0.369 / 0.382 / 0.378 | 8.72 / 9.44 / 9.07 | 0.351 / 0.380 / 0.365 | 0.00 / 0.01 / 0.00 | 1.12 / 1.12 / 1.07 | 3 |
+| SuperMimic | both | 2255 | 15,000 (rule) | 0.178 / 0.163 / 0.185 | 12.33 / 10.74 / 12.78 | 0.278 / 0.242 / 0.288 | 0.07 / 0.02 / 0.14 | 1.65 / 1.88 / 1.76 | 3 |
+| SuperMimic | both | 2544 | 11,000 (rule) | 0.487 / 0.491 / 0.471 | 10.72 / 9.43 / 9.37 | 0.559 / 0.492 / 0.488 | 0.00 / 0.01 / 0.01 | 0.49 / 0.57 / 0.47 | 3 |
+| SuperMimic | both | mean of the seven | † | 0.376 / 0.365 / 0.367 | 16.49 / 16.46 / 16.38 | 0.463 / 0.457 / 0.455 | 0.06 / 0.04 / 0.06 | 1.32 / 1.35 / 1.30 | 21 of 21 |
+
 ## How the runs were made
 
 - **Runs:** 108: the task's configuration and the path of Two G1s on the seven clips, the grip and the shared state each alone on
@@ -284,6 +426,13 @@ Each cell gives seeds 6 / 7 / 8, each the mean of its run's three evaluations ([
   the one before): neither 5 of 42, the grip alone 3 of 12, both 3 of 42. Another 14 are more than 10 points above (8, 3
   and 3). The largest gap in the rule's evaluations is `st_neither_1995_s7`'s: 30.6 % at 13,000 iterations, between 74.6
   and 78.6 %.
+- **Stops during a fall:** the stop rule asks only whether the hold share and the error still improve, so it also stops
+  a setup whose hold share falls. Between 3,000 iterations before the stop and the stop, the hold share (the rule's mean
+  over the seeds and three checkpoints) fell by more than 10 points in three of the 36 setups: SuperTrack with both on
+  2255 (27.0) and on 1922 (12.3) and with the grip alone on 2255 (10.5); SuperMimic's largest fall is 6.7, with neither
+  on 2544. SuperTrack's two low seeds with both are at such stops. In the rule's evaluations, seed 8 on 1922 holds in
+  31.5 % at the stop and in 95.1 % at the next kept checkpoint; seed 7 on 2255 in 23.3 % at the stop and in 97.5 % at
+  15,000 iterations, where seeds 6 and 8 hold in 30.0 and 25.8 %.
 - **Another choice of checkpoint:** with the mean of the stop's checkpoint and the two before it in place of the stop's
   alone, the mean hold share of the seven dances is still higher with both than with neither for both algorithms, and
   SuperTrack's mean global MPJPE still lower; SuperMimic's is then level. The two algorithms with both are then no

@@ -1,8 +1,8 @@
 # Partner dancing with a hand hold: two G1s on InterHuman's dances
 
-The plan of a task, the rules of its benchmark, fixed before its runs, and their results ([results.md](results.md)). It extends
-[Two G1s](../../docs/tasks/two_g1s.md), in which two G1s track a retargeted two-person clip in one scene, to dances in
-which the people hold hands for seconds at a time.
+The task and the rules of its benchmark, fixed before its runs ([the task](../../docs/tasks/g1_partner_dance.md),
+[results](results.md)). The task extends [Two G1s](../../docs/tasks/two_g1s.md), in which two G1s track a retargeted
+two-person clip in one scene, to dances in which the people hold hands for seconds at a time.
 
 ## Task
 
@@ -12,11 +12,13 @@ The task adds a grip between the held hands and, behind a flag, one state for th
 reference's holding the robots keep. SuperTrack and SuperMimic train the policy, as in Two G1s.
 
 - **Clips:** [InterHuman](https://github.com/tr3e/InterGen) (CC BY-NC-SA 4.0), converted locally with
-  `tools/convert_interhuman.py` (it needs a licensed SMPL model) and not redistributed, as for Two G1s. Of its clips
-  whose descriptions mention dancing and hands, 21 were retargeted and measured with `tools/pair_hand_gap.py`. The
-  benchmark's are the seven whose most-held pair of hands is within 5 cm for at least 2.5 s (in the other 14, at most
-  2.3 s). 2544 is cut to its hand-in-hand stretch, frames 550-1310 of the converted clip, shifted so that the pair's
-  pelvis midpoint starts at the origin, as the converter places a clip. One policy per clip, as in Two G1s.
+  `tools/convert_interhuman.py` (it needs a licensed SMPL model) and not redistributed, as for Two G1s; the versions and
+  licences of what the clips are made from:
+  [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md#partner-dancing-two-g1s). Of the clips whose descriptions
+  mention dancing and hands, 21 were retargeted and measured with `tools/pair_hand_gap.py`. The benchmark's are the
+  seven whose most-held pair of hands is within 5 cm for at least 2.5 s (in the other 14, at most 2.3 s). 2544 is cut to
+  its hand-in-hand stretch, frames 550-1310 of the converted clip, shifted so that the pair's pelvis midpoint starts at
+  the origin, as the converter places a clip. One policy per clip, as in Two G1s.
 
   | clip | length | the hold | held pair | held hands within 5 cm | longest unbroken | partings over 0.1 s |
   |---|---|---|---|---|---|---|
@@ -56,13 +58,13 @@ reference's holding the robots keep. SuperTrack and SuperMimic train the policy,
     again after any notice in the eager path: a notice rewrites both buffers from Newton's arrays, and recomputing
     MuJoCo's constants resets the second anchor to the reference pose.
 
-  A run is evaluated with the grip exactly when it trained with it: `ndm-eval` stops with an error when its `--grip`
-  differs from the run's. No network sees whether the grip holds, on purpose: the policy, the critic and the world
-  model have the same inputs with and without it (the replay keeps no flag for it), so that joined hands and hands
-  that only touch look the same to them.
+  A run is evaluated with the grip exactly when it trained with it: `ndm-eval`, and `ndm-train --resume`, stop with an
+  error when their `--grip` differs from the run's. No network sees whether the grip holds, on purpose: the policy, the
+  critic and the world model have the same inputs with and without it (the replay keeps no flag for it), so that joined
+  hands and hands that only touch look the same to them.
 
   A capped spring force between the hands (`register_state_force_callback`) would change the physics of the hold and
-  add a stiffness to tune; it is a fallback only, if the constraint proves fragile.
+  add a stiffness to tune.
 - **Reference pass** (`tools/join_hands.py`), after `tools/convert_interhuman.py`, which retargets each person on
   their own: it brings the held hands within 1 cm where the reference holds them, moving only the two held arms'
   shoulder, elbow and wrist joints, and marks the hold windows that switch the grip. Each frame is joined from where the
@@ -137,6 +139,12 @@ Per evaluation, from the clip's first frame, both robots at once:
   the steps before either robot is down.
 - **Grip:** over the hold share's frames, the share gripped (a frame after either robot is down counts as not gripped);
   the releases past the cap; and the force while gripped (median and 99th percentile).
+- **Motion** (`motion.py`), of one recorded evaluation of a run's checkpoint at the stop: the joints' jerk, the share of
+  their velocity power above 5 Hz, the steps at a joint's limit and the feet's slip, beside the reference's same frames.
+  They are the numbers of the [H1 benchmark's check](../h1_lafan1_tracking/motion.py), whose docstring defines them, with
+  its bounds: a jerk of at most 1.5 times the reference's, a share of at most 2 times, no more steps at a limit. A
+  pair's two robots count together, each over its steps until it ends or fails; the tables refuse a run with a robot down
+  within 2 s, too soon for these numbers.
 - **Time:** the grip's and the shared state's time per iteration beside today's two-G1 path, with the GPU type and the
   settings. A run's time per iteration is the median over its log's 50-iteration intervals after the first 1,000
   iterations. The versions are compared on 1995 and 2255, where all four run: six runs each, every run alone on its GPU,
@@ -177,8 +185,8 @@ Fixed before the runs, the same for both algorithms.
   the lower global MPJPE. A candidate's evaluations are the six at its two stop checkpoints (three per clip, as in
   "Evaluation"), and one succeeds when neither robot fails. If no candidate's six all succeed, the pick is among those
   with the most that do, in the same order.
-- **Seeds:** training seeds 6-8, which no choice has seen: the round uses seed 5, and a trial before this plan, at a
-  fixed budget, used seeds 0-2 and informed the plan (the bridging of the hold windows, for one). Used too, for no
+- **Seeds:** training seeds 6-8, which no choice has seen: the round uses seed 5, and a trial before these rules, at
+  a fixed budget, used seeds 0-2 and informed them (the bridging of the hold windows, for one). Used too, for no
   choice: seed 3 by the task page's preview, and seeds 4, 9, 10 and 16-24 by test runs of the tools and of the repairs
   below. Per clip and condition: the mean and sample SD over the seeds (each seed the mean of its three evaluations),
   and every seed; the GPU type stated. A broken run enters the means as three failures holding nothing, and every
@@ -197,6 +205,9 @@ Fixed before the runs, the same for both algorithms.
   the cap, the checkpoint at the cap is still their result, and it is marked as not final wherever it is shown.
 - **Evaluation:** each run's stop checkpoint, evaluated three more times from the clip's first frame (not the stop
   rule's evaluations), without exploration noise; the measures above.
+- **Comparisons:** one number is called higher or lower than another only where every seed of the one is beyond every
+  seed of the other; otherwise the two are level. The rule is of 24 December 2026, before the runs (`summarize.py`
+  picks the settings table's configurations by it); it was added to this list on 30 December.
 - **Runs that break:** a run whose training stops with an error before the cap counts as failing and is not run again:
   three failed evaluations on its clip, holding nothing. An evaluation whose global MPJPE is not finite fails too. A run
   stopped by the cluster (a preemption, a node fault) starts over and is not counted; a CUDA error counts as a node
@@ -220,22 +231,30 @@ Fixed before the runs, the same for both algorithms.
   held at least 1.29 times the valid starts it needs at those iterations, and none came up short before iteration 3,400.
   The round's 20 runs, on 1995 and 2255, were made before the repairs and are not made again: they reached the cap,
   their networks and statistics finite.
+- **Added after the runs,** 29 December 2026: the motion check ("Measures"), once the repository's guide asked for the
+  motion beside the error ([CONTRIBUTING.md](../../CONTRIBUTING.md#common-problems)), and with it the check of the
+  references' own motion in the [data audit](#data-audit). The motion check's measures, its bounds and its recording,
+  one per run at the stop, were fixed before any of its numbers was seen. Neither changes a result: nothing was trained
+  or picked again.
 - **Runs:** 20 for the round (five candidates, two algorithms, two clips) and 108 for the results: 84 for the task's
   configuration and today's path on the seven clips, and 24 for each component alone on two clips.
 
 ## Data audit
 
 - Per-person retargeting can leave held hands apart: 2603 is described as hand in hand, but no pair of its hands is
-  within 5 cm for more than 0.5 s of its 4.7 s, so it is not among the clips. The reference pass may recover it.
+  within 5 cm for more than 0.5 s of its 4.7 s, so it is not among the clips.
 - The hand on the partner's shoulder floats 8-25 cm off it in 2257, 6735, 2255 and 1995. Only the held pair is measured
   and gripped.
 - Outside the cut, 2544 lets go often, and one partner goes down to the floor at the end. Despite the clip's
   description, the root heights show no lift.
-- InterHuman has little hand holding: 74 s in the seven whole clips, 54 s with 2544 cut. A second source with longer
-  holds follows these clips, which stay the first benchmark so that the results compare with Two G1s': ReMoCap's Lindy
-  Hop (about 48 min with the dancers' hands within 5 cm) or CoMPAS3D's salsa (over 3 h). It is downloaded at a pinned
-  revision with its SHA-256 sums checked and never committed, its license and credit in
-  [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md), and its benchmark's rules are fixed before its runs.
+- The references shake, joints reach their limits and the feet do not stand still. By dance, 18.7 to 62.7 % of the
+  joints' velocity power is above 5 Hz, and 0.60 to 8.53 % of the (step, joint) pairs are within 1 % of the joint's range
+  from a limit. In 11 of the 14 robots' clips a joint turns by 0.5 rad from one frame to the next (25 rad/s), the
+  retargeting's bound, and in 5 of the 11 the reference pass then moves a joint of the held arm faster, at most at
+  46 rad/s. Each robot's height is set once per clip, by the median over the frames of its lowest foot point: that point
+  is between 43 mm below the floor and 75 mm above it, and in 32 to 51 % of a robot's frames neither foot reaches the
+  floor. A foot on the floor slides 1.76 to 8.20 mm per step, by dance.
+- InterHuman has little hand holding: 74 s in the seven whole clips, 54 s with 2544 cut.
 
 ```bash
 # <config>: two-g1-supertrack or two-g1-supermimic; for run.sh two-g1-hold-supertrack or two-g1-hold-supermimic
@@ -265,6 +284,7 @@ bash benchmarks/g1_partner_dance/run.sh <config> data/interhuman_hold/interhuman
 python benchmarks/g1_partner_dance/stop_rule.py logs/round/<run>         # the stop rule over a group, the stop's evaluations, the records
 python benchmarks/g1_partner_dance/summarize.py round                   # the round's table and picks, from a100_runs/round
 python benchmarks/g1_partner_dance/summarize.py results --commands      # the results' 108 runs, one run.sh command each
+python benchmarks/g1_partner_dance/motion.py logs/results/<run>          # the motion check: the stop's recorded evaluation, motion.json
 python benchmarks/g1_partner_dance/summarize.py results                 # the results' tables, from a100_runs/results
-python -m pytest tests/test_partner_dance_round.py tests/test_partner_dance_results.py   # their CPU tests
+python -m pytest tests/test_partner_dance_round.py tests/test_partner_dance_motion.py tests/test_partner_dance_results.py   # their CPU tests
 ```

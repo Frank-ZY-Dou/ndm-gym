@@ -1256,19 +1256,21 @@ def test_wm_diagnose_refuses_before_building_the_model(tmp_path, monkeypatch):
     assert not built
 
 
-def test_fit_refuses_shared_state(monkeypatch, capsys):
-    """ndm_gym.wmbench.fit scores single-robot windows, so --shared_state (whose pair world model joins rows j and j + n/2) is
-    refused when the arguments are parsed, as --wm_lr and --clips are: exit 2 naming the flag, even with --steps 0 (which would
-    otherwise build the pair model and score mis-paired windows). Without the flag the arguments parse."""
+@pytest.mark.parametrize("option", ["--shared_state", "--grip"])
+def test_fit_refuses_the_pairs_options(monkeypatch, capsys, option):
+    """ndm_gym.wmbench.fit scores single-robot windows of recorded datasets, so --shared_state (whose pair world model joins rows
+    j and j + n/2) and --grip (the simulator's, which the fit doesn't run) are refused when the arguments are parsed, as --wm_lr
+    and --clips are: exit 2 naming the flag, even with --steps 0 (which would otherwise build the pair model and score mis-paired
+    windows). Without the flag the arguments parse."""
     from ndm_gym.wmbench.fit import parse_args
 
     base = ["fit", "--algo", "supertrack", "--train", "a.pt", "--test", "t=b.pt", "--out", "o.csv", "--steps", "0"]
     monkeypatch.setattr(sys, "argv", base)
     assert parse_args().steps == 0
-    monkeypatch.setattr(sys, "argv", [*base, "--paired", "--shared_state"])
+    monkeypatch.setattr(sys, "argv", [*base, "--paired", option])
     with pytest.raises(SystemExit) as e:
         parse_args()
-    assert e.value.code == 2 and "error: --shared_state is not supported" in capsys.readouterr().err  # the usage line names it too
+    assert e.value.code == 2 and f"error: {option} is not supported" in capsys.readouterr().err  # the usage line names it too
 
 
 def test_grad_stats_refuses_shared_state():

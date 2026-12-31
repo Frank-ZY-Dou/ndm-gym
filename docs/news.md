@@ -29,9 +29,9 @@
     seeds 9-11, H200).
 
     Two G1s [dance hand in hand](tasks/g1_partner_dance.md) on seven InterHuman clips, with a grip between the held hands
-    and one state for the pair. With both, the hold share is 86.6 and 93.4 % within 15,000 iterations (SuperTrack /
-    SuperMimic, level; seeds 6-8, the mean of seven dances, A100 80GB SXM4), without them 66.3 and 71.8 % ([every
-    seed](../benchmarks/g1_partner_dance/results.md#every-seed)).
+    and one state for the pair. With both, the hold share is 86.6 † and 93.4 † % (SuperTrack / SuperMimic, level; seeds
+    6-8, the mean of seven dances, A100 80GB SXM4; † not final: runs in it reached the cap of 15,000 iterations), without
+    them 66.3 and 71.8 % ([every seed](../benchmarks/g1_partner_dance/results.md#every-seed)).
 
     [Deformable interaction](nedo.md): a learned inner-update optimizer (NeDO; its rigid bodies use upstream's
     experimental learned rigid optimizer) beside Newton's block-descent solver (VBD) on four base Newton scenes, and

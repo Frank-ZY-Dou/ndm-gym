@@ -1,6 +1,7 @@
 """The partner dance's grip (``ndm_gym.sim.rigid.grip``, benchmarks/g1_partner_dance/README.md, "Grip"): the held pair
 and the hold frames from the clips' hold records (tools/join_hands.py), the switch and the release, the hands' nearest
-points, and the hands' points, which are tools/pair_hand_gap.py's. CPU, torch, numpy and MuJoCo (the G1's MJCF, data/).
+points, and the hands' points, which are tools/pair_hand_gap.py's; the class ``Grip`` with stand-ins for the scene; and
+where another grip than the run's is refused. CPU, torch, numpy and MuJoCo (the G1's MJCF, data/).
 And, in a process of this file (``--worker``, marked slow, GPU and Isaac Lab), the grip in the two-robot scene: its
 CONNECT in the solver's model, its steps, eager and captured, and its write against Newton's own switch."""
 
@@ -228,6 +229,165 @@ def test_evaluation_with_another_grip_than_the_runs(args, scene):
         for cks in ([before, ck], [ck, before]):
             with pytest.raises(ValueError, match=said) if trained else pytest.raises(Reached):
                 evaluate_group(env, None, motion, mdp, cks, 1)
+
+
+def test_resume_with_another_grip_than_the_runs():
+    """train.py --resume goes by the checkpoint's run, too: a run trained with the grip and resumed without it, or the other way
+    round, is refused with a ValueError that names --grip (a run from before the option had no grip)."""
+    from ndm_gym.algos.blinkmimic import check_resume
+
+    on, off = argparse.Namespace(grip=True), argparse.Namespace(grip=False)
+    for ck_args, resumed in ((vars(on), on), (vars(off), off), ({}, off)):
+        check_resume(ck_args, resumed)
+    for ck_args, resumed in ((vars(off), on), ({}, on), (vars(on), off)):
+        with pytest.raises(ValueError, match="--grip"):
+            check_resume(ck_args, resumed)
+
+
+@pytest.mark.skipif(not HAVE_ISAACLAB, reason="ndm_gym.train and ndm_gym.evaluate import Isaac Lab's launcher")
+def test_grip_options(monkeypatch, capsys):
+    """--grip on the command lines: with two-g1-supertrack's options the training and the evaluation have it (and not without
+    it). Without --paired both refuse it with exit 2, and the training refuses it with --eprobe_share, naming the flag."""
+
+    def parse(module, argv):
+        monkeypatch.setattr(sys, "argv", [module, *argv])
+        return importlib.import_module(f"ndm_gym.{module}").parse_args()
+
+    two_g1 = ["--config", "two-g1-supertrack", "--motion_dir", "clip.npz"]
+    evaluation = ["--run_dir", "logs/x", "--motions", "interhuman", "--motion_dir", "clip.npz"]
+    assert parse("train", [*two_g1, "--grip"]).grip is True and parse("train", two_g1).grip is False
+    assert parse("evaluate", [*evaluation, "--paired", "--grip"]).grip is True and parse("evaluate", evaluation).grip is False
+    for module, argv, said in (("train", ["--algo", "supertrack", "--grip"], "(--paired)"), ("evaluate", [*evaluation, "--grip"], "(--paired)"),
+                               ("train", [*two_g1, "--grip", "--eprobe_share", "0.1"], "--eprobe_share")):  # fmt: skip
+        with pytest.raises(SystemExit) as e:
+            parse(module, argv)
+        err = capsys.readouterr().err
+        assert e.value.code == 2 and "error: --grip: " in err and said in err.split("error: ")[1]
+
+
+class Array:
+    """A stand-in for a Warp array: its values as a tensor (``t``), their address and a numpy view."""
+
+    def __init__(self, t: torch.Tensor):
+        self.t, self.ptr, self.numpy = t, t.data_ptr(), t.numpy
+
+
+def stand_in_scene(monkeypatch, P: int, **other):
+    """A ``grip.Grip`` on the CPU: P worlds of a clip of 6 frames, held in frames 2 to 4, attached to stand-ins for Isaac Lab's
+    two robots and for the solver, whose buffers ``other`` replaces. Each held hand has one point and is turned its own way in
+    each world. Returns the grip, the solver and ``put(gap)``, which places the hands with their points ``gap`` (P,) apart and
+    returns the anchors of grips made there, (P, 2, 3): the points' midpoint in each hand's frame."""
+    from types import SimpleNamespace as Of
+
+    point = {"right": [0.1, 0.0, 0.0], "left": [0.0, 0.2, 0.0]}
+    monkeypatch.setattr(grip, "hand_points", lambda mjcf, side, points: np.array([point[side]]))
+    monkeypatch.setitem(sys.modules, "warp", Of(to_torch=lambda a: a.t))
+    meta, names = meta_of([("a", {"fps": 50.0, "hold": HOLD})])  # p1's right hand and p2's left
+    g = grip.Grip(Of(meta=meta, names=names, clip_start=torch.tensor([0, 6]), clip_len=torch.tensor([6, 6])), P, "cpu")
+
+    links = ["pelvis", "right_rubber_hand", "left_rubber_hand"]
+    pose = torch.full((2, P, len(links), 7), 9.0)  # as Isaac Lab gives them: position, quaternion xyzw
+    q = torch.nn.functional.normalize(torch.randn(2, P, 4, generator=torch.Generator().manual_seed(0)), dim=-1)  # wxyz
+    R, x = quat_to_mat(q), torch.tensor([point["right"], point["left"]])
+
+    def put(gap: list[float]) -> torch.Tensor:
+        at = torch.arange(3.0 * P).view(P, 3).repeat(2, 1, 1)
+        at[1] += torch.tensor(gap)[:, None] * torch.tensor([0.0, 0.6, 0.8])
+        p = at - torch.einsum("rwij,rj->rwi", R, x)
+        for r, link in enumerate((1, 2)):
+            pose[r, :, link] = torch.cat((p[r], q[r][:, [1, 2, 3, 0]]), -1)
+        return torch.einsum("rwji,rwj->wri", R, at.mean(0) - p)
+
+    b = {"neq": 1, "eq_type": mujoco.mjtEq.mjEQ_CONNECT, "eq_active": torch.zeros(P, 1, dtype=torch.bool), "eq_data": torch.zeros(P, 1, 11), **other}
+    kind = {"eq_type": b["eq_type"], "eq_objtype": mujoco.mjtObj.mjOBJ_BODY, "eq_obj1id": 5, "eq_obj2id": 40}
+    ids = {k: Array(torch.tensor([int(v)])) for k, v in kind.items()}
+    solver = Of(mjw_model=Of(neq=b["neq"], eq_data=Array(b["eq_data"]), **ids),
+                mjw_data=Of(eq_active=Array(b["eq_active"]), efc=Of(force=Array(torch.zeros(P, 8)))))  # fmt: skip
+    robots = [Of(data=Of(body_link_pose_w=Of(torch=pose[r])), find_bodies=lambda name: ([links.index(name)], [name])) for r in range(2)]
+    g.attach(Of(backend_manager=Of(_solver=solver)), *robots)
+    return g, solver, put
+
+
+def test_grip_in_a_stand_in_scene(monkeypatch):
+    """The class Grip step by step. A grip made at a step's end is written before the next step, anchored in both hands at their
+    points' midpoint, and keeps its anchors however far the hands part. Its force is its three rows' norm, 0 where no grip is on.
+    Past the cap it lets go, and it stays off within reach until its env resets. The CONNECT's other numbers stay as they were."""
+    T, F = True, False
+    g, solver, put = stand_in_scene(monkeypatch, 4)
+    active, data, force = solver.mjw_data.eq_active.t, solver.mjw_model.eq_data.t, solver.mjw_data.efc.force.t
+    data[:, 0, 6:] = 7.0
+    frame = torch.tensor([2, 4, 5, 3])  # world 2 is past its hold window
+
+    def step(gap: list[float], rows=(0.0, 0.0, 0.0), ended=(F, F, F, F)) -> tuple:
+        """A control step: the grip written, then the hands ``gap`` apart with the forces ``rows`` in every world's rows. The
+        step's record as lists, the grip after it, and the anchors of a grip made at its end."""
+        g.write()
+        anchor = put(gap)
+        force[:] = torch.tensor([*rows, 500.0, 0.0, 0.0, 0.0, 0.0])  # the fourth row is another constraint's
+        r = g.after(frame, torch.tensor(ended))
+        assert torch.allclose(r["grip_gap"], torch.tensor(gap), atol=1e-5)
+        return r["grip_on"].tolist(), r["grip_force"].tolist(), r["grip_released"].tolist(), g.on.tolist(), anchor
+
+    # world 0 is near in its window; world 1 too far apart, world 2 past the window, world 3's episode has ended
+    *got, made = step([0.03, 0.06, 0.01, 0.03], (60.0, 80.0, 0.0), ended=(F, F, F, T))
+    assert got == [[F] * 4, [0.0] * 4, [F] * 4, [T, F, F, F]]
+    # on in the next step, at its anchors; 100 N is not past the cap
+    *got, _ = step([0.08, 0.06, 0.01, 0.06], (60.0, 80.0, 0.0))
+    assert got == [[T, F, F, F], [100.0, 0.0, 0.0, 0.0], [F] * 4, [T, F, F, F]] and active[:, 0].tolist() == got[0]
+    g.write()
+    assert torch.allclose(data[0, 0, :6], made[0].flatten(), atol=1e-5) and not data[1:, 0, :6].any() and (data[:, 0, 6:] == 7.0).all()
+    # past the cap it lets go; then off, though the hands are near
+    *got, _ = step([0.04, 0.06, 0.01, 0.06], (60.0, 80.0, 1.0))
+    assert got[0] == got[2] == [T, F, F, F] and got[3] == [F] * 4
+    *got, _ = step([0.04, 0.06, 0.01, 0.06])
+    assert got == [[F] * 4, [0.0] * 4, [F] * 4, [F] * 4] and not active.any()
+    # a reset lets go and arms again, in its envs only
+    for reset in (lambda: g.reset(torch.tensor([0])), lambda: g.reset_masked(torch.tensor([T, F, F, F]))):
+        g.on[:], g.armed[:] = torch.tensor([T, T, F, F]), torch.tensor([F, F, T, T])
+        reset()
+        assert g.on.tolist() == [F, T, F, F] and g.armed.tolist() == [T, F, T, T]
+
+
+def test_grip_refuses_another_solver(monkeypatch):
+    """``Grip.attach`` takes a model with one CONNECT per world between two bodies, and ``Grip.write`` only the buffers that attach
+    viewed: another model, or one that was built again, is refused."""
+    for other in ({"neq": 2}, {"eq_active": torch.zeros(3, 1, dtype=torch.bool)}, {"eq_data": torch.zeros(2, 1, 7)}):
+        with pytest.raises(ValueError, match="one equality in each of the 2 worlds"):
+            stand_in_scene(monkeypatch, 2, **other)
+    with pytest.raises(ValueError, match="must be a CONNECT between two bodies"):
+        stand_in_scene(monkeypatch, 2, eq_type=mujoco.mjtEq.mjEQ_WELD)
+    g, solver, _ = stand_in_scene(monkeypatch, 2)
+    g.write()
+    solver.mjw_model.eq_data = Array(torch.zeros(2, 1, 11))
+    with pytest.raises(RuntimeError, match="the scene's model was rebuilt"):
+        g.write()
+
+
+@pytest.mark.skipif(not HAVE_ISAACLAB, reason="the scene's module imports Isaac Lab")
+def test_model_changes_are_one_notice(monkeypatch, caplog):
+    """``flush_model_changes``, which the grip's write follows, gives the solver the queued model changes as one notice with all
+    their flags, warns of an ignored one once and leaves none queued; without changes there is no notice. Inside a CUDA graph
+    capture it refuses them."""
+    from types import SimpleNamespace as Of
+
+    from ndm_gym.sim.rigid.isaaclab_mjwarp import flush_model_changes
+
+    notices = []
+    manager = Of(_model_changes=set(), _ignored_model_changes={4: "change 4 is ignored"}, _warned_model_changes=set(), _device="cpu",
+                 _solver=Of(notify_model_changed=notices.append))  # fmt: skip
+    monkeypatch.setattr(torch.cuda, "is_current_stream_capturing", lambda: False)
+    flush_model_changes(Of(backend_manager=manager))
+    assert notices == []
+    for _ in range(2):
+        manager._model_changes = {1, 4}
+        flush_model_changes(Of(backend_manager=manager))
+        assert manager._model_changes == set()
+    assert notices == [5, 5] and [r.message for r in caplog.records] == ["change 4 is ignored"]
+    monkeypatch.setattr(torch.cuda, "is_current_stream_capturing", lambda: True)
+    manager._model_changes = {1}
+    with pytest.raises(RuntimeError, match="while the step is being captured"):
+        flush_model_changes(Of(backend_manager=manager))
+    assert notices == [5, 5]
 
 
 def run(*cmd: str):

@@ -6,10 +6,11 @@ import math
 import os
 import re
 import shutil
+import statistics
 import subprocess
 
 import pytest
-from test_partner_dance_round import BENCH, GPU, summarize  # tests/ is on the path
+from test_partner_dance_round import BENCH, GPU, load, summarize  # tests/ is on the path
 
 from ndm_gym import configs
 
@@ -17,10 +18,12 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def write_result(root, algo: str, version: str, dance: str, seed: int, *, hold=0.9, turn=0.8, grip=0.85, mpjpe=0.06, local=0.02, offset=0.05,
-                 force=20.0, up=3, stop=9000, reason="rule", ms=140.0, wall=1200.0, gpu=GPU) -> str:  # fmt: skip
-    """One run's records as the group step leaves them. Its three final evaluations are alike, except that ``up`` of them
-    have both robots up; the turn's share is there on 1995 and 2255 only, the grip's measures with the grip only.
-    ``reason="broken"``: a training that broke, without evaluations."""
+                 force=20.0, up=3, stop=9000, reason="rule", ms=140.0, wall=1200.0, gpu=GPU, jerk=1500.0, high=0.15, limit=0.0004,
+                 slip=0.0012, passes=True) -> str:  # fmt: skip
+    """One run's records as the group step and the motion check leave them. Its three final evaluations are alike, except that
+    ``up`` of them have both robots up; the turn's share is there on 1995 and 2255 only, the grip's measures with the grip
+    only. The reference's jerk is 5,000 rad/s^3, and 30 % of its velocity power is above 5 Hz. ``reason="broken"``: a training
+    that broke, without evaluations and motion numbers."""
     name = summarize.result_name(algo, version, dance, seed)
     run = os.path.join(str(root), name)
     os.makedirs(run)
@@ -38,6 +41,11 @@ def write_result(root, algo: str, version: str, dance: str, seed: int, *, hold=0
             ev.update(grip_share=grip, grip_releases=1.0, grip_force_median=force, grip_force_p99=None if force is None else 70.0)
         evals = [{**ev, "pair_success": float(r < up), "repeat": r} for r in range(3)]
         json.dump(evals, open(os.path.join(run, "eval.json"), "w"))
+        policy = {"acc": 30.0, "jerk": jerk, "limit": limit, "contact": 0.7, "high_share": high, "slip": slip, "new_limit": limit / 2}
+        reference = {"acc": 60.0, "jerk": 5000.0, "limit": 0.02, "contact": 0.25, "high_share": 0.3, "slip": 0.004}
+        ratio = {k: policy[k] / reference[k] for k in ("acc", "jerk", "high_share", "slip")}
+        motion = {"iteration": stop, "short": [], "policy": policy, "reference": reference, "ratio": ratio, "passes": passes}
+        json.dump(motion, open(os.path.join(run, "motion.json"), "w"))
     train = {"iteration": 15000, "minutes": 35.0, "sim_steps": 61440000, "it_per_s": 7.1, "ms_per_iteration": ms, "gpu": gpu}
     json.dump(train, open(os.path.join(run, "train.json"), "w"))
     json.dump(rec, open(os.path.join(run, "stop.json"), "w"))
@@ -75,8 +83,8 @@ def test_the_tables(tmp_path):
     })  # fmt: skip
     t = tables(tmp_path)
     assert list(t) == ["Settings", "Hold share (%)", "Global MPJPE (mm)", "Other measures", "What the grip and the shared state add",
-                       "The versions compared", "The grip", "Time per iteration", "Training time to the stop (min)", "Every seed",
-                       "Every seed, the grip"]  # fmt: skip
+                       "The versions compared", "The grip", "The motion check", "The motion check, by dance", "Time per iteration",
+                       "Training time to the stop (min)", "Every seed", "Every seed, the grip", "Every seed, the motion check"]  # fmt: skip
     hold = t["Hold share (%)"]
     assert hold[0] == "| dance | SuperTrack, neither | SuperTrack, grip and shared state | SuperMimic, neither | SuperMimic, grip and shared state |"
     assert hold[2:5] == ["| 1922 | 90.0 ± 0.0 | 97.0 ± 2.0 | 90.0 ± 0.0 | 90.0 ± 0.0 |",
@@ -95,7 +103,66 @@ def test_the_tables(tmp_path):
     assert any(ln.startswith("| SuperMimic | neither | 2203 | 15,000 (cap) † |") for ln in t["Every seed"])
     rows = {title: len(lines) - 2 for title, lines in t.items()}
     assert (rows["Other measures"], rows["What the grip and the shared state add"], rows["The grip"]) == (24, 16, 18)
-    assert (rows["Every seed"], rows["Every seed, the grip"]) == (40, 18)
+    assert (rows["Every seed"], rows["Every seed, the grip"], rows["Every seed, the motion check"]) == (40, 18, 40)
+    assert (rows["The motion check"], rows["The motion check, by dance"]) == (9, 21)
+
+
+def test_the_motion_tables(tmp_path):
+    """The robots' numbers beside the reference's, whose own have no spread: over the seven dances (each seed's mean of the seven), dance by
+    dance, and every seed's, with the runs that pass the check."""
+    write_results(tmp_path, {
+        "st_hold_1922_s6": {"jerk": 2200.0}, "st_hold_1922_s7": {"jerk": 2900.0}, "st_hold_1922_s8": {"jerk": 3600.0},
+        "sm_neither_2544_s7": {"high": 0.61, "passes": False},
+        **{f"sm_hold_1995_s{s}": {"slip": 0.0012 + 0.0007 * (s - 7)} for s in (6, 7, 8)},
+    })  # fmt: skip
+    t = tables(tmp_path)
+    assert t["The motion check"] == [
+        "| over the seven dances | the reference | SuperTrack, neither | SuperTrack, grip and shared state | SuperMimic, neither "
+        "| SuperMimic, grip and shared state |",
+        "|---|---:|---:|---:|---:|---:|",
+        "| jerk (rad/s³) | 5,000 | 1,500 ± 0 | 1,700 ± 100 | 1,500 ± 0 | 1,500 ± 0 |",
+        "| jerk, × the reference's | 1 | 0.300 ± 0.000 | 0.340 ± 0.020 | 0.300 ± 0.000 | 0.300 ± 0.000 |",
+        "| velocity power above 5 Hz (%) | 30.0 | 15.0 ± 0.0 | 15.0 ± 0.0 | 17.2 ± 3.8 | 15.0 ± 0.0 |",
+        "| velocity power above 5 Hz, × the reference's | 1 | 0.500 ± 0.000 | 0.500 ± 0.000 | 0.573 ± 0.126 | 0.500 ± 0.000 |",
+        "| steps at a joint's limit (%) | 2.00 | 0.04 ± 0.00 | 0.04 ± 0.00 | 0.04 ± 0.00 | 0.04 ± 0.00 |",
+        "| steps at a limit where the reference is not (%) |  | 0.02 ± 0.00 | 0.02 ± 0.00 | 0.02 ± 0.00 | 0.02 ± 0.00 |",
+        "| foot slip (mm per step) | 4.00 | 1.20 ± 0.00 | 1.20 ± 0.00 | 1.20 ± 0.00 | 1.20 ± 0.10 |",
+        "| feet on the floor (%) | 25.0 | 70.0 ± 0.0 | 70.0 ± 0.0 | 70.0 ± 0.0 | 70.0 ± 0.0 |",
+        "| runs that pass (of 21) |  | 21 | 21 | 20 | 21 |",
+    ]
+    dances = t["The motion check, by dance"]
+    assert dances[0] == t["The motion check"][0].replace("over the seven dances", "dance | measure")
+    assert dances[2:5] == ["| 1922 | jerk (rad/s³) | 5,000 | 1,500 ± 0 | 2,900 ± 700 | 1,500 ± 0 | 1,500 ± 0 |",
+                           "| 1922 | velocity power above 5 Hz (%) | 30.0 | 15.0 ± 0.0 | 15.0 ± 0.0 | 15.0 ± 0.0 | 15.0 ± 0.0 |",
+                           "| 1922 | foot slip (mm per step) | 4.00 | 1.20 ± 0.00 | 1.20 ± 0.00 | 1.20 ± 0.00 | 1.20 ± 0.00 |"]  # fmt: skip
+    assert "| 1995 | foot slip (mm per step) | 4.00 | 1.20 ± 0.00 | 1.20 ± 0.00 | 1.20 ± 0.00 | 1.20 ± 0.70 |" in dances
+    seeds = t["Every seed, the motion check"]
+    assert seeds[0] == ("| algorithm | version | dance | stop | jerk, × the reference's | velocity power above 5 Hz (%) "
+                        "| velocity power above 5 Hz, × the reference's | steps at a joint's limit (%) | foot slip (mm per step) "
+                        "| runs that pass (of 3) |")  # fmt: skip
+    rest = "0.04 / 0.04 / 0.04 | 1.20 / 1.20 / 1.20"
+    same = f"15.00 / 15.00 / 15.00 | 0.500 / 0.500 / 0.500 | {rest}"
+    level = "0.300 / 0.300 / 0.300"
+    assert f"| SuperTrack | both | 1922 | 9,000 (rule) | 0.440 / 0.580 / 0.720 | {same} | 3 |" in seeds
+    assert f"| SuperTrack | both | mean of the seven |  | 0.320 / 0.340 / 0.360 | {same} | 21 of 21 |" in seeds
+    assert f"| SuperMimic | neither | 2544 | 9,000 (rule) | {level} | 15.00 / 61.00 / 15.00 | 0.500 / 2.033 / 0.500 | {rest} | 2 |" in seeds
+    assert f"| SuperMimic | the grip alone | 2255 | 9,000 (rule) | {level} | {same} | 3 |" in seeds
+
+
+def test_the_motion_tables_have_the_marks(tmp_path):
+    """A broken run has no motion: no mean with it, and it doesn't pass. At the cap, every number has its mark; the reference's have none."""
+    write_results(tmp_path, {"st_neither_2257_s7": {"reason": "broken"},
+                             **{f"sm_hold_1995_s{s}": {"stop": 15000, "reason": "cap"} for s in (6, 7, 8)}})  # fmt: skip
+    t = tables(tmp_path)
+    assert t["The motion check"][2] == "| jerk (rad/s³) | 5,000 | — ‡ | 1,500 ± 0 | 1,500 ± 0 | 1,500 ± 0 † |"
+    assert t["The motion check"][-1] == "| runs that pass (of 21) |  | 20 ‡ | 21 | 21 | 21 † |"
+    assert "| 2257 | jerk (rad/s³) | 5,000 | — ‡ | 1,500 ± 0 | 1,500 ± 0 | 1,500 ± 0 |" in t["The motion check, by dance"]
+    assert "| 1995 | foot slip (mm per step) | 4.00 | 1.20 ± 0.00 | 1.20 ± 0.00 | 1.20 ± 0.00 | 1.20 ± 0.00 † |" in t["The motion check, by dance"]
+    seeds = t["Every seed, the motion check"]
+    two = "0.300 / — / 0.300 | 15.00 / — / 15.00 | 0.500 / — / 0.500 | 0.04 / — / 0.04 | 1.20 / — / 1.20"
+    assert f"| SuperTrack | neither | 2257 | 9,000 (rule); seed 7 broke | {two} | 2 |" in seeds
+    assert f"| SuperTrack | neither | mean of the seven | ‡ | {two} | 20 of 21 |" in seeds
+    assert any(ln.startswith("| SuperMimic | both | 1995 | 15,000 (cap) † |") for ln in seeds)
 
 
 def test_each_column_has_its_measure(tmp_path):
@@ -315,6 +382,7 @@ def copied(run: str) -> None:
 def another_stop(run: str) -> None:
     edit("stop.json", lambda rec: rec.update(stop=10000))(run)
     edit("eval.json", lambda evs: [ev.update(iteration=10000) for ev in evs])(run)
+    edit("motion.json", lambda rec: rec.update(iteration=10000))(run)
 
 
 @pytest.mark.parametrize("run, change, text", [
@@ -335,6 +403,12 @@ def another_stop(run: str) -> None:
     ("st_hold_1922_s6", edit("eval.json", lambda evs: evs[2].update(hold_share_turn=0.5)), "no turn"),
     ("sm_grip_2255_s8", edit("eval.json", lambda evs: evs[0].pop("grip_share")), "--grip"),
     ("sm_state_2255_s8", edit("eval.json", lambda evs: evs[0].update(grip_share=0.5)), "without the grip"),
+    ("st_hold_2544_s8", lambda run: os.remove(os.path.join(run, "motion.json")), "motion.json"),
+    ("st_hold_2544_s8", edit("motion.json", lambda rec: rec.update(iteration=8000)), "stop checkpoint"),
+    ("st_hold_2544_s8", edit("motion.json", lambda rec: rec["policy"].pop("jerk")), "policy jerk"),
+    ("st_hold_2544_s8", edit("motion.json", lambda rec: rec["reference"].pop("slip")), "reference slip"),
+    ("st_hold_2544_s8", edit("motion.json", lambda rec: rec.pop("passes")), "passes"),
+    ("st_hold_2544_s8", edit("motion.json", lambda rec: rec.update(short=["interhuman_2544_p2"])), "interhuman_2544_p2"),  # down within 2 s
     ("st_hold_2544_s8", lambda run: os.remove(os.path.join(run, "train.json")), "train.json"),
     ("st_hold_2544_s8", edit("train.json", lambda rec: rec.pop("ms_per_iteration")), "ms_per_iteration"),
     ("st_hold_2544_s8", edit("train.json", lambda rec: rec.pop("gpu")), "gpu"),
@@ -368,6 +442,12 @@ def test_the_summary_prints_every_table(tmp_path, capsys):
     assert capsys.readouterr().out.splitlines() == summarize.commands()
 
 
+def test_the_commands_take_no_records(capsys):
+    with pytest.raises(SystemExit) as e:
+        summarize.main(["results", "--commands", "--records", "no/such/folder"])
+    assert e.value.code == 2 and "error: --commands reads no records" in capsys.readouterr().err
+
+
 @pytest.mark.parametrize("option", ["--commands", "--takes"])
 def test_the_round_has_no_commands_and_no_takes(option, capsys):
     with pytest.raises(SystemExit) as e:
@@ -376,8 +456,9 @@ def test_the_round_has_no_commands_and_no_takes(option, capsys):
 
 
 RESULTS = os.path.join(BENCH, "a100_runs", "results")
-PAGE, REPORT = "docs/tasks/g1_partner_dance.md", "benchmarks/g1_partner_dance/results.md"
-MEAN = re.compile(r"(\d+\.\d ± \d+\.\d)(?: (?:%|mm))?((?: [†‡])*)")
+PAGE, REPORT, RULES = "docs/tasks/g1_partner_dance.md", "benchmarks/g1_partner_dance/results.md", "benchmarks/g1_partner_dance/README.md"
+VALUE = r"(?:\d+,)*\d+(?:\.\d+)?"  # 1,229 or 0.31
+MEAN = re.compile(rf"(?<![\d.,])({VALUE} ± {VALUE})(?: (?:%|mm))?((?: [†‡])*)")
 MARKS = {"†": "**†** not final", "‡": "**‡** a run that broke"}  # a mark, and how a page that has it explains it
 ON_THE_PAGES = {  # words of a row on the pages: the script's table with its mean of the seven, and the measure there
     "hold share": ("Hold share (%)", None),
@@ -476,9 +557,12 @@ def test_a_tables_unit_stands_above_it():
                 assert words[unit[1]] in text[: text.index(table)].rstrip().split("\n\n")[-1], title
 
 
-@pytest.mark.parametrize("path", [PAGE, REPORT])
+@pytest.mark.parametrize("path", [PAGE, REPORT, RULES])
 def test_the_pages_say_what_higher_and_level_mean(path):
+    """The benchmark's README among its rules: the other pages call the two algorithms level by the benchmark's rule."""
     text = " ".join(page(path).split())
+    if path == RULES:
+        text = text[text.index("## Rules") : text.index("## Data audit")]
     assert all(words in text for words in ("every seed of the one", "beyond every seed of the other", "otherwise the two are level"))
 
 
@@ -490,26 +574,34 @@ def test_a_marked_value_has_no_bold_and_the_page_says_so(path):
 
 
 NUMBER = re.compile(r"(?<![\d.])(\d+\.\d)(?!\d)(?: (?:%|mm))?((?: [†‡])*)")
+AMOUNT = re.compile(r"(?<![\d.,])(\d{1,3}(?:,\d{3})+|\d+\.\d+)(?: (?:%|mm|rad/s³))?((?: [†‡])*)")
 
 
-def text_numbers(path: str, start: str, end: str) -> list[str]:
-    """The numbers with one decimal in a page's text from ``start`` to ``end``, in order, each with its marks: "7.0 % †" is "7.0 †"."""
+def text_numbers(path: str, start: str, end: str, numbers: re.Pattern = NUMBER) -> list[str]:
+    """The numbers with one decimal (``AMOUNT``: with any, or in thousands) in a page's text from ``start`` to ``end``, in order, each with
+    its marks: "7.0 % †" is "7.0 †"."""
     text = " ".join(page(path).split())
     assert text.count(start) == 1, (path, start)
     text = text[text.index(start) :]
-    return [number + marks for number, marks in NUMBER.findall(text[: text.index(end)])]
+    return [number + marks for number, marks in numbers.findall(text[: text.index(end)])]
 
 
 def without_spread(value: str) -> str:
-    return re.sub(r" ± \d+\.\d", "", value)
+    return re.sub(rf" ± {VALUE}", "", value)
+
+
+def against(one: list[float], other: list[float]) -> str:
+    """One version's seeds against another's by the pages' rule: higher, lower or level."""
+    first = summarize.ahead({"higher": one, "lower": other}, highest=True)
+    return first[0] if len(first) == 1 else "level"
 
 
 def test_the_sentences_about_the_seven_dances_have_the_tables_means():
-    """Their numbers, in order, are the script's. Each says "within 15,000 iterations" in place of the marks."""
+    """Their numbers, in order, are the script's, with their marks."""
     tables, means = summarize.results_tables(RESULTS), {}
     for title in ("Hold share (%)", "Global MPJPE (mm)"):
         for version in ("both", "neither"):
-            means[title, version] = [without_spread(value).removesuffix(" †") for value in of_the_seven(tables, title, None, version)]
+            means[title, version] = [without_spread(value) for value in of_the_seven(tables, title, None, version)]
     both, neither, *errors = means.values()
     for path, start, end, want in (
         (PAGE, "Within 15,000 iterations, the grip", "| goal |", [neither[0], both[0], neither[1], both[1]]),
@@ -521,8 +613,8 @@ def test_the_sentences_about_the_seven_dances_have_the_tables_means():
 
 def test_in_short_has_the_tables_numbers():
     """In its order, with their marks: 2255's global MPJPE of SuperMimic, both against neither; the hold share from 2255's first turn on;
-    the lowest seed of SuperTrack on 1922 and on 2255, and the range of the other seeds of the two algorithms there; and the two
-    algorithms' root-relative MPJPE over the seven."""
+    the lowest seed of SuperTrack on 1922 and on 2255, and the range of the other seeds of the two algorithms there; the two
+    algorithms' root-relative MPJPE over the seven; and the velocity power above 5 Hz, theirs with both and with neither and the reference's."""
     tables = summarize.results_tables(RESULTS)
     versions, seeds = ({tuple(row[:3]): row[3:] for row in map(cells, tables[title].split("\n"))}
                        for title in ("What the grip and the shared state add", "Every seed"))  # fmt: skip
@@ -535,7 +627,147 @@ def test_in_short_has_the_tables_numbers():
     others = sum(held, [])
     want += [f"{v:.1f}" for v in (*lowest, min(others), max(others))]
     want += of_the_seven(tables, "Other measures", "root-relative MPJPE (mm)", "both")
+    (share,) = [row for row in map(cells, tables["The motion check"].split("\n")) if row[0] == "velocity power above 5 Hz (%)"]
+    want += [share[k] for k in (3, 5, 2, 4, 1)]
     assert text_numbers(PAGE, "In short:", "## Clips") == [without_spread(value) for value in want]
+
+
+def test_the_seed_by_seed_sentences_give_both_algorithms():
+    """Both parts on 1922 and 2255: the turn's numbers, version by version and with both seed by seed, SuperTrack's before SuperMimic's; and
+    what the sentences call level or higher against neither is so by the pages' rule."""
+    results, _ = summarize.read_results(RESULTS)
+    hold, turn, offset = "hold_share", "hold_share_turn", summarize.OFFSET
+
+    def verdict(algo, dance, key):
+        return against(*(summarize.seven([results[algo, version, dance]], key) for version in ("hold", "neither")))
+
+    assert [verdict(algo, dance, hold) for algo in ("st", "sm") for dance in ("1922", "2255")] == ["level", "level", "level", "higher"]
+    assert [verdict(algo, "2255", turn) for algo in ("st", "sm")] == ["level", "higher"]
+    assert "SuperTrack's hold share is level on both dances, SuperMimic's level on 1922 and higher on 2255." in " ".join(page(PAGE).split())
+    assert "by the rule, both against neither is level for SuperTrack and higher for SuperMimic." in " ".join(page(REPORT).split())
+    want = [without_spread(summarize.cell(results[algo, version, "2255"], turn, 100)) for version in summarize.VERSIONS for algo in ("st", "sm")]
+    want += [f"{100 * v:.1f}" for algo in ("st", "sm") for v in summarize.seven([results[algo, "hold", "2255"]], turn)]
+    want += [without_spread(summarize.cell(results[algo, version, "2255"], *offset[1:])) for algo in ("st", "sm") for version in ("state", "neither")]
+    assert text_numbers(REPORT, "In the turn on 2255 with neither", "## The grip") == want
+
+
+def test_the_stops_during_a_fall_are_on_the_page():
+    """The stop rule also stops a setup whose hold share falls. The page has the largest falls, from the rule's mean 3,000 iterations before the
+    stop to the one at the stop, and for SuperTrack's two low seeds with both what the rule's evaluations have at the stop and later."""
+    runs = {setup: [json.load(open(os.path.join(RESULTS, summarize.result_name(*setup, seed), "stop.json"))) for seed in summarize.RESULT_SEEDS]
+            for setup in summarize.setups()}  # fmt: skip
+
+    def held(setup, seed, iteration):
+        return 100 * runs[setup][summarize.RESULT_SEEDS.index(seed)]["checkpoints"][str(iteration)]["hold_share"]
+
+    def mean(setup, iteration):
+        return statistics.mean(held(setup, seed, iteration - back) for seed in summarize.RESULT_SEEDS for back in (0, 1000, 2000))
+
+    falls = {setup: mean(setup, of[0]["stop"] - 3000) - mean(setup, of[0]["stop"]) for setup, of in runs.items()}
+    first, second, third, fourth, *_ = sorted(falls, key=falls.get, reverse=True)
+    assert (first, second, third) == (("st", "hold", "2255"), ("st", "hold", "1922"), ("st", "grip", "2255"))
+    assert falls[third] > 10 > falls[fourth] and fourth == ("sm", "neither", "2544")
+    want = [falls[setup] for setup in (first, second, third, fourth)]
+    want += [held(second, 8, runs[second][0]["stop"] + 1000 * later) for later in (0, 1)]
+    want += [held(first, 7, runs[first][0]["stop"]), *(held(first, seed, 15_000) for seed in (7, 6, 8))]
+    assert text_numbers(REPORT, "Stops during a fall:", "Another choice of checkpoint:") == [f"{v:.1f}" for v in want]
+
+
+def test_the_results_name_the_world_model_and_what_the_times_are():
+    text = " ".join(page(REPORT).split())
+    assert "MLP world model" in text[: text.index("## The seven dances")]
+    assert "not engineered" in text[text.index("Training time to the stop") : text.index("## Every seed")]
+
+
+def test_the_motion_checks_recordings_are_whole():
+    """What the page says of the 108: both robots of each stay up to the clip's end (the README's table has the clips' lengths), so that a
+    dance's runs are beside the same frames of the reference; and each robot by itself is within the check's bounds too."""
+    lengths = dict(re.findall(r"^  \| (\d{4})(?:, [\d.]+-[\d.]+ s)? \| (\d+\.\d) s \|", page(RULES), flags=re.M))
+    assert set(lengths) == set(summarize.DANCES)
+    theirs = {}
+    for run in sorted(os.listdir(RESULTS)):
+        rec, dance = json.load(open(os.path.join(RESULTS, run, "motion.json"))), run.split("_")[2]
+        assert rec["passes"] and rec["short"] == [] and [r["steps"] for r in rec["robots"]] == [rec["steps"] // 2] * 2, run
+        assert f"{(rec['steps'] / 2 + 1) / 50:.1f}" == lengths[dance], run  # the last frame is where the last step leads
+        assert rec["reference"] == pytest.approx(theirs.setdefault(dance, rec["reference"])), run
+        for robot in rec["robots"]:
+            assert robot["policy"]["limit"] <= robot["reference"]["limit"] and beside_its_own(robot)[0] <= 1.5 and beside_its_own(robot)[1] <= 2, run
+
+
+def beside_its_own(robot: dict) -> tuple[float, float]:
+    """A robot's jerk and its share of velocity power above 5 Hz, each over its reference's."""
+    jerk, share = ([kind(robot[who]) for who in ("policy", "reference")] for kind in (lambda m: m["jerk"], lambda m: m["high"] / m["total"]))
+    return jerk[0] / jerk[1], share[0] / share[1]
+
+
+def test_the_motion_sections_sentences():
+    """Their numbers, in order, are the records'; and what they call higher, lower or level is so by the page's rule."""
+    results, _ = summarize.read_results(RESULTS)
+    records = [json.load(open(os.path.join(RESULTS, run, "motion.json"))) for run in os.listdir(RESULTS)]
+    jerk, jerk_x, share, slip, limit = summarize.JERK, summarize.JERK_X, summarize.FAST, summarize.SLIP, summarize.LIMIT
+
+    def seeds(algo, version, measure, dance=None):
+        return summarize.seven([results[algo, version, d] for d in ([dance] if dance else summarize.DANCES)], measure[1])
+
+    def value(measure, algo, version, dance=None):
+        of = [results[algo, version, d] for d in ([dance] if dance else summarize.DANCES)]
+        return without_spread(summarize.marked(summarize.mean_sd(seeds(algo, version, measure, dance), *measure[2:]), *of))
+
+    def reference(measure):
+        return [measure[2] * summarize.of_reference(results, dance, measure) for dance in summarize.DANCES]
+
+    text, theirs = " ".join(page(REPORT).split()), reference(share)
+    h1_page = " ".join(page("benchmarks/h1_lafan1_tracking/results.md").split())
+    h1 = re.search(r"the 34 reference clips hold (\d\.\d) % of theirs above 5 Hz", h1_page)[1]
+    want = [f"{sum(theirs) / 7:.1f}", h1]
+    want += [value(share, algo, version) for version in ("hold", "neither") for algo in ("st", "sm")]
+    want += [value(share, algo, version, "1922") for version in ("hold", "neither") for algo in ("st", "sm")]
+    want += [f"{end(rec['ratio'][key] for rec in records):.2f}" for key in ("jerk", "high_share") for end in (min, max)]
+    assert text_numbers(REPORT, "All 108 runs are within the check's bounds", "The numbers come from one more", AMOUNT) == want
+    bound = load("motion").humanoid.CHECK["high_share"]
+    assert [d for d, r in zip(summarize.DANCES, theirs) if bound * r > 100] == ["1922", "2203"]
+    assert "on 1922 and 2203 twice its share is more than 100 %" in text and bound == 2
+    for algo, version in summarize.MAIN:  # "the highest by dance is on 1922"
+        assert max(summarize.DANCES, key=lambda d: statistics.mean(seeds(algo, version, share, d))) == "1922"
+
+    want = [value(share, algo, version) for algo in ("st", "sm") for version in ("hold", "neither")]
+    for measure in (slip, jerk, jerk_x):
+        want += [value(measure, algo, version) for algo in ("st", "sm") for version in ("hold", "neither")]
+    want += [value(share, algo, version, "1995") for algo in ("st", "sm") for version in ("grip", "neither")]
+    want += [value(share, "sm", version, "2255") for version in ("state", "neither")]
+    want += [value(measure, algo, version) for version in ("hold", "neither") for measure in (jerk, share, slip) for algo in ("st", "sm")]
+    want += [f"{max(vals):.2f}" for vals in zip(*(beside_its_own(robot) for rec in records for robot in rec["robots"]))]
+    want += [f"{100 * max(rec['policy']['limit'] for rec in records):.2f}", *(f"{end(reference(limit)):.2f}" for end in (min, max))]
+    want += [f"{end(theirs):.1f}" for end in (min, max)]
+    assert text_numbers(REPORT, "Both parts, against neither, in the means", "The reference pass does not bring", AMOUNT) == want
+    by_robot = [100 * robot["reference"]["high"] / robot["reference"]["total"] for rec in records for robot in rec["robots"]]
+    assert f"by robot, the share is {min(by_robot):.0f} to {max(by_robot):.0f} % before the pass and after it." in text
+
+    for algo, words in (("st", ("lower", "lower", "lower", "lower", "lower")), ("sm", ("higher", "higher", "level", "higher", "level"))):
+        assert tuple(against(seeds(algo, "hold", m), seeds(algo, "neither", m)) for m in (share, slip, jerk, jerk_x, limit)) == words, algo
+    by_dance = {(algo, d): against(*(seeds(algo, version, share, d) for version in ("hold", "neither")))
+                for algo in ("st", "sm") for d in summarize.DANCES}  # fmt: skip
+    assert {k: v for k, v in by_dance.items() if v != "level"} == {
+        ("st", "1922"): "lower", ("st", "6735"): "lower", ("sm", "2203"): "lower", ("sm", "2257"): "lower",
+        ("sm", "6735"): "higher", ("sm", "1995"): "higher", ("sm", "2255"): "higher"}  # fmt: skip
+    alone = {(m[0], algo, part, d): against(seeds(algo, part, m, d), seeds(algo, "neither", m, d))
+             for m in (share, jerk) for algo in ("st", "sm") for part in ("grip", "state") for d in ("1995", "2255")}  # fmt: skip
+    raised = {("st", "grip", "1995"): "higher", ("sm", "grip", "1995"): "higher", ("sm", "state", "2255"): "higher"}
+    assert {k[1:]: v for k, v in alone.items() if k[0] == share[0] and v != "level"} == raised
+    assert {k[1:]: v for k, v in alone.items() if k[0] == jerk[0] and v != "level"} == {
+        **raised, ("sm", "state", "1995"): "higher", ("sm", "grip", "2255"): "higher", ("st", "state", "2255"): "lower"}  # fmt: skip
+    assert all(against(seeds("st", v, m), seeds("sm", v, m)) == "lower" for v in ("hold", "neither") for m in (jerk, share, slip))
+
+
+def test_the_data_audit_has_the_references_numbers():
+    """What the README says of the clips that the robots track, by dance: the smallest and the largest of the records' numbers."""
+    results, _ = summarize.read_results(RESULTS)
+    share, limit, slip = ([measure[2] * summarize.of_reference(results, dance, measure) for dance in summarize.DANCES]
+                          for measure in (summarize.FAST, summarize.LIMIT, summarize.SLIP))  # fmt: skip
+    want = [f"{end(share):.1f}" for end in (min, max)] + [f"{end(limit):.2f}" for end in (min, max)]
+    want += ["0.5"]  # rad: the retargeting's bound of a joint's step
+    want += [f"{end(slip):.2f}" for end in (min, max)]
+    assert text_numbers(RULES, "The references shake", "InterHuman has little hand holding", AMOUNT) == want
 
 
 def test_the_captions_show_the_runs_that_the_script_names():
@@ -559,10 +791,10 @@ def test_the_configurations_say_what_they_reached():
         means = [of_the_seven(tables, title, None, "both")[k] for title in ("Hold share (%)", "Global MPJPE (mm)")]
         assert text.isascii(), name
         assert [mean for mean, _ in MEAN.findall(text.replace("+-", "±"))] == [m.removesuffix(" †") for m in means], name
-        assert ("within 15,000 iterations" in text) == any("†" in m for m in means), name
+        assert ("not final" in text) == any("†" in m for m in means), name
 
 
-@pytest.mark.parametrize("path", [PAGE, "benchmarks/g1_partner_dance/README.md"])
+@pytest.mark.parametrize("path", [PAGE, RULES])
 def test_a_shell_reads_the_pages_commands(path):
     """Every command block parses, and each of its lines is a comment or starts a program: none is the rest of a comment."""
     with open(os.path.join(REPO, path), encoding="utf-8") as f:
@@ -573,3 +805,14 @@ def test_a_shell_reads_the_pages_commands(path):
         assert run.returncode == 0, run.stderr
         for line in filter(None, block.replace("\\\n", " ").split("\n")):
             assert line.startswith(("#", "ndm-train ", "ndm-eval ", "python ", "bash ", "MUJOCO_GL=egl python ")), line
+
+
+def test_every_source_of_the_dances_is_in_the_notices():
+    """The clips, the body model and the retargeter, each with its licence and its version; and the benchmark's README says where."""
+    (section,) = [part for part in page("THIRD_PARTY_NOTICES.md").split("\n## ") if part.startswith("Partner dancing (two G1s)\n")]
+    text = " ".join(section.split())
+    assert re.findall(r"\d{4}", re.search(r"clips (\d{4}[^a-z]*(?:and \d{4})) of \[?InterHuman", text)[1]) == list(summarize.DANCES)
+    for source, version, licence in (("tr3e/InterGen", "`b1750df`", "CC BY-NC-SA 4.0"), ("HorizonRobotics/HoloMotion", "`f52dd81`", "Apache-2.0"),
+                                     ("SMPL", "v1.1.0", "SMPL's own licence")):  # fmt: skip
+        assert source in text and version in text and licence in text, source
+    assert "(../../THIRD_PARTY_NOTICES.md#partner-dancing-two-g1s)" in page(RULES)

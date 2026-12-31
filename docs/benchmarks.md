@@ -60,7 +60,7 @@ The documentation site: [frank-zy-dou.github.io/ndm-gym](https://frank-zy-dou.gi
 | [`docs/index.md`](index.md) | guides and the API reference, a MkDocs site (`make docs`): [installation](installation.md), [quickstart](quickstart.md), [tasks](tasks.md), [world models](world_models.md), [algorithms](algorithms.md) |
 | [`benchmarks/g1_lafan1_tracking/`](../benchmarks/g1_lafan1_tracking/) | the benchmark covering SuperTrack and SuperMimic: results and ablations |
 | [`benchmarks/g1_boxing/`](../benchmarks/g1_boxing/) | two G1s tracking a two-person clip: tracking and speed |
-| [`benchmarks/g1_partner_dance/`](../benchmarks/g1_partner_dance/) | two G1s dancing hand in hand: the rules and the measures, fixed before the runs, the tuning round, and the results on seven dances |
+| [`benchmarks/g1_partner_dance/`](../benchmarks/g1_partner_dance/) | two G1s dancing hand in hand: the rules, fixed before the runs, the measures, the tuning round, and the results on seven dances |
 | [`benchmarks/hdmi_hoi/results.md`](../benchmarks/hdmi_hoi/results.md) | human-object interaction on HDMI's 13 tasks: setup, results, every seed, the runs' options |
 | [`benchmarks/musclevae/results.md`](../benchmarks/musclevae/results.md) | the muscle-actuated character: setup, tuning and results |
 | [`benchmarks/ndm_speed/`](../benchmarks/ndm_speed/) | NDMs as simulators: throughput and accuracy against physics on HDMI's scenes; the G1 against differentiable simulators |
