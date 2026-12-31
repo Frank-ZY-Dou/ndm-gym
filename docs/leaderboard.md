@@ -322,20 +322,26 @@ policies. The target is a success rate of 0.99 with the object within 10 mm. The
 
 [A drawer and a folding door](tasks/folding_doors.md): online transitions on CPU. Both methods are on that page.
 
-[A KUKA arm with a Sharpa hand on DexToolBench's mallet](tasks/sharpa_tool.md), at 41M simulator steps, seed 0, a 45 GB MIG
-slice of a B200 per run. Goals within DexToolBench's 1 cm, and within the run's own training tolerance (given below each
-cell):
+[A KUKA arm with a Sharpa hand on DexToolBench's hammers](tasks/sharpa_tool.md), at 41M simulator steps, seed 0, one
+GPU per run: an L40S with the strike, a 45 GB MIG slice of a B200 without. Goals within DexToolBench's 1 cm, and within
+4.5 cm, where a tool that nobody touches reaches none; with the strike, the strike goals struck at 4.5 cm:
 
 |  | <sub>SuperTrack</sub> | <sub>SuperMimic</sub> |
 |---|---:|---:|
+| **claw hammer, `swing_down` with the strike** |  |  |
+| <sub>goals within 1 cm, %&nbsp;↑</sub> | 0.0 | 0.0 |
+| <sub>goals within 4.5 cm, %&nbsp;↑</sub> | 0.0 | 0.0 |
+| <sub>strike goals struck, of 30&nbsp;↑</sub> | 0 | 0 |
+| **claw hammer, `swing_side`** |  |  |
+| <sub>goals within 1 cm, %&nbsp;↑</sub> | 0.0 | 0.0 |
+| <sub>goals within 4.5 cm, %&nbsp;↑</sub> | 0.0 | 0.0 |
 | **mallet, `swing_down` with the strike** |  |  |
 | <sub>goals within 1 cm, %&nbsp;↑</sub> | 0.0 | 0.0 |
-| <sub>goals at the training tolerance, %&nbsp;↑</sub> | 2.8<br><sub>7.5 cm</sub> | 89.4<br><sub>4.0 cm</sub> |
-| <sub>strike goals struck, of 20&nbsp;↑</sub> | 0 | 10 |
-| <sub>goals with each strike required, %&nbsp;↑</sub> | 2.8<br><sub>7.5 cm</sub> | 75.3<br><sub>4.0 cm</sub> |
+| <sub>goals within 4.5 cm, %&nbsp;↑</sub> | 0.0 | 3.1 |
+| <sub>strike goals struck, of 20&nbsp;↑</sub> | 0 | 0 |
 | **mallet, `swing_side`** |  |  |
 | <sub>goals within 1 cm, %&nbsp;↑</sub> | 0.0 | 0.0 |
-| <sub>goals at the training tolerance, %&nbsp;↑</sub> | 4.7<br><sub>7.5 cm</sub> | 22.8<br><sub>4.4 cm</sub> |
+| <sub>goals within 4.5 cm, %&nbsp;↑</sub> | 0.0 | 2.2 |
 
 <details markdown="1">
 <summary>Arms: configurations, seeds and full results</summary>
@@ -368,12 +374,10 @@ hammer tasks
 
 - **41M simulator steps:** `python -m ndm_gym.train_sharpa --num_envs 2048 --iterations 20000 --lr_decay_iters 20000`,
   `--strike` on `swing_down`<br>
-  no goal within 1 cm for either method on any task; at the training tolerance, the claw hammer 2.5 to 8.1 %
-  (SuperTrack) and 2.7 to 4.8 % (SuperMimic) (seed 0, a 45 GB MIG slice of a B200)
-- **133M simulator steps, SuperMimic alone:** `--iterations 65000 --tol_threshold 26` (`swing_down --strike`) and `23`
-  (`swing_side`)<br>
-  SuperMimic `swing_down` 3.3 % within 1 cm (no strike goal struck), `swing_side` 0.0 %; at the training tolerance
-  50.0 % (2.9 cm) and 18.4 % (4.4 cm); SimToolReal's recipe at the same budget, no goal within 1 cm (seed 0)
+  no goal within 1 cm for either method on any task; within 4.5 cm, SuperTrack 0.0 to 7.0 % (the claw hammer's
+  `swing_down` without the strike) and SuperMimic 0.0 to 3.1 % (the mallet's `swing_down` with it); no strike goal struck
+  (seed 0; an L40S with `--strike`, a 45 GB MIG slice of a B200 without); SimToolReal's recipe reaches no goal within
+  1 cm at 133M frames, and 77.8 / 99.7 % of the mallet's at 8.53G
 
 </details>
 

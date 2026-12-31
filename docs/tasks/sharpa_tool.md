@@ -12,12 +12,12 @@ one task.
 | goal | configuration | result |
 |---|---|---|
 | goals within DexToolBench's 1 cm, the four hammer tasks, 41M simulator steps | SuperTrack and SuperMimic, 2,048 worlds, seed 0 | 0.0% / 0.0% on every task |
-| goals at the run's training tolerance, mallet `swing_down`, 41M steps | SuperTrack and SuperMimic `--strike`, seed 0 | 2.8% at 7.5 cm, 0 / 20 strike goals struck / 89.4% at 4.0 cm, 10 / 20 struck |
-| goals at the run's training tolerance, mallet `swing_side`, 41M steps | SuperTrack and SuperMimic, seed 0 | 4.7% at 7.5 cm / 22.8% at 4.4 cm |
-| goals within 1 cm, the mallet's two tasks, 133M steps | SuperMimic with the 70% curriculum, and SimToolReal's recipe (Isaac Sim), seed 0 | `swing_down` 3.3%, `swing_side` 0.0% (SuperMimic) / 0.0% and 0.0% |
+| goals within 4.5 cm, where a tool nobody touches reaches none, the four tasks, 41M steps | SuperTrack and SuperMimic, seed 0 | 0.0% to 7.0% (claw hammer `swing_down`) / 0.0% to 3.1% (mallet `swing_down --strike`) |
+| strike goals struck at 4.5 cm, `swing_down --strike`, claw hammer and mallet, 41M steps | SuperTrack and SuperMimic `--strike`, seed 0 | claw hammer 0 / 30, mallet 0 / 20 / claw hammer 0 / 30, mallet 0 / 20 |
+| goals within 1 cm, the mallet's two tasks | SimToolReal's recipe, seed 0 | 0.0% / 0.0% at 133M frames; 77.8% / 99.7% at 8.53G (Isaac Sim) |
 
-SuperMimic reaches goals within 1 cm only at the matched budget, on the mallet's `swing_down` (3.3%, the first goal or
-two of 36, no strike goal struck); SimToolReal's recipe reaches none there, and 77.8% and 99.7% at 64 times that budget. The study, its SimToolReal baseline and every result are in
+No policy reaches a goal within 1 cm at 41M simulator steps, nor SimToolReal's recipe at three times that; it reaches
+77.8% and 99.7% at 8.53G frames. The study, its SimToolReal baseline and every result are in
 [`benchmarks/sharpa_tool_use/`](https://github.com/Frank-ZY-Dou/ndm-gym/tree/main/benchmarks/sharpa_tool_use)
 ([results](https://github.com/Frank-ZY-Dou/ndm-gym/blob/main/benchmarks/sharpa_tool_use/results.md)).
 
@@ -25,25 +25,32 @@ two of 36, no strike goal struck); SimToolReal's recipe reaches none there, and 
 
 The last checkpoint of each run at 41M simulator steps (20,000 iterations, 2,048 worlds), scored on DexToolBench's
 protocol in MuJoCo-Warp: 10 episodes, the tool's start shifted by up to 1 cm after the first. Mean percentage of goals
-reached within 1 cm, and within the checkpoint's own training tolerance (in brackets), seed 0, one 45 GB MIG slice of a
-B200 per run:
+reached within 1 cm, and within 4.5 cm, where a tool that nobody touches reaches none (`evaluate_sharpa --untouched`),
+seed 0, one GPU per run (an L40S for the `--strike` runs, a 45 GB MIG slice of a B200 for the others):
 
-| tool · task | SuperTrack, 1 cm | SuperMimic, 1 cm | SuperTrack, training tolerance | SuperMimic, training tolerance |
+| tool · task | SuperTrack, 1 cm | SuperMimic, 1 cm | SuperTrack, 4.5 cm | SuperMimic, 4.5 cm |
 |---|---:|---:|---:|---:|
-| claw hammer · `swing_down` | 0.0 | 0.0 | 8.1 (4.9 cm) | 2.7 (7.5 cm) |
-| claw hammer · `swing_down --strike` | 0.0 | 0.0 | 2.7 (6.8 cm) | 3.0 (7.5 cm) |
-| claw hammer · `swing_side` | 0.0 | 0.0 | 2.5 (7.5 cm) | 4.8 (7.5 cm) |
-| mallet · `swing_down` | 0.0 | 0.0 | 2.8 (7.5 cm) | 2.8 (6.8 cm) |
-| mallet · `swing_down --strike` | 0.0 | 0.0 | 2.8 (7.5 cm) | 89.4 (4.0 cm) |
-| mallet · `swing_side` | 0.0 | 0.0 | 4.7 (7.5 cm) | 22.8 (4.4 cm) |
+| claw hammer · `swing_down` | 0.0 | 0.0 | 7.0 | 0.0 |
+| claw hammer · `swing_down --strike` | 0.0 | 0.0 | 0.0, 0 / 30 struck | 0.0, 0 / 30 struck |
+| claw hammer · `swing_side` | 0.0 | 0.0 | 0.0 | 0.0 |
+| mallet · `swing_down` | 0.0 | 0.0 | 0.0 | 0.3 |
+| mallet · `swing_down --strike` | 0.0 | 0.0 | 0.0, 0 / 20 struck | 3.1, 0 / 20 struck |
+| mallet · `swing_side` | 0.0 | 0.0 | 0.0 | 2.2 |
 
-Over the last 1,000 training iterations, SuperTrack's runs lift the mallet in 0% to 2% of the episodes, and SuperMimic's
-in 89% to 100%. With `--strike`, the strike goals struck at the training tolerance are 0 / 20 (SuperTrack) and 10 / 20
-(SuperMimic) on the mallet, and 0 / 30 for both on the claw hammer.
+No policy reaches a goal within 1 cm. Within 4.5 cm, the highest scores are SuperTrack's 7.0% on the claw hammer's
+`swing_down` without the strike and SuperMimic's 3.1% on the mallet's with it, the first goal of 36 in every episode and
+the second in one. No `--strike` policy gets as far as a strike goal, so none is struck.
 
-The clips are the first evaluation episode (the start without a shift) of the mallet's runs at their training tolerance,
-`swing_down` with `--strike` and its gate on. Each is the run's saved checkpoint with the highest training goal fraction
-over the 1,000 iterations up to it: iteration 20,000 for SuperTrack's, 12,000 for SuperMimic's.
+The clips show the first evaluation episode (no start shift) of each mallet run's last checkpoint at 4.5 cm, their first
+10 seconds. They were recorded in a separate evaluation, whose episodes are not identical to the scored ones: the GPU
+simulation is not deterministic.
+
+- **SuperTrack, `swing_down`:** no goal. The hand pushes the mallet across the table without lifting it, until its head
+  hangs over the edge.
+- **SuperMimic, `swing_down`:** the first two of the 36 goals. The hand tips the mallet up and holds it loosely, then drops
+  it beside the nail. The mallet touches the nail as it falls and lies there, long before the first strike goal (22).
+- **SuperTrack, `swing_side`:** no goal. The hand rests on the handle, and the mallet stays on the table.
+- **SuperMimic, `swing_side`:** no goal. The hand tips the mallet up, drops it within a second and moves away.
 
 <table>
 <tr><td><img src="https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/sharpa_tool/swing_down_supertrack.webp" alt="SuperTrack on the mallet's swing_down"/></td>
@@ -145,10 +152,10 @@ replay's transitions:
   steps in contact).
 - Where it predicts no contact, the impulse is zero.
 
-**Each method's terms.** SuperMimic's reward then holds the strike's terms. SuperTrack's errors add the striking point's
-speed shortfall below 1 m/s and the predicted impulse's shortfall below J_min, each as a fraction, within 10 cm of the nail
-while the goal is not struck. SuperTrack's impulse term counts a step's impulse whatever the speed and however long the
-contact; SuperMimic's reward counts only the first two steps of a strike at least 1 m/s fast, as the evaluation does.
+**Each method's terms.** SuperMimic's reward then holds the strike's terms. SuperTrack's errors add, while the goal is not
+struck, the striking point's speed shortfall below 1 m/s within 10 cm of the nail, and the strike's impulse so far (the
+predicted impulse of this step included) short of J_min, each as a fraction. Both methods count a strike's impulse as the
+evaluation does: over the first two steps of a strike at least 1 m/s fast, by the goal current at its start.
 
 **Log.** The trainer logs the strike goals struck per 1,000 steps, and the impulse model's recall, false-positive rate and
 mean error on the steps in contact, in units of J_min.
@@ -179,7 +186,10 @@ carried by the task's own transition:
 - **SuperTrack** minimizes the reward's differentiable counterparts: before the lift, the fingertips' distances and the
   height still to lift; after it, the keypoints' largest distance to the goal; always, the joint speeds. Each is weighted
   by SimToolReal's scale of the matching term.
-- **SuperMimic** maximizes the imagined return of SimToolReal's reward with a critic.
+- **SuperMimic** maximizes the imagined return of SimToolReal's reward with a critic. Each imagined step's reward is
+  clipped to that of five steps near the goal, either way, and the critic's values and targets to the clipped rewards'
+  discounted sum (`REWARD_CLIP`): unclipped, the critic diverged on imagined states far from the replay's (claw hammer
+  `swing_side`, value loss 1.3e6 by iteration 1,000).
 
 **Evaluation** (`ndm_gym.evaluate_sharpa`) follows DexToolBench's protocol:
 - the table without the nail;

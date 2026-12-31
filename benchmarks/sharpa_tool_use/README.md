@@ -8,12 +8,12 @@ environment, is the baseline.
 | goal | configuration | result |
 |---|---|---|
 | goals within DexToolBench's 1 cm, the four hammer tasks, 41M simulator steps | SuperTrack and SuperMimic, 2,048 worlds, seed 0 | 0.0% / 0.0% on every task |
-| goals at the run's training tolerance, mallet `swing_down` with the strike, 41M steps | SuperTrack and SuperMimic `--strike`, seed 0 | 2.8% at 7.5 cm, 0 / 20 strike goals struck / 89.4% at 4.0 cm, 10 / 20 struck |
-| goals within 1 cm, the mallet's two tasks, 133M steps (the matched budget) | SuperMimic with the 70% curriculum, and SimToolReal's recipe, seed 0 | `swing_down` 3.3%, `swing_side` 0.0% (SuperMimic) / 0.0% and 0.0% |
-| goals within 1 cm, the mallet's two tasks, 8.5G frames (64× the budget) | SimToolReal's recipe, seed 0 | `swing_down` 77.8%, `swing_side` 99.7% (Isaac Sim) |
+| goals within 4.5 cm, where a tool nobody touches reaches none, the four tasks, 41M steps | SuperTrack and SuperMimic, seed 0 | 0.0% to 7.0% (claw hammer `swing_down`) / 0.0% to 3.1% (mallet `swing_down --strike`) |
+| strike goals struck at 4.5 cm, `swing_down --strike`, claw hammer and mallet, 41M steps | SuperTrack and SuperMimic `--strike`, seed 0 | claw hammer 0 / 30, mallet 0 / 20 / claw hammer 0 / 30, mallet 0 / 20 |
+| goals within 1 cm, the mallet's two tasks | SimToolReal's recipe, seed 0 | 0.0% / 0.0% at 133M frames; 77.8% / 99.7% at 8.53G (Isaac Sim) |
 
-SuperMimic reaches goals within 1 cm only at the matched budget, on the mallet's `swing_down` (3.3%, the first goal or
-two of 36, no strike goal struck); SimToolReal's recipe reaches none there, and 77.8% and 99.7% at 64 times that budget. All numbers:
+No policy reaches a goal within 1 cm at 41M simulator steps, nor SimToolReal's recipe at three times that; it reaches
+77.8% and 99.7% at 8.53G frames. All numbers:
 [results.md](results.md).
 
 The main reference is SimToolReal (K. Kedia, T. G. W. Lum, J. Bohg, C. K. Liu,
@@ -92,9 +92,10 @@ strike at `v_min` and keep the tool ([results](results.md#stage-2-the-strike-mea
 - **the gate:** the goal after a strike goal advances only once the strike goal is struck;
 - **SuperMimic's reward:** the striking point's downward speed up to `v_min` near the nail, a strike's impulse up to
   `J_min`, and a bonus when the goal is struck;
-- **SuperTrack's errors:** the shortfalls of that speed below `v_min` and of the predicted impulse below `J_min`, near the
-  nail. This impulse term counts a step's impulse whatever its speed and however long the contact, unlike SuperMimic's
-  reward and the evaluation, which count only the first two steps of a strike at least `v_min` fast;
+- **SuperTrack's errors:** the shortfall of that speed below `v_min` near the nail, and of a strike's impulse so far below
+  `J_min`;
+- **one strike for both and the evaluation:** a strike's impulse counts over its first two steps when it is at least
+  `v_min` fast, by the goal current at the start of its first step;
 - **the predicted impulse:** in imagination, the impulse comes from `ImpulseModel` (`ndm_gym/algos/sharpa_algos.py`), a
   small network fit beside the world model. It predicts whether the tool touches the nail, and how hard in units of
   `J_min`.
@@ -104,7 +105,7 @@ The terms' weights are on SimToolReal's reward scale and are not tuned.
 **The arm's speed.** Every condition acts through SimToolReal's action: absolute targets for the hand's joints, and for the
 arm's a change of at most 1.5 rad/s · dt per control step, followed by a moving average. SimToolReal's moving average of
 0.1 holds the hammer head to about 0.3 m/s, below `v_min`. Every condition here sets the arm's to 1.0. Held strikes then
-reach 0.7 to 2.4 m/s, and the hand keeps the tool. The hand's moving average stays at 0.1.
+reach 0.6 to 2.3 m/s, and the hand keeps the tool. The hand's moving average stays at 0.1.
 
 ## Conditions
 
@@ -118,9 +119,8 @@ SimToolReal).
   still to lift; after it, the keypoints' distance to the goal; always, the joint speeds. Both use 2,048 worlds, 16-step
   imagined rollouts, SimToolReal's start noise, and its curriculum: from 7.5 cm, × 0.9 when the episodes reach 3 goals on
   average, down to 1 cm. Every task with both methods to 20,000 iterations (41.0M steps); `swing_down` with and without
-  `--strike`. SuperMimic's two mallet runs (`swing_down --strike` and `swing_side`) also to 65,000 iterations (133.2M
-  steps), with the curriculum's threshold at 70% of the goals (`--tol_threshold 26` and `23`). SuperTrack had no such
-  second round.
+  `--strike`, one run of each method per task. SuperMimic's other runs, which SuperTrack does not have, are listed apart
+  and not compared ([results](results.md#runs-not-in-the-comparison)).
 - **SimToolReal's recipe**, its released code unmodified, through its Isaac Sim path (`isaacsimenvs/train.py`) on Isaac
   Sim 5.1 and Isaac Lab 2.3.2. It uses PPO with SAPG in 24,576 environments and 6 blocks; an LSTM of 1024 units before an
   MLP of 1024, 1024, 512 and 512, with a privileged critic; its reward and curriculum (from 7.5 cm to 1 cm, after 3
@@ -128,8 +128,8 @@ SimToolReal).
   DexToolBench evaluation gives it: the task's tool and scale, the goals as a fixed trajectory, and the task's start pose
   with the arm's higher start, on its default table. This differs from the world-model methods' training in three ways,
   which follow from its code: the tool starts without position noise (theirs is shifted by up to 0.1 m), there is no
-  nail, and the curriculum is its own. It trains the mallet's two tasks to epoch 21,696. Its budget matches at epoch 339
-  (133.3M frames); with `save_frequency=339`, its checkpoints fall at 1, 4, 9, … 64 times the budget.
+  nail, and the curriculum is its own. It trains the mallet's two tasks to epoch 21,696 (8.53G frames). The world models' 41M steps fall at epoch 104, with no
+  checkpoint; with `save_frequency=339`, its checkpoints fall every 133.3M frames.
 
 SimToolReal's released generalist is reported beside them as a reference. It is trained on procedural shapes and run
 zero-shot with its own arm moving average of 0.1, so its budget and training tasks differ.
@@ -144,8 +144,9 @@ x and y (seed 0), the same in every simulator. `ndm_gym.evaluate_sharpa` scores 
 `simtoolreal/isaacsim_policy_check.py` and `simtoolreal/mujoco_policy_check.py` score SimToolReal's policies in Isaac Sim
 and in the study's MuJoCo scene.
 
-**Goals at the training tolerance:** the same episodes, with the goal tolerance at the checkpoint's own training
-tolerance, given beside each result.
+**Goals within 4.5 cm:** the same episodes, with one looser tolerance for every run, at which a tool that nobody touches
+reaches no goal (`evaluate_sharpa --untouched`); at the curriculum's 6.8 and 7.5 cm, it reaches 2.5 to 4.7% of the
+goals. The runs not in the comparison are also given at their own training tolerance.
 
 **Strikes:** on `swing_down`'s strike table, the strike goals struck, and the goal fraction with each strike required. An
 episode's goals then count up to the first strike goal it reached without a strike (`episode_strikes` in `strike.py`).
@@ -172,8 +173,9 @@ The variants:
 
 - `--algo supertrack` trains SuperTrack;
 - `--task swing_side`, without `--strike`, trains the other task;
-- `--iterations 65000 --tol_threshold 26` (23 for `swing_side`) gives the 133M-step runs;
-- `evaluate_sharpa --tolerance <m>` scores at another tolerance, and `--table plain` on the table without the nail.
+- `--iterations 65000 --tol_threshold 26` (23 for `swing_side`) gives SuperMimic's 133M-step runs, not compared;
+- `evaluate_sharpa --tolerance 0.045` scores at 4.5 cm, `--untouched` with no policy (the robot holds its start
+  targets), and `--table plain` on the table without the nail.
 
 SimToolReal's recipe runs in its Isaac Sim environment (its `docs/isaacsim_installation.md`), from its checkout:
 
