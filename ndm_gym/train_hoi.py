@@ -122,13 +122,6 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                         help="supertrack --st_fail_contact_soft: the imagined rule's force threshold in N in the place of HDMI's (0: HDMI's, "
                         "1 N on its tasks); the world model's predicted forces are a few newtons where nothing touches, and the simulator's "
                         "termination keeps HDMI's threshold")  # fmt: skip
-    parser.add_argument("--pi_fixed_joints", type=str, default="",
-                        help="a regular expression of joint names whose actions follow the reference, the policy's residual on them "
-                        "zeroed (a body prior with the fingers given)")  # fmt: skip
-    parser.add_argument("--init", type=str, default=None,
-                        help="start from this run's world model, policy and critic (a last.pt), not its optimizers' states")
-    parser.add_argument("--init_zero_joints", type=str, default="",
-                        help="with --init: the policy's last layer zeroed for these joints' actions (a regular expression)")
     parser.add_argument("--priv_obs", action="store_true",
                         help="the policy also reads HDMI's privileged observation group, as HDMI's PPO teacher does (both algorithms)")  # fmt: skip
     parser.add_argument("--wm_obj_rel_w", type=float, default=0.0,
@@ -218,8 +211,6 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         parser.error("--bptt_decay must be in (0, 1]")
     if args.clips:
         parser.error("--clips selects LAFAN1 clips; an HDMI task has its own clip")
-    if args.init_zero_joints and not args.init:
-        parser.error("--init_zero_joints zeroes rows of the policy --init loads: give --init")
     for name in UNSUPPORTED + SPEED_UNSUPPORTED:
         if getattr(args, name) != parser.get_default(name):
             parser.error(f"--{name} is an option of LAFAN1 training (ndm_gym.train) that HOI training does not implement")
@@ -562,8 +553,6 @@ def main() -> None:
             print(f"--wm_obj_rel_w: the world model's loss with the object's relative error, weight {algo.wm.obj_rel_w:g}", flush=True)
         pi_lr = PolicyLR(args)  # --pi_lr_mult
         start_it, wall_offset = 0, 0.0
-        if args.init and resume_ck is None:
-            algo.init_from(torch.load(args.init, map_location=dev, weights_only=False), args.init_zero_joints)
         if resume_ck is not None:
             algo.load_state_dict(resume_ck)
             pi_lr.load_state_dict(resume_ck)

@@ -25,7 +25,6 @@ update skipped on the device and counted there), which --update_graphs captures 
 
 from __future__ import annotations
 
-import re
 from typing import TYPE_CHECKING
 
 import torch
@@ -163,17 +162,6 @@ def run_chain(chain: torch.Tensor, s: torch.Tensor) -> tuple[torch.Tensor, torch
     return hazard, torch.cat((grow[:, : n - 1], (ended + grow[:, -1]).unsqueeze(-1)), -1)
 
 
-def action_indices(body, pattern: str) -> list[int]:
-    """The actions (the body's first ``num_actions`` joints) whose joint names match ``pattern`` (a regular expression; ""
-    none)."""
-    if not pattern:
-        return []
-    found = [i for i, name in enumerate(body.joint_names[: body.num_actions]) if re.fullmatch(pattern, name)]
-    if not found:
-        raise ValueError(f"no action's joint matches {pattern!r}")
-    return found
-
-
 class HOIAgent:
     """One HDMI task's learner; ``kind`` is the dynamics model's parameterization (SuperTrack: "accel", SuperMimic:
     "increment"). Built from the training environment (HDMISim) for its task constants."""
@@ -205,12 +193,6 @@ class HOIAgent:
         self.groups = policy_groups(getattr(args, "priv_obs", False))
         self.pi = HOIPolicy(dims["command"], dims["policy"], dims["object"], priv_dim=dims["priv"] if "priv" in self.groups else 0,
                            num_actions=self.body.num_actions).to(dev)  # fmt: skip
-        # --pi_fixed_joints: those joints follow the reference (HDMI's residual base), the policy's residual on them zeroed
-        fixed = action_indices(self.body, getattr(args, "pi_fixed_joints", ""))
-        self.act_mask = None
-        if fixed:
-            self.act_mask = torch.ones(self.body.num_actions, device=dev)
-            self.act_mask[fixed] = 0.0
         # optional, as on LAFAN1 (algos.common.Algo): Adam's fused kernel (--fused_adam); with --update_graphs the capturable
         # one and device learning rates (algos.common.set_lr fills them), one per optimizer (adam_kwargs at each); Muon on the
         # MLPs' hidden matrices (--wm_opt, --pi_opt)
@@ -312,21 +294,7 @@ class HOIAgent:
         return (self.clip.joint_pos[t.clamp(max=self.L - 1)] - self.q0_act) / self.scale
 
     def act(self, obs: dict, t: torch.Tensor) -> torch.Tensor:
-        a = self.pi(obs)
-        if self.act_mask is not None:
-            a = a * self.act_mask
-        return a + self.base_action(t)
-
-    def init_from(self, ck: dict, zero_joints: str = ""):
-        """--init: another run's world model, policy and critic (with their normalizers; not its optimizers' states), the
-        policy's last layer zeroed for the actions of ``zero_joints`` (--init_zero_joints), so that their residual on the
-        reference starts at 0."""
-        self.wm.load_state_dict(ck["wm"]), self.pi.load_state_dict(ck["pi"])
-        if getattr(self, "critic", None) is not None and "critic" in ck:
-            self.critic.load_state_dict(ck["critic"])
-        with torch.no_grad():
-            for i in action_indices(self.body, zero_joints):
-                self.pi.dec[-1].weight[i].zero_(), self.pi.dec[-1].bias[i].zero_()
+        return self.pi(obs) + self.base_action(t)
 
     # ------------------------------------------------------------------ world model
     def _wm_norm_data(self, tr: dict) -> tuple:
