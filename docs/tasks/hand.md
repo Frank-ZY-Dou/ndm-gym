@@ -660,12 +660,44 @@ Stir beaker and pour tube, on the XHand alone:
 
 ## A G1 with Inspire hands
 
-GigaHands' making tea carried out by a Unitree G1 with the two Inspire hands in place of its rubber hands
-([`build_g1_hand_task.py`](../../tools/build_g1_hand_task.py), [`g1_hands.py`](../../ndm_gym/robots/g1_hands.py)). The
-policy drives each arm's seven hinges and each hand's twelve finger joints. The arms are position servos of stiffness
-1,000 on joints of armature 1, as SPIDER's floating palms' hinges; the G1's own shapes take no contacts; the pelvis, the
-legs and the waist are fixed. Standing at the table, or after a walk: the G1 walks 4.35 m to the table (LAFAN1's
-`walk1_subject1` retargeted to the G1), the walk replayed from the reference, and the task is the reach and the tea.
+GigaHands' making tea carried out by a Unitree G1 with the two Inspire hands in place of its rubber hands, after a walk of
+4.35 m to the table (LAFAN1's `walk1_subject1` retargeted to the G1): with its whole body, or with its arms and hands alone.
+
+| goal | configuration | success, seeds 0 / 1 / 2 | error |
+|---|---|---|---|
+| the whole body: walk, lift and pour | `hoi-supertrack` with `--task g1_inspire_walk_tea --pi_batch 2048` | 98.0 / 91.9 / 98.1 % | keypoints 15.6 / 16.0 / 16.2 mm |
+| | `hoi-supermimic` with the same | 100.0 / 98.9 / 95.1 % | keypoints 45.3 / 42.3 / 32.5 mm |
+| the arms and hands, the walk replayed | `hand-supertrack-fast --iterations 12000 --lr 2e-4 --target_rate_w 4 --st_cost_mean` | 22.3 / 69.1 / 62.1 % | teapot 45.7 / 26.9 / 26.1 mm |
+| | `hand-supermimic-fast --iterations 12000 --lr 2e-4 --target_rate_w 4` | 77.3 / 92.2 / 98.4 % | teapot 25.1 / 16.1 / 8.0 mm |
+
+**With its whole body: with the same budget, success is 91.9-98.1 % and 95.1-100.0 % over the seeds (SuperTrack /
+SuperMimic), the keypoint error 15.6-16.2 and 32.5-45.3 mm, the teapot's position error 24.2-27.2 and 38.3-54.3 mm.**
+
+Last checkpoints; the whole body's runs on an A100 80GB SXM4, the arms' and hands' on L40S GPUs.
+
+### The whole body
+
+One policy, trained from scratch in one stage in the human-object pipeline (`ndm_gym.train_hoi`, Isaac Lab with
+MuJoCo-Warp), drives all 53 joints: it walks, keeps its balance, reaches, lifts the teapot with the left hand and pours with
+the right hand on the lid. Its reference is the walk and, from the reach on, the rollout of an arms-and-hands policy ([the
+task, the motion beside the reference's, every seed and the
+commands](../../benchmarks/xhand_tracking/results.md#the-whole-body)).
+
+<p align="center"><img src="../media/hand/g1_walk_tea_wholebody.webp" alt="A Unitree G1 with two Inspire hands walking to a table and making tea with its whole body, SuperTrack" width="76%"/></p>
+<p align="center"><i>SuperTrack (<code>hoi-supertrack</code>), seed 0, from the clip's first frame to its end.</i></p>
+<p align="center"><img src="../media/hand/g1_walk_tea_wholebody_supermimic.webp" alt="A Unitree G1 with two Inspire hands walking to a table and making tea with its whole body, SuperMimic" width="76%"/></p>
+<p align="center"><i>SuperMimic (<code>hoi-supermimic</code>), seed 0, the same.</i></p>
+<p align="center"><sub>Renders of policies tracking SPIDER's retarget of a GigaHands demonstration (CC BY-NC 4.0) after LAFAN1's walk1_subject1 (© 2018 Ubisoft Entertainment; CC BY-NC-ND 4.0) retargeted to the G1, with Unitree's G1 model (BSD-3-Clause) and SPIDER's Inspire hands, for non-commercial illustration only; not covered by this repository's MIT license (see <a href="../../NOTICE">NOTICE</a>).</sub></p>
+
+### The arms and hands
+
+The policy drives each arm's seven hinges and each hand's twelve finger joints
+([`build_g1_hand_task.py`](../../tools/build_g1_hand_task.py), [`g1_hands.py`](../../ndm_gym/robots/g1_hands.py)). The arms
+are position servos of stiffness 1,000 on joints of armature 1, as SPIDER's floating palms' hinges; the G1's own shapes take
+no contacts; the pelvis, the legs and the waist are fixed. Standing at the table, or after the walk, which is replayed from
+the reference: the task is the reach and the tea. With `--solid_hands` each link of a hand collides as its mesh's convex
+hull; without it (the table's runs) as SPIDER's shapes, which are smaller than the meshes, so that the drawn fingers enter
+the teapot.
 
 ```bash
 TEA=data/spider/processed/gigahand/inspire/bimanual/p36-tea/0
@@ -675,19 +707,8 @@ python -m ndm_gym.train_hand --config hand-supertrack-fast --iterations 12000 --
        --clip data/g1_hands/walk_tea/0 --seed 2 --log_dir logs/g1_walk_tea
 ```
 
-<p align="center"><img src="../media/hand/g1_walk_tea.webp" alt="A Unitree G1 with two Inspire hands walking to a table and making tea" width="76%"/></p>
-<p align="center"><i>The walk replays the reference; the reach and the tea are the policy's (SuperTrack, seed 2, from the unperturbed start; its run passes the motion check, <a href="../../benchmarks/xhand_tracking/results.md#a-g1-with-inspire-hands">results</a>).</i></p>
-<p align="center"><sub>A render of a policy tracking SPIDER's retarget of a GigaHands demonstration (CC BY-NC 4.0) after LAFAN1's walk1_subject1 (© 2018 Ubisoft Entertainment; CC BY-NC-ND 4.0) retargeted to the G1, with Unitree's G1 model (BSD-3-Clause) and SPIDER's Inspire hands, for non-commercial illustration only; not covered by this repository's MIT license (see <a href="../../NOTICE">NOTICE</a>).</sub></p>
-
-### The whole body
-
-The same task with the G1's whole body (`ndm_gym.train_hoi`): one policy drives all 53 joints, walks, keeps its balance,
-reaches and makes tea. Its reference is the walk and an arms-and-hands policy's rollout (the hands' prior), and it trains
-in two stages, the body with the fingers following the reference, then every joint from the body's networks
-([how, and the results](../../benchmarks/xhand_tracking/results.md#the-whole-body)).
-
-<p align="center"><img src="../media/hand/g1_walk_tea_wholebody.webp" alt="A Unitree G1 with two Inspire hands walking to a table and making tea with its whole body" width="76%"/></p>
-<p align="center"><i>The whole body (seed 0, from the clip's first frame): among 256 recorded episodes that reach the clip's end, the one ranked first by tracking and smoothness; upright, the teapot lifted, the fingers at most 7.7 mm into it.</i></p>
+<p align="center"><img src="../media/hand/g1_walk_tea.webp" alt="A Unitree G1 with two Inspire hands walking to a table and making tea with its arms and hands" width="76%"/></p>
+<p align="center"><i>The walk replays the reference; the reach and the tea are the policy's: SuperMimic with <code>--solid_hands</code>, seed 2, from the unperturbed start, the whole body's <a href="../../benchmarks/xhand_tracking/results.md#the-whole-body">prior</a>; it passes the motion check.</i></p>
 <p align="center"><sub>A render of a policy tracking SPIDER's retarget of a GigaHands demonstration (CC BY-NC 4.0) after LAFAN1's walk1_subject1 (© 2018 Ubisoft Entertainment; CC BY-NC-ND 4.0) retargeted to the G1, with Unitree's G1 model (BSD-3-Clause) and SPIDER's Inspire hands, for non-commercial illustration only; not covered by this repository's MIT license (see <a href="../../NOTICE">NOTICE</a>).</sub></p>
 
 Tasks and results: [`benchmarks/xhand_tracking`](../../benchmarks/xhand_tracking/results.md).

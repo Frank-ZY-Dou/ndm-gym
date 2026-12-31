@@ -130,6 +130,13 @@ Hold share: of the frames in which the reference holds hands, those in which the
   keypoint error 26.8-87.0 mm over the 13 tasks, the lower on every task, at a mean success rate of 0.9984 on the twelve
   that can succeed (seeds 6-8, H100 80GB); `hoi-supermimic` 67.5-152.1 mm at 0.9977, success level
 
+**[Walking to a table and making tea](tasks/hand.md#a-g1-with-inspire-hands)**, a G1 with two Inspire hands walks, lifts a
+teapot and pours; one policy for all 53 joints; contributed runs
+
+- **🎯 most accurate:** `hoi-supertrack` and `hoi-supermimic`, both with `--task g1_inspire_walk_tea --pi_batch 2048`<br>
+  keypoint error 15.6 / 16.0 / 16.2 and 45.3 / 42.3 / 32.5 mm, success 98.0 / 91.9 / 98.1 and 100.0 / 98.9 / 95.1 %
+  (SuperTrack / SuperMimic, seeds 0 / 1 / 2, 9,000 iterations, A100 80GB SXM4)
+
 </details>
 
 [NablaMimic](algorithms/nablamimic.md) (∇Mimic) trains through a differentiable simulator, without a world model.

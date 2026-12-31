@@ -182,6 +182,19 @@ draws (`utils.py`), the mocap bodies' start poses (`ee_sim_env.py`) and the rewa
 geoms and stages in `ndm_gym/robots/aloha_scenes.py` and `ndm_gym/tasks/robomimic_tracking.py`. ACT and dm_control are not
 imported.
 
+## A G1 with Inspire hands
+
+The tasks of [`docs/tasks/hand.md`](docs/tasks/hand.md#a-g1-with-inspire-hands) copy no file of their sources. They are built on the
+user's machine from downloads at pinned revisions, and neither the built models nor the clips are redistributed:
+
+- the Inspire hands, the teapot and the retarget of GigaHands' `p36-tea` ([GigaHands](https://github.com/brown-ivl/gigahands),
+  CC BY-NC 4.0) from [SPIDER](https://github.com/facebookresearch/spider)'s
+  [retarget_example](https://huggingface.co/datasets/retarget/retarget_example) @ `3d44b12`
+  (`tools/download_hand_clips.py`);
+- `walk1_subject1` of LAFAN1 (Ubisoft La Forge, CC BY-NC-ND 4.0) and the G1 description (Unitree, BSD-3-Clause) from the
+  [LAFAN1 Retargeting Dataset](https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset) @ `ce15729`
+  (`tools/download_data.sh`, each file checked against its SHA-256).
+
 ## Ported code
 
 The options of `--algo blinkmimic` ([`docs/blinkmimic.md`](docs/blinkmimic.md)) are ported from
