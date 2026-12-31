@@ -1012,13 +1012,17 @@ episodes per seed, seeds 0-9). The reference is low-passed at 3 Hz from the reac
 - **Episodes:** four of SuperTrack's forty recorded episodes and one of SuperMimic's forty end early, between frames 376
   and 424 of 663.
 
-**The reference** is the walk and, from the reach on, the rollout of an arms-and-hands policy on SPIDER's kinematic retarget
-(the hands' prior, [`build_g1_wholebody_clip.py`](../../tools/build_g1_wholebody_clip.py)), its arms, fingers and teapot
-low-passed at 3 Hz with no phase shift. For the prior the hands collide as they look (`--solid_hands`: each link's convex
-hull; SPIDER's shapes are smaller than the meshes, and the drawn fingers pass through the teapot). Three SuperMimic seeds of
-the prior were trained: success 91.8 / 97.3 / 98.8 %; the clip is seed 2's, the one with the highest success, whose right
-hand also stays on the lid. Both algorithms track this one clip. Its joints stay within their limits (0.001 rad), move at
-most at 7.8 rad/s, and its feet slip 0.4 mm.
+**The reference** is the walk and, from the reach on, the rollout of an arms-and-hands policy on SPIDER's kinematic
+retarget (the hands' prior, [`build_g1_wholebody_clip.py`](../../tools/build_g1_wholebody_clip.py)), its arms, fingers
+and teapot low-passed at 3 Hz with no phase shift. For the prior the hands collide as they look (`--solid_hands`: each
+link's convex hull; SPIDER's shapes are smaller than the meshes, and the drawn fingers pass through the teapot). Both
+algorithms were trained on it as in the table [above](#a-g1-with-inspire-hands) (12,000 iterations, `--lr 2e-4
+--target_rate_w 4`, seeds 0 / 1 / 2, A100 80GB, three runs to a GPU): success 75.8 / 19.9 / 83.6 % (SuperTrack) and 91.8
+/ 97.3 / 98.8 % (SuperMimic), the teapot's position error 28.6 / 59.0 / 24.8 and 16.4 / 10.4 / 8.7 mm; the motion check:
+passes on every seed and on seeds 1 and 2 (seed 0's target change is 2.1 times the reference's, the bound 2). The clip
+is the rollout of the run with the highest success and the lowest error of the six, SuperMimic's seed 2, whose right
+hand also stays on the lid. Both algorithms track this one clip. Its joints stay within their limits (0.001 rad), move
+at most at 7.8 rad/s, and its feet slip 0.4 mm.
 
 **The task** (`g1_inspire_walk_tea`) is HDMI's with these changes, the same for both algorithms:
 

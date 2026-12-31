@@ -687,9 +687,9 @@ task, the motion beside the reference's, every seed and the
 commands](../../benchmarks/xhand_tracking/results.md#the-whole-body)).
 
 <p align="center"><img src="../media/hand/g1_walk_tea_wholebody.webp" alt="A Unitree G1 with two Inspire hands walking to a table and making tea with its whole body, SuperTrack" width="76%"/></p>
-<p align="center"><i>SuperTrack (<code>hoi-supertrack</code>), seed 0, from the clip's first frame to its end.</i></p>
+<p align="center"><i>SuperTrack (<code>hoi-supertrack</code>), seed 7, the lowest keypoint error of its ten, from the clip's first frame to its end.</i></p>
 <p align="center"><img src="../media/hand/g1_walk_tea_wholebody_supermimic.webp" alt="A Unitree G1 with two Inspire hands walking to a table and making tea with its whole body, SuperMimic" width="76%"/></p>
-<p align="center"><i>SuperMimic (<code>hoi-supermimic</code>), seed 0, the same.</i></p>
+<p align="center"><i>SuperMimic (<code>hoi-supermimic</code>), seed 2, the lowest keypoint error of its ten, the same.</i></p>
 <p align="center"><sub>Renders of policies tracking SPIDER's retarget of a GigaHands demonstration (CC BY-NC 4.0) after LAFAN1's walk1_subject1 (© 2018 Ubisoft Entertainment; CC BY-NC-ND 4.0) retargeted to the G1, with Unitree's G1 model (BSD-3-Clause) and SPIDER's Inspire hands, for non-commercial illustration only; not covered by this repository's MIT license (see <a href="../../NOTICE">NOTICE</a>).</sub></p>
 
 ### The arms and hands
