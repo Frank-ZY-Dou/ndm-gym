@@ -672,7 +672,7 @@ GigaHands' making tea carried out by a Unitree G1 with the two Inspire hands in 
 
 **With its whole body: with the same budget, success (a proxy: the clip's end is reached without a termination) is 96.8
 ± 3.0 and 96.8 ± 6.3 % over ten seeds (SuperTrack / SuperMimic), the episodes that also lift the teapot 96.7 ± 3.0 and
-67.2 ± 46.5 % (10 and 7 of the ten runs lift it), the keypoint error 15.8 ± 0.3 and 40.5 ± 4.5 mm, the teapot's position
+67.3 ± 46.3 % (10 and 7 of the ten runs lift it), the keypoint error 15.8 ± 0.3 and 40.5 ± 4.5 mm, the teapot's position
 error 25.2 ± 1.2 and 41.9 ± 9.1 mm.**
 
 Last checkpoints. The whole body: mean ± standard deviation over seeds 0-9, on an A100 80GB SXM4. The arms and hands: seeds

@@ -926,10 +926,10 @@ balance, reaches, lifts the teapot with the left hand and pours with the right h
 | goal | configuration | success | teapot lifted | keypoints | object position |
 |---|---|---:|---:|---:|---:|
 | the whole body, 9,000 iterations | `hoi-supertrack` with `--task g1_inspire_walk_tea --pi_batch 2048` | 96.8 ± 3.0 % | 96.7 ± 3.0 % | 15.8 ± 0.3 mm | 25.2 ± 1.2 mm |
-| | `hoi-supermimic` with the same | 96.8 ± 6.3 % | 67.2 ± 46.5 % | 40.5 ± 4.5 mm | 41.9 ± 9.1 mm |
+| | `hoi-supermimic` with the same | 96.8 ± 6.3 % | 67.3 ± 46.3 % | 40.5 ± 4.5 mm | 41.9 ± 9.1 mm |
 
 **In short:** with the same budget, success (a proxy: the clip's end is reached without a termination) is 96.8 ± 3.0 and
-96.8 ± 6.3 % over ten seeds (SuperTrack / SuperMimic), the episodes that also lift the teapot 96.7 ± 3.0 and 67.2 ± 46.5
+96.8 ± 6.3 % over ten seeds (SuperTrack / SuperMimic), the episodes that also lift the teapot 96.7 ± 3.0 and 67.3 ± 46.3
 % (10 and 7 of the ten runs lift it), the keypoint error 15.8 ± 0.3 and 40.5 ± 4.5 mm, the teapot's position error 25.2
 ± 1.2 and 41.9 ± 9.1 mm.
 
@@ -945,7 +945,7 @@ in 1 of SuperMimic's ten. Every seed:
 | object position, mm: SuperTrack | 24.7 | 27.2 | 24.2 | 25.0 | 25.1 | 24.4 | 25.8 | 24.4 | 24.3 | 27.3 |
 | object position, mm: SuperMimic | 38.3 | 54.3 | 38.9 | 31.0 | 35.9 | 37.5 | 54.8 | 38.3 | 35.1 | 54.6 |
 | teapot lifted, %: SuperTrack | 97.9 | 91.7 | 98.0 | 97.9 | 99.5 | 99.1 | 96.9 | 98.3 | 96.9 | 90.9 |
-| teapot lifted, %: SuperMimic | 100.0 | 0.9 | 95.6 | 100.0 | 99.5 | 80.2 | 0.0 | 99.2 | 96.3 | 0.0 |
+| teapot lifted, %: SuperMimic | 100.0 | 2.1 | 95.6 | 100.0 | 99.5 | 80.2 | 0.0 | 99.2 | 96.3 | 0.2 |
 | teapot's rise, median, mm: SuperTrack | 126 | 124 | 125 | 124 | 127 | 123 | 126 | 123 | 123 | 123 |
 | teapot's rise, median, mm: SuperMimic | 127 | 4 | 117 | 121 | 121 | 129 | 6 | 122 | 122 | 4 |
 
@@ -960,9 +960,10 @@ in 1 of SuperMimic's ten. Every seed:
   included.
 - **Evaluation:** `ndm_gym.evaluate_hoi`, 2,048 episodes from the clip's first frame; a success never terminates.
   Success is HDMI's measure with this task's tighter terminations, and a proxy: it does not check that the teapot leaves
-  the table.
+  the table. The object term ends an episode at 150 mm of error, more than the reference's rise: an episode in which the
+  teapot tips on the table keeps an error of about 110-150 mm while the reference has it lifted, and goes on.
 - **Teapot lifted:** the share of the 2,048 episodes that reach the clip's end and in which the teapot's lowest point
-  rises at least half as far as in the reference (162 mm), for both algorithms alike
+  rises at least half as far as in the reference (119 mm), for both algorithms alike
   ([`tools/hoi_lift_check.py`](../../tools/hoi_lift_check.py)). It was added after the runs and measured on a second
   evaluation of the same checkpoints and starts, whose success is within 0.7 points of the first's in every run. The
   rise is the median over the episodes that reach the end.
