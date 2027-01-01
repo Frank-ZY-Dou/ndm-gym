@@ -10,10 +10,9 @@ import os
 import subprocess
 import sys
 import textwrap
+from pathlib import Path
 
-import pytest
-
-from conftest import REPO
+REPO = str(Path(__file__).resolve().parents[1])
 
 BLOCKED = ("isaaclab", "isaaclab_newton", "isaaclab_physx", "isaaclab_ov", "isaaclab_visualizers", "isaacsim", "omni", "carb", "pxr", "newton",
            "warp", "mujoco_warp")  # fmt: skip
@@ -40,16 +39,23 @@ NEEDS_TRITON = {"ndm_gym.core.token_attention", "ndm_gym.kernels.critic_fused", 
                 "ndm_gym.worldmodels.quad_fused"}  # fmt: skip  # GPU kernels, imported where a flag asks for them
 
 
-def run_blocked(code: str, tmp_path) -> dict:
+def run_blocked(code: str, tmp_path, *, installed: bool = False) -> dict:
     """Run ``code`` in a fresh interpreter without the simulator; it prints one JSON line, returned here."""
     prelude = f"import sys\nfor _m in {BLOCKED!r}:\n    sys.modules[_m] = None\n"
-    env = {**os.environ, "PYTHONPATH": REPO + os.pathsep + os.environ.get("PYTHONPATH", "")}
-    r = subprocess.run([sys.executable, "-c", prelude + textwrap.dedent(code)], cwd=tmp_path, env=env, capture_output=True, text=True, timeout=600)
+    env = os.environ.copy()
+    if not installed:
+        env["PYTHONPATH"] = REPO + os.pathsep + env.get("PYTHONPATH", "")
+    command = [sys.executable] + (["-I"] if installed else []) + ["-c", prelude + textwrap.dedent(code)]
+    r = subprocess.run(command, cwd=tmp_path, env=env, capture_output=True, text=True, timeout=600)
     assert r.returncode == 0, r.stdout + r.stderr
     return json.loads(r.stdout.strip().splitlines()[-1])
 
 
 def test_modules_import_without_simulator(tmp_path):
+    check_imports(tmp_path, installed=False)
+
+
+def check_imports(tmp_path, *, installed: bool):
     """Every module of the package imports without the simulator, except those that need it, which fail with
     SimulatorNotInstalled or by naming one of its packages, and those that need Triton (without it)."""
     out = run_blocked(
@@ -72,11 +78,13 @@ def test_modules_import_without_simulator(tmp_path):
         print(json.dumps(res))
         """,
         tmp_path,
+        installed=installed,
     )
     version = out.pop("version")
     assert version.count(".") == 2, version
     assert out.pop("loaded") == []
-    have_triton = subprocess.run([sys.executable, "-c", "import triton"], capture_output=True).returncode == 0
+    probe = [sys.executable] + (["-I"] if installed else []) + ["-c", "import triton"]
+    have_triton = subprocess.run(probe, capture_output=True).returncode == 0
     failed = {m: why for m, why in out.items() if why != "ok"}
     unexpected = {}
     for m, why in failed.items():
@@ -184,7 +192,74 @@ def test_rigidformer_world_models_without_simulator(tmp_path):
     from ndm_gym.robots import g1
 
     if not os.path.exists(g1.MJCF_PATH):
+        import pytest
+
         pytest.skip(f"the RigidFormer needs the G1's MJCF {g1.MJCF_PATH} (tools/download_data.sh)")
     runs = [["--algo", a, "--wm_backbone", "rigidformer"] for a in ("supertrack", "supermimic")]
     assert world_model_steps(runs, tmp_path) == {"--algo supertrack --wm_backbone rigidformer": "AccelWorldModel",
                                                  "--algo supermimic --wm_backbone rigidformer": "IncrementWorldModel"}  # fmt: skip
+
+
+def test_world_model_api():
+    """Both public constructors expose the original G1 step, including its gradient path."""
+    import torch
+
+    import ndm_gym
+    from ndm_gym.robots.g1 import NUM_J
+    from ndm_gym.state import XI_DIM
+    from ndm_gym.worldmodels.accel import AccelWorldModel
+    from ndm_gym.worldmodels.increment import IncrementWorldModel
+
+    with torch.random.fork_rng(devices=[]):
+        for name, cls in (("supertrack", AccelWorldModel), ("supermimic", IncrementWorldModel)):
+            model = ndm_gym.make_world_model(name, hidden=(64, 32))
+            assert type(model) is cls and model.net[0].out_features == 64
+            state = (torch.zeros(2, 3), torch.eye(3).repeat(2, 1, 1), torch.ones(2, 3), torch.zeros(2, 3),
+                     torch.zeros(2, NUM_J), torch.zeros(2, NUM_J))
+            action = torch.zeros(2, NUM_J, requires_grad=True)
+            result = model.step(state, action, torch.zeros(2, XI_DIM))
+            assert [x.shape for x in result] == [x.shape for x in state]
+            assert all(torch.isfinite(x).all() for x in result)
+            sum(x.square().mean() for x in result).backward()
+            assert action.grad is not None and torch.isfinite(action.grad).all()
+
+
+def test_unknown_world_model():
+    import pytest
+
+    import ndm_gym
+
+    with pytest.raises(ValueError, match="supertrack.*supermimic"):
+        ndm_gym.make_world_model("unknown")
+
+
+def check_install():
+    """Run with the base wheel installed, before installing test extras."""
+    from contextlib import chdir
+    from importlib.metadata import distribution
+    from tempfile import TemporaryDirectory
+
+    if not sys.flags.isolated or not __debug__:
+        raise SystemExit("Run python -I tests/test_packaging.py with assertions enabled.")
+    with TemporaryDirectory() as work, chdir(work):
+        import ndm_gym
+
+        path = Path(ndm_gym.__file__).resolve()
+        dist = distribution("ndm_gym")
+        source = Path(REPO) / "ndm_gym"
+        assert not path.is_relative_to(source), f"Imported the checkout at {path}. Install with python -m pip install ."
+        assert path == Path(dist.locate_file("ndm_gym/__init__.py")).resolve(), path
+        assert dist.version == ndm_gym.__version__
+        assert not set(BLOCKED).intersection(sys.modules)
+        expected = {p.relative_to(REPO).as_posix() for p in source.rglob("*.py")}
+        missing = expected.difference(f.as_posix() for f in dist.files)
+        assert not missing, f"Missing from the wheel: {sorted(missing)}"
+        stale = [name for name in expected if (Path(REPO) / name).read_bytes() != Path(dist.locate_file(name)).read_bytes()]
+        assert not stale, f"Reinstall the wheel to update: {sorted(stale)}"
+        check_imports(work, installed=True)
+        test_world_model_api()
+        print(f"ndm_gym {dist.version} at {path}: imports and both G1 world models passed on CPU")
+
+
+if __name__ == "__main__":
+    check_install()

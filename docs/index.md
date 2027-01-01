@@ -102,10 +102,18 @@ The [timing tool](../ndm_gym/wmbench/speed_rwm.py) is available here. The LAFAN1
 
 ## Install
 
+**Linux · Python 3.12+** · [Library](installation.md) · Runs on CPU.
+
 ```bash
-# the library: world models, policies, algorithms
-pip install "ndm_gym @ git+https://github.com/Frank-ZY-Dou/ndm-gym"
+python -m pip install https://github.com/Frank-ZY-Dou/ndm-gym/archive/refs/heads/main.zip
 ```
+
+```python
+import ndm_gym
+model = ndm_gym.make_world_model("supertrack")  # or "supermimic"
+```
+
+For training with the simulator and motion data, use Linux with an NVIDIA GPU.
 
 ```bash
 git clone --recursive https://github.com/Frank-ZY-Dou/ndm-gym.git && cd ndm-gym

@@ -26,13 +26,20 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
-      - run: pip install build && python -m build --wheel --outdir dist .
-      - run: pip install "$(ls dist/ndm_gym-*.whl)[test]"
-      - name: import the installed wheel without the simulator
+      - run: python -m pip install build && python -m build --wheel --outdir dist .
+      - name: Check the base wheel in a clean environment
+        run: |
+          python -m venv "$RUNNER_TEMP/ndm"
+          source "$RUNNER_TEMP/ndm/bin/activate"
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install dist/ndm_gym-*.whl
+          python -m pip check
+          python -I tests/test_packaging.py
+          echo "$VIRTUAL_ENV/bin" >> "$GITHUB_PATH"
+      - run: python -m pip install "$(ls dist/ndm_gym-*.whl)[test]"
+      - name: Check the training command without the simulator
         working-directory: ${{ runner.temp }}
         run: |
-          python -c "import ndm_gym, ndm_gym.algos, ndm_gym.worldmodels.rigidformer, ndm_gym.wmbench.fit; print(ndm_gym.__file__)"
           if ndm-train --algo supertrack 2> err.txt; then exit 1; fi
           grep "SimulatorNotInstalled: ndm-train needs Isaac Lab 3" err.txt
       - name: the multi-body script before its training options, for the default path's bit-for-bit test

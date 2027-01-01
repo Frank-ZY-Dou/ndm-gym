@@ -18,6 +18,18 @@ Dependency layers: `core` → `robots` → `motion` → `sim` → `tasks` → `w
 | [World-model benchmark](wmbench.md) | offline fits and scores on collected datasets; RoboKit's and mbrl-lib's recordings, fits, timing and plans |
 | [Simulator](sim.md) | `SimulatorNotInstalled`; Isaac Lab's launcher; RoboKit's and mbrl-lib's simulators on a world model |
 
+## Build a G1 world model
+
+```python
+import ndm_gym
+
+model = ndm_gym.make_world_model("supertrack", hidden=(256, 256))
+```
+
+`make_world_model(algorithm, **kwargs)` returns an untrained PyTorch module. Pass `"supertrack"` for
+`AccelWorldModel` or `"supermimic"` for `IncrementWorldModel`. Extra arguments go to the
+[model constructor](worldmodels.md). [Run a step on CPU](../quickstart.md#world-models-in-python).
+
 ## What each module needs
 
 Every module imports with the library alone, except:

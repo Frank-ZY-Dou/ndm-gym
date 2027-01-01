@@ -1,5 +1,8 @@
 # Quickstart
 
+If you have [installed the library](installation.md#the-library), you can run a
+[world model in Python](#world-models-in-python) on a CPU.
+
 ## Train and evaluate
 
 With the simulator installed (`bash scripts/setup.sh`, then `source ~/ndm_gym/venv/bin/activate`):
@@ -41,21 +44,23 @@ joints follow `ndm_gym.robots.g1.G1_JOINT_NAMES`. The differentiable `step` pred
 ```python
 import torch
 
+import ndm_gym
 from ndm_gym.core.rotations import so3_exp
 from ndm_gym.robots.g1 import NUM_J
 from ndm_gym.state import normalize_xi
-from ndm_gym.worldmodels.accel import AccelWorldModel          # SuperTrack's: predicts accelerations
-from ndm_gym.worldmodels.increment import IncrementWorldModel  # SuperMimic's: predicts state increments
 
 N = 256
 S = (torch.randn(N, 3), so3_exp(torch.randn(N, 3)), torch.randn(N, 3), torch.randn(N, 3), torch.randn(N, NUM_J), torch.randn(N, NUM_J))
 a = torch.randn(N, NUM_J, requires_grad=True)
 xi = torch.cat((torch.full((N, 1), 0.75), torch.zeros(N, NUM_J + 3)), -1)
 
-wm = AccelWorldModel()                   # the MLP world model (3 x 2048), as training builds it
+wm = ndm_gym.make_world_model("supertrack")  # or "supermimic"
 S1 = wm.step(S, a, normalize_xi(xi))     # the next state, same layout
 S1[0].square().sum().backward()          # into a.grad, through the world model
 ```
+
+`"supertrack"` predicts accelerations and `"supermimic"` predicts state increments.
+Both use a three-layer MLP with 2,048 units per layer by default. To try a smaller model, pass `hidden=(256, 256)`.
 
 A new model's output layer is zero, so these gradients are zero until it is fit or loaded. `wm.inputs(S, a, xi_n)`
 (`xi_n = normalize_xi(xi)`) and `wm.targets(S, S1)` give the network's raw inputs and regression targets for fitting the
@@ -72,11 +77,12 @@ the names below) reads the G1's kinematic tree, built by MuJoCo from the G1's MJ
 written by `tools/download_data.sh`):
 
 ```python
+import ndm_gym
 from ndm_gym.robots import g1
 
 kin = g1.kinematics("cpu")                               # or ArticulationKinematics(<mjcf path>, g1.G1_JOINT_NAMES, g1.TRACKED_BODIES, "cpu")
-wm = AccelWorldModel(rigidformer=dict(kin=kin))          # SuperTrack-RF's world model: RF-S, 0.88 M parameters
-wm = IncrementWorldModel(rigidformer=dict(kin=kin))      # SuperMimic-RF's world model: RF-S too
+wm = ndm_gym.make_world_model("supertrack", rigidformer=dict(kin=kin))   # RF-S, 0.88 M parameters
+wm = ndm_gym.make_world_model("supermimic", rigidformer=dict(kin=kin))   # RF-S too
 ```
 
 ### From a checkpoint

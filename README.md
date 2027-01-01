@@ -247,26 +247,25 @@ Each group name opens its results side by side. Each task name opens its page: d
 
 ## 🚀 Start here
 
-Linux with an NVIDIA GPU. The fast configurations reach 82 % of the maximal return after about 4 minutes of training on one A100. The
-accurate ones train for 3 h.
-
+**Linux · Python 3.12+** · [Library](docs/installation.md) · Runs on CPU.
 ```bash
-git clone --recursive https://github.com/Frank-ZY-Dou/ndm-gym.git && cd ndm-gym
-bash scripts/setup.sh                 # Isaac Lab 3, the motions and the G1
-source ~/ndm_gym/venv/bin/activate    # ndm-train and ndm-eval on PATH
-
-ndm-train --config lafan1-supertrack-fast --log_dir logs/st    # or lafan1-supermimic-fast
-# in a second terminal: every checkpoint as it is written
-ndm-eval --run_dir logs/st --watch
+python -m pip install https://github.com/Frank-ZY-Dou/ndm-gym/archive/refs/heads/main.zip
+```
+```python
+import ndm_gym
+model = ndm_gym.make_world_model("supertrack")  # or "supermimic"
 ```
 
-For the lowest errors: `lafan1-supertrack-accurate` or `lafan1-supermimic-accurate`.
-
-Next: [videos, push tests and offline world models](docs/quickstart.md), [other installations](docs/installation.md), and each task's
-own commands on its page. Trained weights: [Hugging Face](https://huggingface.co/frankzydou/ndm-gym), LAFAN1's for non-commercial use.
-
-The library alone (world models, policies, algorithms; no simulator, no training):
-`pip install "ndm_gym @ git+https://github.com/Frank-ZY-Dou/ndm-gym"` ([details](docs/installation.md)).
+**Train on Linux with an NVIDIA GPU.** On one A100 the fast configurations reach 82% of the maximal return in about 4 minutes.
+```bash
+git clone --recursive https://github.com/Frank-ZY-Dou/ndm-gym.git && cd ndm-gym
+bash scripts/setup.sh  # Isaac Lab 3, G1 and motions
+source ~/ndm_gym/venv/bin/activate
+ndm-train --config lafan1-supertrack-fast --log_dir logs/st  # or lafan1-supermimic-fast
+ndm-eval --run_dir logs/st --watch  # evaluate new checkpoints in another terminal
+```
+For the lowest errors, train `lafan1-supertrack-accurate` or `lafan1-supermimic-accurate` for 3 h.
+[Python steps, videos, push tests and offline fits](docs/quickstart.md) · [Weights](https://huggingface.co/frankzydou/ndm-gym) (LAFAN1 for non-commercial use).
 
 <a name="-ablations"></a><a name="-drift-over-long-rollouts"></a><a name="-do-learned-simulators-rank-policies-like-the-physics"></a><a name="key-findings"></a>
 

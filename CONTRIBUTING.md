@@ -122,6 +122,27 @@ What most often holds back a pull request here, and what to do instead.
 
 ## Checks
 
+### Install and import
+
+Every PR must keep the library installable with one command. Before requesting review, use a fresh Python 3.12 or 3.13
+environment on Linux and run these commands from your checkout.
+
+```bash
+python -m pip install .
+python -m pip check
+python -I tests/test_packaging.py
+```
+
+The last command changes to an empty directory, checks the installed package for missing modules and runs a G1 step
+and backward pass on CPU with SuperTrack and SuperMimic. CI runs this check on both Python versions before installing test extras.
+
+For a new task or public API, include a copyable import and a minimal call in the PR. Give the expected output,
+Python version and exact install command. Test that example from outside the checkout without setting `PYTHONPATH`.
+Keep reusable code under `ndm_gym/`. Declare optional packages in `pyproject.toml` and import them only where needed.
+If a task needs a simulator, hardware or data, list those separately and include a CPU check of the part that can run without them.
+
+### Other checks
+
 - `make lint`: ruff, also run by CI on every push.
 - `make test-fast` before every commit; `make test` before merging changes to `ndm_gym/core`,
   `ndm_gym/worldmodels` or `ndm_gym/algos`.

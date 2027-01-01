@@ -12,18 +12,29 @@ Install the library with pip, or include the simulator and data with the setup s
 
 ## The library
 
-Python 3.12 or newer:
+We test the library on Linux with Python 3.12 and 3.13. You can install directly from GitHub without Git or a local checkout.
 
 ```bash
-pip install "ndm_gym @ git+https://github.com/Frank-ZY-Dou/ndm-gym"
+python -m pip install https://github.com/Frank-ZY-Dou/ndm-gym/archive/refs/heads/main.zip
 ```
 
-This installs PyTorch (2.9 or newer), NumPy and MuJoCo for MJCF kinematics. On Linux, pip uses PyTorch's CUDA build from
+Try it from any directory.
+
+```python
+import ndm_gym
+
+model = ndm_gym.make_world_model("supertrack")
+```
+
+This builds an untrained G1 model on the CPU. Pass `"supermimic"` to predict state increments instead.
+[Take a differentiable step](quickstart.md#world-models-in-python) without downloading motion data.
+
+The library installs PyTorch (2.9 or newer), NumPy and MuJoCo for MJCF kinematics. On Linux, pip uses PyTorch's CUDA build from
 PyPI. For a CPU-only install, install PyTorch from its CPU index first:
 
 ```bash
 pip install torch --index-url https://download.pytorch.org/whl/cpu
-pip install "ndm_gym @ git+https://github.com/Frank-ZY-Dou/ndm-gym"
+python -m pip install https://github.com/Frank-ZY-Dou/ndm-gym/archive/refs/heads/main.zip
 ```
 
 From a clone, `pip install -e .` enables editable installation with the repository's `data/`:

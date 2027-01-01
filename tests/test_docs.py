@@ -143,7 +143,13 @@ def test_the_front_page_commands_fit_a_desktop():
     (type of 13.6 px in a face 0.6 em wide): 93 characters of a line. A longer line is cut there and scrolls sideways."""
     assert int((794 - 2 * 16) / (0.6 * 13.6)) == 93
     blocks = re.findall(r"^```[^\n]*\n(.*?)^```\s*$", read("README.md"), re.M | re.S)
-    assert len(blocks) == 2 and max(len(line) for block in blocks for line in block.split("\n")) <= 93
+    install, example, train, citation = blocks
+    assert install.startswith("python -m pip install ") and install in read("docs/installation.md")
+    assert example.startswith("import ndm_gym\n") and "ndm_gym.make_world_model(" in example
+    ast.parse(example)
+    assert install in read("docs/index.md") and example in read("docs/index.md")
+    assert "ndm-train" in train and "ndm-eval" in train and citation.startswith("@")
+    assert max(len(line) for block in blocks for line in block.split("\n")) <= 93
 
 
 def test_the_front_page_is_neutral():
