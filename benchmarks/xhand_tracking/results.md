@@ -873,27 +873,43 @@ MUJOCO_GL=egl python tools/render_g1_hands.py --task data/g1_hands/walk_tea --ro
        --out g1_walk_tea.mp4 --webp g1_walk_tea.webp
 ```
 
-**In short:** with the same options, seeds and tuning, SuperMimic holds 98.4-100 % on every seed standing and
-77.3-98.4 % after the walk; SuperTrack 39.8-81.6 % and 22.3-69.1 %. Three of the four pairs' runs pass the motion check;
-SuperMimic's after the walk does not (the targets' change per step 2.3 times the reference's) and is not shown.
+**In short:** with the same options, seeds and tuning, the success (SuperTrack / SuperMimic) is 56.9 ± 24.2 and 99.7 ± 0.6 %
+standing, over ten seeds, and 22.3-69.1 and 77.3-98.4 % after the walk, over three. Seed 0's run passes the motion check in
+three of the four pairs; SuperMimic's after the walk does not (the targets' change per step 2.3 times the reference's) and is
+not shown.
 
 | task | | configuration | success | object position | object position, last frame | fingertips | motion check (seed 0) |
 |---|---|---|---|---|---|---|---|
 | standing | reference targets | | 0 % | 142.8 mm | 93.9 mm | 117.9 mm | |
-| | SuperTrack | `--config hand-supertrack-fast --iterations 12000 --lr 2e-4 --target_rate_w 4 --st_cost_mean` | 73.4 / 81.6 / 39.8 % | 19.0 / 24.1 / 33.2 mm | 36.3 / 27.6 / 18.8 mm | 27.6 / 37.0 / 31.7 mm | passes |
-| | SuperMimic | `--config hand-supermimic-fast --iterations 12000 --action_noise 0.5 --target_rate_w 4` | 100.0 / 98.4 / 100.0 % | 7.8 / 9.3 / 8.0 mm | 9.9 / 9.6 / 9.5 mm | 18.5 / 19.5 / 18.3 mm | passes |
+| | SuperTrack | `--config hand-supertrack-fast --iterations 12000 --lr 2e-4 --target_rate_w 4 --st_cost_mean` | 56.9 ± 24.2 % | 34.4 ± 14.4 mm | 37.1 ± 15.4 mm | 35.2 ± 8.0 mm | passes |
+| | SuperMimic | `--config hand-supermimic-fast --iterations 12000 --action_noise 0.5 --target_rate_w 4` | 99.7 ± 0.6 % | 8.2 ± 0.7 mm | 9.2 ± 0.7 mm | 19.0 ± 0.7 mm | passes |
 | walk, then tea | reference targets | | 0 % | 127.7 mm | 95.7 mm | 100.8 mm | |
 | | SuperTrack | `--config hand-supertrack-fast --iterations 12000 --lr 2e-4 --target_rate_w 4 --st_cost_mean` | 22.3 / 69.1 / 62.1 % | 45.7 / 26.9 / 26.1 mm | 57.0 / 46.3 / 43.2 mm | 31.8 / 27.4 / 30.4 mm | passes |
 | | SuperMimic | `--config hand-supermimic-fast --iterations 12000 --lr 2e-4 --target_rate_w 4` | 77.3 / 92.2 / 98.4 % | 25.1 / 16.1 / 8.0 mm | 17.6 / 23.4 / 8.6 mm | 21.0 / 18.8 / 16.3 mm | fails: target change 2.3x |
 
+Standing: mean ± standard deviation over training seeds 0-2 and 6-12 (3-5 were the tuning's), ten because runs of SuperMimic
+succeed in all their rollouts. All 256 rollouts succeed in none of SuperTrack's ten runs and in seven of SuperMimic's ten; no
+run fails in all of them. After the walk: seeds 0 / 1 / 2. Every seed, standing:
+
+| seed | 0 | 1 | 2 | 6 | 7 | 8 | 9 | 10 | 11 | 12 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| success, %: SuperTrack | 73.4 | 81.6 | 39.8 | 44.1 | 22.7 | 82.0 | 60.9 | 18.8 | 64.5 | 81.6 |
+| success, %: SuperMimic | 100.0 | 98.4 | 100.0 | 100.0 | 99.6 | 98.8 | 100.0 | 100.0 | 100.0 | 100.0 |
+| object position, mm: SuperTrack | 19.0 | 24.1 | 33.2 | 27.3 | 53.0 | 27.8 | 33.1 | 66.7 | 29.9 | 29.4 |
+| object position, mm: SuperMimic | 7.8 | 9.3 | 8.0 | 8.1 | 8.2 | 9.5 | 8.1 | 8.4 | 7.4 | 7.4 |
+
 - **Configurations:** each algorithm's fast configuration at 12,000 iterations with the target-rate penalty
   (`--target_rate_w 4`, SuperTrack also `--st_cost_mean`, as the XHand's [above](#the-xhand-with-the-target-rate-penalty)),
   and one single change, the same four tried for both ([below](#the-g1s-tuning)).
-- **Training:** 2,048 worlds, training seeds 0-2, on L40S GPUs, four runs to a GPU, so no times are given.
+- **Training:** 2,048 worlds, a fixed budget for both, 12,000 iterations; the measure is the error at this budget. Seeds 0-2
+  on L40S GPUs, 6-12 on A100 80GB GPUs, three or four runs to a GPU, so no times are given.
 - **Evaluation:** the last checkpoint, 256 rollouts from perturbed starts, evaluation seed 0.
 - **Motion check:** `tools/hand_motion_check.py` on seed 0's unperturbed rollout against the kinematic reference, the arms'
   hinges counted as the palms': the finger joints' jerk at most 1.5 times, their share of velocity power above 5 Hz and the
-  position targets' change per step at most 2 times the reference's. A run that fails is reported and not shown.
+  position targets' change per step at most 2 times the reference's. A run that fails is reported and not shown. Standing,
+  the runs of seeds 6-12 were checked as well: five of SuperTrack's seven pass (seeds 9 and 10: target change 2.1 and 2.2
+  times) and all seven of SuperMimic's.
+- **The reference's targets,** replayed without a policy, succeed in no rollout, as on most of the clips above.
 
 ### The G1's tuning
 

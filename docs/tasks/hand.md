@@ -676,7 +676,8 @@ GigaHands' making tea carried out by a Unitree G1 with the two Inspire hands in 
 40.5 ± 4.5 mm, the teapot's position error 25.2 ± 1.2 and 41.9 ± 9.1 mm.**
 
 Last checkpoints. The whole body: mean ± standard deviation over seeds 0-9, on an A100 80GB SXM4. The arms and hands: seeds
-0 / 1 / 2, on L40S GPUs.
+0 / 1 / 2, on L40S GPUs; standing at the table instead, over ten seeds, 56.9 ± 24.2 and 99.7 ± 0.6 % ([every
+seed](../../benchmarks/xhand_tracking/results.md#a-g1-with-inspire-hands)).
 
 ### The whole body
 
