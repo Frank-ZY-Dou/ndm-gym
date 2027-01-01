@@ -8,7 +8,7 @@ Each recorded environment's first episode, over its steps, and the clip's frames
   the RMS over the steps of the third difference over dt^3, its mean over the joints (rad/s^3; m/s^3 over the three axes), and the
   share of velocity power above ``--cutoff_hz``, summed over the group's joints (tools/hand_motion_check.py's measures);
 - foot slip: over the (step, foot) pairs at which the foot's lowest point is within ``--contact_mm`` of the ground at that step and
-  at the next, the horizontal displacement of that point of the foot between the two (mm per step), and those pairs' share. The
+  at the next, the horizontal displacement of that point of the foot between the two (mm per step, over the pairs of all episodes), and those pairs' share. The
   feet are the collision spheres of the ankle roll links in ``--robot`` (MuJoCo, on the CPU); the ground is z = 0.
 
 Written as a ratio to the reference where its value is above 0. An episode shorter than ``MIN_STEPS`` is left out and counted.
@@ -83,12 +83,16 @@ def measure(x: dict, names: list[str], feet: Feet, dt: float, cutoff_hz: float, 
             out[group] = smoothness(x["joint_pos"][:, columns], dt, cutoff_hz)
     out["object"] = smoothness(x["object_pos"], dt, cutoff_hz)
     slip, share = feet.slip(x["root_pos"], x["root_quat_wxyz"], x["joint_pos"], contact)
-    out["feet"] = {"slip_mm": 1000 * slip, "contact": share}
+    out["feet"] = {"slip_mm": 1000 * slip, "contact": share, "pairs": round(share * 2 * (len(x["joint_pos"]) - 1))}
     return out
 
 
 def mean(rows: list[dict]) -> dict:
-    return {g: {k: float(np.mean([r[g][k] for r in rows])) for k in rows[0][g]} for g in rows[0]}
+    """The mean over the episodes; the slip's weighs each by its (step, foot) pairs in contact."""
+    out = {g: {k: float(np.mean([r[g][k] for r in rows])) for k in rows[0][g] if k != "pairs"} for g in rows[0]}
+    pairs = [r["feet"]["pairs"] for r in rows]
+    out["feet"]["slip_mm"] = float(np.average([r["feet"]["slip_mm"] for r in rows], weights=pairs)) if sum(pairs) else 0.0
+    return out
 
 
 def main() -> None:
@@ -109,7 +113,7 @@ def main() -> None:
         names = list(TASKS[task].body.state_joint_names)
         clip = np.load(os.path.join(a.clips, f"{task}.npz"))
         with open(os.path.join(a.clips, f"{task}.json")) as f:
-            stored = json.load(f)["joint_names"]
+            stored = json.load(f).get("joint_names", names)  # HDMI's clips do not name them
         if stored != names:
             raise ValueError(f"{task}: the clip's joints are not in the task body's state order")
         feet, dt, policy, reference, short = Feet(a.robot, names), 1.0 / float(rec["fps"]), [], [], 0

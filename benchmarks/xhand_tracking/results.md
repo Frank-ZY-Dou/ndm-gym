@@ -866,8 +866,9 @@ the legs and the waist fixed; after a walk, the walk replayed. Two tasks:
 TEA=data/spider/processed/gigahand/inspire/bimanual/p36-tea/0
 python tools/build_g1_hand_task.py --clip $TEA --out data/g1_hands/tea
 python tools/build_g1_hand_task.py --clip $TEA --walk data/lafan1_g1/walk1_subject1.csv --stand 3600 --out data/g1_hands/walk_tea
-python -m ndm_gym.train_hand --config hand-supermimic-fast --iterations 12000 --clip data/g1_hands/walk_tea/0 --seed 0 --log_dir logs/g1_walk_tea_s0
-python -m ndm_gym.evaluate_hand --ckpt logs/g1_walk_tea_s0/last.pt --out logs/g1_walk_tea_s0/evaluation
+python -m ndm_gym.train_hand --config hand-supermimic-fast --iterations 12000 --lr 2e-4 --target_rate_w 4 \
+       --clip data/g1_hands/walk_tea/0 --seed 0 --log_dir logs/g1_walk_tea_s0
+python -m ndm_gym.evaluate_hand --save_targets --ckpt logs/g1_walk_tea_s0/last.pt --out logs/g1_walk_tea_s0/evaluation
 MUJOCO_GL=egl python tools/render_g1_hands.py --task data/g1_hands/walk_tea --rollout logs/g1_walk_tea_s0/evaluation/rollout.npz \
        --out g1_walk_tea.mp4 --webp g1_walk_tea.webp
 ```
@@ -908,6 +909,9 @@ the penalty:
 | walk, then tea | SuperTrack | 9.4 / 3.9 / 0.0 % | **40.2 / 43.4 / 14.8 %** | 22.7 / 1.2 / 0.8 % | 5.9 / 0.0 / 16.0 % | 14.5 / 0.4 / 19.1 % |
 | walk, then tea | SuperMimic | 98.8 / 97.3 / 98.0 % | **96.9 / 98.8 / 100.0 %** | 98.8 / 86.3 / 91.8 % | 100.0 / 96.1 / 99.6 % | 96.5 / 100.0 / 99.2 % |
 
+After the walk three of SuperMimic's changes share a mean success of 98.6 %; the mean object error decides: 9.4 mm with
+`--lr 2e-4`, 15.0 mm with `--reward_std_scale 3` and 15.7 mm with `--reward_std_scale 2`.
+
 Without the target-rate penalty every pair's reported run failed the motion check; with it, success over seeds 0 / 1 / 2:
 
 | task | algorithm | without the penalty: success | object position | with it: success | object position | motion check without / with |
@@ -928,10 +932,10 @@ balance, reaches, lifts the teapot with the left hand and pours with the right h
 | the whole body, 9,000 iterations | `hoi-supertrack` with `--task g1_inspire_walk_tea --pi_batch 2048` | 96.8 ± 3.0 % | 96.7 ± 3.0 % | 15.8 ± 0.3 mm | 25.2 ± 1.2 mm |
 | | `hoi-supermimic` with the same | 96.8 ± 6.3 % | 67.3 ± 46.3 % | 40.5 ± 4.5 mm | 41.9 ± 9.1 mm |
 
-**In short:** with the same budget, success (a proxy: the clip's end is reached without a termination) is 96.8 ± 3.0 and
-96.8 ± 6.3 % over ten seeds (SuperTrack / SuperMimic), the episodes that also lift the teapot 96.7 ± 3.0 and 67.3 ± 46.3
-% (10 and 7 of the ten runs lift it), the keypoint error 15.8 ± 0.3 and 40.5 ± 4.5 mm, the teapot's position error 25.2
-± 1.2 and 41.9 ± 9.1 mm.
+**In short:** with the same budget, success (a proxy: the episode reaches the clip's end) is 96.8 ± 3.0 and 96.8 ± 6.3 %
+over ten seeds (SuperTrack / SuperMimic), the episodes that also lift the teapot 96.7 ± 3.0 and 67.3 ± 46.3 % (10 and 7
+of the ten runs lift it: a median rise of at least half the reference's), the keypoint error 15.8 ± 0.3 and 40.5 ± 4.5
+mm, the teapot's position error 25.2 ± 1.2 and 41.9 ± 9.1 mm.
 
 Mean ± standard deviation over training seeds 0-9. Every episode of the 2,048 succeeds in 0 of SuperTrack's ten runs and
 in 1 of SuperMimic's ten. Every seed:
@@ -958,20 +962,22 @@ in 1 of SuperMimic's ten. Every seed:
   1.3 ± 6.2 mm (SuperMimic) over the seeds; it falls at both of the last two checkpoints in 6 and 2 of the ten runs.
 - **Training:** each run alone on an A100 80GB SXM4: 2.01-2.03 h (SuperTrack) and 1.87-1.91 h (SuperMimic), compiling
   included.
-- **Evaluation:** `ndm_gym.evaluate_hoi`, 2,048 episodes from the clip's first frame; a success never terminates.
-  Success is HDMI's measure with this task's tighter terminations, and a proxy: it does not check that the teapot leaves
-  the table. The object term ends an episode at 150 mm of error, more than the reference's rise: an episode in which the
-  teapot tips on the table keeps an error of about 110-150 mm while the reference has it lifted, and goes on.
+- **Evaluation:** `ndm_gym.evaluate_hoi`, 2,048 episodes from the clip's first frame. Success is HDMI's measure with
+  this task's tighter terminations: the episode reaches the clip's end, that is, no termination ends it before. A term
+  ends an episode once its error has been over the limit for 25 steps in a row (0.5 s), as in HDMI. It is a proxy: it
+  does not check that the teapot leaves the table. The object term ends an episode at 150 mm of error, more than the
+  reference's rise: an episode in which the teapot tips on the table keeps an error of about 110-150 mm while the
+  reference has it lifted, and goes on.
 - **Teapot lifted:** the share of the 2,048 episodes that reach the clip's end and in which the teapot's lowest point
   rises at least half as far as in the reference (119 mm), for both algorithms alike
   ([`tools/hoi_lift_check.py`](../../tools/hoi_lift_check.py)). It was added after the runs and measured on a second
   evaluation of the same checkpoints and starts, whose success is within 0.7 points of the first's in every run. The
-  rise is the median over the episodes that reach the end.
+  rise is the median over the episodes that reach the end; a run lifts the teapot if it is at least half the reference's.
 
 | mean over the episodes, seeds 0-9 | SuperTrack | SuperMimic |
 |---|---:|---:|
 | root position, mm | 13.8 ± 0.2 | 25.9 ± 5.2 |
-| joint angles, rad | 0.029 ± 0.001 | 0.063 ± 0.007 |
+| joint angles (HDMI's 19 tracked joints), rad | 0.029 ± 0.001 | 0.063 ± 0.007 |
 | object orientation, rad | 0.053 ± 0.003 | 0.073 ± 0.008 |
 
 The same evaluation of earlier checkpoints (seeds 0-9, by iteration):
@@ -1029,13 +1035,18 @@ at most at 7.8 rad/s, and its feet slip 0.4 mm.
 
 - **Teapot:** 0.6-1.0 kg, an empty one's mass. SPIDER's weighs 2.2 kg (its mesh at water's density), more than the fingers'
   motors (5 N m) and the wrists hold at arm's length.
-- **Ends of an episode:** at 0.15 m of object error (HDMI: 0.5 m) or 0.5 rad of torso tilt (1.2 rad).
+- **Ends of an episode:** 0.15 m of object error (HDMI: 0.5 m) or 0.5 rad of torso orientation error (1.2 rad), for 25 steps
+  in a row.
 - **Tracking terms:** the object with a 0.1 m kernel (0.5 m); the pelvis's position with a 0.1 m kernel at weight 1 (0.5 m
   at 0.5); the fingertips, the finger joints, the wrists' and fingers' velocities and the torso's orientation added; the
   wrists and fingers also in the teapot's frame while they hold it (a 0.04 m kernel). Each hand's contact force is summed
   over its palm and fingers.
 - **Smooth actions:** the action rate costs five times HDMI's, and the policy's targets for the arms and fingers pass a
-  first-order filter of about 2.5 Hz.
+  first-order filter of about 2.5 Hz. The filter starts an episode at the reference's action, but the delayed actions before
+  the policy's first are zero, as in HDMI: for the first 10 to 30 ms the targets move toward the default pose.
+- **Wrist velocities:** the clip's are the wrist link's alone, the simulator's the link's with the hand fixed to it. For the
+  same motion the velocities of the two centres of mass differ by 80 to 90 mm/s on average and by at most 470 mm/s, so
+  the keypoints' linear-velocity term reads an error there even on perfect tracking. Positions are not affected.
 
 ```bash
 # the hands' prior: the arms and hands with solid hands, SuperMimic, and its rollout as the clip
@@ -1047,6 +1058,7 @@ python -m ndm_gym.evaluate_hand --save_targets --ckpt logs/g1_prior/last.pt --ou
 python tools/build_g1_wholebody_clip.py --task data/g1_hands/walk_tea_solid --rollout logs/g1_prior/evaluation/rollout.npz --smooth_hz 3 \
        --name g1_inspire_walk_tea --out data/g1_hands/wholebody
 python tools/g1_wholebody_usd.py data/g1_hands/wholebody data/hdmi/g1_inspire/g1_inspire_walk_tea
+mkdir -p data/hdmi/clips
 cp data/g1_hands/wholebody/robot.xml data/hdmi/g1_inspire/
 cp data/g1_hands/wholebody/g1_inspire_walk_tea.{npz,json} data/hdmi/clips/
 # training, evaluation and the motion check; hoi-supermimic for SuperMimic

@@ -142,6 +142,8 @@ def hdmi_clip(arrays: dict, side: dict, device, body: HDMIBody) -> HDMIClip:
     """The clip in the simulator's orders: its stored keypoints and velocities (HDMI's, not finite differences), the
     tracking joints, the object's root pose, the contact flags unshifted (reference_window applies the lead)."""
     t = lambda k: torch.as_tensor(arrays[k], dtype=torch.float32, device=device)  # noqa: E731
+    if list(side.get("joint_names", body.state_joint_names)) != list(body.state_joint_names):  # HDMI's clips do not name them
+        raise ValueError("the clip's joints are not the task body's, in its state's order")
     kp_idx = [side["keypoint_names"].index(n) for n in body.keypoint_names]
     j_idx = [body.state_joint_names.index(n) for n in body.tracking_joint_names]
     wxyz = lambda q: quat_to_mat(q)  # noqa: E731

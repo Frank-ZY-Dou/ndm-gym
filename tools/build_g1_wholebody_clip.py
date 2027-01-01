@@ -39,7 +39,6 @@ HAND_KEYPOINTS = ("thumb_distal", "index_intermediate", "middle_intermediate", "
 SIDES = ("left", "right")
 KEYPOINTS = HDMI_KEYPOINTS + tuple(f"{s}_{k}" for s in SIDES for k in HAND_KEYPOINTS)
 PALMS = tuple(f"{s}_hand_base" for s in SIDES)  # fused into the wrists in robot.xml: the end effectors are the wrists
-CLIP_AFTER_REACH = 49  # the clip's first frame, a second after the reach starts (build_g1_hand_task.py's reach)
 EEFS = tuple(f"{s}_wrist_yaw_link" for s in SIDES)
 
 
@@ -182,7 +181,7 @@ def main():
     np.savez(os.path.join(args.out, f"{args.name}.npz"), **arrays)
     side = {
         "source": "tools/build_g1_wholebody_clip.py", "task": args.name, "fps": fps, "frames": T, "reach_starts": reach,
-        "smooth_hz": args.smooth_hz, "clip_starts": reach + CLIP_AFTER_REACH, "robot_usd": f"g1_inspire/{args.name}/robot/robot.usda",
+        "smooth_hz": args.smooth_hz, "clip_starts": int(reference["clip_starts"]), "robot_usd": f"g1_inspire/{args.name}/robot/robot.usda",
         "object_name": obj_name, "object_body_name": obj_name, "object_joint_name": None,
         "object_usd": f"g1_inspire/{args.name}/object/object.usda", "extra_objects": ["table"],
         "extra_object_usd": {"table": f"g1_inspire/{args.name}/table/table.usda"}, "usd_variants": {"Physics": "mujoco"},

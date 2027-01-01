@@ -249,13 +249,16 @@ def main():
     parser.add_argument("--g1", type=str, default=MJCF_PATH)
     parser.add_argument("--walk", type=str, default=None, help="a LAFAN1 clip retargeted to the G1 (csv: position, quaternion (x, y, z, w), 29 joints)")
     parser.add_argument("--stand", type=int, default=None, help="with --walk: the walk's frame at which the G1 stands at the table")
-    parser.add_argument("--seconds", type=float, default=5.0, help="with --walk: how much of the walk before the stand")
-    parser.add_argument("--reach", type=float, default=1.0, help="with --walk: seconds for the arms to go from the walk's pose to the clip's first")
+    parser.add_argument("--seconds", type=float, default=None, help="with --walk: how much of the walk before the stand (5)")
+    parser.add_argument("--reach", type=float, default=None, help="with --walk: seconds for the arms to go from the walk's pose to the clip's first (1)")
     parser.add_argument("--solid_hands", action="store_true", help="the hands collide as they look (g1_hands.solid_hands), not as SPIDER's thinner shapes")
     parser.add_argument("--seed", type=int, default=0)
     args = parser.parse_args()
     if (args.walk is None) != (args.stand is None):
         parser.error("--walk and --stand go together")
+    if args.walk is None and (args.seconds is not None or args.reach is not None):
+        parser.error("--seconds and --reach describe a walk: they need --walk")
+    args.seconds, args.reach = 5.0 if args.seconds is None else args.seconds, 1.0 if args.reach is None else args.reach
     rng = np.random.default_rng(args.seed)
     task_dir = os.path.dirname(os.path.normpath(args.clip))
     args.scene = os.path.join(task_dir, "scene.xml")
@@ -294,7 +297,7 @@ def main():
     np.savez(os.path.join(args.out, "0", "trajectory_kinematic.npz"), qpos=task_qpos)
     with open(os.path.join(args.out, "demo", "scene.xml"), "w") as f:
         f.write(demo_spec.to_xml())
-    np.savez(os.path.join(args.out, "demo", "reference.npz"), qpos=qpos, dt=args.dt, reach_starts=reach_starts)
+    np.savez(os.path.join(args.out, "demo", "reference.npz"), qpos=qpos, dt=args.dt, reach_starts=reach_starts, clip_starts=len(qpos) - len(clip))
     summary = {"frames": len(qpos), "task_frames": len(task_qpos), "dt": args.dt, **summary}
     with open(os.path.join(args.out, "summary.json"), "w") as f:
         json.dump(summary, f, indent=2)

@@ -41,6 +41,9 @@ class HandWorldModel(nn.Module):
         self.palm_keypoints = list(palm_keypoints)
         # the palms' translations are left out of the input: the dynamics do not depend on them
         posed = [j for j in range(num_joints) if j not in set(palm_translations)]
+        self.slides = len(palm_translations)  # one hand's: 3 with a floating palm, 0 on an arm
+        if len(self.palm_keypoints) == 1 and posed != list(range(self.slides, num_joints)):
+            raise ValueError(f"one hand's palm slides must be its first columns, got {list(palm_translations)}")
         if len(self.palm_keypoints) > 1:  # one hand reads a plain slice (``inputs``): no buffer more for --layout to copy
             self.register_buffer("posed", torch.tensor(posed), persistent=False)
         inp = len(posed) + num_joints + len(self.palm_keypoints) * (3 + 6) + 3 + 3 + 1 + 6 + num_joints
@@ -62,7 +65,7 @@ class HandWorldModel(nn.Module):
         keypoints, palm_R = fk
         if len(self.palm_keypoints) == 1:
             Rt = palm_R.transpose(-1, -2)
-            return torch.cat((q[..., 3:], qd, (Rt @ (p - keypoints[..., 0, :]).unsqueeze(-1)).squeeze(-1), mat_to_6d(Rt @ R), v, w, p[..., 2:3],
+            return torch.cat((q[..., self.slides :], qd, (Rt @ (p - keypoints[..., 0, :]).unsqueeze(-1)).squeeze(-1), mat_to_6d(Rt @ R), v, w, p[..., 2:3],
                               mat_to_6d(R), u - q), -1)  # fmt: skip
         palms_alone = keypoints.shape[-2] == len(self.palm_keypoints)  # HandKinematics.palm's keypoints, not forward's
         about = []  # the object about each palm, in the palm's frame

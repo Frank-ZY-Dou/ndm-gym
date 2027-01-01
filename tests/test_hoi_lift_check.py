@@ -23,6 +23,14 @@ def path(height, angle):
     return np.stack([np.zeros(T), np.zeros(T), z], 1), quat
 
 
+def run(tmp_path, monkeypatch, *options):
+    monkeypatch.setattr(sys, "argv", ["x", str(tmp_path / "r.npz"), "--object", str(tmp_path / "object.xml"), "--clips", str(tmp_path),
+                                      "--out", str(tmp_path / "o.json"), *options])  # fmt: skip
+    lift.main()
+    (out,) = json.loads((tmp_path / "o.json").read_text()).values()
+    return out
+
+
 def test_rise_is_the_lowest_points(tmp_path):
     (tmp_path / "object.xml").write_text(BOX)
     points = lift.object_points(str(tmp_path / "object.xml"))
@@ -39,12 +47,26 @@ def test_counts_whole_lifted_episodes(tmp_path, monkeypatch):
     np.savez(tmp_path / "r.npz", task="t", object_pos=pos, object_quat_wxyz=quat, length=np.array([T, T, T - 1, T]))
     ref = path(0.2, 0.5)
     np.savez(tmp_path / "t.npz", object_pos=ref[0], object_quat_wxyz=ref[1])
-    monkeypatch.setattr(sys, "argv", ["x", str(tmp_path / "r.npz"), "--object", str(tmp_path / "object.xml"), "--clips", str(tmp_path),
-                                      "--out", str(tmp_path / "o.json")])  # fmt: skip
-    lift.main()
-    (out,) = json.loads((tmp_path / "o.json").read_text()).values()
+    out = run(tmp_path, monkeypatch)
     assert (out["episodes"], out["whole"], out["lifted"]) == (4, 3, 1)
     assert out["reference_mm"] == pytest.approx(200)
+
+
+def test_a_record_of_early_ends(tmp_path, monkeypatch):
+    """Every episode ends before the clip does, so that the record is shorter than the clip: none is whole."""
+    (tmp_path / "object.xml").write_text(BOX)
+    pos, quat = (x[: T - 10, None] for x in path(0.2, 0.0))
+    np.savez(tmp_path / "r.npz", task="t", object_pos=pos, object_quat_wxyz=quat, length=np.array([T - 10]))
+    ref = path(0.15, 0.0)
+    np.savez(tmp_path / "t.npz", object_pos=ref[0], object_quat_wxyz=ref[1])
+    out = run(tmp_path, monkeypatch)
+    assert (out["episodes"], out["whole"], out["lifted"], out["median_mm"]) == (1, 0, 0, None)
+    with pytest.raises(SystemExit):
+        run(tmp_path, monkeypatch, "--share", "0")
+    still = path(0.0, 0.0)
+    np.savez(tmp_path / "t.npz", object_pos=still[0], object_quat_wxyz=still[1])
+    with pytest.raises(ValueError, match="does not lift"):
+        run(tmp_path, monkeypatch)
 
 
 def test_refuses_two_objects(tmp_path):

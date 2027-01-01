@@ -55,14 +55,18 @@ def main() -> None:
     p.add_argument("--share", type=float, default=0.5, help="of the reference's rise")
     p.add_argument("--out", default=None, help="the numbers as JSON")
     a = p.parse_args()
+    if not 0 < a.share <= 1:
+        p.error(f"--share must be in (0, 1], got {a.share}")
     points, results = object_points(a.object), {}
     for path in a.records:
         rec = np.load(path)
         clip = np.load(os.path.join(a.clips, f"{rec['task']}.npz"))
         pos, quat, length = rec["object_pos"], rec["object_quat_wxyz"], rec["length"]
         reference = rise(clip["object_pos"], clip["object_quat_wxyz"], points)
+        if reference <= 0:
+            raise ValueError(f"{rec['task']}: the reference does not lift the object")
         rises = np.array([rise(pos[:n, e], quat[:n, e], points) for e, n in enumerate(length)])
-        whole = length == len(pos)
+        whole = length >= len(clip["object_pos"])  # the record is only as long as its longest episode
         lifted = whole & (rises >= a.share * reference)
         results[path] = {"episodes": len(length), "whole": int(whole.sum()), "lifted": int(lifted.sum()), "reference_mm": 1000 * reference,
                          "median_mm": 1000 * float(np.median(rises[whole])) if whole.any() else None, "rise_mm": (1000 * rises).round(1).tolist()}  # fmt: skip

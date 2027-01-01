@@ -128,11 +128,18 @@ def world_model(a: dict, layout, recorded_constants: dict | None = None):
                          layer_norm=not a["no_ln"], rigidformer=rf)  # fmt: skip
 
 
+def body_kinematics(body, device: str):
+    """The forward kinematics of a task's robot (``HDMIBody``): its state's joints, its keypoints tracked."""
+    from ndm_gym.core.kinematics import ArticulationKinematics
+
+    return ArticulationKinematics(body.mjcf, list(body.state_joint_names), list(body.keypoint_names), device)
+
+
 @torch.no_grad()
 def window_scores(step, w: dict, kin, hinged: bool) -> dict:
     """The scores of k open-loop steps on windows w (``fixed_windows``): ``step`` (S, So, u, ctx) -> (S', So', F') fed
     back on itself from the windows' first states with their actions and contexts, against the recording after the
-    last step. The position error averaged over the keypoints (``kin``: G1's kinematics tracking KEYPOINT_NAMES), its
+    last step. The position error averaged over the keypoints (``kin``: ``body_kinematics``), its
     mean and 90th percentile over windows (mm); the joint angle error (mrad); a free object's position (mm) and
     rotation (mrad) errors, or a hinge's angle error (obj_mrad; obj_mm NaN); the contact forces' mean absolute errors
     (N); the number of windows. Python numbers, keyed by SCORE_COLUMNS' names after test and k.
@@ -171,8 +178,6 @@ def main():
     args = parse_args()
 
     import ndm_gym.core.nets as nets
-    from ndm_gym.robots import g1
-    from ndm_gym.tasks.hdmi import KEYPOINT_NAMES
     from ndm_gym.tasks.hdmi_tasks import TASKS
     from ndm_gym.worldmodels.hoi import ContextLayout
 
@@ -187,7 +192,7 @@ def main():
     hinged = cfg.object_joint is not None
     layout = ContextLayout(*train_meta[0]["context_layout"])
     wm = world_model(vars(args), layout, train_meta[0].get("ndm_constants")).to(dev)
-    kin = g1.kinematics(dev, tracked=list(KEYPOINT_NAMES))
+    kin = body_kinematics(cfg.body, dev)
 
     # normalizers from all training transitions, as online collection fits them
     for t in range(buf.size):

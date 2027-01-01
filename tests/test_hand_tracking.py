@@ -152,9 +152,10 @@ def test_one_hand_keeps_the_plain_slices(setup):
 
 @pytest.mark.parametrize("fingers,sides,arm,sizes", [(ALLEGRO_FINGERS, ("right",), 0, (22, 57, 3 * 22 + 3 * 4 + 21)),
                                                      (XHAND_FINGERS, ("right", "left"), 0, (36, 85, 3 * 36 + 3 * 10 + 2 * 21)),
-                                                     (XHAND_FINGERS, ("right", "left"), 7, (38, 89, 3 * 38 + 3 * 10 + 2 * 21))])  # fmt: skip
+                                                     (XHAND_FINGERS, ("right", "left"), 7, (38, 89, 3 * 38 + 3 * 10 + 2 * 21)),
+                                                     (XHAND_FINGERS, ("right",), 7, (19, 51, 3 * 19 + 3 * 5 + 21))])  # fmt: skip
 def test_sizes_follow_the_hands(monkeypatch, fingers, sides, arm, sizes):
-    """A four-fingered hand with sixteen finger joints, two XHands, and two XHands on arms of seven hinges: the state, the
+    """A four-fingered hand with sixteen finger joints, two XHands, and two XHands and one on arms of seven hinges: the state, the
     observation and the networks take their sizes, and an update of each algorithm runs, also with the world model on the
     palms' kinematics alone."""
     monkeypatch.setattr(torch, "compile", lambda f, **_: f)

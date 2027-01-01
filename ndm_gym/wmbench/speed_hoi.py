@@ -105,6 +105,13 @@ def inference_model(wm, args):
     return wm, step, path
 
 
+def resting_actions(cfg, n: int, device: str) -> torch.Tensor:
+    """Zero filtered actions of the task's robot over one control step's physics substeps, for ``n`` environments."""
+    from ndm_gym.tasks.hdmi import DECIMATION
+
+    return torch.zeros(n, DECIMATION, cfg.body.num_actions, device=device)
+
+
 def timed(fn, warmup: int, steps: int, warm_seconds: float = 0.0) -> float:
     for _ in range(warmup):
         fn()
@@ -122,7 +129,7 @@ def main():
 
     import ndm_gym.core.nets as nets
     from ndm_gym.sim.rigid.hdmi_sim import HDMISim, check_prop_contacts, exclude_prop_contacts, load_clip, make_hdmi_sim, place_scene, scene_cfg
-    from ndm_gym.tasks.hdmi import NUM_ACTIONS, HDMITask
+    from ndm_gym.tasks.hdmi import HDMITask
     from ndm_gym.tasks.hdmi_tasks import TASKS
 
     torch.backends.cuda.matmul.allow_tf32 = True
@@ -180,7 +187,7 @@ def main():
             wm, step, path = inference_model(wm, args)
             idx = torch.arange(N, device=dev) % n_sim
             S, So, ctx = tuple(t[idx] for t in env.robot_state()), tuple(t[idx] for t in env.object_state()), env.context()[idx]
-            u = torch.zeros(N, 4, NUM_ACTIONS, device=dev)
+            u = resting_actions(cfg, N, dev)
             state = {"S": S, "So": So}
 
             graphs = args.compile == "reduce-overhead"

@@ -14,7 +14,7 @@ from ndm_gym.robots.g1 import MJCF_PATH as G1_MJCF
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
 from build_g1_hand_task import WALK_FPS, resample  # noqa: E402
 from build_g1_wholebody_clip import low_pass, smooth_joints  # noqa: E402
-from hoi_motion_check import Feet, measure  # noqa: E402
+from hoi_motion_check import Feet, mean, measure  # noqa: E402
 
 
 @pytest.mark.parametrize("side", ["left", "right"])
@@ -217,6 +217,9 @@ def test_whole_body_motion_check(tmp_path):
     wave = np.sin(2 * np.pi * 10 * dt * np.arange(T))[:, None]
     out = measure({"root_pos": root, "root_quat_wxyz": quat, "joint_pos": np.repeat(wave, 2, axis=1), "object_pos": root}, names, feet, dt, 5.0, 0.005)
     assert set(out) == {"legs", "object", "feet"} and out["legs"]["high_share"] > 0.99 and out["object"]["jerk"] < 1e-6
+    assert out["feet"]["pairs"] == 2 * (T - 1)
+    short = {**out, "feet": {"slip_mm": 0.0, "contact": 1.0, "pairs": 2}}  # an episode's slip weighs as its steps in contact
+    assert mean([out, short])["feet"]["slip_mm"] == pytest.approx(out["feet"]["slip_mm"] * (T - 1) / T)
     path.write_text(xml.replace('<geom size="0.1"/></body>', '<geom type="box" size="0.1 0.1 0.1"/></body>'))
     with pytest.raises(ValueError, match="not spheres"):
         Feet(str(path), names)

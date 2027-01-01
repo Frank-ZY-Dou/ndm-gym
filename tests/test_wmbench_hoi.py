@@ -110,6 +110,28 @@ def test_window_scores_object_rotation_is_exact(angle):
         assert abs(s["obj_mrad"] - 1e3 * angle) <= 1e-3 and s["obj_mm"] == 0.0
 
 
+@needs_isaaclab
+@pytest.mark.parametrize("task", ["move_suitcase", "g1_inspire_walk_tea"])
+def test_sizes_follow_the_tasks_body(task):
+    """speed_hoi's resting actions and fit_hoi's world model and kinematics take the task's robot, not always HDMI's G1."""
+    from ndm_gym.tasks.hdmi_tasks import TASKS
+    from ndm_gym.wmbench.fit_hoi import body_kinematics
+    from ndm_gym.wmbench.speed_hoi import resting_actions
+
+    cfg, n = TASKS[task], 3
+    b, g = cfg.body, torch.Generator().manual_seed(0)
+    r = lambda *s: torch.randn(n, *s, generator=g)  # noqa: E731
+    S = (r(3), so3_exp(r(3)), r(3), r(3), 0.1 * r(b.num_joints), r(b.num_joints))
+    layout = ContextLayout(55, False, len(cfg.extra_objects), b.num_joints, b.num_actions, len(b.feet))
+    u = resting_actions(cfg, n, "cpu")
+    assert u.shape == (n, DECIMATION, {"move_suitcase": 23, "g1_inspire_walk_tea": 53}[task])
+    wm = HOIWorldModel("accel", False, cfg.num_eefs, layout, hidden=(16,))
+    S1, _, _ = wm.step(S, (r(3), so3_exp(r(3)), r(3), r(3)), u, r(layout.dim))
+    assert S1[4].shape == (n, b.num_joints)
+    if os.path.exists(b.mjcf):  # the G1 with hands is built by tools/build_g1_wholebody_clip.py
+        assert body_kinematics(b, "cpu").forward(*S)[0].shape == (n, len(b.keypoint_names), 3)
+
+
 def _model(rigidformer: bool):
     from ndm_gym.robots.g1 import G1_JOINT_NAMES
     from ndm_gym.tasks.hdmi import JOINT_NAMES
