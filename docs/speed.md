@@ -242,6 +242,20 @@ worlds, one A100 40GB, each simulator in its faster setting ([details](../benchm
 | [mbrl-lib](../benchmarks/mbrl_lib/results.md): cart-pole | 20.8 | 20.9 |
 | mbrl-lib: pusher | 9.9 | 10.5 |
 
+### Planning with a state adapter
+
+We timed the same mbrl-lib planner with all three models and MuJoCo Warp in a separate session.
+Each number is the ratio of the Warp time to the model time per executed step on one A100 80GB SXM4.
+
+| task | SuperTrack | SuperMimic | RWM + adapter |
+|---|---:|---:|---:|
+| cart-pole | 20.5× | 20.8× | 5.8× |
+| pusher | 10.0× | 10.4× | 5.4× |
+
+The adapter converts between the planner's state and RWM's. It took 10.9% of a model step on each task.
+On pusher, [28, 28 and 7 of 30 plans](tasks/mbrl.md#planning-with-a-state-adapter) reached the return threshold.
+We timed RWM on its first pusher fit and tested returns on its second.
+
 ## Why a world model is faster
 
 **Why a world model steps faster than a rigid-body solver** (the G1 at 4,096 worlds on one A100 40GB SXM4,

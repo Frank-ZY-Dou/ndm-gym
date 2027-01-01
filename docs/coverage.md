@@ -16,7 +16,7 @@ this repository yet.
 | XMimic | [nico-bohlinger/xmimic](https://github.com/nico-bohlinger/xmimic) | its changes as options; its own code timed |
 | ∇Mimic (NablaMimic) | [sailab-ai/NablaMimic](https://github.com/sailab-ai/NablaMimic) | its own code timed |
 | ∇PO (NablaPO) | [sailab-ai/NablaPO](https://github.com/sailab-ai/NablaPO) | its own code timed; the hand tasks as a task family for it on NablaEngine ([contributed](https://github.com/Frank-ZY-Dou/ndm-gym/pull/23)) |
-| RWM | [leggedrobotics/rsl_rl_rwm](https://github.com/leggedrobotics/rsl_rl_rwm), [robotic_world_model](https://github.com/leggedrobotics/robotic_world_model), [robotic_world_model_lite](https://github.com/leggedrobotics/robotic_world_model_lite) | its own code: its step on [the G1](speed.md#rwms-step) and on [four more tasks](speed.md#rwm-on-four-more-tasks), [its result on LAFAN1](tasks/lafan1.md#rwm-beside-supertrack-and-supermimic); `--algo rwm` *(ongoing)* |
+| RWM | [leggedrobotics/rsl_rl_rwm](https://github.com/leggedrobotics/rsl_rl_rwm), [robotic_world_model](https://github.com/leggedrobotics/robotic_world_model), [robotic_world_model_lite](https://github.com/leggedrobotics/robotic_world_model_lite) | its own code: its step on [the G1](speed.md#rwms-step) and on [four more tasks](speed.md#rwm-on-four-more-tasks), [its result on LAFAN1](tasks/lafan1.md#rwm-beside-supertrack-and-supermimic), [planning with a state adapter](tasks/mbrl.md#planning-with-a-state-adapter). `--algo rwm` *(ongoing)* |
 | RigidFormer | [paper](https://arxiv.org/abs/2605.09196) | world-model backbone and [multi-body contact with CEM planning](multibody_contact.md) |
 | DiffMimic | [paper](https://arxiv.org/abs/2304.03274) | its demonstration replay as an option (`--st_ref_replay`) |
 | NeRD | [NVlabs/neural-robot-dynamics](https://github.com/NVlabs/neural-robot-dynamics) | NeRD-style world model *(ongoing)* |
@@ -105,7 +105,7 @@ this repository yet.
 | flybody's fruit fly | insect body, 36 leg servos | [TuragaLab/flybody](https://github.com/TuragaLab/flybody), through vnl-playground | animal motion tracking, results in progress |
 | Race Against the Machine's racer | 5-inch racing quadrotor | written here from the paper's specification (`ndm_gym/robots/quadrotor.py`) | trajectory tracking |
 | MuscleVAE's character | muscle-actuated humanoid | [wangchek/MuscleVAE_](https://github.com/wangchek/MuscleVAE_) | tracking with muscles |
-| Cart-pole, pusher | PETS' MuJoCo models | [facebookresearch/mbrl-lib](https://github.com/facebookresearch/mbrl-lib) | mbrl-lib's planner on world models |
+| Cart-pole, pusher | PETS' MuJoCo models | [facebookresearch/mbrl-lib](https://github.com/facebookresearch/mbrl-lib) | [mbrl-lib's planner on three world models](tasks/mbrl.md#planning-with-a-state-adapter) |
 | ASE's humanoid | sword-and-shield character | [xbpeng/MimicKit](https://github.com/xbpeng/MimicKit) | MimicKit's methods *(ongoing)* |
 
 ## Tools

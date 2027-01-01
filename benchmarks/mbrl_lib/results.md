@@ -19,6 +19,8 @@ plans (Returns). The two models are level: their steps alone are within 1.2 % of
 pusher one model's planning time moves between runs by more than the two differ (Planning time). The planning times are
 not engineered; the world models' step is the one after the second round of its engineering (The step alone).
 
+[Planning with a state adapter](#planning-with-a-state-adapter) adds a separate timing session with RWM and returns for all three models.
+
 ## Setup
 
 - **Tasks.** PETS' cart-pole (`pets_cartpole`; population 500, horizon 30, 5 CEM iterations, a 200-step episode) and pusher
@@ -201,6 +203,98 @@ from the first.
 - **Not final.** The world models' step here is the one after the second round of its engineering. A screen for a third
   round (the kinematics on one tensor per scalar, a third fewer kernels) found no shorter step on an RTX 2080 Ti; it was not
   repeated on the A100.
+
+## Planning with a state adapter
+
+The controller scores candidate actions in each model and executes one action at a time in CPU MuJoCo.
+RWM's network runs unchanged in float32. Our adapter recovers the cart-pole angle from its sine and cosine
+and updates the puck position using its velocity. The adapter took 10.9% of a model step on each task.
+
+### Planning time per executed step
+
+We timed all four simulators on one A100 80GB SXM4. The table gives the median across planner seeds 0, 1 and 2
+of each episode's median time. Each speedup uses MuJoCo Warp in this session.
+
+|  | SuperTrack | SuperMimic | RWM + adapter | MuJoCo Warp |
+|---|---:|---:|---:|---:|
+| pusher | 0.0302 s (10.0×) | 0.0290 s (10.4×) | 0.0562 s (5.4×) | 0.3009 s |
+| cart-pole | 0.0154 s (20.5×) | 0.0152 s (20.8×) | 0.0541 s (5.8×) | 0.3157 s |
+
+The CPU cores used for planning were on a different socket from the GPU's host interface. Other work ran on other GPUs.
+The three repeated times per task were within 2.1% of the earlier measurements. Compiling MuJoCo Warp's reward
+and termination test brought its medians to 0.2949 s on pusher and 0.3078 s on cart-pole.
+
+### Returns on separate plans
+
+Each model used three fits and ten planner seeds per fit, 10–19. The same thresholds apply to every model.
+A return of at least −72.9 on pusher or 162.3 on cart-pole counts. Parentheses give the standard error.
+
+|  | SuperTrack | SuperMimic | RWM + adapter |
+|---|---:|---:|---:|
+| pusher, plans at the bar | 28 of 30 | 28 of 30 | 7 of 30 |
+| cart-pole, plans at the bar | 30 of 30 | 30 of 30 | 30 of 30 |
+| pusher, mean return (standard error) | -69.5 (2.8) | -67.8 (1.2) | -122.2 (6.8) |
+| cart-pole, mean return (standard error) | 174.5 (0.2) | 174.6 (0.3) | 174.2 (0.3) |
+
+SuperTrack and SuperMimic use their [earlier evaluations](#returns). We measured RWM's returns on the same tasks and planner seeds.
+RWM uses fit seeds 3, 4 and 5. The other models use 0, 1 and 2. Their pusher inputs include contacts and RWM's do not.
+SuperTrack and SuperMimic used settings developed on these tasks. We did not tune RWM here.
+
+### Why pusher has two fits
+
+For timing, SuperTrack and SuperMimic used their second fits and RWM used its first. These were the pusher returns.
+
+| pusher, the timed plans, planner seeds 0 / 1 / 2 | SuperTrack | SuperMimic | RWM + adapter | MuJoCo Warp |
+|---|---:|---:|---:|---:|
+| returns | -78.0 / -69.0 / -68.6 | -65.1 / -65.2 / -68.0 | -202.6 / -196.5 / -185.9 | -65.0 / -63.3 / -67.4 |
+| at the bar | 2 of 3 | 3 of 3 | 0 of 3 | 3 of 3 |
+
+For the return test, all three models used second fits. Each fit added four recordings of the planner on its own first model
+with planner seeds 3–6. We trained from scratch on the combined data. RWM has 972,786 parameters in both fits.
+For fit seed 3, a single model step took 0.299 ms in both fits on the same GPU. We only timed the full planner on the first RWM fit.
+
+### Predicted and realized returns
+
+At each pusher step we compared the highest score assigned to a candidate sequence with the sum of the next 25 rewards
+in MuJoCo. The controller replans after each action. This gap includes the effect of changing the planned actions.
+
+| mean gap (standard error) | SuperTrack | SuperMimic | RWM + adapter |
+|---|---:|---:|---:|
+| first fits, 12 plans | 1.22 (0.70) | 0.26 (0.18) | 8.49 (1.29) |
+| second fits, 30 plans | 0.13 (0.13) | 0.10 (0.12) | 2.71 (0.41) |
+
+On the second fits, RWM's highest score exceeded the realized return by 2.71 on average. The other two gaps were at most 0.13.
+The two sets use different planner seeds, so the change between sets cannot isolate the effect of refitting.
+
+### RWM returns by seed
+
+| pusher, planner seed | fit 3 | fit 4 | fit 5 |
+|---|---:|---:|---:|
+| 10 | -66.2 | -64.9 | -152.3 |
+| 11 | -156.6 | -112.8 | -64.2 |
+| 12 | -157.2 | -106.9 | -116.4 |
+| 13 | -169.7 | -133.8 | -149.2 |
+| 14 | -69.0 | -68.4 | -130.0 |
+| 15 | -139.5 | -141.1 | -70.0 |
+| 16 | -169.8 | -163.1 | -142.2 |
+| 17 | -143.7 | -142.7 | -119.3 |
+| 18 | -68.2 | -162.9 | -149.6 |
+| 19 | -155.9 | -107.6 | -73.1 |
+| at the threshold | 3 of 10 | 2 of 10 | 2 of 10 |
+
+| cart-pole, planner seed | fit 3 | fit 4 | fit 5 |
+|---|---:|---:|---:|
+| 10 | 175.4 | 174.3 | 175.8 |
+| 11 | 174.7 | 173.9 | 175.0 |
+| 12 | 175.5 | 175.3 | 175.5 |
+| 13 | 176.1 | 176.4 | 175.3 |
+| 14 | 174.1 | 174.1 | 174.1 |
+| 15 | 174.9 | 173.4 | 175.5 |
+| 16 | 173.8 | 172.7 | 172.9 |
+| 17 | 174.9 | 174.5 | 174.8 |
+| 18 | 171.4 | 170.7 | 171.1 |
+| 19 | 173.1 | 173.4 | 173.4 |
+| at the threshold | 10 of 10 | 10 of 10 | 10 of 10 |
 
 ## Other environments
 

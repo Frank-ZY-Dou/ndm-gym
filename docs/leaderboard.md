@@ -496,7 +496,11 @@ standalone cloth scenes, one A100 40GB
 
 ## Planning and simulation on a world model
 
-These are speed results: [planning](speed.md#planning) and [one simulation step](speed.md#one-simulation-step).
+[Planning time](speed.md#planning) counts the search for an action. [Simulation time](speed.md#one-simulation-step) counts one model step.
+
+With mbrl-lib, SuperTrack and SuperMimic each reached the return threshold on 28 of 30 pusher plans.
+[RWM with a state adapter](tasks/mbrl.md#planning-with-a-state-adapter) reached it on 7 of 30.
+All three reached it on all 30 cart-pole plans.
 
 ## How the numbers were made
 

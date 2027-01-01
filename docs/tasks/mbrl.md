@@ -8,7 +8,8 @@ At one world only that evaluation's latency is left, and a CPU core is as fast o
 [mbrl-lib](https://github.com/facebookresearch/mbrl-lib)'s CEM controller plans PETS' cart-pole and pusher on the world
 model of each task's MuJoCo model.
 
-**Planning on either world model is 9.9-20.9x faster than on MuJoCo Warp; the two are level.**
+**SuperTrack and SuperMimic plan 9.9–20.9× faster than MuJoCo Warp.** Both reached the return threshold on 28 of 30 pusher plans.
+[How does RWM do on the same tasks?](#planning-with-a-state-adapter)
 
 | goal | configuration | cart-pole | pusher |
 |---|---|---:|---:|
@@ -38,15 +39,35 @@ PETS' cart-pole and pusher at `control_env.py`'s PETS settings: seconds per exec
 median over planner seeds 0-2, both world models timed in one session
 ([results](../../benchmarks/mbrl_lib/results.md)).
 
-- **Plans at the bar:** three fits per model, planner seeds 10-19, which no recording used. Each plan returns at least the lowest of the 20
-  simulator plans minus 5 % of their mean's magnitude.
+- **Plans at the bar:** three fits per model, planner seeds 10-19, which no recording used. The threshold is the lowest of the 20
+  simulator returns minus 5 % of their mean's magnitude.
 - **The pusher's planning time,** each episode's median: SuperTrack's 30.2-30.4 ms, SuperMimic's 28.4-31.7 ms a step. The
   slow plans are in mbrl-lib's CEM work on the CPU, not in the world models.
 - **The step alone** at 4,096 worlds is 17.7x (cart-pole) and 8.7x / 8.8x (pusher) faster than MuJoCo Warp's; at one
   world it is no faster than one CPU process.
 
-**In short:** either world model; the two are level (their steps within 1.2 % at 4,096 worlds, the pusher's planning times
-within one model's run-to-run spread).
+At 4,096 worlds the two models' steps are within 1.2 % of each other. Their pusher planning times differ by less than
+the variation between runs of one model.
+
+## Planning with a state adapter
+
+We timed the planner again with all three models. The adapter converts RWM's predictions to the state the planner needs.
+It accounts for 10.9% of a model step on both tasks. RWM's network runs unchanged in float32.
+
+| mbrl-lib | SuperTrack | SuperMimic | RWM + adapter |
+|---|---:|---:|---:|
+| cart-pole, speedup | 20.5× | 20.8× | 5.8× |
+| pusher, speedup | 10.0× | 10.4× | 5.4× |
+| cart-pole, plans at the threshold | 30 of 30 | 30 of 30 | 30 of 30 |
+| pusher, plans at the threshold | 28 of 30 | 28 of 30 | 7 of 30 |
+
+- **Time.** Each speedup uses MuJoCo Warp in the same session on one A100 80GB SXM4. We timed planner seeds 0–2.
+- **Returns.** Each model used ten other planner seeds on three fits. Every plan ran in CPU MuJoCo.
+  The threshold was 162.3 on cart-pole and −72.9 on pusher.
+
+We timed RWM on the first pusher fit. Its three timed plans missed the threshold. For the return test, all three models
+trained again with four extra recordings per fit. RWM reached the threshold on 3, 2 and 2 of the ten plans per fit.
+[Times and individual returns](../../benchmarks/mbrl_lib/results.md#planning-with-a-state-adapter).
 
 ## Clips
 

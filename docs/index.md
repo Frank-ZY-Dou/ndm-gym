@@ -66,7 +66,7 @@ The [timing tool](../ndm_gym/wmbench/speed_rwm.py) is available here. The LAFAN1
   the G1's world models beside Steel and MuJoCo Warp, on one and four GPUs, and Steel as LAFAN1's training simulator
   ([results](../benchmarks/steel/results.md));
   world models inside RoboKit's and mbrl-lib's planners ([RoboKit](../benchmarks/robokit_ndm/results.md),
-  [mbrl-lib](../benchmarks/mbrl_lib/results.md)).
+  [mbrl-lib](../benchmarks/mbrl_lib/results.md)), including [planning times and returns for three models](tasks/mbrl.md#planning-with-a-state-adapter) in mbrl-lib.
 - **Evaluation:** tracking errors on every clip, push robustness, held-out clips (`--clips`), side-by-side videos and an
   offline world-model benchmark.
 - **Benchmarks:** on LAFAN1, tuning rounds with one budget and rule for both algorithms, and confidence intervals

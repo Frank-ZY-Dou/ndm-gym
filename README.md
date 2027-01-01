@@ -75,9 +75,10 @@ RWM. A step is one control step, covering several physics steps. For RoboKit and
 | [Stick insect](benchmarks/mimic_mjx_animal_tracking/results.md#the-world-model-as-the-simulator)&nbsp;†<br><sub>MuJoCo Warp</sub> | 46.0× | 46.1× | 11.1× |
 | [Racing drone](benchmarks/quadrotor_racing_tracking/results_a100.md#the-world-model-as-the-simulator)&nbsp;†<br><sub>MuJoCo Warp</sub> | 22.8× | 22.6× | 1.3× |
 | [RoboKit](benchmarks/robokit_ndm/results.md), plan&shy;ning three tasks&nbsp;†<br><sub>the same planner on MuJoCo Warp</sub> | 1.8 to 3.0× | 1.8 to 3.0× | <sub>to come</sub> |
-| [mbrl-lib](benchmarks/mbrl_lib/results.md), plan&shy;ning two tasks&nbsp;†<br><sub>the same planner on MuJoCo Warp</sub> | 9.9 and 20.8× | 10.5 and 20.9× | <sub>to come</sub> |
+| [mbrl-lib](benchmarks/mbrl_lib/results.md), plan&shy;ning two tasks&nbsp;†<br><sub>the same planner on MuJoCo Warp</sub> | 9.9 and 20.8× | 10.5 and 20.9× | <sub>[see ‡](docs/tasks/mbrl.md#planning-with-a-state-adapter)</sub> |
 
-† Speed not yet optimized. One A100 40GB runs 4,096 worlds per step (Adroit door, 16,384). mbrl-lib ran on an A100 80GB.
+† Speed not yet optimized. One A100 40GB runs 4,096 worlds per step (Adroit door, 16,384). mbrl-lib ran on an A100 80GB.<br>
+‡ With our [state adapter](docs/tasks/mbrl.md#planning-with-a-state-adapter), RWM sped up pusher planning **5.4×** and cart-pole **5.8×**. The adapter took 10.9% of a model step. In separate tests, 7 of 30 and 30 of 30 plans reached the threshold.
 
 - **G1:** Steel is the fastest simulator we measured on these motions. NablaEngine, a differentiable simulator, was timed on its own G1
   scene, not on LAFAN1's motions: those two rows compare speed, not motion. They are over its version 1.1.0, the fastest of the three forms
