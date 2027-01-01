@@ -59,6 +59,7 @@ import numpy as np
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, REPO)
 from ndm_gym.robots.g1 import G1_JOINT_NAMES  # noqa: E402
+from ndm_gym.tasks.hdmi_tasks import WHOLE_BODY_TASKS  # noqa: E402
 
 HDMI_DIR = os.path.join(REPO, "data", "hdmi")
 HDMI_REPO = "https://github.com/LeCAR-Lab/HDMI"
@@ -316,7 +317,8 @@ def convert_all(hdmi_dir: str | Path, out_dir: str | Path) -> None:
             if (got is None) != (key not in arrays) or (got is not None and not torch.equal(got, torch.from_numpy(arrays[key].astype(np.float32)))):
                 raise RuntimeError(f"{name}: {key} does not read back as converted")
         print(f"{name:28s} {rel}  {task.frames} frames, joints absent: {side['absent_joints'] or '-'}")
-    stray = sorted(({p.stem for p in Path(out_dir).glob("*.npz")} | {p.stem for p in Path(out_dir).glob("*.json")}) - set(TASKS))
+    stray = sorted(({p.stem for p in Path(out_dir).glob("*.npz")} | {p.stem for p in Path(out_dir).glob("*.json")}) - set(TASKS)
+                   - {t.name for t in WHOLE_BODY_TASKS})  # tools/build_g1_wholebody_clip.py's clips are in the same folder
     if stray:
         raise RuntimeError(f"{out_dir} holds clips that are not HDMI tasks: {stray}")
     print(f"{len(TASKS)} clips in {out_dir}")

@@ -4,6 +4,7 @@ reference and observation timing, the observation layout, gradients, and inputs 
 
 import dataclasses
 import math
+import re
 
 import pytest
 import torch
@@ -95,7 +96,7 @@ def close(a, b, tol=1e-9):
 
 # ---------------- configurations ----------------
 def test_task_table():
-    T = hdmi_tasks.TASKS
+    T = hdmi_tasks.HDMI_TASKS
     assert len(T) == 13
     hinged = {n for n, c in T.items() if c.object_joint}
     assert hinged == {"open_door-feet", "open_foldchair-sit", "push_door-hand", "traverse_door"}
@@ -135,7 +136,7 @@ def test_supertrack_selections_of_every_task():
     group plus the object group's largest values: 2 for a free object's pose or 1 for a hinge angle, and 5 for the contact
     reward with every flag on (1 for roll_ball's). A term whose largest value is not known, or a loco or feet term that is
     not a penalty <= 0, is an error."""
-    for name, cfg in hdmi_tasks.TASKS.items():
+    for name, cfg in hdmi_tasks.HDMI_TASKS.items():
         assert hdmi.reward_selection(cfg, "keypoint_lin_vel_tracking_product") == VEL
         assert hdmi.reward_selection(cfg, "keypoint_ang_vel_tracking_product") == VEL
         assert hdmi.reward_selection(cfg, "joint_vel_tracking_product") == JOINT_REWARD
@@ -155,7 +156,7 @@ def test_supertrack_selections_of_every_task():
 @pytest.mark.parametrize("dtype", [torch.float32, torch.float64])
 def test_reference_is_the_maximum_and_never_terminates(dtype):
     tol = 1e-6 if dtype == torch.float32 else 1e-12
-    for name, cfg in hdmi_tasks.TASKS.items():
+    for name, cfg in hdmi_tasks.HDMI_TASKS.items():
         task = make_task(name, dtype=dtype)
         x = at_reference(task, dtype=dtype)
         task.reset(torch.arange(N), x.now)
@@ -526,7 +527,7 @@ def test_reference_window_timing():
 
 def test_observation_dims():
     priv = {"open_foldchair-sit": 1717, "truman": 1719, "traverse_door": 1722}  # 1714 for the others (spec §4.4)
-    for name, cfg in hdmi_tasks.TASKS.items():
+    for name, cfg in hdmi_tasks.HDMI_TASKS.items():
         task = make_task(name, noise=True, dtype=torch.float32)
         x = at_reference(task, dtype=torch.float32)
         task.reset(torch.arange(N), x.now)
@@ -748,3 +749,63 @@ def test_action_pipeline():
         torch.testing.assert_close(sub1[:, i], ref_buf[envs, :, lag])  # x + (y - x) rounds, so up to float precision
     sub.sum().backward()
     assert a.grad is not None and a.grad.abs().sum() > 0
+
+
+def test_action_filters():
+    """HDMIBody.action_filters: none by default (HDMI's one constant); a slowed joint's filtered action follows the slower
+    constant and starts an episode at the reference's action, the other joints' stay HDMI's."""
+    assert hdmi_tasks.G1_BODY.action_filter() is None
+    body = dataclasses.replace(hdmi_tasks.G1_BODY, action_filters=((".*_elbow_joint", 0.15),))
+    factors, N = torch.tensor(body.action_filter()), 8
+    slow = torch.tensor(["elbow" in n for n in body.tracking_joint_names])
+    assert slow.any() and torch.equal(factors < 1, slow)
+    with pytest.raises(ValueError):
+        dataclasses.replace(hdmi_tasks.G1_BODY, action_filters=((".*", 0.0),))
+    hands = hdmi_tasks.G1_INSPIRE_BODY  # the arms and the fingers, not the legs or the waist
+    assert [n for n, f in zip(hands.tracking_joint_names, hands.action_filter()) if f == 1.0] == [
+        n for n in hands.tracking_joint_names if re.search("hip|knee|ankle|waist", n)]
+    a, base, buf = torch.randn(N, len(factors)), torch.randn(N, len(factors)), torch.zeros(N, len(factors), 3)
+    start = hdmi.filter_start(factors, base)
+    assert torch.equal(start[:, slow], base[:, slow]) and not start[:, ~slow].any() and not hdmi.filter_start(None, base).any()
+    delay, alpha = torch.zeros(N, dtype=torch.long), torch.full((N, 1), 0.9)
+    sub, _, _ = hdmi.action_pipeline(a, buf, start, delay, alpha * factors)
+    hdmis, _, _ = hdmi.action_pipeline(a, buf, start, delay, alpha)
+    assert torch.equal(sub[..., ~slow], hdmis[..., ~slow])
+    torch.testing.assert_close(sub[:, -1, slow], a[:, slow] + (start - a)[:, slow] * (1 - 0.9 * 0.15) ** DECIMATION)
+
+
+def test_g1_body():
+    """HDMI's G1 as a body: Unitree's state order, the robot module's motors and default pose, HDMI's effort limits
+    (§3.3) and action scales (Y:27-43), and checks on a body's consistency."""
+    from ndm_gym.robots import g1
+
+    body = hdmi_tasks.G1_BODY
+    assert body.state_joint_names == tuple(g1.G1_JOINT_NAMES) and body.num_joints == g1.NUM_J and body.mjcf == g1.MJCF_PATH
+    assert all(body.motor(n) == g1.motor_of(n) for n in body.joint_names)
+    assert body.default_pose() == g1.default_joint_pos_list()
+    assert body.effort_limits == (88, 88, 88, 139, 139, 50, 88, 88, 50, 139, 139, 25, 25, 50, 50, 25, 25, 50, 50, 25, 25, 25, 25, 25, 25, 5, 5, 5, 5)
+    scales = {"hip_yaw": 0.55, "hip_roll": 0.35, "hip_pitch": 0.55, "knee": 0.35, "waist_yaw": 0.55}
+    for n in body.tracking_joint_names:
+        key = n.removeprefix("left_").removeprefix("right_").removesuffix("_joint")
+        assert body.action_scale(n) == scales.get(key, 0.44)
+    with pytest.raises(KeyError):
+        body.action_scale("left_wrist_yaw_joint")  # held, not actuated
+    with pytest.raises(ValueError):
+        dataclasses.replace(body, state_joint_names=body.state_joint_names[:-1])
+    with pytest.raises(ValueError):
+        dataclasses.replace(body, feet=(10, 12))
+
+
+def test_keypoints_on_the_object():
+    """keypoint_pos_object_product: the keypoints in the object's frame, while every end effector should touch. Moving the
+    robot and the object together costs nothing, moving the object alone its distance, and nothing with a flag off."""
+    task = make_task("move_suitcase")
+    x = at_reference(task)
+    x = replace(x, ref={"contact": torch.ones_like(x.ref.contact)})
+    idx, d, Rz = [3, 5], torch.tensor((0.03, 0.0, -0.04), dtype=torch.float64), rot_about((0, 0, 1), 0.8)
+    f = lambda x: hdmi.keypoint_pos_object_tracking(x, idx, 0.1)  # noqa: E731
+    close(f(x), 1.0)
+    close(f(replace(x, now={"body_pos": x.now.body_pos @ Rz.T + d, "obj_pos": x.now.obj_pos @ Rz.T + d, "obj_rot": Rz @ x.now.obj_rot})), 1.0)
+    away = replace(x, now={"obj_pos": x.now.obj_pos + d})
+    close(f(away), math.exp(-0.05 / 0.1))
+    close(f(replace(away, ref={"contact": torch.zeros_like(x.ref.contact)})), 1.0)

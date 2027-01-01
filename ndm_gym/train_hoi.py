@@ -488,7 +488,7 @@ def main() -> None:
     from ndm_gym.buffer import ReplayBuffer
     from ndm_gym.core.normalizer import RunningNorm
     from ndm_gym.sim.rigid.hdmi_sim import HDMISim, make_hdmi_sim
-    from ndm_gym.tasks.hdmi import NUM_ACTIONS, HDMITask, contact_reward, contact_reward_cfg
+    from ndm_gym.tasks.hdmi import HDMITask, contact_reward, contact_reward_cfg
     from ndm_gym.tasks.hdmi_tasks import TASKS
     from ndm_gym.train import LightCheckpoints, last_due
 
@@ -575,7 +575,7 @@ def main() -> None:
         task.reset(all_ids, prev)
         x0 = env.reset_input(prev)
         obs = task_obs(x0, task.draw_noise(push=False))
-        a0 = torch.zeros(args.num_envs, NUM_ACTIONS, device=dev)
+        a0 = torch.zeros(args.num_envs, task.body.num_actions, device=dev)
         monitor = NonfiniteMonitor(args.log_dir, record_layout(x0, obs, a0), [n for n, _, _ in guard_terms(x0, obs)], args.num_envs, dev)
         state = {"obs": obs, "prev": prev, "steps": 0, "sim_steps": 0}  # steps: collection steps since the last log row; sim_steps: env-steps
         stats = {k: [] for k in ("r", "ep_len", "term", "done") + explore}

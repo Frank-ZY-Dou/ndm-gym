@@ -18,7 +18,8 @@ Which configuration to run: [recommended settings](settings.md).
 
 MLP world models, unless a row names the Transformer: a Transformer-based network structure (i.e., RigidFormer,
 [Dou et al., 2026](https://arxiv.org/abs/2605.09196); `-rf` in configuration names). The H1's runs are contributed, on an
-H200, not re-verified on an A100. Human-object interaction ran on an H100 80GB.
+H200, not re-verified on an A100. Human-object interaction ran on an H100 80GB; the G1 making tea is contributed, on an A100
+80GB.
 
 |  | <sub>SuperTrack</sub> | <sub>SuperMimic</sub> |
 |---|---:|---:|
@@ -47,6 +48,11 @@ H200, not re-verified on an A100. Human-object interaction ran on an H100 80GB.
 | **[Human-object interaction](tasks/hoi.md)** |  |  |
 | <sub>keypoint error over 13 tasks, mm&nbsp;↓</sub> | 26.8 to 87.0 | 67.5 to 152.1 |
 | <sub>success on twelve tasks&nbsp;↑</sub> | 0.9984 | 0.9977 |
+| **[G1 with two Inspire hands, making tea](tasks/hand.md#a-g1-with-inspire-hands)** |  |  |
+| <sub>keypoint error, mm&nbsp;↓</sub> | **15.8**<br><sub>± 0.3</sub> | 40.5<br><sub>± 4.5</sub> |
+| <sub>teapot position error, mm&nbsp;↓</sub> | **25.2**<br><sub>± 1.2</sub> | 41.9<br><sub>± 9.1</sub> |
+| <sub>success (a proxy), %&nbsp;↑</sub> | 96.8<br><sub>± 3.0</sub> | 96.8<br><sub>± 6.3</sub> |
+| <sub>episodes that lift the teapot, %&nbsp;↑</sub> | 96.7<br><sub>± 3.0</sub> | 67.3<br><sub>± 46.3</sub> |
 
 LAFAN1 trained on Steel instead of MuJoCo Warp: [its own page](tasks/lafan1_steel.md).
 Hold share: of the frames in which the reference holds hands, those in which the robots' hands are within 5 cm.
@@ -129,6 +135,13 @@ Hold share: of the frames in which the reference holds hands, those in which the
   options](../benchmarks/hdmi_hoi/results.md#configurations))<br>
   keypoint error 26.8-87.0 mm over the 13 tasks, the lower on every task, at a mean success rate of 0.9984 on the twelve
   that can succeed (seeds 6-8, H100 80GB); `hoi-supermimic` 67.5-152.1 mm at 0.9977, success level
+
+**[Walking to a table and making tea](tasks/hand.md#a-g1-with-inspire-hands)**, a G1 with two Inspire hands walks, lifts a
+teapot and pours; one policy for all 53 joints; contributed runs
+
+- **🎯 most accurate:** `hoi-supertrack` and `hoi-supermimic`, both with `--task g1_inspire_walk_tea --pi_batch 2048`<br>
+  keypoint error 15.8 ± 0.3 and 40.5 ± 4.5 mm, success (a proxy) 96.8 ± 3.0 and 96.8 ± 6.3 %, the teapot lifted in 96.7 ± 3.0 and 67.3 ± 46.3 % of the
+  episodes (SuperTrack / SuperMimic, seeds 0-9, 9,000 iterations, A100 80GB SXM4; [every seed](../benchmarks/xhand_tracking/results.md#the-whole-body))
 
 </details>
 

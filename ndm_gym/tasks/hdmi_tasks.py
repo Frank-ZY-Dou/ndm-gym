@@ -9,7 +9,12 @@ evaluates the rewards, terminations and observations; the reset ranges and the r
 from __future__ import annotations
 
 import dataclasses
+import functools
+import os
+import re
 from dataclasses import dataclass, field
+
+from ..robots.g1 import DEFAULT_JOINT_POS, G1_JOINT_NAMES, JOINT_MOTORS, MJCF_PATH
 
 # HDMI's body and joint selections: regular expressions, matched in full against keypoint or joint names
 UPPER_BODY = (".*_shoulder_pitch_link", ".*_elbow_link", ".*_wrist_yaw_link")  # Y:173
@@ -160,6 +165,155 @@ class ObjectRandomization:
     hinge_damping_range: tuple[float, float] | None = None
 
 
+def _lookup(table: tuple[tuple[str, object], ...], name: str):
+    """The value of the first regular expression in ``table`` that matches ``name`` in full."""
+    for pattern, value in table:
+        if re.fullmatch(pattern, name):
+            return value
+    raise KeyError(f"{name} matches none of {[p for p, _ in table]}")
+
+
+@dataclass(frozen=True)
+class HDMIBody:
+    """The robot as the task and the simulator see it.
+
+    ``joint_names``: its joints in the simulator's order, the first ``num_actions`` of them actuated by the policy and
+    tracked (the rest held at their default). ``keypoint_names``: the tracked bodies in the simulator's order, keypoint 0
+    the root; ``feet`` and ``height_bodies`` index them. ``state_joint_names``: the joint order of states and clips.
+    ``mjcf``: its MuJoCo model, for forward kinematics. ``motors``, ``action_scales`` and ``default_joint_pos`` map
+    regular expressions over joint names (the first full match wins) to a joint's (effort limit, velocity limit,
+    armature), its action scale and its default angle (0 when none matches). ``feet_prims``: the regular expression of
+    the feet's prims for the contact sensor, relative to the robot's prim (None: from ``link_root``). ``link_root``: where a
+    USD that nests its links along the kinematic tree (the MJCF importer's) keeps the root link, relative to the robot's
+    prim; None for a USD with every link directly under the robot (HDMI's). HDMI's G1 is ``G1_BODY``; a robot with more
+    joints (the G1 with dexterous hands) has its own. ``action_filters`` maps joint names in the same way to a factor in (0, 1]
+    on HDMI's action filter constant (1 when none matches): a factor of 0.15 on the 200 Hz filter keeps the joint's targets
+    below about 5 Hz, 0.075 below about 2.5 Hz; a filtered joint's filter starts an episode at the reference's action instead of at 0."""
+
+    joint_names: tuple[str, ...]
+    num_actions: int
+    keypoint_names: tuple[str, ...]
+    feet: tuple[int, ...]
+    height_bodies: tuple[int, ...]
+    state_joint_names: tuple[str, ...]
+    mjcf: str
+    motors: tuple[tuple[str, tuple[float, float, float]], ...]
+    action_scales: tuple[tuple[str, float], ...]
+    default_joint_pos: tuple[tuple[str, float], ...]
+    feet_prims: str | None
+    link_root: str | None = None
+    action_filters: tuple[tuple[str, float], ...] = ()
+
+    def __post_init__(self):
+        if not all(0 < f <= 1 for _, f in self.action_filters):
+            raise ValueError(f"action filter factors must be in (0, 1], got {self.action_filters}")
+        if not 0 < self.num_actions <= len(self.joint_names):
+            raise ValueError("between one and all joints actuated")
+        if sorted(self.state_joint_names) != sorted(self.joint_names):
+            raise ValueError("the state's joints must be the simulator's joints")
+        if self.feet != tuple(range(self.feet[0], self.feet[-1] + 1)):
+            raise ValueError("the feet must be consecutive keypoints")
+        for name in self.joint_names:
+            self.motor(name)
+        for name in self.tracking_joint_names:
+            self.action_scale(name)
+
+    @property
+    def num_joints(self) -> int:
+        return len(self.joint_names)
+
+    @property
+    def tracking_joint_names(self) -> tuple[str, ...]:
+        return self.joint_names[: self.num_actions]
+
+    @property
+    def feet_slice(self) -> slice:
+        """The feet as a slice: indexing with a tuple copies it to the device every call."""
+        return slice(self.feet[0], self.feet[-1] + 1)
+
+    @property
+    def effort_limits(self) -> tuple[float, ...]:
+        """Each joint's effort limit in the simulator's order."""
+        return tuple(self.motor(n)[0] for n in self.joint_names)
+
+    def motor(self, joint: str) -> tuple[float, float, float]:
+        """The joint's (effort limit, velocity limit, armature)."""
+        return _lookup(self.motors, joint)
+
+    def action_scale(self, joint: str) -> float:
+        return _lookup(self.action_scales, joint)
+
+    def action_filter(self) -> list[float] | None:
+        """Each tracking joint's factor on the action filter constant; None when no joint has one."""
+        factors = [next((v for p, v in self.action_filters if re.fullmatch(p, n)), 1.0) for n in self.tracking_joint_names]
+        return factors if any(f != 1.0 for f in factors) else None
+
+    def link_prim(self, link: str) -> str:
+        """The link's prim relative to the robot's prim."""
+        if self.link_root is None:
+            return link
+        return "/".join((self.link_root, *_link_chain(self.mjcf, link)))
+
+    def links_prim_pattern(self, links: tuple[str, ...]) -> str:
+        """One prim-path pattern relative to the robot's prim that matches exactly ``links``, level by level (a contact
+        sensor takes one pattern): the links must lie at the same depth."""
+        paths = [self.link_prim(n).split("/") for n in links]
+        if len({len(p) for p in paths}) != 1:
+            raise ValueError(f"{links} lie at different depths: {['/'.join(p) for p in paths]}")
+        return "/".join(level[0] if len(set(level)) == 1 else f"({'|'.join(sorted(set(level)))})" for level in zip(*paths))
+
+    @property
+    def feet_prim_pattern(self) -> str:
+        return self.feet_prims if self.feet_prims is not None else self.links_prim_pattern(tuple(self.keypoint_names[k] for k in self.feet))
+
+    def default_pose(self) -> list[float]:
+        """The default joint angles in the state's order."""
+        return [next((v for p, v in self.default_joint_pos if re.fullmatch(p, n)), 0.0) for n in self.state_joint_names]
+
+
+@functools.lru_cache
+def _link_chain(mjcf: str, link: str) -> tuple[str, ...]:
+    """The link's ancestors below the world, root first, and the link, in the MuJoCo model ``mjcf``."""
+    import mujoco
+
+    model = mujoco.MjModel.from_xml_path(mjcf)
+    b, chain = model.body(link).id, []
+    while b > 0:
+        chain.append(model.body(b).name)
+        b = model.body_parentid[b]
+    return tuple(reversed(chain))
+
+
+_SIDE = "(left_|right_)?"
+G1_BODY = HDMIBody(
+    joint_names=(
+        "left_hip_pitch_joint", "right_hip_pitch_joint", "waist_yaw_joint", "left_hip_roll_joint", "right_hip_roll_joint", "waist_roll_joint",
+        "left_hip_yaw_joint", "right_hip_yaw_joint", "waist_pitch_joint", "left_knee_joint", "right_knee_joint", "left_shoulder_pitch_joint",
+        "right_shoulder_pitch_joint", "left_ankle_pitch_joint", "right_ankle_pitch_joint", "left_shoulder_roll_joint", "right_shoulder_roll_joint",
+        "left_ankle_roll_joint", "right_ankle_roll_joint", "left_shoulder_yaw_joint", "right_shoulder_yaw_joint", "left_elbow_joint",
+        "right_elbow_joint", "left_wrist_roll_joint", "right_wrist_roll_joint", "left_wrist_pitch_joint", "right_wrist_pitch_joint",
+        "left_wrist_yaw_joint", "right_wrist_yaw_joint",
+    ),  # Isaac's order of HDMI's G1 (REC:3-31)
+    num_actions=23,  # every joint but the six wrist joints, i.e. the first 23; also the tracking joints (Y:27-43, 63-70)
+    keypoint_names=(
+        "pelvis", "left_hip_pitch_link", "right_hip_pitch_link", "left_hip_yaw_link", "right_hip_yaw_link", "torso_link", "left_knee_link",
+        "right_knee_link", "left_shoulder_pitch_link", "right_shoulder_pitch_link", "left_ankle_roll_link", "right_ankle_roll_link",
+        "left_elbow_link", "right_elbow_link", "left_wrist_yaw_link", "right_wrist_yaw_link",
+    ),  # HDMI's tracking keypoints in simulator order (Y:52-61, CMD:61-63)
+    feet=(10, 11),  # left/right ankle_roll_link: the feet of the feet terms and body_pos_b / body_vel_b (Y:151-152, 228-230)
+    height_bodies=(0, 5, 10, 11),  # body_height's pelvis, torso and ankles, in simulator order (Y:153)
+    state_joint_names=tuple(G1_JOINT_NAMES),  # Unitree's order
+    mjcf=MJCF_PATH,
+    motors=tuple((f"{_SIDE}{k}_joint", v) for k, v in JOINT_MOTORS.items()),  # §3.3
+    action_scales=tuple((f"{_SIDE}{k}_joint", v) for k, v in {
+        "hip_yaw": 0.55, "hip_roll": 0.35, "hip_pitch": 0.55, "knee": 0.35, "ankle_pitch": 0.44, "ankle_roll": 0.44, "waist_roll": 0.44,
+        "waist_pitch": 0.44, "waist_yaw": 0.55, "shoulder_pitch": 0.44, "shoulder_roll": 0.44, "shoulder_yaw": 0.44, "elbow": 0.44,
+    }.items()),  # Y:27-43
+    default_joint_pos=tuple(DEFAULT_JOINT_POS.items()),
+    feet_prims=".*_ankle_roll_link",
+)  # fmt: skip
+
+
 @dataclass(frozen=True)
 class HDMITaskCfg:
     name: str  # HDMI's cfg/task/G1/hdmi/<name>.yaml
@@ -183,6 +337,11 @@ class HDMITaskCfg:
     rewards: dict = field(default_factory=reward_table)
     terminations: dict = field(default_factory=termination_table)
     reset: ResetCfg = field(default_factory=ResetCfg)
+    body: HDMIBody = G1_BODY
+    object_body_prim: str | None = None  # the object body's prim relative to the object's, when not its name (a nested USD)
+    # per end effector, the links whose contact forces with the object add up to its force (a hand: the palm and the
+    # fingers); None: each end effector's own link
+    contact_eef_links: tuple[tuple[str, ...], ...] | None = None
 
     def __post_init__(self):
         E, nt, ne = len(self.contact_eef_bodies), len(self.contact_target_offsets), len(self.contact_eef_offsets)
@@ -192,6 +351,8 @@ class HDMITaskCfg:
             raise ValueError(f"{self.name}: {self.contact_cols} contact columns for {E} end effectors")
         if not set(self.solid_props) <= set(self.extra_objects):
             raise ValueError(f"{self.name}: the solid props {self.solid_props} are not all among its props {self.extra_objects}")
+        if self.contact_eef_links is not None and len(self.contact_eef_links) != E:
+            raise ValueError(f"{self.name}: {len(self.contact_eef_links)} sets of contact links for {E} end effectors")
         r = self.randomization
         if (self.object_joint is None) != (r.hinge_armature_range is None and r.hinge_friction_range is None and r.hinge_damping_range is None):
             raise ValueError(f"{self.name}: hinge randomization must be given exactly for a hinged object")
@@ -199,6 +360,11 @@ class HDMITaskCfg:
     @property
     def num_eefs(self) -> int:
         return len(self.contact_eef_bodies)
+
+    @property
+    def eef_links(self) -> tuple[tuple[str, ...], ...]:
+        """Each end effector's contact links: ``contact_eef_links``, or its own link."""
+        return self.contact_eef_links if self.contact_eef_links is not None else tuple((b,) for b in self.contact_eef_bodies)
 
 
 SPHERE_FEET = "g1_29dof_rubberhand-feet_sphere-eef_box-body_capsule"
@@ -333,7 +499,79 @@ _TASKS = (
         randomization=ObjectRandomization(mass_range=(20.0, 40.0), dynamic_friction_range=(0.8, 1.2), scale_range=(0.98, 1.02)),
     ),
 )
-TASKS: dict[str, HDMITaskCfg] = {c.name: c for c in _TASKS}
+
+# The G1 with two Inspire hands (data/hdmi/g1_inspire, built from SPIDER's Inspire hand mounted on the G1's wrists):
+# HDMI's G1 with every joint actuated, the wrists and the twelve finger joints of each hand included.
+INSPIRE_FINGERS = tuple(f"{side}_{joint}_joint" for side in ("left", "right") for joint in (
+    "thumb_proximal_yaw", "thumb_proximal_pitch", "thumb_intermediate", "thumb_distal", "index_proximal", "index_intermediate",
+    "middle_proximal", "middle_intermediate", "ring_proximal", "ring_intermediate", "pinky_proximal", "pinky_intermediate"))  # fmt: skip
+INSPIRE_KEYPOINTS = tuple(f"{side}_{body}" for side in ("left", "right") for body in (
+    "thumb_distal", "index_intermediate", "middle_intermediate", "ring_intermediate", "pinky_intermediate"))  # the fingertips  # fmt: skip
+INSPIRE_PALM_OFFSETS = ((0.0421, 0.003, 0.0), (0.0421, -0.003, 0.0))  # the palms' origins in the wrists' frames: the model fuses them
+INSPIRE_HAND_LINKS = tuple((f"{side}_wrist_yaw_link",) + tuple(f"{side}_{link}" for link in (
+    "thumb_proximal_base", "thumb_proximal", "thumb_intermediate", "thumb_distal", "index_proximal", "index_intermediate", "middle_proximal",
+    "middle_intermediate", "ring_proximal", "ring_intermediate", "pinky_proximal", "pinky_intermediate")) for side in ("left", "right"))  # fmt: skip
+INSPIRE_FINGER_MOTOR = (5.0, 10.0, 0.01)  # effort (N m), velocity (rad/s), armature (kg m^2): kp 39 N m/rad at the G1's 10 Hz
+G1_INSPIRE_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "data", "hdmi", "g1_inspire")
+G1_INSPIRE_BODY = dataclasses.replace(
+    G1_BODY,
+    joint_names=G1_BODY.joint_names + INSPIRE_FINGERS,
+    num_actions=len(G1_BODY.joint_names) + len(INSPIRE_FINGERS),
+    keypoint_names=G1_BODY.keypoint_names + INSPIRE_KEYPOINTS,
+    state_joint_names=tuple(G1_JOINT_NAMES[:22]) + INSPIRE_FINGERS[:12] + tuple(G1_JOINT_NAMES[22:]) + INSPIRE_FINGERS[12:],  # the model's order
+    mjcf=os.path.join(G1_INSPIRE_DIR, "robot.xml"),
+    feet_prims=None,
+    link_root="Geometry",
+    # the arms' and fingers' targets below about 2.5 Hz: without it a policy's corrections shake the hands
+    action_filters=((".*_(shoulder|elbow|wrist|thumb|index|middle|ring|pinky)_.*joint", 0.075),),
+    motors=G1_BODY.motors + ((".*_(thumb|index|middle|ring|pinky)_.*_joint", INSPIRE_FINGER_MOTOR),),
+    action_scales=G1_BODY.action_scales + ((f"{_SIDE}wrist_(roll|pitch|yaw)_joint", 0.44), (".*_(thumb|index|middle|ring|pinky)_.*_joint", 0.5)),
+)
+HAND_TRACKING = {
+    "tracking_hand_pos": term("keypoint_pos_tracking_local_product", 0.5, body_names=(".*_distal", ".*_intermediate"), sigma=0.1),
+    "hand_joint_pos_tracking": term("joint_pos_tracking_product", 0.5, joint_names=(".*_wrist_.*_joint",) + INSPIRE_FINGERS, sigma=0.25),
+}
+
+
+def walk_tea(name: str, source: str, clip_len: int, contact_target_offsets: tuple) -> HDMITaskCfg:
+    """The G1 with Inspire hands walking to a table and making tea; ``contact_target_offsets``: the palms on the teapot, from
+    the clip (their mean place in the teapot's frame over the frames each palm touches it). The teapot weighs as an empty
+    one (SPIDER's model, at water's density, is 2.2 kg: more than the Inspire fingers' and the G1's wrists' motors hold at
+    arm's length), and the terminations, the object's kernel and the torso's orientation term make lifting it to the
+    reference's height, upright, count: with HDMI's (0.5 m of object error, 1.2 rad of torso tilt, a 0.5 m kernel) a policy
+    leaned over the table with the teapot on it. The joint-velocity term also reads the wrists and fingers (HDMI's reads
+    the waist, the legs, the shoulders and the elbows), the action rate costs five times HDMI's, and the wrists and the
+    fingers are also tracked in the teapot's frame while they hold it (keypoint_pos_object_product): the terms in the
+    root's frame leave a hand off the lid where the root is off the reference. The root's position has a 0.1 m kernel at
+    weight 1 (HDMI's 0.5 m at 0.5 lets a policy walk 0.2 m behind the reference)."""
+    rewards = reward_table(add={"tracking": {
+        **HAND_TRACKING, "tracking_torso_ori": term("keypoint_ori_tracking_product", 1.0, body_names=("torso_link",), sigma=0.3)}})
+    rewards["tracking"]["joint_vel_tracking_product"] = term(
+        "joint_vel_tracking_product", 1.0, joint_names=TRACKED_JOINTS + (".*_wrist_.*_joint",) + INSPIRE_FINGERS, sigma=1.0)
+    rewards["tracking"]["tracking_hand_on_object"] = term(
+        "keypoint_pos_object_product", 1.0, body_names=(".*_distal", ".*_intermediate", ".*_wrist_yaw_link"), sigma=0.04)
+    rewards["tracking"]["tracking_root_pos"] = term("keypoint_pos_tracking_product", 1.0, body_names=("pelvis",), sigma=0.1)
+    rewards["loco"]["action_rate_l2"] = term("action_rate_l2", 0.5)
+    rewards["object_tracking"]["object_pos_tracking"] = term("object_pos_tracking", 1.0, sigma=0.1)
+    return HDMITaskCfg(
+        name=name, hdmi_name="", data_path=f"tools/build_g1_wholebody_clip.py: LAFAN1 walk1_subject1, then GigaHands p36-tea ({source})",
+        clip_len=clip_len, robot_type="g1_29dof_inspire", object_asset="right_object", object_body="right_object", extra_objects=("table",),
+        contact_eef_bodies=("left_wrist_yaw_link", "right_wrist_yaw_link"), contact_eef_offsets=INSPIRE_PALM_OFFSETS,
+        contact_eef_links=INSPIRE_HAND_LINKS,  # the palm and the fingers hold the teapot
+        contact_target_offsets=contact_target_offsets, contact_cols=2,
+        rewards=rewards, reset=ResetCfg(object_pose_range=FLAT_OBJECT),
+        terminations=termination_table(cum_object_pos_error={"threshold": 0.15}, cum_body_ori_error={"threshold": 0.5}),
+        randomization=ObjectRandomization(mass_range=(0.6, 1.0)), body=G1_INSPIRE_BODY, object_body_prim="Geometry/right_object",
+    )
+
+
+WHOLE_BODY_TASKS = (
+    # the reference: the walk and, from the reach on, the arms-and-hands policy's rollout on SPIDER's kinematic
+    # retarget, whose right hand stays on the lid (the hands' prior; tools/build_g1_wholebody_clip.py)
+    walk_tea("g1_inspire_walk_tea", "the arms-and-hands policy's rollout", 663, ((0.096, -0.076, -0.183), (-0.092, 0.123, -0.11))),
+)
+HDMI_TASKS: dict[str, HDMITaskCfg] = {c.name: c for c in _TASKS}  # HDMI's 13, on its G1
+TASKS: dict[str, HDMITaskCfg] = {**HDMI_TASKS, **{c.name: c for c in WHOLE_BODY_TASKS}}
 
 
 def get(name: str) -> HDMITaskCfg:

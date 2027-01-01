@@ -537,6 +537,33 @@ def test_supertrack_task_weights_loss_and_penalty():
     torch.testing.assert_close(fail, torch.tensor(8.0))
 
 
+def test_supertrack_keypoints_on_the_object():
+    """A task whose rewards have keypoint_pos_object_product gives SuperTrack its L1 error as the last term, with the
+    reward's slope as its weight; the terms before it stay as they are, and HDMI's tasks have none."""
+    import dataclasses
+
+    from ndm_gym.tasks.hdmi_tasks import Term
+
+    env = fake_env(4)
+    plain = small_agent(env, contact_force=True, vel_terms=True, st_task_weights=True)
+    assert plain.object_idx is None and "keypoint_object" not in plain.terms
+    rewards = {g: dict(ts) for g, ts in env.cfg.rewards.items()}
+    rewards["tracking"]["on_object"] = Term("keypoint_pos_object_product", 1.0, params={"body_names": (".*_wrist_yaw_link",), "sigma": 0.04})
+    env.cfg = dataclasses.replace(env.cfg, rewards=rewards)
+    agent = small_agent(env, contact_force=True, vel_terms=True, st_task_weights=True, obj_w=2.0)
+    assert agent.terms == plain.terms + ("keypoint_object",) and agent.step_worth == plain.step_worth + 1
+    torch.testing.assert_close(agent.bal.w[-1] / agent.bal.w[0], torch.tensor(25.0))
+    assert agent.term_scale.tolist() == [1.0] * 4 + [2.0] * 3 + [1.0] * 4
+    task = make_task("move_suitcase")
+    x = at_reference(task)
+    x = x._replace(ref=x.ref._replace(contact=torch.ones_like(x.ref.contact)))
+    d = torch.tensor((0.03, 0.0, -0.04), dtype=torch.float64)
+    x = with_now(x, obj_pos=x.now.obj_pos + d)
+    e0, e1 = plain._errors(x), agent._errors(x)
+    assert torch.equal(e1[:, :-1], e0)
+    torch.testing.assert_close(e1[:, -1], (d @ x.now.obj_rot).abs().sum(-1))
+
+
 def test_supertrack_velocity_terms_and_task_penalties():
     """--st_vel_terms appends to SuperTrack's errors the L1 errors of the velocities HDMI's tracking group tracks, against
     CU(n-1)'s reference: its 14 keypoints' linear and angular velocities, its 19 joints' velocities. --st_task_penalties

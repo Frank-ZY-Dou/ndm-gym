@@ -41,10 +41,8 @@ def main():
     args = parse_args()
 
     import ndm_gym.core.nets as nets
-    from ndm_gym.robots import g1
-    from ndm_gym.tasks.hdmi import KEYPOINT_NAMES
     from ndm_gym.tasks.hdmi_tasks import TASKS
-    from ndm_gym.wmbench.fit_hoi import SCORE_COLUMNS, fixed_windows, load_buffer, score_fields, window_scores, world_model
+    from ndm_gym.wmbench.fit_hoi import SCORE_COLUMNS, body_kinematics, fixed_windows, load_buffer, score_fields, window_scores, world_model
     from ndm_gym.wmbench.speed_hoi import inference_model
     from ndm_gym.worldmodels.hoi import ContextLayout
 
@@ -59,7 +57,7 @@ def main():
     wm.load_state_dict(ck["wm"])
     wm, step, path = inference_model(wm.to(dev), args)
     path += f" amp {amp}"
-    kin = g1.kinematics(dev, tracked=list(KEYPOINT_NAMES))
+    kin = body_kinematics(TASKS[fit["task"]].body, dev)
     graphs = args.compile == "reduce-overhead"
 
     def run(S, So, u, ctx):
@@ -75,7 +73,7 @@ def main():
     for spec in args.test:
         name, data = spec.split("=", 1)
         tb, tm = load_buffer([data], dev)
-        if (tm[0]["task"], tuple(tm[0]["context_layout"])) != (fit["task"], tuple(layout)):
+        if (tm[0]["task"], ContextLayout(*tm[0]["context_layout"])) != (fit["task"], layout):
             raise ValueError(f"test set {data} is of another task or context layout than the model")
         for k in args.eval_k:
             s = window_scores(run, fixed_windows(tb, args.eval_windows, k, seed=k), kin, hinged)

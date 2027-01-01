@@ -11,6 +11,7 @@ These tasks share the pipeline. Scripts in `tools/` prepare the data; none of th
 | [Two G1s](tasks/two_g1s.md), a two-person clip<br><sub>two Unitree G1s</sub> | Isaac Lab 3, MuJoCo-Warp |
 | [Partner dance](tasks/g1_partner_dance.md), two people dancing hand in hand<br><sub>two Unitree G1s, a grip between the held hands</sub> | Isaac Lab 3, MuJoCo-Warp |
 | [Human-object interaction](tasks/hoi.md), HDMI's 13 tasks<br><sub>HDMI's G1 variant</sub> | Isaac Lab 3, MuJoCo-Warp |
+| [Walking to a table and making tea](tasks/hand.md#a-g1-with-inspire-hands)<br><sub>Unitree G1 with two Inspire hands, 53 DoF</sub> | Isaac Lab 3, MuJoCo-Warp |
 
 ### Muscles
 
@@ -128,7 +129,7 @@ Where both algorithms are available, SuperTrack and SuperMimic share the trainin
 
 - **Unitree G1** (29 DoF; Isaac Lab 3 with MuJoCo-Warp): [LAFAN1 motion tracking](tasks/lafan1.md), [two G1s on a two-person clip](tasks/two_g1s.md) and
   [dancing hand in hand](tasks/g1_partner_dance.md), HDMI's
-  [human-object interaction](tasks/hoi.md).
+  [human-object interaction](tasks/hoi.md), and with two Inspire hands [making tea](tasks/hand.md#a-g1-with-inspire-hands).
 - **Muscles:** MuscleVAE's [muscle-actuated character](tasks/muscles.md) (Newton with MuJoCo-Warp).
 - **Hands:** [hand-object tracking](tasks/hand.md) with the XHand, the Allegro hand and the Inspire hand (MuJoCo-Warp).
 - **Quadrotor:** a racing quadrotor [tracking flown trajectories](tasks/quadrotor.md), autonomous and piloted (MuJoCo-Warp).
