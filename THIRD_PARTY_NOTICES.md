@@ -167,6 +167,20 @@ installed by `scripts/install_nedo.sh` ([zhojyu/nedo](https://github.com/zhojyu/
 - The `bunny_cloth` animation uses the Stanford Bunny mesh from `libuipc-samples` (`tetmesh/bunny0.msh`, Stanford
   Computer Graphics Laboratory) for non-commercial illustration only (see [`NOTICE`](NOTICE)).
 
+## Tool use with a Sharpa hand
+
+The tool-use task ([`docs/tasks/sharpa_tool.md`](docs/tasks/sharpa_tool.md)) copies no file of
+[SimToolReal](https://github.com/tylerlum/simtoolreal) @ `313d5ae`; its scenes are built from a checkout the user makes at
+that commit and are not redistributed.
+
+- SimToolReal's code and DexToolBench's hammer trajectories: MIT, Copyright (c) 2026 Tyler Lum. The task's reward, goal
+  advance, action and observation (`ndm_gym/tasks/sharpa_tool.py`) are ported from it, under the MIT License reproduced
+  below.
+- The KUKA iiwa14 model: BSD 2-Clause, Copyright (c) 2016-2019, Salvatore Virga and Marco Esposito, Technische
+  Universität München (SimToolReal's `assets/licenses/kukaiiwa-LICENSE.txt`).
+- The left Sharpa HA4 hand's model and meshes: as SimToolReal ships them (`assets/urdf/left_sharpa_ha4`), whose
+  `package.xml` declares BSD and names no copyright holder.
+
 ## Bimanual demonstration tracking
 
 The bimanual tracking task ([`docs/tasks/aloha.md`](docs/tasks/aloha.md)) copies no file of
@@ -277,6 +291,32 @@ SOFTWARE.
 MIT License
 
 Copyright (c) 2023 Tony Z. Zhao
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## SimToolReal
+
+```
+MIT License
+
+Copyright (c) 2026 Tyler Lum
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

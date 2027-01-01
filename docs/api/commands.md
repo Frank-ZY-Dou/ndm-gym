@@ -63,6 +63,14 @@ definitions import without it.
     options:
       members: [main, rollout]
 
+::: ndm_gym.train_sharpa
+    options:
+      members: [main, parse_args, build]
+
+::: ndm_gym.evaluate_sharpa
+    options:
+      members: [main]
+
 ::: ndm_gym.train_animal
     options:
       members: [main, parse_args, build]

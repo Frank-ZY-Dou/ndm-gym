@@ -134,6 +134,7 @@ nav:
       - Arms:
           - robomimic's demonstrations: tasks/robomimic.md
           - ALOHA's bimanual demonstrations: tasks/aloha.md
+          - Tool use (Sharpa hand): tasks/sharpa_tool.md
       - Quadrupeds and animals:
           - Quadruped (Go2): tasks/quadruped.md
           - Animals (MIMIC-MJX): tasks/animals.md
