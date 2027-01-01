@@ -1,17 +1,54 @@
 # Contributing
 
-## What is new (29 December 2026)
+We welcome new tasks, from a single manipulation skill to a new robot or simulator.
+You can open a draft pull request before you have code, training results or access to a GPU.
 
-- **The README is a short front page:** one table per question, one or two rows per task. Everything else goes to the task's own
-  page ([Where results go](#where-results-go)).
-- **RWM stands beside SuperTrack and SuperMimic** in the speed table and on LAFAN1, as its authors' code, unmodified. You need not
-  run it for a new task.
-- **The world model's network is named by its structure:** "a Transformer-based network structure (i.e., RigidFormer
-  [reference])" at the first mention, "the Transformer" after it.
-- **A result covers the motion as well as the error** ([Common problems](#common-problems)).
-- **Merged lately, and good to start from:** [two ALOHA arms](benchmarks/aloha_bimanual_tracking) (#16),
-  [a Panda with drawers and folding doors](benchmarks/folding_doors) (#28) and
-  [the Wuji Hand 2 turning a cube](benchmarks/wuji_reorientation) (#24).
+<a name="claiming-a-task"></a>
+
+## Add a new task
+
+1. Check the [task list](docs/tasks.md) and [open pull requests](https://github.com/Frank-ZY-Dou/ndm-gym/pulls).
+   If someone is working on the same task, ask on their PR about sharing the work.
+2. Fork the repository and create a branch from the latest `main`. Add a one-page plan in
+   `benchmarks/<task_name>/README.md`. You can copy the outline below.
+3. Commit the plan and [open a pull request](https://github.com/Frank-ZY-Dou/ndm-gym/compare) as a draft.
+   Tell us what you want feedback on. We can review the setup and success test before you spend time training.
+4. Add the implementation, tests and results to the same PR. Follow the [benchmark steps](#a-new-benchmark-step-by-step)
+   and run the [checks](#checks) before requesting review.
+
+### A plan you can copy
+
+```markdown
+# Task name
+
+- Goal and novelty —
+- Robot and simulator —
+- Inputs and actions —
+- Starting states —
+- Data and licence —
+- Success test —
+- Failure case —
+- Checks before training —
+- Shared settings and seeds —
+- Budget and stopping rule —
+- Hardware and help needed —
+```
+
+Link the data and assets, pin each revision and explain how to obtain it. Say which reference motion and
+evaluation starts both algorithms will use.
+
+For example, a cup transfer might require the cup to stand upright in the target area for one second after release.
+Include a test where the hand reaches the target but drops the cup outside it.
+
+**No A100 or H100?** Include the commands and settings when they are ready. We can help run the comparison.
+For policy training, start with SuperTrack and SuperMimic under the same conditions. You do not need to run RWM.
+For a simulator or evaluation task, describe what you can verify without a policy.
+
+### Examples in the repository
+
+- [Opening a drawer and a folding door](benchmarks/folding_doors/README.md) shows how to check a mechanism before training.
+- [Passing a cube between two arms](benchmarks/aloha_bimanual_tracking/README.md) shows how to add a bimanual task.
+- [Turning a cube in hand](benchmarks/wuji_reorientation/README.md) shows how to add a dexterous hand.
 
 ## Setup
 
@@ -19,10 +56,8 @@ Install as in the [README](README.md), then `pip install -e ".[dev]"` and `pre-c
 
 ## A new benchmark, step by step
 
-1. **Claim it.** Look through the [open pull requests](https://github.com/Frank-ZY-Dou/ndm-gym/pulls) and the
-   [list of tasks](docs/tasks.md), then open a draft pull request with a plan of one page: the task and the robot, the simulator,
-   the data and its licence, what counts as success, the settings of both algorithms, and the GPUs that you have. We can then
-   look at it early, and others see that it is taken.
+1. **Start with the [draft plan](#add-a-new-task).** For a task without training, include the checks and commands
+   that reproduce the behavior. The training steps below apply to policy comparisons.
 2. **Check the setup without a policy.** For manipulation, replay the demonstration's recorded targets in the simulator: where the
    demonstration itself fails, the setup has to change before any training. For a robot that has to balance, check the reference
    motion: joint limits and speeds, foot height, foot slip.
@@ -31,7 +66,7 @@ Install as in the [README](README.md), then `pip install -e ".[dev]"` and `pre-c
 4. **Tune both algorithms alike,** then write down the final settings and the stopping rule before the final runs.
 5. **Final runs:** at least three seeds each. If a run succeeds in all its rollouts or in none, take ten seeds and report how many
    runs succeed.
-6. **No A100- or H100-class GPU?** Say so in the draft. With your settings and commands we can do the runs on ours.
+6. **Make it reproducible.** Include the commands, per-seed results and a short clip. State what your timing includes.
 7. **Write the pages,** rebase on `main`, run the checks below and mark the pull request ready for review.
 
 ## Common problems
@@ -125,8 +160,11 @@ Figures and videos share the repository's look, so that results read alike acros
 ## Where results go
 
 - **A task's page** (`docs/tasks/`): definition, settings table, one line of conclusion, results, clips, commands.
-- **The README** holds one table per question, with one or two rows per task, and links to each task's page for the rest.
-- A new task also gets its rows on the [leaderboard](docs/leaderboard.md) and in the [list of tasks](docs/tasks.md).
+- List the task in [Tasks](docs/tasks.md) and link its page. Add results to the [leaderboard](docs/leaderboard.md)
+  and measured timings to [Speed](docs/speed.md). Include a clip we can use in the gallery and teaser, with its source and licence.
+- The README has one table per question and one or two rows per task. Keep per-seed results on the linked pages.
+- Describe the model by its structure. At first mention write “a Transformer-based network structure (i.e., RigidFormer
+  [reference])”. Use “the Transformer” after that.
 
 ## Conventions
 

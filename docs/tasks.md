@@ -2,6 +2,8 @@
 
 These tasks share the pipeline. Scripts in `tools/` prepare the data; none of the motions are redistributed.
 
+We welcome new tasks. [Start with a one-page plan](../CONTRIBUTING.md#add-a-new-task) in a draft pull request.
+
 ### Humanoids
 
 | task, robot or character | simulator |

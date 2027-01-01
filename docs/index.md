@@ -4,7 +4,7 @@
 
 [Project page](https://frank-zy-dou.github.io/projects/NDMGym/) · [Speedups](speed.md) ·
 [Leaderboard](leaderboard.md) · [Tasks](tasks.md) · [Quickstart](quickstart.md) ·
-[Contributors](#contributors)
+[Contribute a task](../CONTRIBUTING.md#add-a-new-task) · [Contributors](#contributors)
 
 <p align="center"><img src="https://raw.githubusercontent.com/Frank-ZY-Dou/ndm-gym/main/docs/media/home.webp" alt="Two G1s dance together, a Wuji Hand 2 turns a cube and ALOHA passes a cube between arms. PMM follows a route in the second row. The final two blocks show planning." width="100%"/></p>
 <p align="center"><sub>Policies are trained inside a learned world model and run in the physics simulator.<br>In the second row, the model replaces the simulator. In the last two blocks, planners search on a learned model.</sub></p>
@@ -36,6 +36,10 @@ The neural dynamics models (NDMs) also serve as simulators, for instance in Robo
 planner. On the G1 they step 16-17x faster than Steel's fastest passing setting and 40-42x faster than MuJoCo Warp at
 4,096 worlds on an A100 ([results](../benchmarks/steel/results.md)). Steel can also be LAFAN1's training simulator
 ([results](../benchmarks/steel/results.md#training-on-steel)).
+
+We also benchmark the [Robotic World Model (RWM)](tasks/lafan1.md#rwm-beside-supertrack-and-supermimic).
+It uses imagined transitions to train a policy without differentiating through the model.
+The [timing tool](../ndm_gym/wmbench/speed_rwm.py) is available here. The LAFAN1 training adapter is not yet public.
 
 ## Features
 

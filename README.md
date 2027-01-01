@@ -14,17 +14,16 @@
 <a href="#-speed">Speed</a> · <a href="#-leaderboard">Leaderboard</a> · <a href="#gallery">Gallery</a><br>
 <a href="#-transformer-or-mlp">Transformer or MLP</a> · <a href="#-tasks">Tasks</a> · <a href="#-start-here">Start here</a> ·
 <a href="#-key-findings">Key findings</a> · <a href="#-news">News</a><br>
-<a href="#-contributors">Contributors</a> · <a href="#-papers-and-repositories">Papers</a> · <a href="#-citation">Citation</a>
+<a href="CONTRIBUTING.md#add-a-new-task">Contribute a task</a> · <a href="#-contributors">Contributors</a> · <a href="#-papers-and-repositories">Papers</a> · <a href="#-citation">Citation</a>
 </div>
 
-NDM Gym trains neural dynamics models (NDMs) on transitions from physics simulators. It implements two published
-methods, which learn policies by backpropagating through model rollouts: SuperTrack ([Fussell et al.,
-2021](https://doi.org/10.1145/3478513.3480527)) and SuperMimic ([Liao et al., 2026](https://arxiv.org/abs/2610.28480)).
+NDM Gym trains neural dynamics models (NDMs) on transitions from physics simulators.
+SuperTrack ([Fussell et al., 2021](https://doi.org/10.1145/3478513.3480527)) and SuperMimic ([Liao et al., 2026](https://arxiv.org/abs/2610.28480))
+learn policies by backpropagating through model rollouts. We also benchmark the [Robotic World Model](docs/tasks/lafan1.md#rwm-beside-supertrack-and-supermimic)
+(RWM, [Li et al., 2025](https://arxiv.org/abs/2501.10100)). RWM trains policies on imagined rollouts without differentiating through the model.
 
-For planning, an NDM can [simulate many candidate trajectories in
-parallel](docs/speed.md) on a GPU. SuperTrack's and SuperMimic's
-models step a G1 17.0 and 16.1 times faster than [Steel](https://www.skild.ai/blogs/steel), Skild AI's GPU solver, and 42.4
-and 40.2 times faster than MuJoCo Warp in Isaac Lab. All results here are in simulation.
+For planning, an NDM can [simulate many candidate trajectories in parallel](docs/speed.md) on a GPU. SuperTrack's and SuperMimic's models step a G1
+17.0 and 16.1 times faster than [Steel](https://www.skild.ai/blogs/steel), Skild AI's GPU solver, and 42.4 and 40.2 times faster than MuJoCo Warp in Isaac Lab. All results here are in simulation.
 
 <a name="teaser"></a>
 <p align="center"><img src="docs/media/teaser.webp" alt="Two G1s dance hand in hand, a Wuji Hand 2 turns a cube and two ALOHA arms pass a cube. The grid also shows locomotion, manipulation, flight, contact and planning." width="100%"/></p>
@@ -126,8 +125,7 @@ tracking errors, with no reward and no critic. **SuperMimic** maximizes the imag
 library's re-implementations; their numbers may differ from the authors' own code.
 
 **LAFAN1 on a Unitree G1: one policy for 40 clips** of Ubisoft's motion capture. Return is the reward sum over its maximum, so 0.82 is 82 %
-of what is possible. RWM, the Robotic World Model ([Li et al., 2025](https://arxiv.org/abs/2501.10100)), runs its authors' code,
-unmodified. Its policy training takes no gradient through the world model.
+of what is possible. We ran RWM with its authors' unmodified code. The [LAFAN1 training adapter](docs/tasks/lafan1.md#rwm-beside-supertrack-and-supermimic) is not yet public.
 
 |  | <sub>Super&#8203;Track</sub> | <sub>Super&#8203;Mimic</sub> | <sub>RWM</sub> |
 |---|---:|---:|---:|
@@ -355,6 +353,8 @@ The site is [frank-zy-dou.github.io/ndm-gym](https://frank-zy-dou.github.io/ndm-
 | [API reference](https://frank-zy-dou.github.io/ndm-gym/api/) | modules, functions and commands |
 
 ## 🤝 Contributors
+
+**We welcome new tasks.** Check the [task list](docs/tasks.md) and [open PRs](https://github.com/Frank-ZY-Dou/ndm-gym/pulls), then open a draft PR with a [one-page plan](CONTRIBUTING.md#add-a-new-task).
 
 <table align="center">
 <tr>

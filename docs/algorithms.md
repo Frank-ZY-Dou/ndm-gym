@@ -31,6 +31,10 @@ See [how the methods relate](blinkmimic.md#2-how-the-methods-relate) for the obj
 `--algo`: its authors' code is run and timed on the LAFAN1 task. So is [NablaPO](algorithms/nablapo.md), the same authors'
 first-order policy optimization library that replaces it.
 
+We also [benchmark RWM on LAFAN1](tasks/lafan1.md#rwm-beside-supertrack-and-supermimic) with the authors' code.
+RWM uses the model to generate training samples. The policy update takes no gradient through the model.
+The public training command does not yet accept `--algo rwm`.
+
 ## The training loop
 
 `ndm_gym/train.py` (`ndm-train`) uses SuperMimic's Algorithm A.1 for all algorithms:
