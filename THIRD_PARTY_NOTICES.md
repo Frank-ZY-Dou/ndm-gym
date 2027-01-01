@@ -190,7 +190,8 @@ user's machine from downloads at pinned revisions, and neither the built models 
 - the Inspire hands, the teapot and the retarget of GigaHands' `p36-tea` ([GigaHands](https://github.com/brown-ivl/gigahands),
   CC BY-NC 4.0) from [SPIDER](https://github.com/facebookresearch/spider)'s
   [retarget_example](https://huggingface.co/datasets/retarget/retarget_example) @ `3d44b12`
-  (`tools/download_hand_clips.py`);
+  (Apache-2.0 by its card, with its source datasets' and assets' own terms; the card names no separate one for the hands' model;
+  `tools/download_hand_clips.py`);
 - `walk1_subject1` of LAFAN1 (Ubisoft La Forge, CC BY-NC-ND 4.0) and the G1 description (Unitree, BSD-3-Clause) from the
   [LAFAN1 Retargeting Dataset](https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset) @ `ce15729`
   (`tools/download_data.sh`, each file checked against its SHA-256).
